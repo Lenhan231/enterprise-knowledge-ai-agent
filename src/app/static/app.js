@@ -1363,9 +1363,9 @@ const OUTCOME_TEXT = {
     unverifiedTitle: "Câu trả lời chưa được kiểm chứng",
     unverified: "Chưa kiểm chứng được do bước kiểm tra tạm thời lỗi. Hãy đối chiếu với nguồn bên dưới hoặc hỏi bộ phận phụ trách.",
     withheldTitle: "Chưa hiển thị câu trả lời", withheld: (reason) => `Chưa hiển thị: ${reason}`,
-    gapTitle: "Chưa có trong tài liệu", gap: "Ngoài phạm vi tài liệu bạn được truy cập",
+    gapTitle: "Chưa có trong tài liệu", gap: "Các tài liệu bạn xem được chưa có nội dung này",
     partial: "Trả lời một phần: có ý chưa có trong tài liệu",
-    nearbyTitle: "Các mục gần nhất trong tài liệu",
+    nearbyTitle: "Các mục gần nhất trong tài liệu bạn xem được",
     nearbyHint: "Thử nêu tên quy định hoặc quy trình, hoặc hỏi bộ phận phụ trách.",
     rephrase: "Hỏi lại cách khác",
   },
@@ -2470,6 +2470,13 @@ async function loadWorkspace(user) {
   ["#analytics-agent-card", "#inventory-agent-card", "#report-agent-card", "#report-agent-form-section", "#chat-prompt-sales"].forEach((selector) => {
     $(selector).hidden = !canUseAnalytics;
   });
+  const salesRoute = $("#general-chat-mode option[value='sql']");
+  salesRoute.disabled = !canUseAnalytics;
+  salesRoute.title = canUseAnalytics ? "" : "Requires analytics access";
+  if (!canUseAnalytics && $("#general-chat-mode").value === "sql") {
+    $("#general-chat-mode").value = "auto";
+    $("#general-chat-mode").dispatchEvent(new Event("change"));
+  }
   $("#general-chat-question").placeholder = canUseAnalytics ? "Ask about your documents or the sales data…" : "Ask about your documents…";
   ["sql"].forEach((mode) => {
     $("#agent-mode option[value='" + mode + "']").hidden = !canUseAnalytics;
@@ -3771,7 +3778,7 @@ $("#sidebar-toggle").addEventListener("click", () => {
   const open = () => {
     const options = [...select.options];
     const ordered = [...options.filter((option) => !option.selected), ...options.filter((option) => option.selected)];
-    menu.innerHTML = ordered.map((option) => `<button type="button" role="menuitemradio" aria-checked="${option.selected}" data-value="${escapeHtml(option.value)}"><span>${escapeHtml(option.textContent)}</span>${option.selected ? '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.2 8.5L6.5 11.8L13 4.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ""}</button>`).join("");
+    menu.innerHTML = ordered.map((option) => `<button type="button" role="menuitemradio" aria-checked="${option.selected}" data-value="${escapeHtml(option.value)}"${option.disabled ? ` disabled aria-disabled="true" title="${escapeHtml(option.title)}"` : ""}><span>${escapeHtml(option.textContent)}</span>${option.selected ? '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.2 8.5L6.5 11.8L13 4.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ""}</button>`).join("");
     menu.hidden = false;
     pill.setAttribute("aria-expanded", "true");
     pill.classList.add("is-open");
@@ -3780,7 +3787,7 @@ $("#sidebar-toggle").addEventListener("click", () => {
   pill.addEventListener("click", (event) => { event.stopPropagation(); menu.hidden ? open() : close(); });
   menu.addEventListener("click", (event) => {
     const item = event.target.closest("[data-value]");
-    if (!item) return;
+    if (!item || item.disabled) return;
     event.stopPropagation();
     select.value = item.dataset.value;
     select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -3789,7 +3796,7 @@ $("#sidebar-toggle").addEventListener("click", () => {
     pill.focus();
   });
   menu.addEventListener("keydown", (event) => {
-    const items = [...menu.querySelectorAll("[data-value]")];
+    const items = [...menu.querySelectorAll("[data-value]:not(:disabled)")];
     const at = items.indexOf(document.activeElement);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); items[(at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus(); }
     if (event.key === "Escape") { event.preventDefault(); close(); pill.focus(); }

@@ -125,3 +125,46 @@ test('a withheld answer names a known check reason; an unknown reason keeps the 
   assert.match(badge('arithmetic_mismatch','Answer withheld'),/does not match the source figures/);
   assert.match(badge('something_new','Answer withheld'),/could not be matched to its sources/);
 });
+test('Sales route is greyed for roles without analytics and follows the signed-in user',async()=>{
+  const start=source.indexOf('async function loadWorkspace('),end=source.indexOf('$("#workspace-tabs").addEventListener',start);
+  const env=workspace();const changes=[];
+  Object.assign(env.context,{sessionSubject:'x',sessionGeneration:1,chooseBackend(){},backendTimer:1,clearInvoiceReviewCaches(){},resetConversationState(){},loadCorpusStats:async()=>{},Event:class{constructor(t){this.type=t;}}});
+  vm.runInContext(source.slice(start,end),env.context);
+  const mode=env.node('general-chat-mode'),sales=env.node("general-chat-mode option[value='sql']");
+  mode.dispatchEvent=e=>changes.push(e.type);
+  mode.value='sql';
+  await env.context.loadWorkspace({username:'viewer',role:'employee',permissions:['view_corpus','ask_documents']});
+  assert.equal(sales.disabled,true);assert.match(sales.title,/analytics/);
+  assert.equal(mode.value,'auto');assert.deepEqual(changes,['change']);
+  await env.context.loadWorkspace({username:'admin',role:'admin',permissions:['view_corpus','ask_documents','view_analytics']});
+  assert.equal(sales.disabled,false);assert.equal(sales.title,'');
+  await env.context.loadWorkspace({username:'viewer2',role:'employee',permissions:['view_corpus','ask_documents']});
+  assert.equal(sales.disabled,true,'a later login in the same page re-applies the restriction');
+});
+test('route menu shows a disabled Sales item that clicks and arrow keys skip',()=>{
+  const start=source.indexOf('(() => {\n  const select = document.getElementById("general-chat-mode");'),end=source.indexOf('})();',start)+5;
+  const el=(extra={})=>{const h={};return Object.assign({hidden:false,attrs:{},dataset:{},classList:{add(){},remove(){},toggle(){}},
+    setAttribute(k,v){this.attrs[k]=v;},addEventListener(t,f){h[t]=f;},fire(t,e){return h[t](e);},focus(){doc.activeElement=this;},closest(){return this;}},extra);};
+  const doc={activeElement:null,addEventListener(){}};
+  const options=[{value:'auto',textContent:'Auto',selected:true,disabled:false,title:''},{value:'knowledge',textContent:'Documents only',selected:false,disabled:false,title:''},
+    {value:'sql',textContent:'Sales data',selected:false,disabled:true,title:'Requires analytics access'}];
+  const select=el({options,get selectedIndex(){return options.findIndex(o=>o.selected);},get value(){return options.find(o=>o.selected).value;},
+    set value(v){options.forEach(o=>o.selected=o.value===v);},dispatchEvent(){},closest:()=>el({after(){}})});
+  let items=[];
+  const menu=el({hidden:true,querySelector:s=>items.find(i=>s.includes('aria-checked')&&i.dataset.value===select.value),querySelectorAll:s=>items.filter(i=>!s.includes(':not(:disabled)')||!i.disabled)});
+  Object.defineProperty(menu,'innerHTML',{set(html){this.html=html;items=[...html.matchAll(/data-value="([^"]+)"([^>]*)>/g)].map(m=>el({dataset:{value:m[1]},disabled:/ disabled/.test(m[2])}));}});
+  const pill=el(),wrap=el({contains:()=>false,querySelector:s=>s==='.route-pill'?pill:s==='.route-menu'?menu:el()});
+  Object.assign(doc,{getElementById:id=>id==='general-chat-mode'?select:el({value:''}),createElement:()=>wrap});
+  vm.runInContext(source.slice(start,end),vm.createContext({document:doc,escapeHtml:String,MutationObserver:class{observe(){}},setTimeout,Event:class{}}));
+  pill.fire('click',{stopPropagation(){}});
+  assert.match(menu.html,/data-value="sql" disabled aria-disabled="true" title="Requires analytics access"/);
+  const sales=items.find(i=>i.dataset.value==='sql');
+  menu.fire('click',{target:sales,stopPropagation(){}});
+  assert.equal(select.value,'auto','a disabled item does not change the route');
+  items.find(i=>i.dataset.value==='knowledge').focus();
+  menu.fire('keydown',{key:'ArrowDown',preventDefault(){}});
+  assert.notEqual(doc.activeElement,sales,'arrow keys skip the disabled item');
+  options[2].disabled=false;pill.fire('click',{stopPropagation(){}});pill.fire('click',{stopPropagation(){}});
+  menu.fire('click',{target:items.find(i=>i.dataset.value==='sql'),stopPropagation(){}});
+  assert.equal(select.value,'sql','an enabled Sales item can be chosen (admin)');
+});

@@ -12,13 +12,13 @@ python3.11 artifacts/trunglam/rq1/run.py --mode smoke
 
 It exercises BM25, TF-IDF, a deterministic synthetic dense-vector stand-in, RRF, AND/OR evidence scoring, and writes `metrics.json`, `predictions.jsonl`, and `run_manifest.json` under `artifacts/trunglam/rq1/runs/<run-id>/`. Smoke scores are pipeline checks, not benchmark results. The run ID is generated automatically and an existing output directory is never overwritten.
 
-The expanded RRF path has its own data-free smoke check:
+The expanded Kaggle path has a data-free smoke check:
 
 ```bash
 uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/run_expanded.py --smoke
 ```
 
-It imports `full_engine` before exercising fabricated ranking lists, and does not need a dataset or load source text. Missing Python modules are reported by name without exposing a traceback.
+It imports `full_engine`, then exercises the encoder embedding shape/finiteness and reranker scalar-score shape/finiteness contracts with synthetic stand-ins before exercising fabricated ranking lists. It does not need a dataset or load either model/source text. The full subprocess performs the same probes with the pinned models and begins retrieval only if both pass. Missing Python modules are reported by name without exposing a traceback.
 
 ## Full: private package required
 

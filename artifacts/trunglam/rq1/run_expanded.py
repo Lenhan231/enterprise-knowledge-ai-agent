@@ -439,6 +439,50 @@ def method_latency_ms_per_query(stage_seconds: dict[str, float], query_count: in
     }
 
 
+def probe_encoder(model: Any) -> None:
+    emit_stage("encoder_probe")
+    probe = model.encode(["synthetic RQ1 encoder probe"], normalize_embeddings=True,
+                         convert_to_numpy=True, show_progress_bar=False)
+    if probe.ndim != 2 or probe.shape[0] != 1 or probe.shape[1] == 0 or not all(
+            math.isfinite(float(value)) for value in probe[0]):
+        raise RuntimeError("synthetic encoder probe returned an invalid embedding")
+    emit_stage("encoder_probe_ok")
+
+
+def probe_reranker(cross_encoder: Any) -> None:
+    emit_stage("reranker_probe", RERANKER_REVISION)
+    scores = cross_encoder.predict(
+        [("synthetic RQ1 query probe", "synthetic RQ1 passage probe")],
+        batch_size=RERANKER_BATCH_SIZE, show_progress_bar=False, convert_to_numpy=True,
+    )
+    if hasattr(scores, "tolist"):
+        scores = scores.tolist()
+    if not isinstance(scores, list) or len(scores) != 1:
+        raise RuntimeError("synthetic reranker probe returned an invalid score shape")
+    score = scores[0]
+    if isinstance(score, (list, tuple)):
+        if len(score) != 1:
+            raise RuntimeError("synthetic reranker probe returned an invalid score shape")
+        score = score[0]
+    try:
+        finite = math.isfinite(float(score))
+    except (TypeError, ValueError, OverflowError):
+        finite = False
+    if not finite:
+        raise RuntimeError("synthetic reranker probe returned a non-finite score")
+    emit_stage("reranker_probe_ok", RERANKER_REVISION)
+
+
+class SyntheticEncoder:
+    """Deterministic fixture that exercises the pinned encoder probe contract."""
+
+    def encode(self, sentences, *, normalize_embeddings, convert_to_numpy, show_progress_bar):
+        assert len(sentences) == 1 and normalize_embeddings and convert_to_numpy and not show_progress_bar
+        import numpy as np
+
+        return np.asarray([[0.25, -0.5, 0.75]], dtype=np.float32)
+
+
 class SyntheticCrossEncoder:
     """Deterministic fixture that exercises candidate scoring without loading a model."""
 
@@ -463,6 +507,8 @@ def main() -> None:
         global engine
         smoke_engine = import_full_engine()
         engine = smoke_engine
+        probe_encoder(SyntheticEncoder())
+        probe_reranker(SyntheticCrossEncoder())
         qids = ["SYN-Q-01"]
         bm25 = {qids[0]: ["SYN-C02", "SYN-C01", "SYN-C03"]}
         tfidf = {qids[0]: ["SYN-C01", "SYN-C03", "SYN-C02"]}
@@ -560,13 +606,7 @@ def main() -> None:
     model = SentenceTransformer(engine.MODEL_NAME, revision=engine.MODEL_REVISION, device="cpu", local_files_only=False)
     model.max_seq_length = engine.MAX_SEQ_LENGTH
     emit_stage("encoder_loaded", engine.MODEL_REVISION)
-    emit_stage("encoder_probe")
-    probe = model.encode(["synthetic RQ1 encoder probe"], normalize_embeddings=True,
-                         convert_to_numpy=True, show_progress_bar=False)
-    if probe.ndim != 2 or probe.shape[0] != 1 or probe.shape[1] == 0 or not all(
-            math.isfinite(float(value)) for value in probe[0]):
-        raise RuntimeError("synthetic encoder probe returned an invalid embedding")
-    emit_stage("encoder_probe_ok")
+    probe_encoder(model)
 
     emit_stage("load_reranker_revision", RERANKER_REVISION)
     reranker_load_started = perf_counter()
@@ -574,6 +614,7 @@ def main() -> None:
                             device="cpu", local_files_only=False)
     reranker_model_load_seconds = perf_counter() - reranker_load_started
     emit_stage("reranker_loaded", RERANKER_REVISION)
+    probe_reranker(reranker)
 
     all_rankings: dict[str, dict[str, dict[str, list[str]]]] = {}
     all_scores: dict[str, dict[str, dict[str, dict[str, float]]]] = {}

@@ -15,7 +15,8 @@ from pathlib import Path
 STAGES = {
     "import_dependencies", "import_torch", "load_encoder_revision", "encoder_loaded",
     "encoder_probe", "encoder_probe_ok",
-    "load_reranker_revision", "reranker_loaded", "tfidf_rerank_dev", "tfidf_rerank_test",
+    "load_reranker_revision", "reranker_loaded", "reranker_probe", "reranker_probe_ok",
+    "tfidf_rerank_dev", "tfidf_rerank_test",
     "bm25_dev", "tfidf_dev", "dense_encode_dev", "rrf_dev", "dev_selection_lock",
     "bm25_test", "tfidf_test", "dense_encode_test", "rrf_test", "write_metrics", "launch_runner",
     "package_preflight",
@@ -215,13 +216,34 @@ def smoke_test() -> None:
         success.write_text(
             "print('RQ1_STAGE bm25_dev')\n"
             "print('RQ1_STAGE encoder_probe_ok')\n"
+            "print('RQ1_STAGE reranker_probe revision=1427fd652930e4ba29e8149678df786c240d8825')\n"
+            "print('RQ1_STAGE reranker_probe_ok revision=1427fd652930e4ba29e8149678df786c240d8825')\n"
             "print('private query text must be ignored')\n",
             encoding="utf-8",
         )
         completed = run_captured([sys.executable, str(success)], stage="launch_runner", diagnostics_path=root / "unused.json")
-        assert completed["status"] == "completed" and completed["stage"] == "encoder_probe_ok"
-        assert completed["stdout_events"] == ["RQ1_STAGE bm25_dev", "RQ1_STAGE encoder_probe_ok"]
+        assert completed["status"] == "completed" and completed["stage"] == "reranker_probe_ok"
+        assert completed["stdout_events"] == [
+            "RQ1_STAGE bm25_dev", "RQ1_STAGE encoder_probe_ok",
+            "RQ1_STAGE reranker_probe revision=1427fd652930e4ba29e8149678df786c240d8825",
+            "RQ1_STAGE reranker_probe_ok revision=1427fd652930e4ba29e8149678df786c240d8825",
+        ]
         assert not (root / "unused.json").exists()
+
+        failing_probe = root / "fake_reranker_probe_failure.py"
+        failing_probe.write_text(
+            "print('RQ1_STAGE reranker_probe revision=1427fd652930e4ba29e8149678df786c240d8825')\n"
+            "raise RuntimeError('synthetic probe failure')\n",
+            encoding="utf-8",
+        )
+        failed_probe = run_captured(
+            [sys.executable, str(failing_probe)], stage="launch_runner",
+            diagnostics_path=root / "reranker-probe-failure.json",
+        )
+        assert failed_probe["status"] == "error" and failed_probe["stage"] == "reranker_probe"
+        assert "RuntimeError" in " ".join(failed_probe["filtered_stderr_traceback"])
+        assert "bm25_dev" not in failed_probe["stdout_events"]
+
         missing = safe_event("RQ1_IMPORT_FAILURE missing_module=pydantic")
         assert missing == "RQ1_IMPORT_FAILURE missing_module=pydantic"
         assert safe_event("RQ1_IMPORT_FAILURE missing_module=private-token") is None

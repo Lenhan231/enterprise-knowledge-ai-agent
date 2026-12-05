@@ -42,6 +42,17 @@ def emit_stage(name: str, revision: str | None = None) -> None:
     print(f"RQ1_STAGE {name}{suffix}", flush=True)
 
 
+def import_full_engine():
+    emit_stage("import_dependencies")
+    try:
+        import full_engine as module  # noqa: E402
+    except ModuleNotFoundError as exc:
+        missing_module = exc.name if isinstance(exc.name, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", exc.name) else "unknown"
+        print(f"RQ1_IMPORT_FAILURE missing_module={missing_module}", flush=True)
+        raise SystemExit(1) from None
+    return module
+
+
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as stream:
@@ -363,6 +374,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.smoke:
+        import_full_engine()
         qids = ["SYN-Q-01"]
         bm25 = {qids[0]: ["SYN-C02", "SYN-C01", "SYN-C03"]}
         tfidf = {qids[0]: ["SYN-C01", "SYN-C03", "SYN-C02"]}
@@ -390,8 +402,7 @@ def main() -> None:
         return
 
     global engine
-    emit_stage("import_dependencies")
-    import full_engine as engine  # noqa: E402
+    engine = import_full_engine()
     from sentence_transformers import SentenceTransformer  # noqa: E402
     if engine.RRF_K != RRF_K:
         raise ValueError("expanded RRF k differs from the locked run01 control value")

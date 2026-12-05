@@ -4,7 +4,7 @@ This is the RQ1 executable. It reuses the frozen run01 retrievers while routing 
 
 ## Smoke: one command, synthetic data only
 
-Requires Python 3.11.16. The smoke path uses only the standard library and fabricated corpus/query rows; it does not access the private package, load a model, or contact a service.
+Requires the pinned RQ1 dependencies and Python 3.11.16. The smoke path first imports the actual full engine, then exercises fabricated ranking rows; it does not access the private package, load a model, or contact a service.
 
 ```bash
 python3.11 artifacts/trunglam/rq1/run.py --mode smoke
@@ -15,10 +15,10 @@ It exercises BM25, TF-IDF, a deterministic synthetic dense-vector stand-in, RRF,
 The expanded RRF path has its own data-free smoke check:
 
 ```bash
-python3.11 artifacts/trunglam/rq1/run_expanded.py --smoke
+uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/run_expanded.py --smoke
 ```
 
-It exercises only fabricated ranking lists and does not need a dataset or load source text.
+It imports `full_engine` before exercising fabricated ranking lists, and does not need a dataset or load source text. Missing Python modules are reported by name without exposing a traceback.
 
 ## Full: private package required
 
@@ -37,7 +37,7 @@ The new RQ1 transfer package is assembled by `stage_kaggle_package.py` from the 
 
 The Kaggle run reports test72 as a **seen-test diagnostic** because run01 already scored it. The selection rule is dev only (full-evidence@5, then nDCG@5, MRR@5, fixed method order); the historical run01 TF-IDF selection is not changed. Test metrics are not used to tune or select. The Kaggle notebook saves ordered top-5 chunk IDs and aggregate reports under a new run ID; it does not print query text, source text, reference answers, or credentials.
 
-The Kaggle runtime dependency pins are in [`requirements-kaggle.txt`](requirements-kaggle.txt). The notebook installs only those pinned packages before running the public `run_expanded.py` entrypoint. The full run requires the exact owner/slug/version and manifest SHA in the private notebook pin; it fails if the dataset is absent or differs and never falls back to either RQ2/RQ3 pilot dataset.
+The Kaggle runtime dependency pins are in [`requirements-kaggle.txt`](requirements-kaggle.txt). The notebook installs only those pinned packages, runs the import-plus-synthetic smoke, then preflights the private dataset before starting retrieval. The full run requires the exact owner/slug/version and manifest SHA in the private notebook pin; it fails if the dataset is absent or differs and never falls back to either RQ2/RQ3 pilot dataset.
 
 ## Inputs and outputs
 

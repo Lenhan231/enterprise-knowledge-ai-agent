@@ -25,6 +25,7 @@ EXCEPTION_LINE = re.compile(r"^([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception))(?::\
 SAFE_PACKAGE = re.compile(r"^[A-Za-z0-9_.-]{1,120}$")
 SAFE_RUN_ID = re.compile(r"^[A-Za-z0-9_-]{1,120}$")
 SAFE_METHOD = re.compile(r"^[a-z0-9_]{1,80}$")
+SAFE_MODULE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*$")
 SAFE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -71,6 +72,9 @@ def safe_json_event(prefix: str, raw: str) -> str | None:
 
 def safe_event(line: str) -> str | None:
     line = line.strip()
+    missing_module = re.fullmatch(r"RQ1_IMPORT_FAILURE missing_module=([A-Za-z_][A-Za-z0-9_.]*)", line)
+    if missing_module and SAFE_MODULE.fullmatch(missing_module.group(1)):
+        return f"RQ1_IMPORT_FAILURE missing_module={missing_module.group(1)}"
     stage = STAGE_LINE.fullmatch(line)
     if stage and stage.group(1) in STAGES:
         suffix = f" revision={stage.group(2)}" if stage.group(2) else ""
@@ -217,6 +221,9 @@ def smoke_test() -> None:
         assert completed["status"] == "completed" and completed["stage"] == "encoder_probe_ok"
         assert completed["stdout_events"] == ["RQ1_STAGE bm25_dev", "RQ1_STAGE encoder_probe_ok"]
         assert not (root / "unused.json").exists()
+        missing = safe_event("RQ1_IMPORT_FAILURE missing_module=pydantic")
+        assert missing == "RQ1_IMPORT_FAILURE missing_module=pydantic"
+        assert safe_event("RQ1_IMPORT_FAILURE missing_module=private-token") is None
         event = safe_event('RUN_COMPLETED {"run_id":"safe-run_1","selected_on_dev":"bm25","dev":{"private":"PRIVATE_QUERY_456"},"test_status":"seen_test_diagnostic"}')
         assert event is not None and "safe-run_1" in event and "bm25" in event
         assert "PRIVATE_QUERY_456" not in event and '"dev"' not in event

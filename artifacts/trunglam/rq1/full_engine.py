@@ -25,7 +25,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 HERE = Path(__file__).resolve().parent
 PROJECT_ROOT = HERE.parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
-from core.retrieval.methods.common import lexical_tsquery  # noqa: E402
+from core.retrieval.lexical import lexical_tsquery  # noqa: E402
 
 RUN_ID = ""
 OUTPUT_DIR = HERE

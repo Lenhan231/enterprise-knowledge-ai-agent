@@ -44,3 +44,7 @@ The Kaggle runtime dependency pins are in [`requirements-kaggle.txt`](requiremen
 Full mode expects the internal package layout documented in [`shared/dataset-package`](../shared/dataset-package/README.md). It writes ordered top-5 predictions and metrics into a new run directory. No full run is executed by this README or by the public smoke command.
 
 Run outputs are ignored by Git. Do not commit a private package, full-run predictions, test rows, or the local `dataset.lock.json`.
+
+## Latest private Kaggle attempt
+
+Notebook version 3 passed the pinned repository checkout, synthetic smoke, and private dataset preflight (119 pages, 619 chunks, 274 dev, 72 seen-test diagnostic). The retrieval subprocess then exited non-zero before `DEV_SELECTION_LOCKED`; no `metrics.json`, `predictions.jsonl`, or completed run manifest was produced. The notebook suppressed the subprocess stderr, so the exact exception is unavailable from this run. Do not treat it as a benchmark result or rerun without explicit authorization.

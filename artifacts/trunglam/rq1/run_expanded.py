@@ -106,20 +106,20 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
 def load_and_validate(package: dict[str, Any], matrix: dict[str, Any]) -> dict[str, Any]:
     root: Path = package["root"]
     paths = {
-        "corpus": "frozen/run01/input/corpus.jsonl",
-        "queries": "frozen/run01/input/run-only/queries.jsonl",
-        "population": "frozen/run01/input/run-only/run_population.tsv",
-        "qrels": "frozen/run01/input/run-only/qrels.tsv",
-        "bundles": "frozen/run01/input/run-only/evidence_bundles.jsonl",
-        "overlay": "frozen/run01/input/run-only/run_exclusion_overlay.tsv",
-        "chunks_manifest": "frozen/run01/input/provenance/chunks-manifest.json",
-        "split_manifest": "frozen/run01/input/provenance/split-manifest.json",
-        "baseline_dev": "frozen/run01/output/dev_predictions.jsonl",
-        "baseline_test": "frozen/run01/output/test_predictions.jsonl",
-        "baseline_metrics": "frozen/run01/output/metrics.json",
-        "baseline_selection": "frozen/run01/output/dev_selection.json",
-        "baseline_config": "frozen/run01/output/run_config.json",
-        "baseline_manifest": "frozen/run01/output/run_manifest.json",
+        "corpus": "corpus.jsonl",
+        "queries": "queries.jsonl",
+        "population": "run_population.tsv",
+        "qrels": "qrels.tsv",
+        "bundles": "evidence_bundles.jsonl",
+        "overlay": "run_exclusion_overlay.tsv",
+        "chunks_manifest": "chunks_manifest.json",
+        "split_manifest": "split_manifest.json",
+        "baseline_dev": "run01_dev_predictions.jsonl",
+        "baseline_test": "run01_test_predictions.jsonl",
+        "baseline_metrics": "run01_metrics.json",
+        "baseline_selection": "run01_dev_selection.json",
+        "baseline_config": "run01_run_config.json",
+        "baseline_manifest": "run01_run_manifest.json",
     }
     for path in paths.values():
         if path not in package["listed_files"]:
@@ -251,12 +251,30 @@ def load_and_validate(package: dict[str, Any], matrix: dict[str, Any]) -> dict[s
     source_input_hashes = data["baseline_manifest"].get("input_sha256", {})
     if source_input_hashes.get("documents.jsonl") != matrix["snapshot"]["source_documents_sha256_not_transferred"]:
         raise ValueError("run01 baseline source document index hash differs")
+    for key, expected in (
+        ("qrels.tsv", matrix["snapshot"]["qrels_sha256"]),
+        ("evidence_bundles.jsonl", matrix["snapshot"]["evidence_bundles_sha256"]),
+        ("run_population.tsv", matrix["snapshot"]["run_population_sha256"]),
+        ("run_exclusion_overlay.tsv", matrix["snapshot"]["run_exclusion_overlay_sha256"]),
+        ("chunks-600-manifest.json", matrix["snapshot"]["chunks_manifest_sha256"]),
+        ("split-manifest.json", matrix["snapshot"]["split_manifest_sha256"]),
+    ):
+        if source_input_hashes.get(key) != expected:
+            raise ValueError("run01 baseline reference input hashes do not match the locked snapshot")
     if data["split_manifest"].get("source_gt", {}).get("sha256") != matrix["snapshot"]["source_gt_sha256"]:
         raise ValueError("split manifest references a different GT snapshot")
     if data["split_manifest"].get("source_corpus", {}).get("sha256") != matrix["snapshot"]["corpus_sha256"]:
         raise ValueError("split manifest references a different corpus snapshot")
+    if sha256(files["baseline_manifest"]) != snapshot.get("source_run_manifest_sha256"):
+        raise ValueError("run01 reference manifest SHA-256 mismatch")
     if len(data["baseline_test"]) != 72 * 4 or len(data["baseline_dev"]) != 274 * 4:
         raise ValueError("run01 reference prediction rows are incomplete")
+    for prediction in data["baseline_dev"] + data["baseline_test"]:
+        qid = prediction["query_id"]
+        if qid not in query_by_id or query_by_id[qid]["text"] != prediction["query_text"]:
+            raise ValueError("query-only text differs from the frozen run01 baseline query")
+        if prediction["split"] != query_by_id[qid]["split"]:
+            raise ValueError("run01 baseline query split differs from query-only assignment")
 
     data.update({
         "query_by_id": query_by_id,

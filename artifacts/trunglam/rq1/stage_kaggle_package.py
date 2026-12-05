@@ -18,19 +18,19 @@ DATASET_REF = "ltrngnhn/trunglam-rq1-eval-20261205"
 TRANSFER_PACKAGE_ID = "trunglam-rq1-kaggle-private-v1"
 
 COPY_FILES = {
-    "frozen/run01/input/corpus.jsonl": "frozen/run01/input/corpus.jsonl",
-    "frozen/run01/input/run-only/evidence_bundles.jsonl": "frozen/run01/input/run-only/evidence_bundles.jsonl",
-    "frozen/run01/input/run-only/qrels.tsv": "frozen/run01/input/run-only/qrels.tsv",
-    "frozen/run01/input/run-only/run_exclusion_overlay.tsv": "frozen/run01/input/run-only/run_exclusion_overlay.tsv",
-    "frozen/run01/input/run-only/run_population.tsv": "frozen/run01/input/run-only/run_population.tsv",
-    "frozen/run01/input/provenance/chunks-manifest.json": "frozen/run01/input/provenance/chunks-manifest.json",
-    "frozen/run01/input/provenance/split-manifest.json": "frozen/run01/input/provenance/split-manifest.json",
-    "frozen/run01/output/dev_predictions.jsonl": "frozen/run01/output/dev_predictions.jsonl",
-    "frozen/run01/output/dev_selection.json": "frozen/run01/output/dev_selection.json",
-    "frozen/run01/output/metrics.json": "frozen/run01/output/metrics.json",
-    "frozen/run01/output/run_config.json": "frozen/run01/output/run_config.json",
-    "frozen/run01/output/run_manifest.json": "frozen/run01/output/run_manifest.json",
-    "frozen/run01/output/test_predictions.jsonl": "frozen/run01/output/test_predictions.jsonl",
+    "frozen/run01/input/corpus.jsonl": "corpus.jsonl",
+    "frozen/run01/input/run-only/evidence_bundles.jsonl": "evidence_bundles.jsonl",
+    "frozen/run01/input/run-only/qrels.tsv": "qrels.tsv",
+    "frozen/run01/input/run-only/run_exclusion_overlay.tsv": "run_exclusion_overlay.tsv",
+    "frozen/run01/input/run-only/run_population.tsv": "run_population.tsv",
+    "frozen/run01/input/provenance/chunks-manifest.json": "chunks_manifest.json",
+    "frozen/run01/input/provenance/split-manifest.json": "split_manifest.json",
+    "frozen/run01/output/dev_predictions.jsonl": "run01_dev_predictions.jsonl",
+    "frozen/run01/output/dev_selection.json": "run01_dev_selection.json",
+    "frozen/run01/output/metrics.json": "run01_metrics.json",
+    "frozen/run01/output/run_config.json": "run01_run_config.json",
+    "frozen/run01/output/run_manifest.json": "run01_run_manifest.json",
+    "frozen/run01/output/test_predictions.jsonl": "run01_test_predictions.jsonl",
 }
 
 
@@ -115,16 +115,16 @@ def build(source: Path, destination: Path) -> dict[str, Any]:
     query_rows.sort(key=lambda row: (row["split"], row["query_id"]))
     if len(query_rows) != 346 or sum(row["split"] == "dev" for row in query_rows) != 274 or sum(row["split"] == "test" for row in query_rows) != 72:
         raise ValueError("derived RQ1 query-only population does not match 274/72")
-    queries_path = destination / "frozen/run01/input/run-only/queries.jsonl"
+    queries_path = destination / "queries.jsonl"
     queries_path.parent.mkdir(parents=True, exist_ok=True)
     queries_path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in query_rows), encoding="utf-8")
-    copied["frozen/run01/input/run-only/queries.jsonl"] = sha256(queries_path)
+    copied["queries.jsonl"] = sha256(queries_path)
 
     source_run_manifest = json.loads((source / "frozen/run01/output/run_manifest.json").read_text(encoding="utf-8"))
     run_config = json.loads((source / "frozen/run01/output/run_config.json").read_text(encoding="utf-8"))
     corpus_sha = verified["file_hashes"]["frozen/run01/input/corpus.jsonl"]
     gt_sha = verified["file_hashes"]["frozen/run01/input/gt-neutral-style.json"]
-    query_sha = copied["frozen/run01/input/run-only/queries.jsonl"]
+    query_sha = copied["queries.jsonl"]
     population_sha = verified["file_hashes"]["frozen/run01/input/run-only/run_population.tsv"]
     qrels_sha = verified["file_hashes"]["frozen/run01/input/run-only/qrels.tsv"]
     evidence_sha = verified["file_hashes"]["frozen/run01/input/run-only/evidence_bundles.jsonl"]

@@ -1,0 +1,67 @@
+{
+  "schema_version": "1.0",
+  "run_profile": "expanded-rq1-seen-test-diagnostic",
+  "source_run_id": "trunglam-rq1-internal-full-2026-12-05-run01",
+  "snapshot": {
+    "corpus_sha256": "4cd701051ea2c51d41aee9b5f4387ce7f98660f7c1e552ea0b9c3fde9f8aafa4",
+    "source_gt_sha256": "9ea9e44e0c0b01843b61ea9bf65b2693183c4b5bdb471343abef2c6d20719afe",
+    "source_documents_sha256_not_transferred": "7a0ae327b2185cc0e1bb63791111d65f182c75bb7ed88f9a65d91f5cbf6e1a2e",
+    "queries_sha256": "1e2c2f83e26fc8ccce35571baa6f8a4a20e2faf37752763b06d60ff2c800076c",
+    "run_population_sha256": "34e650c9ec87c423288bb90590f1e1c692b08a9dfc6d96034f00ce38b728b88f",
+    "qrels_sha256": "01a24d7bd539875ddb8fbce87ab4f25d6cded611e8585a1353bc4b843359a466",
+    "evidence_bundles_sha256": "f03b2485af165a92123d3c12f3676b996bd0a976c87222a75effb6c3eb61008e",
+    "run_exclusion_overlay_sha256": "02b80333cf9e23b8d121f643aded1849385ccaead2647e6227a30aaae963e4dd",
+    "chunks_manifest_sha256": "05647b393b3b4df013972d8bc05c15f6950d38d526f6fe25defc7e9c5dc1743a",
+    "split_manifest_sha256": "a7ed569483cf58b7824cac7766983c3d4291dd5c41cc2ffded087a5919db9ffb",
+    "dev_questions": 274,
+    "test_questions": 72,
+    "test_status": "seen_test_diagnostic"
+  },
+  "shared": {
+    "chunker": {"strategy": "sentence", "max_characters": 600, "overlap_characters": 0},
+    "top_k": 5,
+    "metrics": ["recall@5", "mrr@5", "ndcg@5", "full_evidence@5"],
+    "full_evidence_rule": "any complete OR evidence bundle is sufficient; every chunk within a bundle is AND-required",
+    "selection": {
+      "split": "dev only",
+      "primary": "full_evidence@5",
+      "tie_break": ["ndcg@5", "mrr@5", "fixed method order"],
+      "test_used_for_selection": false
+    }
+  },
+  "control_methods": [
+    {
+      "id": "bm25",
+      "status": "run01_control",
+      "config": {"k1": 1.2, "b": 0.75, "tokenization": "Unicode word tokens; casefold; project lexical_tsquery cleanup"}
+    },
+    {
+      "id": "tfidf",
+      "status": "run01_control",
+      "config": {"ngram_range": [1, 2], "lowercase": true, "strip_accents": null, "sublinear_tf": true, "norm": "l2", "fit_on": "corpus chunks only"}
+    },
+    {
+      "id": "dense",
+      "status": "run01_control",
+      "config": {"model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42", "device": "cpu", "max_sequence_length": 512, "normalize_embeddings": true, "batch_size": 8}
+    },
+    {
+      "id": "hybrid_bm25_dense_rrf",
+      "status": "run01_control",
+      "config": {"fusion": "equal-weight reciprocal rank fusion", "inputs": ["positive-score BM25 ranking", "full dense ranking"], "rrf_k": 60, "tie_break": "chunk ID ascending"}
+    }
+  ],
+  "additional_methods": [
+    {
+      "id": "hybrid_bm25_tfidf_dense_rrf",
+      "status": "fixed_additional_configuration",
+      "prior_evidence": "A three-way equal-RRF family was benchmarked in earlier Trung Lâm pilots on different corpora/splits; those metrics are not pooled with this run.",
+      "config": {"fusion": "equal-weight reciprocal rank fusion", "inputs": ["positive-score BM25 ranking", "positive-score TF-IDF ranking", "full dense ranking"], "rrf_k": 60, "weights": [1, 1, 1], "tie_break": "chunk ID ascending", "output_unit": "original corpus chunk ID", "top_k": 5}
+    }
+  ],
+  "not_included": [
+    "weighted RRF: no compatible same-corpus run/config was found",
+    "rerankers: previous work used different corpora and candidate budgets; no compatible full-corpus RQ1 run exists",
+    "parent-context: not evaluated with a verified original-chunk-ID return path on this corpus"
+  ]
+}

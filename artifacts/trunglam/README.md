@@ -4,7 +4,7 @@ This is the single public entry point for the three research questions. The publ
 
 | RQ | Open | Current state |
 |---|---|---|
-| RQ1 — retrieval | [RQ1 runner](rq1/README.md) | Synthetic smoke is runnable. Full evaluation is not run here; it requires the matching private run01 package. |
+| RQ1 — retrieval | [RQ1 runner and Kaggle report entrypoint](rq1/README.md) | A single private expanded run is prepared around the exact run01 corpus/split; Test72 is already seen and will be reported as a diagnostic. |
 | RQ2 — answer generation | [RQ2 status](rq2/README.md) | The reviewed-set comparison is not run. Historical gold-context pilots used draft labels and remain exploratory. |
 | RQ3 — end-to-end RAG | [RQ3 status](rq3/README.md) | The requested frozen TF-IDF top-5 comparison is not run. Historical BM25 top-5 pilots are archived separately. |
 | Shared | [Shared schemas and package guide](shared/README.md) | Public schemas, validator, and fabricated examples; common private RQ2/RQ3 pilot inputs are stored once. |

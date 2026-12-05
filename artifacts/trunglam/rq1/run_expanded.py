@@ -37,6 +37,11 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def emit_stage(name: str, revision: str | None = None) -> None:
+    suffix = f" revision={revision}" if revision else ""
+    print(f"RQ1_STAGE {name}{suffix}", flush=True)
+
+
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as stream:
@@ -376,6 +381,7 @@ def main() -> None:
     matrix = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
     if METHODS != [row["id"] for row in matrix["control_methods"] + matrix["additional_methods"]]:
         raise ValueError("method matrix and implementation order differ")
+    emit_stage("package_preflight")
     package = verify_package(args.dataset_root, args.expected_dataset_ref, args.expected_dataset_version, args.expected_manifest_sha256)
     data = load_and_validate(package, matrix)
     print("PREFLIGHT_OK " + json.dumps({**data["validation_counts"], "manifest_sha256": package["manifest_sha256"]}), flush=True)
@@ -384,6 +390,7 @@ def main() -> None:
         return
 
     global engine
+    emit_stage("import_dependencies")
     import full_engine as engine  # noqa: E402
     from sentence_transformers import SentenceTransformer  # noqa: E402
     if engine.RRF_K != RRF_K:
@@ -412,12 +419,15 @@ def main() -> None:
     started = now()
     write_json(output_dir / "run_started.json", {"run_id": run_id, "status": "running", "started_at_utc": started})
 
+    emit_stage("import_torch")
     import torch
 
     thread_count = min(4, len(os.sched_getaffinity(0))) if hasattr(os, "sched_getaffinity") else min(4, os.cpu_count() or 1)
     torch.set_num_threads(thread_count)
+    emit_stage("load_encoder_revision", engine.MODEL_REVISION)
     model = SentenceTransformer(engine.MODEL_NAME, revision=engine.MODEL_REVISION, device="cpu", local_files_only=False)
     model.max_seq_length = engine.MAX_SEQ_LENGTH
+    emit_stage("encoder_loaded", engine.MODEL_REVISION)
 
     all_rankings: dict[str, dict[str, dict[str, list[str]]]] = {}
     all_scores: dict[str, dict[str, dict[str, dict[str, float]]]] = {}
@@ -428,9 +438,13 @@ def main() -> None:
     # Dev is the only split used for configuration selection.
     for split in ("dev",):
         queries = data["split_queries"][split]
+        emit_stage("bm25_dev")
         bm25, bm25_scores, bm25_positive = engine.bm25_rank(data["docs"], queries)
+        emit_stage("tfidf_dev")
         tfidf, tfidf_scores, tfidf_positive, _ = engine.tfidf_rank(data["docs"], queries)
+        emit_stage("dense_encode_dev")
         dense, dense_scores, dense_doc_vectors, dense_config = engine.encode_dense(model, data["docs"], queries)
+        emit_stage("rrf_dev")
         hybrid, hybrid_scores = engine.rrf_rank(bm25, bm25_positive, dense, [row["query_id"] for row in queries])
         three_way, three_way_scores = three_way_rrf(bm25, bm25_positive, tfidf, tfidf_positive, dense, [row["query_id"] for row in queries])
         all_rankings[split] = {
@@ -449,6 +463,7 @@ def main() -> None:
                                      "positive_score_matches": count})
     dev_metrics, dev_predictions = summarize_split(all_rankings["dev"], data, "dev")
     selection_order = {method: index for index, method in enumerate(METHODS)}
+    emit_stage("dev_selection_lock")
     selected = sorted(METHODS, key=lambda method: (
         -dev_metrics[method]["all"]["full_evidence@5"],
         -dev_metrics[method]["all"]["ndcg@5"],
@@ -469,9 +484,13 @@ def main() -> None:
 
     # The test split was already scored in run01; this pass is explicitly diagnostic.
     queries = data["split_queries"]["test"]
+    emit_stage("bm25_test")
     bm25, bm25_scores, bm25_positive = engine.bm25_rank(data["docs"], queries)
+    emit_stage("tfidf_test")
     tfidf, tfidf_scores, tfidf_positive, _ = engine.tfidf_rank(data["docs"], queries)
+    emit_stage("dense_encode_test")
     dense, dense_scores = engine.encode_dense_queries(model, data["docs"], dense_doc_vectors, queries)
+    emit_stage("rrf_test")
     hybrid, hybrid_scores = engine.rrf_rank(bm25, bm25_positive, dense, [row["query_id"] for row in queries])
     three_way, three_way_scores = three_way_rrf(bm25, bm25_positive, tfidf, tfidf_positive, dense, [row["query_id"] for row in queries])
     all_rankings["test"] = {"bm25": bm25, "tfidf": tfidf, "dense": dense,
@@ -535,6 +554,7 @@ def main() -> None:
     }
     if len(multi_test_ids) != 7:
         raise ValueError("test multi-chunk count changed; refusing to report results")
+    emit_stage("write_metrics")
     write_json(output_dir / "metrics.json", metrics)
     write_report(output_dir / "report.md", metrics)
     output_names = ["run_config.json", "run_started.json", "dev_selection.json", "predictions.jsonl",

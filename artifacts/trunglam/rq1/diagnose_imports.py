@@ -33,6 +33,12 @@ print(json.dumps(out,sort_keys=True))
 '''
 
 def probe(module, env=None):
+    if env is None:
+        import os
+        env = os.environ.copy()
+        runner_dir = str(Path(__file__).resolve().parent)
+        existing = env.get("PYTHONPATH")
+        env["PYTHONPATH"] = runner_dir if not existing else runner_dir + os.pathsep + existing
     proc = subprocess.run([sys.executable, "-c", CHILD, module], capture_output=True, text=True, env=env)
     try:
         return json.loads(proc.stdout.strip().splitlines()[-1])
@@ -41,6 +47,7 @@ def probe(module, env=None):
 
 def smoke():
     assert probe("json")["status"] == "ok"
+    assert probe("full_engine")["status"] == "ok"
     missing = probe("rq1_missing_module_fixture")
     assert missing["exception"]["class"] == "ModuleNotFoundError" and missing["exception"]["module"] == "rq1_missing_module_fixture"
     with tempfile.TemporaryDirectory() as directory:

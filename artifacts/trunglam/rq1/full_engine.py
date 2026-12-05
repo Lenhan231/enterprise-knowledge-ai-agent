@@ -23,7 +23,7 @@ from sentence_transformers import SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 HERE = Path(__file__).resolve().parent
-PROJECT_ROOT = HERE.parents[1]
+PROJECT_ROOT = HERE.parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from core.retrieval.methods.common import lexical_tsquery  # noqa: E402
 

@@ -74,9 +74,21 @@ def safe_json_event(prefix: str, raw: str) -> str | None:
 
 def safe_event(line: str) -> str | None:
     line = line.strip()
-    missing_module = re.fullmatch(r"RQ1_IMPORT_FAILURE missing_module=([A-Za-z_][A-Za-z0-9_.]*)", line)
+    if line == "RQ1_PROBE_OK":
+        return line
+    probe_failure = re.fullmatch(
+        r"RQ1_PROBE_FAILURE exception=([A-Za-z_][A-Za-z0-9_]*)(?: missing_module=([A-Za-z_][A-Za-z0-9_.]*|unknown))?",
+        line,
+    )
+    if probe_failure:
+        exception_class, missing_module = probe_failure.groups()
+        suffix = f" missing_module={missing_module}" if missing_module else ""
+        return f"RQ1_PROBE_FAILURE exception={exception_class}{suffix}"
+    missing_module = re.fullmatch(
+        r"RQ1_IMPORT_FAILURE missing_module=([A-Za-z_][A-Za-z0-9_.]*) exception=([A-Za-z_][A-Za-z0-9_]*)", line
+    )
     if missing_module and SAFE_MODULE.fullmatch(missing_module.group(1)):
-        return f"RQ1_IMPORT_FAILURE missing_module={missing_module.group(1)}"
+        return f"RQ1_IMPORT_FAILURE missing_module={missing_module.group(1)} exception={missing_module.group(2)}"
     stage = STAGE_LINE.fullmatch(line)
     if stage and stage.group(1) in STAGES:
         suffix = f" revision={stage.group(2)}" if stage.group(2) else ""
@@ -245,14 +257,17 @@ def smoke_test() -> None:
         assert "bm25_dev" not in failed_probe["stdout_events"]
 
         missing = safe_event("RQ1_IMPORT_FAILURE missing_module=pydantic")
-        assert missing == "RQ1_IMPORT_FAILURE missing_module=pydantic"
+        assert missing is None
+        missing = safe_event("RQ1_IMPORT_FAILURE missing_module=pydantic exception=ModuleNotFoundError")
+        assert missing == "RQ1_IMPORT_FAILURE missing_module=pydantic exception=ModuleNotFoundError"
         assert safe_event("RQ1_IMPORT_FAILURE missing_module=private-token") is None
         missing_module_child = root / "fake_missing_module.py"
         missing_module_child.write_text(
             "try:\n"
             "    raise ModuleNotFoundError(\"No module named 'pydantic'\", name='pydantic')\n"
             "except ModuleNotFoundError as exc:\n"
-            "    print(f'RQ1_IMPORT_FAILURE missing_module={exc.name}')\n"
+            "    print(f'RQ1_IMPORT_FAILURE missing_module={exc.name} exception={type(exc).__name__}')\n"
+            "    import traceback; traceback.print_exc()\n"
             "    raise SystemExit(1)\n",
             encoding="utf-8",
         )
@@ -261,8 +276,38 @@ def smoke_test() -> None:
             diagnostics_path=root / "missing-module-failure.json",
         )
         assert missing_result["status"] == "error"
-        assert missing_result["stdout_events"] == ["RQ1_IMPORT_FAILURE missing_module=pydantic"]
-        assert missing_result["filtered_stderr_traceback"] == []
+        assert missing_result["stdout_events"] == [
+            "RQ1_IMPORT_FAILURE missing_module=pydantic exception=ModuleNotFoundError"
+        ]
+        assert "ModuleNotFoundError" in " ".join(missing_result["filtered_stderr_traceback"])
+        assert safe_event("RQ1_PROBE_OK") == "RQ1_PROBE_OK"
+        assert safe_event("RQ1_PROBE_FAILURE exception=ModuleNotFoundError missing_module=sentence_transformers") == (
+            "RQ1_PROBE_FAILURE exception=ModuleNotFoundError missing_module=sentence_transformers"
+        )
+        assert safe_event("RQ1_PROBE_FAILURE exception=RuntimeError payload=PRIVATE_QUERY") is None
+        probe_success = root / "fake_probe_success.py"
+        probe_success.write_text("print('RQ1_PROBE_OK')\n", encoding="utf-8")
+        probe_ok = run_captured([sys.executable, str(probe_success)], stage="synthetic_smoke",
+                                diagnostics_path=root / "probe-success.json")
+        assert probe_ok["status"] == "completed" and probe_ok["stdout_events"] == ["RQ1_PROBE_OK"]
+        probe_failure = root / "fake_probe_failure.py"
+        probe_failure.write_text(
+            "import traceback\n"
+            "try:\n"
+            "    raise ModuleNotFoundError(\"secret query /private/path\", name='sentence_transformers')\n"
+            "except ModuleNotFoundError as exc:\n"
+            "    print(f'RQ1_PROBE_FAILURE exception={type(exc).__name__} missing_module={exc.name}')\n"
+            "    traceback.print_exc()\n"
+            "    raise SystemExit(1)\n", encoding="utf-8",
+        )
+        probe_failed = run_captured([sys.executable, str(probe_failure)], stage="synthetic_smoke",
+                                    diagnostics_path=root / "probe-failure.json")
+        probe_serialized = (root / "probe-failure.json").read_text(encoding="utf-8")
+        assert probe_failed["stdout_events"] == [
+            "RQ1_PROBE_FAILURE exception=ModuleNotFoundError missing_module=sentence_transformers"
+        ]
+        assert "ModuleNotFoundError" in " ".join(probe_failed["filtered_stderr_traceback"])
+        assert "secret query" not in probe_serialized and "/private/path" not in probe_serialized
         event = safe_event('RUN_COMPLETED {"run_id":"safe-run_1","selected_on_dev":"bm25","dev":{"private":"PRIVATE_QUERY_456"},"test_status":"seen_test_diagnostic"}')
         assert event is not None and "safe-run_1" in event and "bm25" in event
         assert "PRIVATE_QUERY_456" not in event and '"dev"' not in event

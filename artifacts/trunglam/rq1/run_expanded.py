@@ -11,6 +11,7 @@ import math
 import os
 import re
 import sys
+import traceback
 import uuid
 from collections import Counter
 from datetime import datetime, timezone
@@ -55,7 +56,9 @@ def import_full_engine():
         import full_engine as module  # noqa: E402
     except ModuleNotFoundError as exc:
         missing_module = exc.name if isinstance(exc.name, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", exc.name) else "unknown"
-        print(f"RQ1_IMPORT_FAILURE missing_module={missing_module}", flush=True)
+        exception_class = type(exc).__name__
+        print(f"RQ1_IMPORT_FAILURE missing_module={missing_module} exception={exception_class}", flush=True)
+        traceback.print_exc(file=sys.stderr)
         raise SystemExit(1) from None
     return module
 
@@ -493,8 +496,10 @@ class SyntheticCrossEncoder:
 
 
 def main() -> None:
+    global engine
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true", help="import the full engine and exercise six-method plumbing on synthetic rows")
+    parser.add_argument("--probe-only", action="store_true", help="load pinned models and validate synthetic inputs before any dataset access")
     parser.add_argument("--dataset-root", type=Path)
     parser.add_argument("--expected-dataset-ref")
     parser.add_argument("--expected-dataset-version", type=int)
@@ -503,8 +508,31 @@ def main() -> None:
     parser.add_argument("--output-root", type=Path, default=Path("/kaggle/working/trunglam-rq1-runs"))
     args = parser.parse_args()
 
+    if args.probe_only:
+        try:
+            engine = import_full_engine()
+            from sentence_transformers import CrossEncoder, SentenceTransformer  # noqa: E402
+            model = SentenceTransformer(engine.MODEL_NAME, revision=engine.MODEL_REVISION,
+                                       device="cpu", local_files_only=False)
+            probe_encoder(model)
+            reranker = CrossEncoder(RERANKER_MODEL, revision=RERANKER_REVISION,
+                                    max_length=RERANKER_MAX_LENGTH, device="cpu", local_files_only=False)
+            probe_reranker(reranker)
+        except SystemExit:
+            raise
+        except Exception as exc:
+            exception_class = type(exc).__name__
+            missing_module = getattr(exc, "name", None) if isinstance(exc, ModuleNotFoundError) else None
+            if not isinstance(missing_module, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", missing_module):
+                missing_module = "unknown" if isinstance(exc, ModuleNotFoundError) else None
+            suffix = f" missing_module={missing_module}" if missing_module else ""
+            print(f"RQ1_PROBE_FAILURE exception={exception_class}{suffix}", flush=True)
+            traceback.print_exc(file=sys.stderr)
+            raise SystemExit(1) from None
+        print("RQ1_PROBE_OK", flush=True)
+        return
+
     if args.smoke:
-        global engine
         smoke_engine = import_full_engine()
         engine = smoke_engine
         probe_encoder(SyntheticEncoder())

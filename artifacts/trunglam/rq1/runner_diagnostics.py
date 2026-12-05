@@ -15,6 +15,7 @@ from pathlib import Path
 STAGES = {
     "import_dependencies", "import_torch", "load_encoder_revision", "encoder_loaded",
     "encoder_probe", "encoder_probe_ok",
+    "load_reranker_revision", "reranker_loaded", "tfidf_rerank_dev", "tfidf_rerank_test",
     "bm25_dev", "tfidf_dev", "dense_encode_dev", "rrf_dev", "dev_selection_lock",
     "bm25_test", "tfidf_test", "dense_encode_test", "rrf_test", "write_metrics", "launch_runner",
     "package_preflight",
@@ -224,6 +225,22 @@ def smoke_test() -> None:
         missing = safe_event("RQ1_IMPORT_FAILURE missing_module=pydantic")
         assert missing == "RQ1_IMPORT_FAILURE missing_module=pydantic"
         assert safe_event("RQ1_IMPORT_FAILURE missing_module=private-token") is None
+        missing_module_child = root / "fake_missing_module.py"
+        missing_module_child.write_text(
+            "try:\n"
+            "    raise ModuleNotFoundError(\"No module named 'pydantic'\", name='pydantic')\n"
+            "except ModuleNotFoundError as exc:\n"
+            "    print(f'RQ1_IMPORT_FAILURE missing_module={exc.name}')\n"
+            "    raise SystemExit(1)\n",
+            encoding="utf-8",
+        )
+        missing_result = run_captured(
+            [sys.executable, str(missing_module_child)], stage="import_dependencies",
+            diagnostics_path=root / "missing-module-failure.json",
+        )
+        assert missing_result["status"] == "error"
+        assert missing_result["stdout_events"] == ["RQ1_IMPORT_FAILURE missing_module=pydantic"]
+        assert missing_result["filtered_stderr_traceback"] == []
         event = safe_event('RUN_COMPLETED {"run_id":"safe-run_1","selected_on_dev":"bm25","dev":{"private":"PRIVATE_QUERY_456"},"test_status":"seen_test_diagnostic"}')
         assert event is not None and "safe-run_1" in event and "bm25" in event
         assert "PRIVATE_QUERY_456" not in event and '"dev"' not in event

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the locked RQ1 controls plus one fixed three-way RRF diagnostic."""
+"""Run six fixed RQ1 retrieval configurations without changing the run01 lock."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from statistics import mean
+from time import perf_counter
 from typing import Any
 
 
@@ -29,7 +30,13 @@ TOP_K = 5
 RRF_K = 60
 BASELINE_METHODS = ["bm25", "tfidf", "dense", "hybrid_bm25_dense_rrf"]
 ADDITIONAL_METHOD = "hybrid_bm25_tfidf_dense_rrf"
-METHODS = BASELINE_METHODS + [ADDITIONAL_METHOD]
+RERANKER_METHOD = "tfidf_top20_mminilm_rerank_top5"
+RERANKER_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+RERANKER_REVISION = "1427fd652930e4ba29e8149678df786c240d8825"
+RERANKER_MAX_LENGTH = 512
+RERANKER_CANDIDATE_K = 20
+RERANKER_BATCH_SIZE = 8
+METHODS = BASELINE_METHODS + [ADDITIONAL_METHOD, RERANKER_METHOD]
 engine = None
 
 
@@ -329,7 +336,54 @@ def three_way_rrf(bm25: dict[str, list[str]], bm25_positive: dict[str, int],
     return rankings, score_maps
 
 
-def summarize_split(rankings: dict[str, dict[str, list[str]]], data: dict[str, Any], split: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def rerank_tfidf_top20(tfidf_rankings: dict[str, list[str]], docs: list[dict[str, Any]],
+                       queries: list[dict[str, Any]], evidence_by_query: dict[str, list[set[str]]],
+                       cross_encoder: Any) -> tuple[dict[str, list[str]], dict[str, list[str]], dict[str, float], float]:
+    started = perf_counter()
+    docs_by_id = {row["_id"]: row for row in docs}
+    candidate_pools: dict[str, list[str]] = {}
+    pairs: list[tuple[str, str]] = []
+    pair_slices: dict[str, tuple[int, int]] = {}
+    candidate_sufficiency: dict[str, float] = {}
+    for query in queries:
+        qid = query["query_id"]
+        candidate_ids = tfidf_rankings[qid][:RERANKER_CANDIDATE_K]
+        if not candidate_ids or any(chunk_id not in docs_by_id for chunk_id in candidate_ids):
+            raise ValueError("TF-IDF candidate list is empty or contains an unknown chunk ID")
+        candidate_pools[qid] = candidate_ids
+        start = len(pairs)
+        pairs.extend((query["text"], docs_by_id[chunk_id]["text"]) for chunk_id in candidate_ids)
+        pair_slices[qid] = (start, len(pairs))
+        candidate_set = set(candidate_ids)
+        candidate_sufficiency[qid] = float(any(bundle <= candidate_set for bundle in evidence_by_query[qid]))
+
+    raw_scores = cross_encoder.predict(pairs, batch_size=RERANKER_BATCH_SIZE,
+                                       show_progress_bar=False, convert_to_numpy=True)
+    if hasattr(raw_scores, "tolist"):
+        raw_scores = raw_scores.tolist()
+    if raw_scores and isinstance(raw_scores[0], list):
+        if any(len(row) != 1 for row in raw_scores):
+            raise ValueError("CrossEncoder must return one scalar relevance score per candidate")
+        raw_scores = [row[0] for row in raw_scores]
+    if len(raw_scores) != len(pairs) or not all(math.isfinite(float(score)) for score in raw_scores):
+        raise ValueError("CrossEncoder returned invalid candidate scores")
+
+    rankings: dict[str, list[str]] = {}
+    for qid, (start, end) in pair_slices.items():
+        candidate_ids = candidate_pools[qid]
+        candidate_scores = raw_scores[start:end]
+        reranked = [candidate_ids[index] for index in sorted(
+            range(len(candidate_ids)), key=lambda index: -float(candidate_scores[index]))
+        ]
+        candidate_set = set(candidate_ids)
+        rankings[qid] = reranked + [chunk_id for chunk_id in tfidf_rankings[qid] if chunk_id not in candidate_set]
+    rerank_seconds = perf_counter() - started
+    return rankings, candidate_pools, candidate_sufficiency, rerank_seconds
+
+
+def summarize_split(rankings: dict[str, dict[str, list[str]]], data: dict[str, Any], split: str,
+                    candidate_pools: dict[str, list[str]],
+                    candidate_sufficiency: dict[str, float]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     rows = data["split_queries"][split]
     groups = {
         "all": rows,
@@ -345,10 +399,14 @@ def summarize_split(rankings: dict[str, dict[str, list[str]]], data: dict[str, A
             summaries[method][group_name] = {"n": len(group_rows)}
             for metric in ("recall@5", "mrr@5", "ndcg@5", "full_evidence@5"):
                 summaries[method][group_name][metric] = mean(row[metric] for row in per_query) if per_query else None
+            if method == RERANKER_METHOD:
+                summaries[method][group_name]["candidate_full_evidence@20"] = (
+                    mean(candidate_sufficiency[row["query_id"]] for row in group_rows) if group_rows else None
+                )
         for row in rows:
             qid = row["query_id"]
             multi = any(len(bundle) > 1 for bundle in data["evidence"][qid])
-            predictions.append({
+            prediction = {
                 "run_id": "",  # filled after the run ID is allocated
                 "split": split,
                 "method": method,
@@ -358,13 +416,41 @@ def summarize_split(rankings: dict[str, dict[str, list[str]]], data: dict[str, A
                 "sufficient_evidence_sets": [sorted(bundle) for bundle in data["evidence"][qid]],
                 "top5_chunk_ids": rankings[method][qid][:TOP_K],
                 "metrics": engine.query_metrics(rankings[method][qid], data["qrels"][qid], data["evidence"][qid]),
-            })
+            }
+            if method == RERANKER_METHOD:
+                prediction["candidate_top20_chunk_ids"] = candidate_pools[qid]
+                prediction["candidate_full_evidence@20"] = candidate_sufficiency[qid]
+            predictions.append(prediction)
     return summaries, predictions
+
+
+def method_latency_ms_per_query(stage_seconds: dict[str, float], query_count: int) -> dict[str, float]:
+    if query_count < 1:
+        return {method: 0.0 for method in METHODS}
+    per_query_ms = lambda seconds: round(seconds * 1000 / query_count, 3)
+    bm25, tfidf, dense = (stage_seconds[name] for name in ("bm25", "tfidf", "dense"))
+    return {
+        "bm25": per_query_ms(bm25),
+        "tfidf": per_query_ms(tfidf),
+        "dense": per_query_ms(dense),
+        "hybrid_bm25_dense_rrf": per_query_ms(bm25 + dense + stage_seconds["hybrid_fusion"]),
+        ADDITIONAL_METHOD: per_query_ms(bm25 + tfidf + dense + stage_seconds["three_way_fusion"]),
+        RERANKER_METHOD: per_query_ms(tfidf + stage_seconds["cross_encoder_rerank"]),
+    }
+
+
+class SyntheticCrossEncoder:
+    """Deterministic fixture that exercises candidate scoring without loading a model."""
+
+    def predict(self, pairs, *, batch_size, show_progress_bar, convert_to_numpy):
+        assert batch_size == RERANKER_BATCH_SIZE and not show_progress_bar and convert_to_numpy
+        return [2.0 if text.endswith("passage 02") else 1.0 if text.endswith("passage 17") else 0.0
+                for _, text in pairs]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--smoke", action="store_true", help="exercise the added RRF path on fabricated ranks only")
+    parser.add_argument("--smoke", action="store_true", help="import the full engine and exercise six-method plumbing on synthetic rows")
     parser.add_argument("--dataset-root", type=Path)
     parser.add_argument("--expected-dataset-ref")
     parser.add_argument("--expected-dataset-version", type=int)
@@ -374,7 +460,9 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.smoke:
-        import_full_engine()
+        global engine
+        smoke_engine = import_full_engine()
+        engine = smoke_engine
         qids = ["SYN-Q-01"]
         bm25 = {qids[0]: ["SYN-C02", "SYN-C01", "SYN-C03"]}
         tfidf = {qids[0]: ["SYN-C01", "SYN-C03", "SYN-C02"]}
@@ -384,8 +472,42 @@ def main() -> None:
         )
         if len(ranking[qids[0]]) != 3 or set(ranking[qids[0]]) != {"SYN-C01", "SYN-C02", "SYN-C03"}:
             raise ValueError("synthetic three-way RRF smoke failed")
-        print(json.dumps({"status": "smoke_ok", "method": ADDITIONAL_METHOD,
-                          "synthetic_chunks": len(ranking[qids[0]]), "source_data_loaded": False}), flush=True)
+        docs = [{"_id": f"SYN-C{index:02d}", "text": f"synthetic query passage {index:02d}"}
+                for index in range(22)]
+        queries = [{"query_id": "SYN-Q-01", "text": "synthetic query"}]
+        tfidf, _, _, _ = smoke_engine.tfidf_rank(docs, queries)
+        evidence = {"SYN-Q-01": [{"SYN-C02", "SYN-C17"}]}
+        reranked, pools, candidate_ok, _ = rerank_tfidf_top20(
+            tfidf, docs, queries, evidence, SyntheticCrossEncoder(),
+        )
+        if len(pools["SYN-Q-01"]) != RERANKER_CANDIDATE_K or candidate_ok["SYN-Q-01"] != 1.0:
+            raise ValueError("synthetic reranker candidate-pool smoke failed")
+        if reranked["SYN-Q-01"][0] != "SYN-C02" or not evidence["SYN-Q-01"][0] <= set(reranked["SYN-Q-01"][:TOP_K]):
+            raise ValueError("synthetic reranker ranking smoke failed")
+        synthetic_data = {
+            "split_queries": {"dev": [{"query_id": "SYN-Q-01", "group_id": "SYN-G-01",
+                                         "evidence_pattern": "multi_chunk",
+                                         "sufficient_evidence_sets": [sorted(evidence["SYN-Q-01"])],
+                                         "qrel_chunk_ids": sorted(evidence["SYN-Q-01"][0])}], "test": []},
+            "evidence": evidence,
+            "qrels": {"SYN-Q-01": evidence["SYN-Q-01"][0]},
+        }
+        synthetic_summaries, _ = summarize_split(
+            {method: reranked for method in METHODS}, synthetic_data, "dev", pools, candidate_ok,
+        )
+        candidate_metric = synthetic_summaries[RERANKER_METHOD]["all"]["candidate_full_evidence@20"]
+        if candidate_metric != 1.0:
+            raise ValueError("synthetic candidate sufficiency metric smoke failed")
+        synthetic_latency = method_latency_ms_per_query({
+            "bm25": 1.0, "tfidf": 2.0, "dense": 3.0, "hybrid_fusion": 0.1,
+            "three_way_fusion": 0.2, "cross_encoder_rerank": 0.5,
+        }, 1)
+        if synthetic_latency[RERANKER_METHOD] != 2500.0:
+            raise ValueError("synthetic reranker latency aggregation smoke failed")
+        print(json.dumps({"status": "smoke_ok", "methods": METHODS,
+                          "synthetic_candidate_k": len(pools["SYN-Q-01"]), "synthetic_top_k": TOP_K,
+                          "synthetic_candidate_full_evidence@20": candidate_metric,
+                          "source_data_loaded": False}), flush=True)
         return
     if not all((args.dataset_root, args.expected_dataset_ref, args.expected_dataset_version, args.expected_manifest_sha256)):
         parser.error("full mode requires dataset root, exact dataset ref, version, and manifest SHA-256; there is no dataset fallback")
@@ -401,9 +523,8 @@ def main() -> None:
         print(json.dumps({"status": "preflight_ok", "retrieval_started": False, "model_loaded": False}), flush=True)
         return
 
-    global engine
     engine = import_full_engine()
-    from sentence_transformers import SentenceTransformer  # noqa: E402
+    from sentence_transformers import CrossEncoder, SentenceTransformer  # noqa: E402
     if engine.RRF_K != RRF_K:
         raise ValueError("expanded RRF k differs from the locked run01 control value")
 
@@ -447,8 +568,18 @@ def main() -> None:
         raise RuntimeError("synthetic encoder probe returned an invalid embedding")
     emit_stage("encoder_probe_ok")
 
+    emit_stage("load_reranker_revision", RERANKER_REVISION)
+    reranker_load_started = perf_counter()
+    reranker = CrossEncoder(RERANKER_MODEL, revision=RERANKER_REVISION, max_length=RERANKER_MAX_LENGTH,
+                            device="cpu", local_files_only=False)
+    reranker_model_load_seconds = perf_counter() - reranker_load_started
+    emit_stage("reranker_loaded", RERANKER_REVISION)
+
     all_rankings: dict[str, dict[str, dict[str, list[str]]]] = {}
     all_scores: dict[str, dict[str, dict[str, dict[str, float]]]] = {}
+    candidate_pools_by_split: dict[str, dict[str, list[str]]] = {}
+    candidate_sufficiency_by_split: dict[str, dict[str, float]] = {}
+    timings_by_split: dict[str, dict[str, float]] = {}
     dense_doc_vectors = None
     warnings: list[dict[str, Any]] = []
     method_config = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
@@ -456,30 +587,51 @@ def main() -> None:
     # Dev is the only split used for configuration selection.
     for split in ("dev",):
         queries = data["split_queries"][split]
+        stage_timings: dict[str, float] = {}
         emit_stage("bm25_dev")
+        stage_started = perf_counter()
         bm25, bm25_scores, bm25_positive = engine.bm25_rank(data["docs"], queries)
+        stage_timings["bm25"] = perf_counter() - stage_started
         emit_stage("tfidf_dev")
+        stage_started = perf_counter()
         tfidf, tfidf_scores, tfidf_positive, _ = engine.tfidf_rank(data["docs"], queries)
+        stage_timings["tfidf"] = perf_counter() - stage_started
         emit_stage("dense_encode_dev")
+        stage_started = perf_counter()
         dense, dense_scores, dense_doc_vectors, dense_config = engine.encode_dense(model, data["docs"], queries)
+        stage_timings["dense"] = perf_counter() - stage_started
         emit_stage("rrf_dev")
+        stage_started = perf_counter()
         hybrid, hybrid_scores = engine.rrf_rank(bm25, bm25_positive, dense, [row["query_id"] for row in queries])
+        stage_timings["hybrid_fusion"] = perf_counter() - stage_started
+        stage_started = perf_counter()
         three_way, three_way_scores = three_way_rrf(bm25, bm25_positive, tfidf, tfidf_positive, dense, [row["query_id"] for row in queries])
+        stage_timings["three_way_fusion"] = perf_counter() - stage_started
+        emit_stage("tfidf_rerank_dev", RERANKER_REVISION)
+        reranked, candidate_pools, candidate_sufficiency, stage_timings["cross_encoder_rerank"] = rerank_tfidf_top20(
+            tfidf, data["docs"], queries, data["evidence_by_query"], reranker,
+        )
         all_rankings[split] = {
             "bm25": bm25, "tfidf": tfidf, "dense": dense,
-            "hybrid_bm25_dense_rrf": hybrid, ADDITIONAL_METHOD: three_way,
+            "hybrid_bm25_dense_rrf": hybrid, ADDITIONAL_METHOD: three_way, RERANKER_METHOD: reranked,
         }
         all_scores[split] = {
             "bm25": bm25_scores, "tfidf": tfidf_scores, "dense": dense_scores,
             "hybrid_bm25_dense_rrf": hybrid_scores, ADDITIONAL_METHOD: three_way_scores,
         }
+        candidate_pools_by_split[split] = candidate_pools
+        candidate_sufficiency_by_split[split] = candidate_sufficiency
+        timings_by_split[split] = stage_timings
         for method, positive_counts in (("bm25", bm25_positive), ("tfidf", tfidf_positive)):
             for qid, count in positive_counts.items():
                 if count < TOP_K:
                     warnings.append({"split": split, "method": method, "query_id": qid,
                                      "warning": "fewer_than_5_positive_score_matches; zero-score fallback remains chunk-ID ordered",
                                      "positive_score_matches": count})
-    dev_metrics, dev_predictions = summarize_split(all_rankings["dev"], data, "dev")
+    dev_metrics, dev_predictions = summarize_split(
+        all_rankings["dev"], data, "dev", candidate_pools_by_split["dev"],
+        candidate_sufficiency_by_split["dev"],
+    )
     selection_order = {method: index for index, method in enumerate(METHODS)}
     emit_stage("dev_selection_lock")
     selected = sorted(METHODS, key=lambda method: (
@@ -502,26 +654,48 @@ def main() -> None:
 
     # The test split was already scored in run01; this pass is explicitly diagnostic.
     queries = data["split_queries"]["test"]
+    stage_timings = {}
     emit_stage("bm25_test")
+    stage_started = perf_counter()
     bm25, bm25_scores, bm25_positive = engine.bm25_rank(data["docs"], queries)
+    stage_timings["bm25"] = perf_counter() - stage_started
     emit_stage("tfidf_test")
+    stage_started = perf_counter()
     tfidf, tfidf_scores, tfidf_positive, _ = engine.tfidf_rank(data["docs"], queries)
+    stage_timings["tfidf"] = perf_counter() - stage_started
     emit_stage("dense_encode_test")
+    stage_started = perf_counter()
     dense, dense_scores = engine.encode_dense_queries(model, data["docs"], dense_doc_vectors, queries)
+    stage_timings["dense"] = perf_counter() - stage_started
     emit_stage("rrf_test")
+    stage_started = perf_counter()
     hybrid, hybrid_scores = engine.rrf_rank(bm25, bm25_positive, dense, [row["query_id"] for row in queries])
+    stage_timings["hybrid_fusion"] = perf_counter() - stage_started
+    stage_started = perf_counter()
     three_way, three_way_scores = three_way_rrf(bm25, bm25_positive, tfidf, tfidf_positive, dense, [row["query_id"] for row in queries])
+    stage_timings["three_way_fusion"] = perf_counter() - stage_started
+    emit_stage("tfidf_rerank_test", RERANKER_REVISION)
+    reranked, candidate_pools, candidate_sufficiency, stage_timings["cross_encoder_rerank"] = rerank_tfidf_top20(
+        tfidf, data["docs"], queries, data["evidence_by_query"], reranker,
+    )
     all_rankings["test"] = {"bm25": bm25, "tfidf": tfidf, "dense": dense,
-                             "hybrid_bm25_dense_rrf": hybrid, ADDITIONAL_METHOD: three_way}
+                             "hybrid_bm25_dense_rrf": hybrid, ADDITIONAL_METHOD: three_way,
+                             RERANKER_METHOD: reranked}
     all_scores["test"] = {"bm25": bm25_scores, "tfidf": tfidf_scores, "dense": dense_scores,
                            "hybrid_bm25_dense_rrf": hybrid_scores, ADDITIONAL_METHOD: three_way_scores}
+    candidate_pools_by_split["test"] = candidate_pools
+    candidate_sufficiency_by_split["test"] = candidate_sufficiency
+    timings_by_split["test"] = stage_timings
     for method, positive_counts in (("bm25", bm25_positive), ("tfidf", tfidf_positive)):
         for qid, count in positive_counts.items():
             if count < TOP_K:
                 warnings.append({"split": "test", "method": method, "query_id": qid,
                                  "warning": "fewer_than_5_positive_score_matches; zero-score fallback remains chunk-ID ordered",
                                  "positive_score_matches": count})
-    test_metrics, test_predictions = summarize_split(all_rankings["test"], data, "test")
+    test_metrics, test_predictions = summarize_split(
+        all_rankings["test"], data, "test", candidate_pools_by_split["test"],
+        candidate_sufficiency_by_split["test"],
+    )
     predictions = dev_predictions + test_predictions
     for row in predictions:
         row["run_id"] = run_id
@@ -554,6 +728,13 @@ def main() -> None:
         "test_used_for_selection": False,
         "test_multi_chunk_ids": multi_test_ids,
         "splits": {"dev": dev_metrics, "test": test_metrics},
+        "latency_ms_per_query": {
+            split: method_latency_ms_per_query(timings_by_split[split], len(data["split_queries"][split]))
+            for split in ("dev", "test")
+        },
+        "timings_seconds_by_split": timings_by_split,
+        "reranker_model_load_seconds_excluded_from_retrieval_latency": round(reranker_model_load_seconds, 3),
+        "latency_definition": "Per-method split-stage wall time divided by query count; shared index/encode work is amortized; model loading excluded. TF-IDF reranker includes the TF-IDF stage plus candidate assembly and CrossEncoder scoring.",
         "run01_control_deltas": comparison,
         "configuration": {
             "chunker": method_config["shared"]["chunker"],
@@ -565,6 +746,11 @@ def main() -> None:
                       "similarity": "dot product on normalized embeddings"},
             "hybrid_bm25_dense_rrf": {"rrf_k": RRF_K, "inputs": "positive BM25 plus full dense", "weights": [1, 1]},
             ADDITIONAL_METHOD: {"rrf_k": RRF_K, "inputs": "positive BM25, positive TF-IDF, full dense", "weights": [1, 1, 1]},
+            RERANKER_METHOD: {"candidate_retriever": "TF-IDF", "candidate_k": RERANKER_CANDIDATE_K,
+                              "model": RERANKER_MODEL, "revision": RERANKER_REVISION,
+                              "max_pair_tokens": RERANKER_MAX_LENGTH, "device": "cpu",
+                              "batch_size": RERANKER_BATCH_SIZE, "tie_break": "preserve TF-IDF candidate order",
+                              "latency_excludes_model_load": True},
         },
         "warnings": {"lexical_zero_score_warnings": len(warnings), "runtime_errors": 0},
         "integrity": {"dataset_ref": args.expected_dataset_ref, "dataset_version": args.expected_dataset_version,
@@ -617,14 +803,17 @@ def write_report(path: Path, metrics: dict[str, Any]) -> None:
         "Test72 is a previously viewed test set and is reported as a seen-test diagnostic. It was not used to select a configuration.",
         "Run01's previously selected TF-IDF configuration remains unchanged.",
         "",
-        "| Split | Method | n | Recall@5 | MRR@5 | nDCG@5 | Full-evidence@5 |",
-        "|---|---|---:|---:|---:|---:|---:|",
+        "| Split | Method | n | Recall@5 | MRR@5 | nDCG@5 | Full-evidence@5 | Candidate full evidence@20 | Latency ms/query |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for split in ("dev", "test"):
         for method in METHODS:
             row = metrics["splits"][split][method]["all"]
-            lines.append(f"| {split} | {method} | {row['n']} | {row['recall@5']:.4f} | {row['mrr@5']:.4f} | {row['ndcg@5']:.4f} | {row['full_evidence@5']:.4f} |")
-    lines.extend(["", f"Selected on dev only: `{metrics['selected_on_dev']}`.", "", "Test multi-chunk rows: 7; reported descriptively, not used for selection.", ""])
+            candidate_rate = row.get("candidate_full_evidence@20")
+            candidate_cell = f"{candidate_rate:.4f}" if candidate_rate is not None else "—"
+            latency = metrics["latency_ms_per_query"][split][method]
+            lines.append(f"| {split} | {method} | {row['n']} | {row['recall@5']:.4f} | {row['mrr@5']:.4f} | {row['ndcg@5']:.4f} | {row['full_evidence@5']:.4f} | {candidate_cell} | {latency:.3f} |")
+    lines.extend(["", f"Selected on dev only: `{metrics['selected_on_dev']}`.", "", "Candidate full evidence@20 is the rate whose TF-IDF candidate pool contains at least one complete OR evidence bundle (all AND chunks present). Latency is split-stage wall time/query, amortizes shared index/encoding work, and excludes model loading.", "", "Test multi-chunk rows: 7; reported descriptively, not used for selection.", ""])
     path.write_text("\n".join(lines), encoding="utf-8")
 
 

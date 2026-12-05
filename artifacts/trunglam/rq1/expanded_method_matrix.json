@@ -57,11 +57,18 @@
       "status": "fixed_additional_configuration",
       "prior_evidence": "A three-way equal-RRF family was benchmarked in earlier Trung Lâm pilots on different corpora/splits; those metrics are not pooled with this run.",
       "config": {"fusion": "equal-weight reciprocal rank fusion", "inputs": ["positive-score BM25 ranking", "positive-score TF-IDF ranking", "full dense ranking"], "rrf_k": 60, "weights": [1, 1, 1], "tie_break": "chunk ID ascending", "output_unit": "original corpus chunk ID", "top_k": 5}
+    },
+    {
+      "id": "tfidf_top20_mminilm_rerank_top5",
+      "status": "fixed_additional_configuration",
+      "pre_registered_before_current_run": true,
+      "rationale": "Reuse the repository's existing multilingual mMiniLM CrossEncoder pin and sentence-transformers dependency; fixed revision and modest 512-token pair limit make the diagnostic reproducible without selecting on this run's scores.",
+      "config": {"candidate_retriever": "TF-IDF", "candidate_k": 20, "candidate_fit_on": "corpus chunks only", "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "revision": "1427fd652930e4ba29e8149678df786c240d8825", "max_pair_tokens": 512, "device": "cpu", "batch_size": 8, "local_files_only": false, "top_k": 5, "tie_break": "preserve TF-IDF candidate order", "output_unit": "original corpus chunk ID", "latency": "TF-IDF split-stage seconds plus CrossEncoder rerank seconds, divided by query count; excludes model load"},
+      "candidate_pool_metric": "macro any-complete-AND/OR-evidence-bundle@20; report for dev and label test as seen_test_diagnostic"
     }
   ],
   "not_included": [
     "weighted RRF: no compatible same-corpus run/config was found",
-    "rerankers: previous work used different corpora and candidate budgets; no compatible full-corpus RQ1 run exists",
     "parent-context: not evaluated with a verified original-chunk-ID return path on this corpus"
   ]
 }

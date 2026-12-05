@@ -14,6 +14,7 @@ from pathlib import Path
 
 STAGES = {
     "import_dependencies", "import_torch", "load_encoder_revision", "encoder_loaded",
+    "encoder_probe", "encoder_probe_ok",
     "bm25_dev", "tfidf_dev", "dense_encode_dev", "rrf_dev", "dev_selection_lock",
     "bm25_test", "tfidf_test", "dense_encode_test", "rrf_test", "write_metrics", "launch_runner",
     "package_preflight",
@@ -208,12 +209,13 @@ def smoke_test() -> None:
         success = root / "fake_success.py"
         success.write_text(
             "print('RQ1_STAGE bm25_dev')\n"
+            "print('RQ1_STAGE encoder_probe_ok')\n"
             "print('private query text must be ignored')\n",
             encoding="utf-8",
         )
         completed = run_captured([sys.executable, str(success)], stage="launch_runner", diagnostics_path=root / "unused.json")
-        assert completed["status"] == "completed" and completed["stage"] == "bm25_dev"
-        assert completed["stdout_events"] == ["RQ1_STAGE bm25_dev"]
+        assert completed["status"] == "completed" and completed["stage"] == "encoder_probe_ok"
+        assert completed["stdout_events"] == ["RQ1_STAGE bm25_dev", "RQ1_STAGE encoder_probe_ok"]
         assert not (root / "unused.json").exists()
         event = safe_event('RUN_COMPLETED {"run_id":"safe-run_1","selected_on_dev":"bm25","dev":{"private":"PRIVATE_QUERY_456"},"test_status":"seen_test_diagnostic"}')
         assert event is not None and "safe-run_1" in event and "bm25" in event

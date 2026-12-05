@@ -428,6 +428,13 @@ def main() -> None:
     model = SentenceTransformer(engine.MODEL_NAME, revision=engine.MODEL_REVISION, device="cpu", local_files_only=False)
     model.max_seq_length = engine.MAX_SEQ_LENGTH
     emit_stage("encoder_loaded", engine.MODEL_REVISION)
+    emit_stage("encoder_probe")
+    probe = model.encode(["synthetic RQ1 encoder probe"], normalize_embeddings=True,
+                         convert_to_numpy=True, show_progress_bar=False)
+    if probe.ndim != 2 or probe.shape[0] != 1 or probe.shape[1] == 0 or not all(
+            math.isfinite(float(value)) for value in probe[0]):
+        raise RuntimeError("synthetic encoder probe returned an invalid embedding")
+    emit_stage("encoder_probe_ok")
 
     all_rankings: dict[str, dict[str, dict[str, list[str]]]] = {}
     all_scores: dict[str, dict[str, dict[str, dict[str, float]]]] = {}

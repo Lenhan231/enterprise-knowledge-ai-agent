@@ -17,7 +17,7 @@ This card describes a private, text-only snapshot prepared for an internal retri
 
 ## Intended use
 
-The private snapshot supports controlled retrieval-method evaluation over the same fixed corpus. It is not a general-purpose Vietnamese knowledge dataset, and this repository is not a benchmark release. Evaluation split labels were described as provisional in the run record. A supplemental multi-evidence shortlist contains five review-only candidates; their source pages overlap existing dev/test neighborhoods, so they are not an independent holdout.
+The private snapshot supports controlled retrieval-method evaluation over the same fixed corpus. It is not a general-purpose Vietnamese knowledge dataset, and this repository is not a benchmark release. Evaluation split labels were described as provisional in the run record. A supplemental multi-evidence shortlist remains private and review-only; its source pages overlap existing dev/test neighborhoods, so it is not an independent holdout.
 
 ## Collection and processing limits
 

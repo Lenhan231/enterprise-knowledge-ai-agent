@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.0",
+  "artifact": "trunglam-rq1",
+  "private_package": {
+    "package_id": "trunglam-internal-2026-12-05",
+    "source_run_id": "trunglam-rq1-internal-full-2026-12-05-run01",
+    "manifest_sha256": "96e15565faa289b80c5e121ba9d95860810d22902ebfd76465ff9b3ed0ce604a"
+  },
+  "input_paths": {
+    "corpus.jsonl": "frozen/run01/input/corpus.jsonl",
+    "documents.jsonl": "frozen/run01/input/documents.jsonl",
+    "trunglam-gt-neutral-style.json": "frozen/run01/input/gt-neutral-style.json",
+    "run_population.tsv": "frozen/run01/input/run-only/run_population.tsv",
+    "qrels.tsv": "frozen/run01/input/run-only/qrels.tsv",
+    "evidence_bundles.jsonl": "frozen/run01/input/run-only/evidence_bundles.jsonl",
+    "run_exclusion_overlay.tsv": "frozen/run01/input/run-only/run_exclusion_overlay.tsv",
+    "assignments.tsv": "frozen/run01/input/split-source/assignments-audit.tsv",
+    "chunks-600-manifest.json": "frozen/run01/input/provenance/chunks-manifest.json",
+    "split-manifest.json": "frozen/run01/input/provenance/split-manifest.json"
+  },
+  "expected_shape": {
+    "pages": 119,
+    "chunks": 619,
+    "qa_rows": 447,
+    "approved_retrieval": 350,
+    "answerability_separate": 94,
+    "rejected": 3,
+    "run_exclusions": 4,
+    "run_population": 346,
+    "split_counts": {"dev": 274, "test": 72},
+    "qrel_rows": 432,
+    "evidence_bundles": 346,
+    "evidence_cardinality": {
+      "dev": {"single_chunk": 242, "multi_chunk": 32},
+      "test": {"single_chunk": 65, "multi_chunk": 7}
+    }
+  },
+  "chunking": {"strategy": "sentence", "max_characters": 600, "overlap_characters": 0},
+  "methods": ["bm25", "tfidf", "dense", "hybrid_bm25_dense_rrf"],
+  "retrievers": {
+    "bm25": {"k1": 1.2, "b": 0.75, "tokenization": "Unicode word tokens; casefold; project lexical_tsquery cleanup"},
+    "tfidf": {"ngram_range": [1, 2], "lowercase": true, "strip_accents": null, "sublinear_tf": true, "norm": "l2", "fit_on": "corpus chunks only"},
+    "dense": {
+      "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+      "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+      "device": "cpu",
+      "max_sequence_length": 512,
+      "normalize_embeddings": true,
+      "batch_size": 8,
+      "local_files_only": true
+    },
+    "hybrid_bm25_dense_rrf": {
+      "fusion": "unweighted reciprocal rank fusion",
+      "inputs": ["positive-score BM25 list", "full dense ranked list"],
+      "k": 60,
+      "tie_break": "chunk ID ascending"
+    }
+  },
+  "ranking": {"top_k": 5, "score_tie_break": "chunk ID ascending; zero-score lexical results remain ranked after positive scores"},
+  "selection": {
+    "split": "dev only",
+    "primary": "full_evidence@5",
+    "tie_break_metrics": ["ndcg@5", "mrr@5"],
+    "final_tie_break_order": ["bm25", "tfidf", "dense", "hybrid_bm25_dense_rrf"]
+  }
+}

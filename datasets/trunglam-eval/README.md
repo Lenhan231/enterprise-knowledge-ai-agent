@@ -1,5 +1,7 @@
 # Trung Lâm evaluation package
 
+The primary executable is [`artifacts/trunglam-rq1/`](../../artifacts/trunglam-rq1/README.md); this directory provides supplementary redacted data documentation and schemas.
+
 This directory contains public documentation and validation tooling only. The actual corpus, question set, references, retrieval judgments, predictions, and private manifests are not stored in this repository.
 
 ## Public contents

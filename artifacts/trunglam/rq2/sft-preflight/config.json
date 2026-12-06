@@ -1,0 +1,12 @@
+{
+  "purpose": "Internal preflight only; not approval to train or run a kernel.",
+  "models": [
+    {"name": "qwen", "id": "Qwen/Qwen3.5-4B", "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a", "loading": "fp16", "adapter": {"type": "LoRA", "r": 8, "alpha": 16, "dropout": 0.05, "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj"]}},
+    {"name": "gemma", "id": "google/gemma-4-E4B-it", "revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c", "loading": "NF4 4-bit; FP16 compute", "adapter": {"type": "LoRA", "r": 8, "alpha": 16, "dropout": 0.05, "target_modules": "pilot-resolved projection paths; exact config in run metadata"}}
+  ],
+  "pilot_training": {"epochs": 3, "learning_rate": 0.00005, "seed": 42, "same_seed_and_byte-identical_synthetic_train_config_required_across_models": true},
+  "evaluation_gates": {"rq2": "gold-context comparison only after approved labels/splits", "rq3": "RRF30+rerank top-5 (hybrid_bm25_dense_rrf30_mminilm_rerank_top5) pending the pinned artifact"},
+  "dependency_pins": {"transformers_git_commit": "97e55a8acb5eb935adcc3a8b7f1fb5ba96e808b6", "accelerate": "1.16.0", "bitsandbytes": "0.50.2", "peft": "0.21.0", "bert-score": "0.3.13", "sacrebleu": "2.6.0", "sentencepiece": "0.2.3"},
+  "gates": {"approved_labels": "BLOCKED/UNKNOWN", "validation_lock": "BLOCKED/UNKNOWN", "model_license": "BLOCKED/UNKNOWN; Gemma adapter README says More Information Needed", "data_license": "BLOCKED/UNKNOWN", "kaggle_private_access": "UNKNOWN pending read-only status check", "free_gpu_quota": "UNKNOWN pending CLI/API capability", "runtime_dependencies": "BLOCKED/UNKNOWN; local model stack absent in prior check"},
+  "authorization_note": "Owner stated source-owner authorization exists; repository README records only local pilot/manual-review scope and says that scope does not authorize broader crawl, model training, or publication. Resolve scope explicitly before SFT."
+}

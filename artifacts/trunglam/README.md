@@ -1,58 +1,25 @@
 # Đánh giá Trung Lâm
 
-Thư mục này chứa phần đánh giá của luận văn trên corpus website Trung Lâm, gồm ba câu hỏi nghiên cứu: **RQ1** so sánh các phương pháp retrieval, **RQ2** đánh giá sinh câu trả lời khi có sẵn gold context, **RQ3** đánh giá RAG end-to-end dùng ngữ cảnh TF-IDF top-5 đã đóng băng. Trên GitHub chỉ có code, tài liệu và ví dụ giả lập; dữ liệu thật là private.
-
-## Thư mục
+Thư mục này chứa code và giao thức đánh giá của luận văn trên corpus website Trung Lâm.
 
 | Đường dẫn | Nội dung |
 |---|---|
-| [`rq1/`](rq1/README.md) | RQ1 — runner retrieval (BM25, TF-IDF, dense, RRF, rerank), cấu hình đã khoá, pin dependency. |
-| [`rq2/`](rq2/README.md) | RQ2 — trạng thái và giao thức sinh câu trả lời với gold context. |
-| [`rq3/`](rq3/README.md) | RQ3 — trạng thái và giao thức RAG end-to-end với TF-IDF top-5. |
-| [`shared/`](shared/dataset-package/README.md) | Dùng chung: data card, schema, validator, ví dụ synthetic, [quy tắc vận hành](shared/AGENT_GUIDE.md), công cụ cập nhật version dataset Kaggle. |
-| `dataset.lock.json` | File local (bị Git ignore, không có trên GitHub): pin owner/slug, version và manifest SHA-256 của dataset Kaggle private. |
+| [RQ1](rq1/README.md) | So sánh bảy phương pháp truy hồi trên benchmark hợp nhất v7. |
+| [RQ2](rq2/README.md) | So sánh model gốc và model SFT khi cùng được cung cấp gold context. Chưa chạy. |
+| [RQ3](rq3/README.md) | So sánh model gốc và model SFT với ngữ cảnh RRF30 + rerank top-5 đã đóng băng. Chưa chạy, đang chờ gói ngữ cảnh. |
+| [Hướng dẫn đọc code](docs/CODE_GUIDE.md) | Sơ đồ pipeline, cấu hình, metric, định dạng output và cách tái lập RQ1–RQ3. |
+| [Dữ liệu dùng chung](shared/dataset-package/README.md) | Data card đã ẩn thông tin nhạy cảm, schema, validator và ví dụ giả lập. |
 
-## Trạng thái
+## RQ1
 
-| RQ | Trạng thái |
-|---|---|
-| RQ1 — retrieval | **Đã có kết quả Kaggle CPU.** Bản v7 hợp nhất 399 câu và 589 qrels đã qua preflight local. Bản này dùng cùng notebook private `ltrngnhn/trunglam-rq1-expanded-eval-20261205` để chạy trên GPU T4. |
-| RQ2 — sinh câu trả lời (gold context) | **Chưa chạy** trên tập đánh giá đã review. Xem [rq2/README.md](rq2/README.md). |
-| RQ3 — RAG end-to-end (TF-IDF top-5) | **Chưa chạy** trên tập đánh giá đã review. Xem [rq3/README.md](rq3/README.md). |
+Benchmark v7 có 399 câu (346 câu v5 và 53 câu multi-chunk v6r5), 619 chunk và 589 qrels. Theo kích thước bộ bằng chứng đủ nhỏ nhất, có 307 câu cần 1 chunk, 76 câu cần 2, 13 câu cần 3 và 3 câu thuộc nhóm 5+.
 
-### Kết quả RQ1 v5 với sáu phương pháp
+Bảy phương pháp theo thứ tự đã định gồm BM25, TF-IDF, dense, BM25 + dense RRF, BM25 + TF-IDF + dense RRF, TF-IDF top-20 + rerank, và BM25 + dense RRF top-30 + rerank. Mỗi phương pháp trả top-5. Chỉ số chính là `full_evidence@5`. Chọn phương pháp có nhiều câu đủ bằng chứng nhất trên cả 399 câu và dùng thứ tự trên để phá hòa. McNemar chính xác hai phía với hiệu chỉnh Holm so sánh 21 cặp phương pháp trên toàn bộ 399 câu và riêng 53 câu multi-chunk.
 
-Metric chính: **full_evidence@5** — tỉ lệ câu hỏi có đủ toàn bộ evidence cần thiết trong top-5. RRF dùng trọng số bằng nhau, `k=60`.
+Lượt CPU v21 dùng runner pin `3fd8e75b5c8297e46e9227395bf14aba86142c7e`, kiểm tra manifest v7 và probe model trước đúng một lượt benchmark. [Notebook trong repo](rq1/trunglam-rq1-expanded-eval-20261205.ipynb) dùng cùng runner pin với cấu hình T4. Báo cáo phân tầng theo nguồn câu hỏi và kích thước bằng chứng, đồng thời ghi độ phủ pool, nhóm lỗi rerank và thay đổi top-5 so với tham chiếu CPU v5. [Giao thức và lệnh tái lập](rq1/README.md)
 
-| Hạng | Phương pháp | full_evidence@5 | R@5 | MRR@5 | nDCG@5 |
-|---|---|---|---|---|---|
-| 1 | TF-IDF top-20 + rerank mMiniLM → top-5 | 322/346 (93.06%) | 0.933 | 0.825 | 0.842 |
-| 2 | BM25 | 304/346 (87.86%) | 0.893 | 0.780 | 0.796 |
-| 2 | TF-IDF | 304/346 (87.86%) | 0.886 | 0.736 | 0.763 |
-| 4 | Hybrid BM25 + TF-IDF + dense (RRF) | 290/346 (83.82%) | 0.836 | 0.653 | 0.685 |
-| 5 | Hybrid BM25 + dense (RRF) | 258/346 (74.57%) | 0.747 | 0.587 | 0.610 |
-| 6 | Dense | 162/346 (46.82%) | 0.474 | 0.370 | 0.381 |
-Sáu kết quả trên thuộc code pin `4762637e`. Lần chạy bổ sung sau đó đã đánh giá cả bảy phương pháp trên CPU.
-
-Chi tiết phương pháp, model và cách chọn: [rq1/README.md](rq1/README.md).
-
-Bản v7 dùng một bảng chính cho 399 câu trên cùng 619 đoạn, kèm bảng theo nguồn câu hỏi và kích thước bằng chứng. Notebook ghi kết quả bootstrap, kiểm định McNemar, chẩn đoán rerank và sai khác so với dự đoán CPU v5.
-
-## Tái lập RQ1
-
-**Trên Kaggle.** Gắn dataset private phiên bản 7 và chọn GPU T4. Notebook lấy runner theo `COMMIT`, đối chiếu manifest v7, rồi kiểm tra encoder và reranker trên GPU trước khi chạy truy hồi. [Notebook RQ1](rq1/trunglam-rq1-expanded-eval-20261205.ipynb)
-
-**Local smoke (không cần dữ liệu, chạy từ gốc repo):**
-
-```bash
-uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/run_expanded.py --smoke
-python3.11 artifacts/trunglam/rq1/runner_diagnostics.py --smoke
-```
-
-Smoke chỉ kiểm tra pipeline trên dữ liệu giả lập; số liệu smoke không phải kết quả benchmark. Môi trường được pin bởi `rq1/pyproject.toml`, `rq1/uv.lock` (Python 3.11).
+**Kết quả: sẽ cập nhật sau khi lượt chạy v21 được kiểm**
 
 ## Dữ liệu và quyền riêng tư
 
-- Public: code, tài liệu, schema và ví dụ **giả lập** trong [`shared/dataset-package/examples/`](shared/dataset-package/examples/).
-- Private (không có trên GitHub): corpus thật, câu hỏi, đáp án tham chiếu, qrels/nhãn, prediction và output Kaggle. Chúng nằm trong dataset Kaggle private và package local bị Git ignore.
-- Mô tả dữ liệu đã ẩn thông tin nhạy cảm: [DATA_CARD.md](shared/dataset-package/DATA_CARD.md).
+GitHub chứa code, tài liệu, schema và [ví dụ giả lập](shared/dataset-package/examples/). Corpus, câu hỏi, đáp án tham chiếu, dữ liệu huấn luyện, qrels và nhãn đánh giá, dự đoán và output chạy thật nằm trong gói riêng tư. Git bỏ qua gói local và `dataset.lock.json`.

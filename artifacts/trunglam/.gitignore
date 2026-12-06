@@ -1,1 +1,6 @@
+# Local-only files: never commit private data, locks or run outputs.
 /dataset.lock.json
+/shared/private-package/
+/rq1/runs/
+__pycache__/
+*.py[cod]

@@ -10,7 +10,6 @@ This directory contains public documentation and validation tooling only. The ac
 - `schema/`: JSON Schemas for a package manifest and multi-evidence draft row.
 - `examples/`: explicitly synthetic data for schema illustration and validator smoke checking.
 - `tools/validate_package.py`: standard-library-only manifest, checksum, and draft-row validator.
-- `frozen/run01/` and `supplemental/draft/`: instructions for populating these directories in a private package. They intentionally contain no internal data in this public repository.
 
 ## Private package layout
 
@@ -23,8 +22,8 @@ private-package/
   SHA256SUMS.txt
   rq1/
     manifest.json
-    frozen/run01/       # immutable run inputs, config, outputs, and hashes
-    supplemental/draft/ # unscored candidate questions and review notes
+    frozen/run01/       # immutable run01 corpus, inputs, config, ordered top-5 outputs, metrics, logs, hashes
+    supplemental/draft/ # unscored multi-evidence candidates pending human review; never a holdout or for tuning
   rq2/
   rq3/
   shared/               # one copy of inputs/notebooks shared by RQ2/RQ3

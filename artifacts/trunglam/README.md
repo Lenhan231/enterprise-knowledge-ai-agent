@@ -16,11 +16,11 @@ Thư mục này chứa phần đánh giá của luận văn trên corpus website
 
 | RQ | Trạng thái |
 |---|---|
-| RQ1 — retrieval | **Đã chạy xong trên Kaggle.** Notebook private `ltrngnhn/trunglam-rq1-expanded-eval-20261205`; dataset version 5, manifest `a5387bf32ceaac81bf30df89629c22a1c06d5b835049e125f3595ff52412f732`; 346 câu hỏi / 432 qrels; code pin ở commit `4762637e`. |
+| RQ1 — retrieval | **Đã có kết quả Kaggle CPU.** Bản v7 hợp nhất 399 câu và 589 qrels đã qua preflight local. Bản này dùng cùng notebook private `ltrngnhn/trunglam-rq1-expanded-eval-20261205` để chạy trên GPU T4. |
 | RQ2 — sinh câu trả lời (gold context) | **Chưa chạy** trên tập đánh giá đã review. Xem [rq2/README.md](rq2/README.md). |
 | RQ3 — RAG end-to-end (TF-IDF top-5) | **Chưa chạy** trên tập đánh giá đã review. Xem [rq3/README.md](rq3/README.md). |
 
-### Kết quả RQ1
+### Kết quả RQ1 v5 với sáu phương pháp
 
 Metric chính: **full_evidence@5** — tỉ lệ câu hỏi có đủ toàn bộ evidence cần thiết trong top-5. RRF dùng trọng số bằng nhau, `k=60`.
 
@@ -32,17 +32,15 @@ Metric chính: **full_evidence@5** — tỉ lệ câu hỏi có đủ toàn bộ
 | 4 | Hybrid BM25 + TF-IDF + dense (RRF) | 290/346 (83.82%) | 0.836 | 0.653 | 0.685 |
 | 5 | Hybrid BM25 + dense (RRF) | 258/346 (74.57%) | 0.747 | 0.587 | 0.610 |
 | 6 | Dense | 162/346 (46.82%) | 0.474 | 0.370 | 0.381 |
-| — | Hybrid BM25 + dense (RRF) top-30 + rerank mMiniLM → top-5 | chưa chạy | chưa chạy | chưa chạy | chưa chạy |
-
-Phương pháp thứ 7 (hybrid BM25 + dense RRF top-30 rồi rerank, khớp sơ đồ pipeline hệ thống) đã được đăng ký trước, chưa chạy trên Kaggle; khi chạy, xếp hạng và lựa chọn sẽ tính trên cả 7 phương pháp (phương pháp mới đứng cuối trong thứ tự tie-break cố định). Sáu kết quả ở trên thuộc code pin `4762637e`.
+Sáu kết quả trên thuộc code pin `4762637e`. Lần chạy bổ sung sau đó đã đánh giá cả bảy phương pháp trên CPU.
 
 Chi tiết phương pháp, model và cách chọn: [rq1/README.md](rq1/README.md).
 
-Lần chạy bổ sung dùng cùng 7 phương pháp cho hai bảng kết quả. Bảng v5 gồm 346 câu và 432 qrels. Bảng `multichunk_v6r5` gồm 53 câu đã duyệt và 157 qrels, dùng chung 619 đoạn của v5. Kết quả bổ sung được lưu riêng trong `metrics.json`.
+Bản v7 dùng một bảng chính cho 399 câu trên cùng 619 đoạn, kèm bảng theo nguồn câu hỏi và kích thước bằng chứng. Notebook ghi kết quả bootstrap, kiểm định McNemar, chẩn đoán rerank và sai khác so với dự đoán CPU v5.
 
 ## Tái lập RQ1
 
-**Trên Kaggle.** Dùng [notebook RQ1](rq1/trunglam-rq1-expanded-eval-20261205.ipynb) sau khi gắn phiên bản dataset private chứa hai tập và điền `VERSION`. Notebook lấy runner theo `COMMIT`, kiểm tra SHA-256 của cả hai manifest, in phiên bản thư viện và probe encoder cùng reranker trên runtime Kaggle có sẵn trước khi chạy truy hồi.
+**Trên Kaggle.** Gắn dataset private phiên bản 7 và chọn GPU T4. Notebook lấy runner theo `COMMIT`, đối chiếu manifest v7, rồi kiểm tra encoder và reranker trên GPU trước khi chạy truy hồi. [Notebook RQ1](rq1/trunglam-rq1-expanded-eval-20261205.ipynb)
 
 **Local smoke (không cần dữ liệu, chạy từ gốc repo):**
 

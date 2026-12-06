@@ -270,7 +270,8 @@ def score_ordered(doc_ids: list[str], scores: np.ndarray, top_scores_out: dict[s
     return [doc_ids[i] for i in order]
 
 
-def bm25_rank(docs: list[dict[str, Any]], queries: list[dict[str, Any]]) -> tuple[dict[str, list[str]], dict[str, dict[str, float]], dict[str, int]]:
+def bm25_rank(docs: list[dict[str, Any]], queries: list[dict[str, Any]], *,
+              deterministic_terms: bool = False) -> tuple[dict[str, list[str]], dict[str, dict[str, float]], dict[str, int]]:
     tokenized = {doc["_id"]: tokenize(doc["text"]) for doc in docs}
     lengths = {qid: len(tokens) for qid, tokens in tokenized.items()}
     average_length = mean(lengths.values())
@@ -283,12 +284,13 @@ def bm25_rank(docs: list[dict[str, Any]], queries: list[dict[str, Any]]) -> tupl
     rankings, top_scores, positive_counts = {}, {}, {}
     for query in queries:
         terms = set(tokenize(lexical_tsquery(query["text"])))
+        ordered_terms = sorted(terms) if deterministic_terms else terms
         scores = np.zeros(len(docs), dtype=np.float64)
         for i, doc in enumerate(docs):
             doc_id = doc["_id"]
             doc_len = lengths[doc_id]
             total = 0.0
-            for term in terms:
+            for term in ordered_terms:
                 tf = frequencies[doc_id].get(term, 0)
                 df = doc_frequency.get(term, 0)
                 if tf and df:
@@ -330,7 +332,7 @@ def encode_dense(model: SentenceTransformer, docs: list[dict[str, Any]], queries
         scores = doc_vectors @ query_vectors[i]
         qid = query["query_id"]
         rankings[qid] = score_ordered(doc_ids, scores, top_scores.setdefault(qid, {}))
-    return rankings, top_scores, doc_vectors, {"model": MODEL_NAME, "revision": MODEL_REVISION, "device": "cpu",
+    return rankings, top_scores, doc_vectors, {"model": MODEL_NAME, "revision": MODEL_REVISION, "device": str(model.device),
         "max_seq_length": model.max_seq_length, "normalize_embeddings": True, "batch_size": 8,
         "similarity": "dot product on L2-normalized embeddings", "local_files_only": True}
 

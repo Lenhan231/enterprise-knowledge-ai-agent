@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 import os
+import random
 import re
 import sys
 import traceback
@@ -17,6 +18,7 @@ import uuid
 import zipfile
 from collections import Counter
 from datetime import datetime, timezone
+from itertools import combinations
 from pathlib import Path, PurePosixPath
 from statistics import mean
 from time import perf_counter
@@ -51,6 +53,21 @@ V5_MANIFEST_SHA256 = "a5387bf32ceaac81bf30df89629c22a1c06d5b835049e125f3595ff524
 MULTICHUNK = "multichunk_v6r5"
 MULTICHUNK_MANIFEST_SHA256 = "8a01e7e557193eff2cd2fd8fb69a50e3325bbf1e0497089c337f6db658c10d32"
 MULTICHUNK_FILES = {"queries.jsonl", "qrels.tsv", "evidence_bundles.jsonl"}
+MERGED_PACKAGE_ID = "trunglam-rq1-kaggle-private-v7-merged"
+PARENT_MANIFESTS = {"v5": V5_MANIFEST_SHA256, MULTICHUNK: MULTICHUNK_MANIFEST_SHA256}
+MERGED_SOURCE_COUNTS = {"v5": 346, MULTICHUNK: 53}
+MERGED_QREL_COUNTS = {"v5": 432, MULTICHUNK: 157}
+MERGED_SIZES = {"1": 307, "2": 76, "3": 13, "5+": 3}
+CPU_REFERENCE_FILE = "v5_cpu_reference.jsonl"
+CPU_PREDICTIONS_SHA256 = "1d4d24f4385d070d13231cdc18c598e76af472e457995b7eb0bdf4f29b95426b"
+PROVENANCE_PACKAGES = {"trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5", MERGED_PACKAGE_ID}
+SEED = 42
+BOOTSTRAP_RESAMPLES = 2000
+SHORT_CHUNK_CHARS = 100
+RERANK_INPUTS = {RERANKER_METHOD: ("tfidf", RERANKER_CANDIDATE_K),
+                 HYBRID_RERANK_METHOD: ("hybrid_bm25_dense_rrf", HYBRID_RERANK_CANDIDATE_K)}
+MERGED_METRICS = ("full_evidence@5", "recall@5", "mrr@5", "ndcg@5", *(f"hit@{k}" for k in range(1, TOP_K + 1)))
+FAILURE_CAUSES = ("pool_miss", "gold_demoted_by_reranker", "short_chunk", "other")
 engine = None
 
 
@@ -222,6 +239,7 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
         ("trunglam-rq1-kaggle-private-v3", "frozen_input_only"),
         ("trunglam-rq1-kaggle-private-v4", "frozen_input_only"),
         ("trunglam-rq1-kaggle-private-v5", "frozen_input_only"),
+        (MERGED_PACKAGE_ID, "frozen_input_only"),
     }:
         raise ValueError("unexpected private dataset package ID/status")
     required_pins = {
@@ -229,6 +247,7 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
         "trunglam-rq1-kaggle-private-v3": ("ltrngnhn/trunglam-rq1-eval-20261205", 3),
         "trunglam-rq1-kaggle-private-v4": ("ltrngnhn/trunglam-rq1-eval-20261205", 4),
         "trunglam-rq1-kaggle-private-v5": ("ltrngnhn/trunglam-rq1-eval-20261205", 5),
+        MERGED_PACKAGE_ID: ("ltrngnhn/trunglam-rq1-eval-20261205", 7),
     }
     with_multichunk = package_id == "trunglam-rq1-kaggle-private-v5" and expected_version > 5
     # The combined mount keeps the embedded v5 release metadata byte-identical.
@@ -296,13 +315,14 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
             if metadata.get("id") != expected_ref or metadata.get("isPrivate") is not True:
                 raise ValueError("v3 Kaggle metadata does not identify the pinned private dataset")
-    if package_id in {"trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}:
-        prefix = "source_text/" if package_id == "trunglam-rq1-kaggle-private-v5" else ""
+    if package_id in PROVENANCE_PACKAGES:
+        prefix = "" if release_version == 4 else "source_text/"
         required_provenance = {prefix + "source_text_index.json"}
         if not required_provenance <= listed:
             raise ValueError("v4 manifest is missing normalized source text provenance index")
         source_text_ids = verify_source_text_provenance(root, listed, prefix)
-        special = {"manifest.json", "SHA256SUMS.txt"}
+        sums_file = "SHA256SUMS" if package_id == MERGED_PACKAGE_ID else "SHA256SUMS.txt"
+        special = {"manifest.json", sums_file}
         actual = {p.name for p in root.iterdir() if p.is_file()}
         dirs = {p.name for p in root.iterdir() if p.is_dir()}
         expected_root_files = {n for n in listed if "/" not in n} | special | ({"dataset-metadata.json"} & actual)
@@ -318,7 +338,7 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
         if actual != expected_root_files or dirs != expected_dirs:
             raise ValueError("private package inventory differs from the expected base and supplemental layout")
         sums = {}
-        for line in (root / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
+        for line in safe_file(root, sums_file).read_text(encoding="utf-8").splitlines():
             digest, name = line.strip().split(maxsplit=1)
             name = name.lstrip("*")
             if name in sums or not re.fullmatch(r"[0-9a-f]{64}", digest):
@@ -336,7 +356,11 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
     result = {"root": root, "manifest": manifest, "release": release, "manifest_sha256": actual_manifest_sha,
               "listed_files": listed, "with_multichunk": with_multichunk}
     if package_id == "trunglam-rq1-kaggle-private-v3": result["source_html_ids"] = source_html_ids
-    if package_id in {"trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}: result["source_text_ids"] = source_text_ids
+    if package_id in PROVENANCE_PACKAGES:
+        result["source_text_ids"] = source_text_ids
+    if package_id == MERGED_PACKAGE_ID and (manifest.get("parent_manifest_sha256") != PARENT_MANIFESTS
+                                            or release.get("parent_manifest_sha256") != PARENT_MANIFESTS):
+        raise ValueError("merged package requires both frozen parent manifest hashes")
     return result
 
 
@@ -398,8 +422,12 @@ def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dic
     root: Path = package["root"]
     required = {"corpus.jsonl", "queries.jsonl", "qrels.tsv", "evidence_bundles.jsonl", "chunks_manifest.json", "release.json"}
     package_id = package["manifest"].get("package_id")
-    if package_id in {"trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}:
-        prefix = "source_text/" if package["release"]["version"] == 5 else ""
+    merged = package_id == MERGED_PACKAGE_ID
+    query_count, qrel_count = (sum(MERGED_SOURCE_COUNTS.values()), sum(MERGED_QREL_COUNTS.values())) if merged else (346, 432)
+    if merged:
+        required.add(CPU_REFERENCE_FILE)
+    if package_id in PROVENANCE_PACKAGES:
+        prefix = "" if package["release"]["version"] == 4 else "source_text/"
         allowed = required | {prefix + "source_text_index.json"} | {
             name for name in package["listed_files"] if name.startswith(prefix + "page-tl-") and name.endswith(".txt")
         }
@@ -411,11 +439,12 @@ def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dic
     manifest = package["manifest"]
     snapshot = manifest.get("source_snapshot", {})
     expected_snapshot = {
-        "documents": 119, "chunks": 619, "questions": 346, "qrel_rows": 432,
+        "documents": 119, "chunks": 619, "questions": query_count, "qrel_rows": qrel_count,
         "corpus_sha256": matrix["snapshot"]["corpus_sha256"],
         "chunks_manifest_sha256": matrix["snapshot"]["chunks_manifest_sha256"],
-        "qrels_sha256": matrix["snapshot"]["qrels_sha256"],
     }
+    if not merged:
+        expected_snapshot["qrels_sha256"] = matrix["snapshot"]["qrels_sha256"]
     if any(snapshot.get(key) != value for key, value in expected_snapshot.items()):
         raise ValueError("v3 source snapshot differs from the frozen corpus/label benchmark")
     queries = read_jsonl(files["queries.jsonl"])
@@ -426,16 +455,17 @@ def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dic
     query_by_id = {row.get("query_id"): row for row in queries}
     corpus_ids = [row.get("_id") for row in docs]
     corpus_id_set = set(corpus_ids)
-    if len(queries) != 346 or len(query_by_id) != 346 or None in query_by_id:
-        raise ValueError("v3 must contain exactly 346 unique scored query IDs")
-    if any(set(row) != {"query_id", "text"} or not isinstance(row.get("text"), str) or not row["text"] for row in queries):
-        raise ValueError("v3 queries must contain only query_id and nonempty text")
+    if len(queries) != query_count or len(query_by_id) != query_count or None in query_by_id:
+        raise ValueError("clean package must contain the declared number of unique scored query IDs")
+    query_fields = {"query_id", "text", "source_set", "evidence_size"} if merged else {"query_id", "text"}
+    if any(set(row) != query_fields or not isinstance(row.get("text"), str) or not row["text"] for row in queries):
+        raise ValueError("clean query schema differs from the expected fields")
     corpus_page_ids = {r.get("metadata", {}).get("source_page_id") for r in docs}
     if len(docs) != 619 or len(corpus_id_set) != 619 or len(corpus_page_ids) != 119:
         raise ValueError("v3 corpus must contain the frozen 119-page/619-chunk snapshot")
     if package_id == "trunglam-rq1-kaggle-private-v3" and package.get("source_html_ids") != corpus_page_ids:
         raise ValueError("source HTML provenance IDs differ from frozen corpus page IDs")
-    if package_id in {"trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"} and package.get("source_text_ids") != corpus_page_ids:
+    if package_id in PROVENANCE_PACKAGES and package.get("source_text_ids") != corpus_page_ids:
         raise ValueError("normalized source text provenance IDs differ from frozen corpus page IDs")
     if sha256(files["corpus.jsonl"]) != matrix["snapshot"]["corpus_sha256"]:
         raise ValueError("v3 corpus differs from the frozen corpus hash")
@@ -446,7 +476,7 @@ def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dic
     chunking = {(r["metadata"].get("chunk_strategy"), r["metadata"].get("chunk_size_chars"), r["metadata"].get("chunk_overlap_chars")) for r in docs}
     if chunking != {("sentence", 600, 0)}:
         raise ValueError("v3 chunker differs from the frozen RQ1 snapshot")
-    if sha256(files["qrels.tsv"]) != matrix["snapshot"]["qrels_sha256"]:
+    if not merged and sha256(files["qrels.tsv"]) != matrix["snapshot"]["qrels_sha256"]:
         raise ValueError("v3 qrels differ from the unchanged frozen labels")
     if snapshot.get("query_only_sha256") != sha256(files["queries.jsonl"]):
         raise ValueError("v3 query-only source snapshot hash mismatch")
@@ -464,22 +494,23 @@ def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dic
         if pair in pairs: raise ValueError("v3 qrels contain duplicate label links")
         pairs.add(pair); qrels.setdefault(pair[0], set()).add(pair[1])
     bundles = {row.get("query_id"): row for row in bundle_rows}
-    if len(pairs) != 432 or len(qrel_rows) != 432 or set(qrels) != set(query_by_id) or len(bundles) != 346:
-        raise ValueError("v3 qrels/evidence/query counts do not match the frozen 346-question benchmark")
+    if (len(pairs) != qrel_count or len(qrel_rows) != qrel_count or set(qrels) != set(query_by_id)
+            or len(bundle_rows) != query_count or len(bundles) != query_count):
+        raise ValueError("qrel, evidence and query counts differ from the frozen benchmark")
     evidence = {}
     for qid, row in bundles.items():
         if set(row) != {"query_id", "sufficient_evidence_sets"}:
             raise ValueError("v3 evidence bundles must contain only query_id and sufficient_evidence_sets")
         sets = [set(bundle) for bundle in row["sufficient_evidence_sets"]]
         if not sets or any(not bundle for bundle in sets): raise ValueError("v3 evidence bundle is empty")
-        if len({len(bundle) for bundle in sets}) != 1:
+        if not merged and len({len(bundle) for bundle in sets}) != 1:
             raise ValueError("v3 alternative evidence bundles for one query must have equal chunk counts")
         union = set.union(*sets)
         if union != qrels.get(qid, set()) or not union <= corpus_id_set:
             raise ValueError("v3 evidence bundles, unchanged qrels, and corpus chunk IDs differ")
         evidence[qid] = sets
     if set(bundles) != set(query_by_id): raise ValueError("v3 evidence bundle IDs differ from scored queries")
-    return {
+    result = {
         "root": root, "manifest": manifest, "docs": docs, "queries": queries, "population": [],
         "qrel_rows": qrel_rows, "bundle_rows": bundle_rows, "chunk_manifest": chunks_manifest,
         "query_by_id": query_by_id, "population_by_id": {qid: {"query_id": qid} for qid in query_by_id},
@@ -490,10 +521,24 @@ def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dic
                               "qrel_pairs": len(pairs), "evidence_bundles": len(bundles),
                               "answerability_rows_transferred": 0},
     }
+    if merged:
+        sizes = Counter(evidence_size_group(row["evidence_size"]) for row in queries
+                        if type(row["evidence_size"]) is int
+                        and row["evidence_size"] == min(map(len, evidence[row["query_id"]])))
+        if (Counter(row["source_set"] for row in queries) != MERGED_SOURCE_COUNTS
+                or Counter(query_by_id[row["query_id"]]["source_set"] for row in qrel_rows) != MERGED_QREL_COUNTS
+                or sizes != MERGED_SIZES):
+            raise ValueError("merged query tags differ from frozen source/size counts or evidence sizes")
+        if manifest.get("held_exclusion") != {"count": 4, "overlay_sha256": matrix["snapshot"]["run_exclusion_overlay_sha256"]}:
+            raise ValueError("merged manifest lacks the frozen four-hold exclusion attestation")
+        result["cpu_reference"] = load_cpu_reference(files[CPU_REFERENCE_FILE], manifest, query_by_id, corpus_id_set, evidence)
+        result["validation_counts"].update(source_sets=MERGED_SOURCE_COUNTS, qrels_by_source_set=MERGED_QREL_COUNTS,
+                                           evidence_size_distribution=MERGED_SIZES, held_ids_excluded=4)
+    return result
 
 
 def load_and_validate(package: dict[str, Any], matrix: dict[str, Any]) -> dict[str, Any]:
-    if package["manifest"].get("package_id") in {"trunglam-rq1-kaggle-private-v3", "trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}:
+    if package["manifest"].get("package_id") in PROVENANCE_PACKAGES | {"trunglam-rq1-kaggle-private-v3"}:
         return load_and_validate_v3(package, matrix)
     root: Path = package["root"]
     paths = {
@@ -898,6 +943,199 @@ def score_multichunk(data: dict[str, Any], rankings: dict[str, Any], scores: dic
                           "resamples": resamples, "seed": bootstrap_seed}}
 
 
+def evidence_size_group(size: int) -> str:
+    return "5+" if size >= TOP_K else str(size)
+
+
+def load_cpu_reference(path, manifest, query_by_id, corpus_ids, evidence):
+    provenance = manifest["cpu_reference"]
+    if provenance["source_predictions_sha256"] != CPU_PREDICTIONS_SHA256 or not provenance["run_id"]:
+        raise ValueError("merged package requires the pinned out7 CPU predictions")
+    expected = {(qid, method) for qid, row in query_by_id.items() if row["source_set"] == "v5" for method in METHODS}
+    reference = {}
+    for row in read_jsonl(path):
+        key = (row["query_id"], row["method"])
+        top = set(row["top5_chunk_ids"])
+        if (key not in expected or key in reference or len(row["top5_chunk_ids"]) != TOP_K or len(top) != TOP_K
+                or not top <= corpus_ids
+                or row["full_evidence@5"] != any(bundle <= top for bundle in evidence[key[0]])):
+            raise ValueError("CPU reference contains an invalid query, method, ranking or evidence flag")
+        reference[key] = row
+    if reference.keys() != expected:
+        raise ValueError("CPU reference must cover all v5 query-method pairs exactly once")
+    return reference
+
+
+def score_merged(data, rankings, scores, run_id):
+    predictions = []
+    for method in METHODS:
+        for query in data["queries"]:
+            qid = query["query_id"]
+            ranked = rankings[method][qid]
+            relevant = data["qrels"][qid]
+            metrics = shared_tie_metrics(ranked, scores[method][qid], relevant, data["evidence"][qid])
+            for k in range(1, TOP_K + 1):
+                metrics[f"hit@{k}"] = float(any(chunk in relevant for chunk in ranked[:k]))
+            predictions.append({"run_id": run_id, "method": method, "query_id": qid,
+                                "source_set": query["source_set"], "evidence_size": query["evidence_size"],
+                                "top5_chunk_ids": ranked[:TOP_K], "metrics": metrics})
+    return predictions
+
+
+def summarize_merged(predictions, groups):
+    import numpy as np
+
+    per_method = {method: {} for method in METHODS}
+    for row in predictions:
+        per_method[row["method"]][row["query_id"]] = row["metrics"]
+    rng = np.random.default_rng(SEED)
+    summaries = {}
+    for group, qids in groups.items():
+        n = len(qids)
+        if not n:
+            summaries[group] = []
+            continue
+        # Common resampled query indices across all methods within the stratum.
+        samples = rng.integers(n, size=(BOOTSTRAP_RESAMPLES, n))
+        summaries[group] = []
+        for method in METHODS:
+            values = np.array([[per_method[method][qid][name] for name in MERGED_METRICS] for qid in qids])
+            low, high = np.percentile(values[samples].mean(axis=1), [2.5, 97.5], axis=0)
+            summaries[group].append({
+                "method": method, "n": n, "full_evidence_questions": int(values[:, 0].sum()),
+                **dict(zip(MERGED_METRICS, values.mean(axis=0).tolist())),
+                "ci95": {name: [float(lo), float(hi)] for name, lo, hi in zip(MERGED_METRICS, low, high)},
+            })
+    return summaries
+
+
+def mcnemar_holm(predictions, qids):
+    by_method = {method: set() for method in METHODS}
+    qids = set(qids)
+    for row in predictions:
+        if row["query_id"] in qids and row["metrics"]["full_evidence@5"]:
+            by_method[row["method"]].add(row["query_id"])
+    pairs = []
+    for a, b in combinations(METHODS, 2):
+        a_only = len(by_method[a] - by_method[b])
+        b_only = len(by_method[b] - by_method[a])
+        discordant = a_only + b_only
+        p = min(1.0, 2 * sum(math.comb(discordant, i) for i in range(min(a_only, b_only) + 1)) / 2**discordant)
+        pairs.append({"method_a": a, "method_b": b, "n": len(qids), "a_only": a_only, "b_only": b_only,
+                      "both_pass": len(by_method[a] & by_method[b]), "both_fail": len(qids - by_method[a] - by_method[b]),
+                      "p_exact": p})
+    adjusted = 0.0
+    for index, row in enumerate(sorted(pairs, key=lambda row: row["p_exact"])):
+        adjusted = max(adjusted, min(1.0, (len(pairs) - index) * row["p_exact"]))
+        row["p_holm"] = adjusted
+    return pairs
+
+
+def diagnose_merged(data, predictions, rankings, scores):
+    doc_lengths = {doc["_id"]: len(doc["text"]) for doc in data["docs"]}
+    successes = {(row["query_id"], row["method"]): bool(row["metrics"]["full_evidence@5"]) for row in predictions}
+    summary = {}
+    for source in ("all", *MERGED_SOURCE_COUNTS):
+        summary[source] = {
+            method: {size: {cause: 0 for cause in FAILURE_CAUSES} for size in MERGED_SIZES}
+            for method in RERANK_INPUTS
+        }
+    diagnostics = []
+    for row in predictions:
+        qid, method = row["query_id"], row["method"]
+        ranked = rankings[method][qid]
+        first_method, candidate_k = RERANK_INPUTS.get(method, (method, None))
+        first_stage = rankings[first_method][qid]
+        first_positions = {chunk: i for i, chunk in enumerate(first_stage, 1)}
+        final_positions = {chunk: i for i, chunk in enumerate(ranked, 1)}
+        top, first_top = set(ranked[:TOP_K]), set(first_stage[:TOP_K])
+        qrels, bundles = data["qrels"][qid], data["evidence"][qid]
+        pool = set(first_stage[:candidate_k]) if candidate_k else set()
+        reachable = [bundle for bundle in bundles if bundle <= pool]
+        first_full = any(bundle <= first_top for bundle in bundles)
+        lexical_winners = [base for base in ("bm25", "tfidf") if successes[qid, base]]
+        missing = qrels - top
+        cause = None
+        if candidate_k and lexical_winners and not successes[qid, method]:
+            if not reachable:
+                cause = "pool_miss"
+            elif first_full:
+                cause = "gold_demoted_by_reranker"
+            elif all(any(doc_lengths[chunk] < SHORT_CHUNK_CHARS for chunk in bundle - top) for bundle in reachable):
+                cause = "short_chunk"
+            else:
+                cause = "other"
+            for source in ("all", row["source_set"]):
+                summary[source][method][evidence_size_group(row["evidence_size"])][cause] += 1
+        diagnostics.append({
+            "run_id": row["run_id"], "query_id": qid, "method": method, "source_set": row["source_set"],
+            "evidence_size": row["evidence_size"], "gold_chunk_ids": sorted(qrels),
+            "sufficient_evidence_sets": [sorted(bundle) for bundle in bundles],
+            "first_stage_method": first_method, "first_stage_full_evidence@5": first_full,
+            "candidate_k": candidate_k, "candidate_contains_all_gold": qrels <= pool if candidate_k else None,
+            "candidate_contains_sufficient_bundle": bool(reachable) if candidate_k else None,
+            "gold_chunks": {
+                chunk: {"first_stage_rank": first_positions.get(chunk), "final_rank": final_positions.get(chunk),
+                        "reranker_rank": final_positions.get(chunk) if chunk in pool else None,
+                        "reranker_score": scores[method][qid].get(chunk) if chunk in pool else None,
+                        "char_length": doc_lengths[chunk]}
+                for chunk in sorted(qrels)
+            },
+            "first_missing_gold_rank": min((final_positions[chunk] for chunk in missing if chunk in final_positions), default=None),
+            "full_evidence@5": successes[qid, method], "lexical_methods_succeeding": lexical_winners, "failure_cause": cause,
+        })
+    return diagnostics, summary
+
+
+def compare_cpu_reference(predictions, reference, provenance):
+    counts = {method: {"compared": 0, "top5_order_changed": 0, "top5_membership_changed": 0,
+                      "full_evidence_lost": 0, "full_evidence_gained": 0} for method in METHODS}
+    changes = []
+    for row in predictions:
+        if row["source_set"] != "v5":
+            continue
+        method, qid = row["method"], row["query_id"]
+        before = reference[qid, method]
+        cpu_top, current_top = before["top5_chunk_ids"], row["top5_chunk_ids"]
+        cpu_full, current_full = before["full_evidence@5"], row["metrics"]["full_evidence@5"]
+        counts[method]["compared"] += 1
+        counts[method]["top5_order_changed"] += int(cpu_top != current_top)
+        counts[method]["top5_membership_changed"] += int(set(cpu_top) != set(current_top))
+        counts[method]["full_evidence_lost"] += int(cpu_full > current_full)
+        counts[method]["full_evidence_gained"] += int(cpu_full < current_full)
+        if cpu_top != current_top or cpu_full != current_full:
+            changes.append({"query_id": qid, "method": method, "cpu_top5": cpu_top, "current_top5": current_top,
+                            "cpu_full_evidence@5": cpu_full, "current_full_evidence@5": current_full,
+                            "full_evidence_flipped": cpu_full != current_full})
+    return {"reference": provenance, "by_method": counts, "changes": changes}
+
+
+def setup_inference(requested):
+    import numpy as np
+    import torch
+
+    cuda = torch.cuda.is_available()
+    device = ("cuda" if cuda else "cpu") if requested == "auto" else requested
+    if device == "cuda" and not cuda:
+        raise RuntimeError("CUDA was requested and no CUDA device is available")
+    random.seed(SEED)
+    np.random.seed(SEED)
+    torch.manual_seed(SEED)
+    if cuda:
+        torch.cuda.manual_seed_all(SEED)
+    torch.set_num_threads(min(4, len(os.sched_getaffinity(0))) if hasattr(os, "sched_getaffinity") else min(4, os.cpu_count() or 1))
+    torch.use_deterministic_algorithms(True, warn_only=True)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    return {"requested_device": requested, "device": device,
+            "device_name": torch.cuda.get_device_name(0) if device == "cuda" else None,
+            "torch_version": str(torch.__version__), "cuda_version": torch.version.cuda,
+            "dtype": "float32", "autocast": False, "tf32": False, "seed": SEED, "deterministic_warn_only": True,
+            "cublas_workspace_config": os.environ["CUBLAS_WORKSPACE_CONFIG"]}
+
+
 def method_latency_ms_per_query(stage_seconds: dict[str, float], query_count: int) -> dict[str, float]:
     if query_count < 1:
         return {method: 0.0 for method in METHODS}
@@ -968,6 +1206,36 @@ class SyntheticCrossEncoder:
                 for _, text in pairs]
 
 
+def smoke_merged_scoring():
+    qid = "SYN-Q-01"
+    chunk_ids = [f"SYN-C{i:02d}" for i in range(21)]
+    a, b, c = chunk_ids[:3]
+    ranked = {method: {qid: chunk_ids} for method in METHODS}
+    # Move both possible second chunks beyond top 5 but keep them in the TF-IDF top-20.
+    ranked[RERANKER_METHOD] = {qid: [a, *chunk_ids[3:8], b, c, *chunk_ids[8:]]}
+    scores = {method: {qid: {chunk: float(len(chunk_ids) - i) for i, chunk in enumerate(rows[qid])}}
+              for method, rows in ranked.items()}
+    data = {"queries": [{"query_id": qid, "source_set": "v5", "evidence_size": 2}],
+            "docs": [{"_id": chunk, "text": "synthetic passage"} for chunk in chunk_ids],
+            "qrels": {qid: {a, b, c}}, "evidence": {qid: [{a, b}, {a, c}]}}
+    rows = score_merged(data, ranked, scores, "SYNTHETIC")
+    summary = summarize_merged(rows, {"all": [qid]})["all"]
+    assert summary[0]["full_evidence@5"] == 1 and summary[0]["ci95"]["full_evidence@5"] == [1, 1]
+    reranker = next(row for row in rows if row["method"] == RERANKER_METHOD)
+    assert (reranker["metrics"]["full_evidence@5"], reranker["metrics"]["recall@5"],
+            reranker["metrics"]["hit@1"]) == (0.0, 1 / 3, 1.0)
+    diagnostics, counts = diagnose_merged(data, rows, ranked, scores)
+    detail = next(row for row in diagnostics if row["method"] == RERANKER_METHOD)
+    assert detail["candidate_contains_sufficient_bundle"] and detail["first_missing_gold_rank"] == 7
+    assert detail["gold_chunks"][b]["first_stage_rank"] == 2 and detail["gold_chunks"][b]["reranker_rank"] == 7
+    assert counts["v5"][RERANKER_METHOD]["2"]["gold_demoted_by_reranker"] == 1
+    comparisons = mcnemar_holm(rows, [qid])
+    assert len(comparisons) == 21 and all(row["p_exact"] == row["p_holm"] == 1 for row in comparisons)
+    reference = {(qid, method): {"top5_chunk_ids": chunk_ids[:TOP_K], "full_evidence@5": 1} for method in METHODS}
+    drift = compare_cpu_reference(rows, reference, {"run_id": "synthetic"})
+    assert len(drift["changes"]) == 1 and drift["changes"][0]["full_evidence_flipped"]
+
+
 def main() -> None:
     global engine
     parser = argparse.ArgumentParser()
@@ -979,17 +1247,25 @@ def main() -> None:
     parser.add_argument("--expected-manifest-sha256")
     parser.add_argument("--preflight-only", action="store_true", help="verify the pinned private package and exit before retrieval/model loading")
     parser.add_argument("--output-root", type=Path, default=Path("/kaggle/working/trunglam-rq1-runs"))
+    parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto",
+                        help="model inference device; auto selects available CUDA, else CPU")
     args = parser.parse_args()
+    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 
     if args.probe_only:
         try:
             engine = import_full_engine()
             from sentence_transformers import CrossEncoder, SentenceTransformer  # noqa: E402
+            device = setup_inference(args.device)["device"]
             model = SentenceTransformer(engine.MODEL_NAME, revision=engine.MODEL_REVISION,
-                                       device="cpu", local_files_only=False)
+                                       device=device, local_files_only=False).float().eval()
+            model.max_seq_length = engine.MAX_SEQ_LENGTH
             probe_encoder(model)
+            del model
+            gc.collect()
             reranker = CrossEncoder(RERANKER_MODEL, revision=RERANKER_REVISION,
-                                    max_length=RERANKER_MAX_LENGTH, device="cpu", local_files_only=False)
+                                    max_length=RERANKER_MAX_LENGTH, device=device, local_files_only=False)
+            reranker.model.float().eval()
             probe_reranker(reranker)
         except SystemExit:
             raise
@@ -1105,6 +1381,7 @@ def main() -> None:
         fake_report = render_v2_report(fake_rows, METHODS[0], "SYNTHETIC-RUN")
         if len(fake_rows) != len(METHODS) or fake_ranks[0] != fake_ranks[1] or fake_ranks[1] == fake_ranks[2] or fake_ranks[-1] != fake_ranks[-2] or fake_ids & hold_ids or len([line for line in fake_report if line.startswith("| ")]) != len(METHODS) + 1 or "3 / 7 (42.86%)" not in fake_report[10]:
             raise ValueError("synthetic seven-row shared-rank/exclusion report smoke failed")
+        smoke_merged_scoring()
         print(json.dumps({"status": "smoke_ok", "methods": METHODS,
                           "synthetic_candidate_k": len(pools["SYN-Q-01"]), "synthetic_top_k": TOP_K,
                           "synthetic_candidate_full_evidence@20": candidate_metric,
@@ -1124,7 +1401,9 @@ def main() -> None:
     package = verify_package(args.dataset_root, args.expected_dataset_ref, args.expected_dataset_version, args.expected_manifest_sha256)
     data = load_and_validate(package, matrix)
     multichunk = load_multichunk(package["root"], data) if package["with_multichunk"] else None
-    is_v2_benchmark = package["manifest"].get("package_id") in {"trunglam-rq1-kaggle-private-v2", "trunglam-rq1-kaggle-private-v3", "trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}
+    package_id = package["manifest"]["package_id"]
+    merged = package_id == MERGED_PACKAGE_ID
+    is_v2_benchmark = package_id in PROVENANCE_PACKAGES | {"trunglam-rq1-kaggle-private-v2", "trunglam-rq1-kaggle-private-v3"}
     preflight = {**data["validation_counts"], "manifest_sha256": package["manifest_sha256"]}
     if multichunk:
         preflight[MULTICHUNK] = multichunk["integrity"]
@@ -1137,27 +1416,38 @@ def main() -> None:
     from sentence_transformers import CrossEncoder, SentenceTransformer  # noqa: E402
     if engine.RRF_K != RRF_K:
         raise ValueError("expanded RRF k differs from the locked run01 control value")
+    emit_stage("import_torch")
+    runtime = setup_inference(args.device)
+    device = runtime["device"]
+    method_config = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
+    fixed_configs = method_config["control_methods"] + method_config["additional_methods"]
+    for method in fixed_configs:
+        if "device" in method["config"]:
+            method["config"]["device"] = device
 
     run_id = "trunglam-rq1-kaggle-expanded-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     output_dir = args.output_root.expanduser().resolve() / run_id
     output_dir.mkdir(parents=True, exist_ok=False)
     config = {
         "run_id": run_id,
-        "profile": (("rq1-clean-single-benchmark-v3" if package["manifest"].get("package_id") == "trunglam-rq1-kaggle-private-v3" else "rq1-single-verified-population-benchmark-v2") if is_v2_benchmark else matrix["run_profile"]),
+        "profile": ("rq1-merged-v7" if merged else
+                    "rq1-clean-single-benchmark-v3" if package_id == "trunglam-rq1-kaggle-private-v3" else
+                    "rq1-single-verified-population-benchmark-v2" if is_v2_benchmark else matrix["run_profile"]),
         "source_run_id": matrix["source_run_id"],
         "dataset_ref": args.expected_dataset_ref,
         "dataset_version": args.expected_dataset_version,
         "dataset_manifest_sha256": package["manifest_sha256"],
         "source_snapshot": package["manifest"].get("source_snapshot", {}),
         "methods": METHODS,
-        "predeclared_method_configs": matrix["control_methods"] + matrix["additional_methods"],
+        "predeclared_method_configs": fixed_configs,
+        "runtime": runtime,
         "method_matrix_sha256": sha256(MATRIX_PATH),
         "chunker": matrix["shared"]["chunker"],
         "top_k": TOP_K,
         "selection": ({"benchmark": "all verified scored IDs", "primary": "full_evidence@5",
                        "method_tie_break": "fixed predeclared method order"} if is_v2_benchmark else matrix["shared"]["selection"]),
         "test_status": (None if is_v2_benchmark else "seen_test_diagnostic"),
-        "test_was_used_for_selection": False,
+        "test_was_used_for_selection": None if merged else False,
         "protocol": ("single benchmark over all verified scored IDs; historical split metadata used only for integrity provenance" if is_v2_benchmark else "legacy dev/test"),
     }
     if multichunk:
@@ -1166,13 +1456,9 @@ def main() -> None:
     started = now()
     write_json(output_dir / "run_started.json", {"run_id": run_id, "status": "running", "started_at_utc": started})
 
-    emit_stage("import_torch")
-    import torch
-
-    thread_count = min(4, len(os.sched_getaffinity(0))) if hasattr(os, "sched_getaffinity") else min(4, os.cpu_count() or 1)
-    torch.set_num_threads(thread_count)
     emit_stage("load_encoder_revision", engine.MODEL_REVISION)
-    model = SentenceTransformer(engine.MODEL_NAME, revision=engine.MODEL_REVISION, device="cpu", local_files_only=False)
+    model = SentenceTransformer(engine.MODEL_NAME, revision=engine.MODEL_REVISION,
+                                device=device, local_files_only=False).float().eval()
     model.max_seq_length = engine.MAX_SEQ_LENGTH
     emit_stage("encoder_loaded", engine.MODEL_REVISION)
     probe_encoder(model)
@@ -1181,7 +1467,8 @@ def main() -> None:
         emit_stage("load_reranker_revision", RERANKER_REVISION)
         reranker_load_started = perf_counter()
         loaded = CrossEncoder(RERANKER_MODEL, revision=RERANKER_REVISION, max_length=RERANKER_MAX_LENGTH,
-                              device="cpu", local_files_only=False)
+                              device=device, local_files_only=False)
+        loaded.model.float().eval()
         load_seconds = perf_counter() - reranker_load_started
         emit_stage("reranker_loaded", RERANKER_REVISION)
         probe_reranker(loaded)
@@ -1204,8 +1491,6 @@ def main() -> None:
     timings_by_split: dict[str, dict[str, float]] = {}
     dense_doc_vectors = None
     warnings: list[dict[str, Any]] = []
-    method_config = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
-
     splits = ("benchmark",) if is_v2_benchmark else ("dev",)
     multichunk_results = None
     if multichunk:
@@ -1217,7 +1502,7 @@ def main() -> None:
         stage_timings: dict[str, float] = {}
         if not is_v2_benchmark: emit_stage("bm25_dev")
         stage_started = perf_counter()
-        bm25, bm25_scores, bm25_positive = engine.bm25_rank(data["docs"], queries)
+        bm25, bm25_scores, bm25_positive = engine.bm25_rank(data["docs"], queries, deterministic_terms=merged)
         stage_timings["bm25"] = perf_counter() - stage_started
         if not is_v2_benchmark: emit_stage("tfidf_dev")
         stage_started = perf_counter()
@@ -1283,6 +1568,10 @@ def main() -> None:
                     warnings.append({"split": split, "method": method, "query_id": qid,
                                      "warning": "fewer_than_5_positive_score_matches; zero-score fallback remains chunk-ID ordered",
                                      "positive_score_matches": count})
+    if merged:
+        write_merged_results(output_dir, config, started, data, all_rankings["benchmark"], all_scores["benchmark"],
+                             timings_by_split["benchmark"], warnings, reranker_model_load_seconds)
+        return
     metric_bucket = "benchmark" if is_v2_benchmark else "dev"
     dev_metrics, dev_predictions = summarize_split(
         all_rankings[metric_bucket], data, metric_bucket, candidate_pools_by_split[metric_bucket],
@@ -1294,7 +1583,7 @@ def main() -> None:
         run_v2_benchmark_report(args, package, data, matrix, output_dir, run_id, started,
                                 dev_metrics, dev_predictions, all_rankings["benchmark"],
                                 all_scores["benchmark"], all_scores["benchmark"][RERANKER_METHOD], timings_by_split["benchmark"],
-                                warnings, reranker_model_load_seconds, method_config, engine, multichunk_results)
+                                warnings, reranker_model_load_seconds, method_config, engine, runtime, multichunk_results)
         return
     selection_order = {method: index for index, method in enumerate(METHODS)}
     emit_stage("dev_selection_lock")
@@ -1392,6 +1681,7 @@ def main() -> None:
         "started_at_utc": started,
         "completed_at_utc": now(),
         "methods": METHODS,
+        "runtime": runtime,
         "selected_on_dev": selected,
         "selection_metric": "macro full_evidence@5; tie-break macro nDCG@5 then MRR@5 then fixed method order",
         "split_counts": {"dev": 274, "test": 72},
@@ -1412,20 +1702,20 @@ def main() -> None:
             "top_k": TOP_K,
             "bm25": {"k1": engine.BM25_K1, "b": engine.BM25_B},
             "tfidf": {"ngram_range": [1, 2], "sublinear_tf": True, "norm": "l2", "fit_on": "corpus chunks only"},
-            "dense": {"model": engine.MODEL_NAME, "revision": engine.MODEL_REVISION, "device": "cpu",
+            "dense": {"model": engine.MODEL_NAME, "revision": engine.MODEL_REVISION, "device": device,
                       "max_sequence_length": engine.MAX_SEQ_LENGTH, "normalize_embeddings": True, "batch_size": 8,
                       "similarity": "dot product on normalized embeddings"},
             "hybrid_bm25_dense_rrf": {"rrf_k": RRF_K, "inputs": "positive BM25 plus full dense", "weights": [1, 1]},
             ADDITIONAL_METHOD: {"rrf_k": RRF_K, "inputs": "positive BM25, positive TF-IDF, full dense", "weights": [1, 1, 1]},
             RERANKER_METHOD: {"candidate_retriever": "TF-IDF", "candidate_k": RERANKER_CANDIDATE_K,
                               "model": RERANKER_MODEL, "revision": RERANKER_REVISION,
-                              "max_pair_tokens": RERANKER_MAX_LENGTH, "device": "cpu",
+                              "max_pair_tokens": RERANKER_MAX_LENGTH, "device": device,
                               "batch_size": RERANKER_BATCH_SIZE, "tie_break": "preserve TF-IDF candidate order",
                               "latency_excludes_model_load": True},
             HYBRID_RERANK_METHOD: {"candidate_retriever": "hybrid_bm25_dense_rrf (equal-weight RRF, positive BM25 plus full dense)",
                                    "rrf_k": RRF_K, "candidate_k": HYBRID_RERANK_CANDIDATE_K,
                                    "model": RERANKER_MODEL, "revision": RERANKER_REVISION,
-                                   "max_pair_tokens": RERANKER_MAX_LENGTH, "device": "cpu",
+                                   "max_pair_tokens": RERANKER_MAX_LENGTH, "device": device,
                                    "batch_size": RERANKER_BATCH_SIZE, "tie_break": "preserve RRF candidate order",
                                    "latency_excludes_model_load": True},
         },
@@ -1471,6 +1761,92 @@ def main() -> None:
     }, ensure_ascii=False), flush=True)
 
 
+def write_merged_results(output_dir, config, started, data, rankings, scores, stage_seconds, warnings, model_load_seconds):
+    run_id = config["run_id"]
+    predictions = score_merged(data, rankings, scores, run_id)
+    queries = data["queries"]
+    groups = {"all": [query["query_id"] for query in queries]}
+    for source in MERGED_SOURCE_COUNTS:
+        groups[source] = [query["query_id"] for query in queries if query["source_set"] == source]
+    for size in MERGED_SIZES:
+        groups[size] = [query["query_id"] for query in queries if evidence_size_group(query["evidence_size"]) == size]
+    summaries = summarize_merged(predictions, groups)
+    headline = summaries["all"]
+    n = len(queries)
+    latency = method_latency_ms_per_query(stage_seconds, n)
+    for row in headline:
+        count = row["full_evidence_questions"]
+        row["benchmark_n"] = n
+        row["full_evidence@5_display"] = f"{count} / {n} ({count / n:.2%})"
+        row["latency_ms_per_query"] = latency[row["method"]]
+        row["rank"] = 1 + sum(other["full_evidence_questions"] > count for other in headline)
+    selected = max(headline, key=lambda row: row["full_evidence_questions"])["method"]
+    diagnostics, causes = diagnose_merged(data, predictions, rankings, scores)
+    drift = compare_cpu_reference(predictions, data["cpu_reference"], data["manifest"]["cpu_reference"])
+    candidate_sufficiency = {
+        method: {source: mean(row["candidate_contains_sufficient_bundle"] for row in diagnostics
+                              if row["method"] == method and (source == "all" or row["source_set"] == source))
+                 for source in ("all", *MERGED_SOURCE_COUNTS)}
+        for method in RERANK_INPUTS
+    }
+    metrics = {
+        "run_id": run_id, "status": "completed", "started_at_utc": started, "completed_at_utc": now(),
+        "benchmark_n": n, "methods": METHODS, "selected_method": selected, "selection": config["selection"],
+        "primary_results": headline, "runtime": config["runtime"],
+        "by_source_set": {source: summaries[source] for source in MERGED_SOURCE_COUNTS},
+        "by_evidence_size": {size: summaries[size] for size in MERGED_SIZES},
+        "evidence_size_rule": "number of chunks in the smallest sufficient set",
+        "bootstrap": {"method": "query-level percentile", "resamples": BOOTSTRAP_RESAMPLES, "seed": SEED,
+                      "confidence_level": 0.95},
+        "mcnemar": {"endpoint": "full_evidence@5", "method": "two-sided exact with Holm per stratum",
+                    "all": mcnemar_holm(predictions, groups["all"]),
+                    MULTICHUNK: mcnemar_holm(predictions, groups[MULTICHUNK])},
+        "candidate_pool_full_evidence": candidate_sufficiency,
+        "reranker_failure_causes": {
+            "scope": "reranker fails full_evidence@5 and at least one of BM25 or TF-IDF succeeds",
+            "precedence": list(FAILURE_CAUSES),
+            "short_chunk_char_threshold_exclusive": SHORT_CHUNK_CHARS,
+            "definitions": {
+                "pool_miss": "no sufficient evidence set fits in the first-stage candidate pool",
+                "gold_demoted_by_reranker": "first-stage top 5 had a sufficient set and reranked top 5 does not",
+                "short_chunk": "first-stage top 5 was insufficient and every achievable set has a missing gold chunk below the length threshold; descriptive flag",
+                "other": "pool contains a sufficient set, first-stage top 5 was insufficient, and the short-chunk rule did not apply",
+            },
+            "by_source_set_and_size": causes,
+        },
+        "cpu_drift": {"reference": drift["reference"], "by_method": drift["by_method"], "details_file": "drift_report.json"},
+        "configuration": {"top_k": TOP_K, "method_matrix_sha256": config["method_matrix_sha256"],
+                          "fixed_configurations": config["predeclared_method_configs"],
+                          "method_latency": "benchmark stage wall time per question, excluding model load",
+                          "reranker_model_load_seconds_excluded": model_load_seconds,
+                          "exact_score_tie_policy": "deterministic top-5 membership; MRR and nDCG use average shared rank"},
+        "integrity": {"dataset_ref": config["dataset_ref"], "dataset_version": config["dataset_version"],
+                      "dataset_manifest_sha256": config["dataset_manifest_sha256"], "file_sha256": data["file_hashes"],
+                      **data["validation_counts"]},
+    }
+    for name, rows in (("predictions.jsonl", predictions), ("diagnostics.jsonl", diagnostics)):
+        engine.write_jsonl(output_dir / name, rows)
+    write_json(output_dir / "drift_report.json", drift)
+    write_json(output_dir / "warnings.json", warnings)
+    write_json(output_dir / "metrics.json", metrics)
+    lines = render_v2_report(headline, selected, run_id,
+                             "The merged population is evaluated as one diagnostic benchmark with no independent holdout.")
+    lines.extend(["", "Source-set and evidence-size strata, bootstrap intervals and paired exact tests are in "
+                  "`metrics.json`. Per-query evidence diagnostics and CPU drift are in `diagnostics.jsonl` and `drift_report.json`."])
+    (output_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    names = ("run_config.json", "run_started.json", "predictions.jsonl", "diagnostics.jsonl", "drift_report.json",
+             "warnings.json", "metrics.json", "report.md")
+    write_json(output_dir / "run_manifest.json", {
+        "run_id": run_id, "status": "completed", "started_at_utc": started,
+        "completed_at_utc": metrics["completed_at_utc"], "integrity": metrics["integrity"],
+        "method_matrix_sha256": config["method_matrix_sha256"], "selected_method": selected,
+        "output_sha256": {name: sha256(output_dir / name) for name in names},
+    })
+    emit_stage("write_metrics")
+    print("RUN_COMPLETED " + json.dumps({"run_id": run_id, "status": "completed", "selected_method": selected,
+                                        "run_manifest_sha256": sha256(output_dir / "run_manifest.json")}), flush=True)
+
+
 def render_v2_report(rows: list[dict[str, Any]], selected: str, run_id: str, protocol_text: str | None = None) -> list[str]:
     benchmark_n = rows[0].get("benchmark_n") if rows else 0
     if len(rows) != len(METHODS) or not isinstance(benchmark_n, int) or benchmark_n < 1 or any(row.get("benchmark_n") != benchmark_n for row in rows):
@@ -1492,7 +1868,7 @@ def run_v2_benchmark_report(args: Any, package: dict[str, Any], data: dict[str, 
                            predictions: list[dict[str, Any]], rankings: dict[str, dict[str, list[str]]],
                            score_maps: dict[str, dict[str, dict[str, float]]], reranker_scores: dict[str, dict[str, float]],
                            stage_seconds: dict[str, float], warnings: list[dict[str, Any]],
-                           model_load_seconds: float, method_config: dict[str, Any], engine: Any,
+                           model_load_seconds: float, method_config: dict[str, Any], engine: Any, runtime: dict[str, Any],
                            multichunk_results: dict[str, Any] | None = None) -> None:
     queries = data["split_queries"]["benchmark"]
     benchmark_n = len({row["query_id"] for row in queries})
@@ -1541,6 +1917,7 @@ def run_v2_benchmark_report(args: Any, package: dict[str, Any], data: dict[str, 
     metrics = {
         "run_id": run_id, "status": "completed", "started_at_utc": started, "completed_at_utc": now(),
         "benchmark_n": benchmark_n, "methods": METHODS, "method_ranks_shared_on_equal_full_evidence_question_count": True,
+        "runtime": runtime,
         "selected_method": selected, "selection_metric": "macro full_evidence@5 on all verified scored IDs",
         "method_selection_tie_break": "fixed predeclared method order", "primary_results": rows,
         "configuration": {

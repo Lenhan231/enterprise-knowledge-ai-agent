@@ -44,12 +44,19 @@ def safe_json_event(prefix: str, raw: str) -> str | None:
             key: value for key, value in data.items()
             if key in {"pages", "chunks", "dev", "test", "qrel_pairs", "evidence_bundles",
                        "single_dev", "multi_dev", "single_test", "multi_test",
-                       "answerability_rows_transferred", "scored_questions"}
+                       "answerability_rows_transferred", "scored_questions", "held_ids_excluded"}
             and isinstance(value, int) and not isinstance(value, bool) and value >= 0
         }
         digest = data.get("manifest_sha256")
         if isinstance(digest, str) and SAFE_SHA256.fullmatch(digest):
             allowed["manifest_sha256"] = digest
+        for field, keys in (("source_sets", ("v5", "multichunk_v6r5")),
+                            ("qrels_by_source_set", ("v5", "multichunk_v6r5")),
+                            ("evidence_size_distribution", ("1", "2", "3", "5+"))):
+            counts_by_group = data.get(field)
+            if isinstance(counts_by_group, dict):
+                allowed[field] = {key: counts_by_group[key] for key in keys
+                                  if type(counts_by_group.get(key)) is int and counts_by_group[key] >= 0}
         supplemental = data.get("multichunk_v6r5")
         if isinstance(supplemental, dict):
             counts: dict[str, object] = {

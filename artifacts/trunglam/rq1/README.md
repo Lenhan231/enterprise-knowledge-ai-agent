@@ -24,11 +24,11 @@ uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/r
 python3.11 artifacts/trunglam/rq1/runner_diagnostics.py --smoke
 ```
 
-The first command imports `full_engine`, then exercises the encoder embedding shape/finiteness and reranker scalar-score shape/finiteness contracts with synthetic stand-ins before exercising fabricated ranking lists. It does not need a dataset or load either model/source text. The full subprocess performs the same probes with the pinned models (`--probe-only`) and begins retrieval only if both pass. Missing Python modules are reported by name without exposing a traceback. The second command exercises the diagnostics filter with fake subprocesses only.
+The first command tests the model interfaces, the candidate pools, the AND/OR scoring, paired comparison and CPU drift reporting with synthetic data. The notebook uses `--probe-only` to check the pinned models. The second command exercises the diagnostics filter with fake subprocesses.
 
 ### Method matrix
 
-The locked comparison matrix is in [`expanded_method_matrix.json`](expanded_method_matrix.json). It contains the four run01 controls, equal-weight BM25+TF-IDF+dense RRF (`k=60`), TF-IDF top-20 followed by the previously configured multilingual mMiniLM CrossEncoder and top-5, and (seventh, last in fixed order) `hybrid_bm25_dense_rrf30_mminilm_rerank_top5`: the BM25+dense equal-weight RRF ranking (`k=60`, same code path and chunk-ID tie-break as the run01 hybrid control) truncated to its top-30 candidates and reranked by the same CrossEncoder pin, ties preserving RRF order, top-5 original chunk IDs. The seventh method matches the system pipeline diagram (hybrid retrieval, then rerank); it was pre-registered before any of its scores were seen and is not tuned. It reports a candidate-pool metric over its RRF top-30 (`candidate_full_evidence@30`), like the TF-IDF reranker does over its top-20. In the single-benchmark path the encoder is freed after dense ranking and before the CrossEncoder is loaded; the reranked methods reuse the dense ranks already in memory. The reranker is pre-registered as `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, revision `1427fd652930e4ba29e8149678df786c240d8825`, max pair length 512, CPU, batch size 8. The method reuses `sentence-transformers`; it returns original chunk IDs and uses the same top-5 AND/OR evidence metrics. Its candidate-pool metric reports whether the TF-IDF top-20 already contains one complete evidence bundle, before reranking. Latency is split-stage wall time per query, includes the TF-IDF stage and reranker work for the TF-IDF reranker (BM25, dense, RRF and reranker work for the hybrid reranker), amortizes shared index/encoding work, and excludes model loading. The pre-registration uses the repo's existing multilingual model pin and operational settings, not this run's scores. Weighted RRF remains omitted because no compatible same-corpus setup was found; parent-context remains omitted because no verified original-chunk-ID return path was found.
+The locked matrix keeps the four run01 controls, equal-weight BM25+TF-IDF+dense RRF (`k=60`), TF-IDF top-20 with CrossEncoder rerank, and BM25+dense RRF top-30 with the same reranker. The reranker is `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, revision `1427fd652930e4ba29e8149678df786c240d8825`, max pair length 512, batch size 8. Score ties preserve candidate order in both rerankers. The single-benchmark path frees the encoder before loading the CrossEncoder. Latency includes first-stage and rerank work, amortizes shared encoding/indexing, and excludes model loading. [Method matrix](expanded_method_matrix.json)
 
 ### Transfer package
 
@@ -38,11 +38,23 @@ The locked comparison matrix is in [`expanded_method_matrix.json`](expanded_meth
 
 The legacy dev/test profile uses full-evidence@5 on dev, then nDCG@5, MRR@5 and fixed method order. Test72 remains a **seen-test diagnostic**. In the v5 benchmark, selection uses the full-evidence pass count over all 346 scored queries and fixed method order on ties. Methods with equal pass counts share a rank.
 
-### Combined v5 and v6r5 run
+### Merged v7 benchmark
 
-Attach the approved new version of `ltrngnhn/trunglam-rq1-eval-20261205` and replace `VERSION = "<TO_SET>"` in the [notebook](trunglam-rq1-expanded-eval-20261205.ipynb). The local combined mount copies all 128 v5 files and adds `multichunk_v6r5/` with the original v6r5 manifest, queries, qrels, evidence bundles and `SHA256SUMS`. The mounted `release.json` still identifies the v5 base and the notebook records the attached Kaggle version. Verify that attachment when setting `VERSION`. The runner checks both manifest pins, the exact file inventories and the shared 619-chunk corpus before loading models on the stock runtime.
+The v7 benchmark merges 346 v5 and 53 v6r5 queries over one 619-chunk corpus with 589 qrels and 399 evidence-bundle rows. Each query carries `source_set` and `evidence_size` (the smallest sufficient set). The local staging command below verifies both parent manifests and the exclusion overlay, then creates a checksummed mount. Its private `v5_cpu_reference.jsonl` contains the top-five IDs and full-evidence flags from the pinned completed CPU run.
 
-The supplemental `metrics.json` block reports 53 queries and 157 qrel pairs in its own seven-method ranking. Groups use the smallest sufficient set size (2, 3 or 5 chunks). Full-evidence@5 succeeds when any complete sufficient set appears in the top five. Recall, MRR, nDCG and Hit@1 through Hit@5 use the positive qrels. Each metric includes a 95% percentile interval from 2,000 query-level bootstrap resamples overall and within each size, using seed 42. The notebook shows both score tables in a single run.
+```bash
+python artifacts/trunglam/rq1/stage_kaggle_package.py --merge-v7-from "$COMBINED_MOUNT" \
+  --hold-overlay "$HOLD_OVERLAY" --v5-cpu-predictions "$OUT7_PREDICTIONS" --destination "$V7_MOUNT"
+python artifacts/trunglam/rq1/run_expanded.py --dataset-root "$V7_MOUNT" \
+  --expected-dataset-ref ltrngnhn/trunglam-rq1-eval-20261205 --expected-dataset-version 7 \
+  --expected-manifest-sha256 93f49f03f40a8f7f0609fb418f920fd1eb3d390e3cc8285ddc4f2575c4312c50 --preflight-only
+```
+
+The seven methods are ranked once by the full-evidence@5 pass count, with the fixed method order breaking selection ties. `metrics.json` gives the headline table and views by source set and evidence size (1, 2, 3, 5+). Full-evidence@5 requires one complete sufficient set. Recall@5, MRR@5, nDCG@5, and Hit@1–5 use positive qrels. All scores have 95% query-level percentile bootstrap intervals (2,000 samples, seed 42). Exact two-sided McNemar tests on full-evidence@5 use Holm correction over 21 comparisons within each of the 399-query and 53-query populations.
+
+`predictions.jsonl` and `diagnostics.jsonl` contain 2,793 rows each. The latter records first-stage rank, pool coverage, reranker scores and ranks, gold chunk length, and the highest final rank of any gold chunk outside the top five. The failure summary counts reranker failures on queries where BM25 or TF-IDF succeeds. It applies these labels in order: pool lacks a full set, reranker lost a full set from the first-stage top five, every reachable set is missing a gold chunk under 100 characters, or other. Shortness is a descriptive flag. `drift_report.json` records per-method counts and individual v5 top-five changes and full-evidence flips versus CPU.
+
+`--device auto` chooses CUDA if available and otherwise CPU. The notebook requests CUDA explicitly and verifies T4, with Kaggle metadata `"enable_gpu": true` and `"machine_shape": "NvidiaTeslaT4"` (T4 ×2 allocation, runner uses one device). Run metadata records the actual device, PyTorch and CUDA versions, FP32, and deterministic settings. The notebook requires the v7 dataset and uses the stock GPU image. [Kaggle kernel metadata](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels_metadata.md)
 
 ## Run01 baseline (`run.py`)
 
@@ -69,6 +81,6 @@ Full mode checks the pinned SHA-256 of the private package manifest, every manif
 
 Full mode expects the package layout documented in [`shared/dataset-package`](../shared/dataset-package/README.md). Run outputs are ignored by Git. Do not commit a private package, full-run predictions, test rows, or the local `dataset.lock.json`.
 
-## Latest recorded private Kaggle attempt
+## Historical private Kaggle attempt
 
 Notebook version 4 passed the pinned repository checkout, synthetic RRF smoke, and private dataset preflight (119 pages, 619 chunks, 274 dev, 72 seen-test diagnostic), then failed at `import_dependencies` before encoder load. The saved Kaggle diagnostic redacted the exception message, so the exact missing module in that run is unconfirmed. Local import reproduction against the same pinned RQ1 packages succeeds after moving the pure lexical helper out of the application module that imports Pydantic; a pydantic-blocked import smoke now passes. No `metrics.json`, `predictions.jsonl`, or completed run manifest was produced. Do not treat this as a benchmark result or rerun without explicit authorization.

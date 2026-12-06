@@ -26,7 +26,8 @@
       "split": "dev only",
       "primary": "full_evidence@5",
       "tie_break": ["ndcg@5", "mrr@5", "fixed method order"],
-      "test_used_for_selection": false
+      "test_used_for_selection": false,
+      "method_scope": "selection and ranking span all 7 fixed methods; fixed method order is the matrix order (controls, then additional methods), with hybrid_bm25_dense_rrf30_mminilm_rerank_top5 last"
     }
   },
   "control_methods": [
@@ -65,6 +66,14 @@
       "rationale": "Reuse the repository's existing multilingual mMiniLM CrossEncoder pin and sentence-transformers dependency; fixed revision and modest 512-token pair limit make the diagnostic reproducible without selecting on this run's scores.",
       "config": {"candidate_retriever": "TF-IDF", "candidate_k": 20, "candidate_fit_on": "corpus chunks only", "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "revision": "1427fd652930e4ba29e8149678df786c240d8825", "max_pair_tokens": 512, "device": "cpu", "batch_size": 8, "local_files_only": false, "top_k": 5, "tie_break": "preserve TF-IDF candidate order", "output_unit": "original corpus chunk ID", "latency": "TF-IDF split-stage seconds plus CrossEncoder rerank seconds, divided by query count; excludes model load"},
       "candidate_pool_metric": "macro any-complete-AND/OR-evidence-bundle@20; report for dev and label test as seen_test_diagnostic"
+    },
+    {
+      "id": "hybrid_bm25_dense_rrf30_mminilm_rerank_top5",
+      "status": "fixed_additional_configuration",
+      "pre_registered_before_current_run": true,
+      "rationale": "Matches the system pipeline diagram: hybrid retrieval (BM25 + dense, equal-weight RRF) followed by CrossEncoder rerank. Candidate depth, reranker pin and operational settings were fixed before any score of this method was seen and are not tuned.",
+      "config": {"candidate_retriever": "hybrid_bm25_dense_rrf (same code path and tie-break as the run01 control)", "candidate_inputs": ["positive-score BM25 ranking", "full dense ranking"], "rrf_k": 60, "weights": [1, 1], "candidate_k": 30, "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "revision": "1427fd652930e4ba29e8149678df786c240d8825", "max_pair_tokens": 512, "device": "cpu", "batch_size": 8, "local_files_only": false, "top_k": 5, "tie_break": "preserve RRF candidate order", "output_unit": "original corpus chunk ID", "model_residency": "dense ranks are computed and the encoder is freed before the CrossEncoder is loaded; dense ranks are reused, not recomputed", "latency": "BM25 + dense + RRF fusion split-stage seconds plus CrossEncoder rerank seconds, divided by query count; excludes model load"},
+      "candidate_pool_metric": "macro any-complete-AND/OR-evidence-bundle@30 over the RRF top-30 candidates, before reranking"
     }
   ],
   "not_included": [

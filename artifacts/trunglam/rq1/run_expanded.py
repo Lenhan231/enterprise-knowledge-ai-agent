@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Run six fixed RQ1 retrieval configurations without changing the run01 lock."""
+"""Run seven fixed RQ1 retrieval configurations without changing the run01 lock."""
 
 from __future__ import annotations
 
 import argparse
 import csv
+import gc
 import hashlib
 import json
 import math
@@ -38,7 +39,11 @@ RERANKER_REVISION = "1427fd652930e4ba29e8149678df786c240d8825"
 RERANKER_MAX_LENGTH = 512
 RERANKER_CANDIDATE_K = 20
 RERANKER_BATCH_SIZE = 8
-METHODS = BASELINE_METHODS + [ADDITIONAL_METHOD, RERANKER_METHOD]
+# Pre-registered before any score was seen: equal-weight BM25+dense RRF (same code path as
+# hybrid_bm25_dense_rrf) top-30 candidates, reranked by the same pinned CrossEncoder.
+HYBRID_RERANK_METHOD = "hybrid_bm25_dense_rrf30_mminilm_rerank_top5"
+HYBRID_RERANK_CANDIDATE_K = 30
+METHODS = BASELINE_METHODS + [ADDITIONAL_METHOD, RERANKER_METHOD, HYBRID_RERANK_METHOD]
 SOURCE_HTML_ARCHIVE_SHA256 = "026ab6e9a282e6cae92d0489a156fbaf62b9065c9981ae98fd1989324b6e4cbf"
 SOURCE_HTML_INDEX_SHA256 = "a2715315a85f582ee54e7321f7af83e7ef679103b7e1b7334f16f1dde66f4fbf"
 SOURCE_TEXT_INDEX_SHA256 = "2d0847c031fadd4c00bf3992024535d23e4932545ef4733f61da9231b2d7d1ab"
@@ -646,6 +651,22 @@ def three_way_rrf(bm25: dict[str, list[str]], bm25_positive: dict[str, int],
 def rerank_tfidf_top20(tfidf_rankings: dict[str, list[str]], docs: list[dict[str, Any]],
                        queries: list[dict[str, Any]], evidence_by_query: dict[str, list[set[str]]],
                        cross_encoder: Any, include_scores: bool = False):
+    return rerank_candidates(tfidf_rankings, docs, queries, evidence_by_query, cross_encoder,
+                             RERANKER_CANDIDATE_K, include_scores)
+
+
+def rerank_hybrid_top30(hybrid_rankings: dict[str, list[str]], docs: list[dict[str, Any]],
+                        queries: list[dict[str, Any]], evidence_by_query: dict[str, list[set[str]]],
+                        cross_encoder: Any, include_scores: bool = False):
+    """Rerank the BM25+dense RRF top-30 (hybrid_bm25_dense_rrf ranking) with the pinned CrossEncoder."""
+    return rerank_candidates(hybrid_rankings, docs, queries, evidence_by_query, cross_encoder,
+                             HYBRID_RERANK_CANDIDATE_K, include_scores)
+
+
+def rerank_candidates(base_rankings: dict[str, list[str]], docs: list[dict[str, Any]],
+                      queries: list[dict[str, Any]], evidence_by_query: dict[str, list[set[str]]],
+                      cross_encoder: Any, candidate_k: int, include_scores: bool = False):
+    """Rerank the first candidate_k IDs of base_rankings; exact score ties preserve base order."""
     started = perf_counter()
     docs_by_id = {row["_id"]: row for row in docs}
     candidate_pools: dict[str, list[str]] = {}
@@ -654,9 +675,9 @@ def rerank_tfidf_top20(tfidf_rankings: dict[str, list[str]], docs: list[dict[str
     candidate_sufficiency: dict[str, float] = {}
     for query in queries:
         qid = query["query_id"]
-        candidate_ids = tfidf_rankings[qid][:RERANKER_CANDIDATE_K]
+        candidate_ids = base_rankings[qid][:candidate_k]
         if not candidate_ids or any(chunk_id not in docs_by_id for chunk_id in candidate_ids):
-            raise ValueError("TF-IDF candidate list is empty or contains an unknown chunk ID")
+            raise ValueError("reranker candidate list is empty or contains an unknown chunk ID")
         candidate_pools[qid] = candidate_ids
         start = len(pairs)
         pairs.extend((query["text"], docs_by_id[chunk_id]["text"]) for chunk_id in candidate_ids)
@@ -685,7 +706,7 @@ def rerank_tfidf_top20(tfidf_rankings: dict[str, list[str]], docs: list[dict[str
             range(len(candidate_ids)), key=lambda index: (-float(candidate_scores[index]), index))
         ]
         candidate_set = set(candidate_ids)
-        rankings[qid] = reranked + [chunk_id for chunk_id in tfidf_rankings[qid] if chunk_id not in candidate_set]
+        rankings[qid] = reranked + [chunk_id for chunk_id in base_rankings[qid] if chunk_id not in candidate_set]
     rerank_seconds = perf_counter() - started
     if include_scores:
         return rankings, candidate_pools, candidate_sufficiency, rerank_seconds, reranker_scores
@@ -694,7 +715,11 @@ def rerank_tfidf_top20(tfidf_rankings: dict[str, list[str]], docs: list[dict[str
 
 def summarize_split(rankings: dict[str, dict[str, list[str]]], data: dict[str, Any], split: str,
                     candidate_pools: dict[str, list[str]], candidate_sufficiency: dict[str, float],
-                    include_strata: bool = True) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+                    include_strata: bool = True,
+                    hybrid_candidate_pools: dict[str, list[str]] | None = None,
+                    hybrid_candidate_sufficiency: dict[str, float] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    if hybrid_candidate_pools is None or hybrid_candidate_sufficiency is None:
+        raise ValueError("hybrid reranker candidate pools are required for the seven-method summary")
     rows = data["split_queries"][split]
     groups = {"all": rows}
     if include_strata:
@@ -715,6 +740,10 @@ def summarize_split(rankings: dict[str, dict[str, list[str]]], data: dict[str, A
                 summaries[method][group_name]["candidate_full_evidence@20"] = (
                     mean(candidate_sufficiency[row["query_id"]] for row in group_rows) if group_rows else None
                 )
+            if method == HYBRID_RERANK_METHOD:
+                summaries[method][group_name][f"candidate_full_evidence@{HYBRID_RERANK_CANDIDATE_K}"] = (
+                    mean(hybrid_candidate_sufficiency[row["query_id"]] for row in group_rows) if group_rows else None
+                )
         for row in rows:
             qid = row["query_id"]
             multi = any(len(bundle) > 1 for bundle in data["evidence"][qid])
@@ -732,6 +761,9 @@ def summarize_split(rankings: dict[str, dict[str, list[str]]], data: dict[str, A
             if method == RERANKER_METHOD:
                 prediction["candidate_top20_chunk_ids"] = candidate_pools[qid]
                 prediction["candidate_full_evidence@20"] = candidate_sufficiency[qid]
+            if method == HYBRID_RERANK_METHOD:
+                prediction[f"candidate_top{HYBRID_RERANK_CANDIDATE_K}_chunk_ids"] = hybrid_candidate_pools[qid]
+                prediction[f"candidate_full_evidence@{HYBRID_RERANK_CANDIDATE_K}"] = hybrid_candidate_sufficiency[qid]
             predictions.append(prediction)
     return summaries, predictions
 
@@ -765,6 +797,8 @@ def method_latency_ms_per_query(stage_seconds: dict[str, float], query_count: in
         "hybrid_bm25_dense_rrf": per_query_ms(bm25 + dense + stage_seconds["hybrid_fusion"]),
         ADDITIONAL_METHOD: per_query_ms(bm25 + tfidf + dense + stage_seconds["three_way_fusion"]),
         RERANKER_METHOD: per_query_ms(tfidf + stage_seconds["cross_encoder_rerank"]),
+        HYBRID_RERANK_METHOD: per_query_ms(bm25 + dense + stage_seconds["hybrid_fusion"]
+                                           + stage_seconds["hybrid_cross_encoder_rerank"]),
     }
 
 
@@ -824,7 +858,7 @@ class SyntheticCrossEncoder:
 def main() -> None:
     global engine
     parser = argparse.ArgumentParser()
-    parser.add_argument("--smoke", action="store_true", help="import the full engine and exercise six-method plumbing on synthetic rows")
+    parser.add_argument("--smoke", action="store_true", help="import the full engine and exercise seven-method plumbing on synthetic rows")
     parser.add_argument("--probe-only", action="store_true", help="load pinned models and validate synthetic inputs before any dataset access")
     parser.add_argument("--dataset-root", type=Path)
     parser.add_argument("--expected-dataset-ref")
@@ -884,6 +918,34 @@ def main() -> None:
             raise ValueError("synthetic reranker candidate-pool smoke failed")
         if reranked["SYN-Q-01"][0] != "SYN-C02" or not evidence["SYN-Q-01"][0] <= set(reranked["SYN-Q-01"][:TOP_K]):
             raise ValueError("synthetic reranker ranking smoke failed")
+        hybrid_docs = [{"_id": f"SYN-H{index:02d}", "text": f"synthetic hybrid passage {index:02d}"}
+                       for index in range(40)]
+        hybrid_ids = [row["_id"] for row in hybrid_docs]
+        hybrid_bm25 = {"SYN-Q-01": hybrid_ids[::-1]}
+        hybrid_dense = {"SYN-Q-01": hybrid_ids[::2] + hybrid_ids[1::2]}
+        hybrid_rrf, _ = smoke_engine.rrf_rank(hybrid_bm25, {"SYN-Q-01": 10}, hybrid_dense, ["SYN-Q-01"])
+        hybrid_pool_expected = hybrid_rrf["SYN-Q-01"][:HYBRID_RERANK_CANDIDATE_K]
+        # SYN-H02 (synthetic score 2.0) is inside the RRF top-30; SYN-H17 (score 1.0) is ranked
+        # outside it and must not be promoted, and all other candidates tie at 0.0 in RRF order.
+        if "SYN-H02" not in hybrid_pool_expected or "SYN-H17" in hybrid_pool_expected:
+            raise ValueError("synthetic hybrid RRF fixture no longer exercises in/out-of-pool candidates")
+        hybrid_reranked, hybrid_pools, hybrid_candidate_ok, _, hybrid_scores = rerank_hybrid_top30(
+            hybrid_rrf, hybrid_docs, queries, {"SYN-Q-01": [{"SYN-H02", "SYN-H17"}, {"SYN-H02", "SYN-H00"}]},
+            SyntheticCrossEncoder(), include_scores=True,
+        )
+        _, _, hybrid_candidate_missing, _ = rerank_hybrid_top30(
+            hybrid_rrf, hybrid_docs, queries, {"SYN-Q-01": [{"SYN-H02", "SYN-H17"}]}, SyntheticCrossEncoder(),
+        )
+        hybrid_top = hybrid_reranked["SYN-Q-01"]
+        if (hybrid_pools["SYN-Q-01"] != hybrid_pool_expected or len(hybrid_pools["SYN-Q-01"]) != HYBRID_RERANK_CANDIDATE_K
+                or hybrid_candidate_ok["SYN-Q-01"] != 1.0 or hybrid_candidate_missing["SYN-Q-01"] != 0.0
+                or hybrid_top[0] != "SYN-H02"
+                or hybrid_top[1:HYBRID_RERANK_CANDIDATE_K] != [c for c in hybrid_pool_expected if c != "SYN-H02"]
+                or hybrid_top[HYBRID_RERANK_CANDIDATE_K:] != hybrid_rrf["SYN-Q-01"][HYBRID_RERANK_CANDIDATE_K:]
+                or set(hybrid_scores["SYN-Q-01"]) != set(hybrid_pool_expected)):
+            raise ValueError("synthetic hybrid RRF top-30 reranker smoke failed")
+        hybrid_smoke_pools = {"SYN-Q-01": pools["SYN-Q-01"][:]}
+        hybrid_smoke_ok = {"SYN-Q-01": 0.0}
         synthetic_data = {
             "split_queries": {"dev": [{"query_id": "SYN-Q-01", "group_id": "SYN-G-01",
                                          "evidence_pattern": "multi_chunk",
@@ -892,24 +954,31 @@ def main() -> None:
             "evidence": evidence,
             "qrels": {"SYN-Q-01": evidence["SYN-Q-01"][0]},
         }
-        synthetic_summaries, _ = summarize_split(
+        synthetic_summaries, synthetic_predictions = summarize_split(
             {method: reranked for method in METHODS}, synthetic_data, "dev", pools, candidate_ok,
+            hybrid_candidate_pools=hybrid_smoke_pools, hybrid_candidate_sufficiency=hybrid_smoke_ok,
         )
         candidate_metric = synthetic_summaries[RERANKER_METHOD]["all"]["candidate_full_evidence@20"]
         if candidate_metric != 1.0:
             raise ValueError("synthetic candidate sufficiency metric smoke failed")
+        hybrid_prediction = next(row for row in synthetic_predictions if row["method"] == HYBRID_RERANK_METHOD)
+        if (synthetic_summaries[HYBRID_RERANK_METHOD]["all"]["candidate_full_evidence@30"] != 0.0
+                or hybrid_prediction["candidate_full_evidence@30"] != 0.0
+                or "candidate_top30_chunk_ids" not in hybrid_prediction
+                or any("candidate_full_evidence@30" in synthetic_summaries[m]["all"] for m in METHODS[:-1])):
+            raise ValueError("synthetic hybrid candidate sufficiency summary smoke failed")
         synthetic_latency = method_latency_ms_per_query({
             "bm25": 1.0, "tfidf": 2.0, "dense": 3.0, "hybrid_fusion": 0.1,
-            "three_way_fusion": 0.2, "cross_encoder_rerank": 0.5,
+            "three_way_fusion": 0.2, "cross_encoder_rerank": 0.5, "hybrid_cross_encoder_rerank": 0.7,
         }, 1)
-        if synthetic_latency[RERANKER_METHOD] != 2500.0:
+        if synthetic_latency[RERANKER_METHOD] != 2500.0 or synthetic_latency[HYBRID_RERANK_METHOD] != 4800.0:
             raise ValueError("synthetic reranker latency aggregation smoke failed")
         tie_metrics = shared_tie_metrics(["SYN-C01", "SYN-C02", "SYN-C03"],
                                          {"SYN-C01": 1.0, "SYN-C02": 1.0, "SYN-C03": 0.5},
                                          {"SYN-C02"}, [{"SYN-C02"}])
         if not math.isclose(tie_metrics["mrr@5"], 2.0 / 3.0):
             raise ValueError("synthetic exact-score shared-rank smoke failed")
-        fake_counts = [3, 3, 2, 1, 1, 0]
+        fake_counts = [3, 3, 2, 1, 1, 0, 0]
         fake_rows = [{"method": method, "benchmark_n": 7, "full_evidence_questions": count,
                       "full_evidence@5_display": f"{count} / 7 ({100.0 * count / 7:.2f}%)",
                       "full_evidence@5": count / 7, "recall@5": 0.6, "mrr@5": 0.4,
@@ -921,11 +990,13 @@ def main() -> None:
         fake_ids, hold_ids = {f"SYN-Q-{i:03d}" for i in range(7)}, {"SYN-HOLD-1", "SYN-HOLD-2", "SYN-HOLD-3", "SYN-HOLD-4"}
         for row, rank in zip(fake_rows, fake_ranks): row["rank"] = rank
         fake_report = render_v2_report(fake_rows, METHODS[0], "SYNTHETIC-RUN")
-        if len(fake_rows) != 6 or fake_ranks[0] != fake_ranks[1] or fake_ranks[1] == fake_ranks[2] or fake_ids & hold_ids or len([line for line in fake_report if line.startswith("| ")]) != 7 or "3 / 7 (42.86%)" not in fake_report[10]:
-            raise ValueError("synthetic six-row shared-rank/exclusion report smoke failed")
+        if len(fake_rows) != len(METHODS) or fake_ranks[0] != fake_ranks[1] or fake_ranks[1] == fake_ranks[2] or fake_ranks[-1] != fake_ranks[-2] or fake_ids & hold_ids or len([line for line in fake_report if line.startswith("| ")]) != len(METHODS) + 1 or "3 / 7 (42.86%)" not in fake_report[10]:
+            raise ValueError("synthetic seven-row shared-rank/exclusion report smoke failed")
         print(json.dumps({"status": "smoke_ok", "methods": METHODS,
                           "synthetic_candidate_k": len(pools["SYN-Q-01"]), "synthetic_top_k": TOP_K,
                           "synthetic_candidate_full_evidence@20": candidate_metric,
+                          "synthetic_hybrid_candidate_k": len(hybrid_pools["SYN-Q-01"]),
+                          "synthetic_hybrid_candidate_full_evidence@30": hybrid_candidate_ok["SYN-Q-01"],
                           "synthetic_primary_report_rows": len(fake_rows), "synthetic_full_evidence_k": fake_rows[0]["full_evidence_questions"], "synthetic_denominator": fake_rows[0]["benchmark_n"], "synthetic_shared_tie_rank": fake_ranks[0],
                           "synthetic_overlay_holds_scored": len(fake_ids & hold_ids),
                           "source_data_loaded": False}), flush=True)
@@ -987,18 +1058,30 @@ def main() -> None:
     emit_stage("encoder_loaded", engine.MODEL_REVISION)
     probe_encoder(model)
 
-    emit_stage("load_reranker_revision", RERANKER_REVISION)
-    reranker_load_started = perf_counter()
-    reranker = CrossEncoder(RERANKER_MODEL, revision=RERANKER_REVISION, max_length=RERANKER_MAX_LENGTH,
-                            device="cpu", local_files_only=False)
-    reranker_model_load_seconds = perf_counter() - reranker_load_started
-    emit_stage("reranker_loaded", RERANKER_REVISION)
-    probe_reranker(reranker)
+    def load_reranker() -> tuple[Any, float]:
+        emit_stage("load_reranker_revision", RERANKER_REVISION)
+        reranker_load_started = perf_counter()
+        loaded = CrossEncoder(RERANKER_MODEL, revision=RERANKER_REVISION, max_length=RERANKER_MAX_LENGTH,
+                              device="cpu", local_files_only=False)
+        load_seconds = perf_counter() - reranker_load_started
+        emit_stage("reranker_loaded", RERANKER_REVISION)
+        probe_reranker(loaded)
+        return loaded, load_seconds
+
+    # Sequential model residency for the single-benchmark path: the encoder is only needed for
+    # dense encoding, so it is freed before the CrossEncoder is loaded. The legacy dev/test path
+    # re-encodes test queries later and therefore keeps both models resident as before.
+    reranker = None
+    reranker_model_load_seconds = 0.0
+    if not is_v2_benchmark:
+        reranker, reranker_model_load_seconds = load_reranker()
 
     all_rankings: dict[str, dict[str, dict[str, list[str]]]] = {}
     all_scores: dict[str, dict[str, dict[str, dict[str, float]]]] = {}
     candidate_pools_by_split: dict[str, dict[str, list[str]]] = {}
     candidate_sufficiency_by_split: dict[str, dict[str, float]] = {}
+    hybrid_candidate_pools_by_split: dict[str, dict[str, list[str]]] = {}
+    hybrid_candidate_sufficiency_by_split: dict[str, dict[str, float]] = {}
     timings_by_split: dict[str, dict[str, float]] = {}
     dense_doc_vectors = None
     warnings: list[dict[str, Any]] = []
@@ -1027,6 +1110,11 @@ def main() -> None:
         stage_started = perf_counter()
         three_way, three_way_scores = three_way_rrf(bm25, bm25_positive, tfidf, tfidf_positive, dense, [row["query_id"] for row in queries])
         stage_timings["three_way_fusion"] = perf_counter() - stage_started
+        if reranker is None:
+            # Dense rankings and document vectors are already in memory; drop the encoder first.
+            model = None
+            gc.collect()
+            reranker, reranker_model_load_seconds = load_reranker()
         if not is_v2_benchmark: emit_stage("tfidf_rerank_dev", RERANKER_REVISION)
         rerank_result = rerank_tfidf_top20(
             tfidf, data["docs"], queries, data["evidence_by_query"], reranker, include_scores=is_v2_benchmark,
@@ -1035,16 +1123,24 @@ def main() -> None:
             reranked, candidate_pools, candidate_sufficiency, stage_timings["cross_encoder_rerank"], reranker_scores = rerank_result
         else:
             reranked, candidate_pools, candidate_sufficiency, stage_timings["cross_encoder_rerank"] = rerank_result
+        (hybrid_reranked, hybrid_candidate_pools, hybrid_candidate_sufficiency,
+         stage_timings["hybrid_cross_encoder_rerank"], hybrid_reranker_scores) = rerank_hybrid_top30(
+            hybrid, data["docs"], queries, data["evidence_by_query"], reranker, include_scores=True,
+        )
         all_rankings[split] = {
             "bm25": bm25, "tfidf": tfidf, "dense": dense,
             "hybrid_bm25_dense_rrf": hybrid, ADDITIONAL_METHOD: three_way, RERANKER_METHOD: reranked,
+            HYBRID_RERANK_METHOD: hybrid_reranked,
         }
         all_scores[split] = {
             "bm25": bm25_scores, "tfidf": tfidf_scores, "dense": dense_scores,
             "hybrid_bm25_dense_rrf": hybrid_scores, ADDITIONAL_METHOD: three_way_scores,
+            HYBRID_RERANK_METHOD: hybrid_reranker_scores,
         }
         candidate_pools_by_split[split] = candidate_pools
         candidate_sufficiency_by_split[split] = candidate_sufficiency
+        hybrid_candidate_pools_by_split[split] = hybrid_candidate_pools
+        hybrid_candidate_sufficiency_by_split[split] = hybrid_candidate_sufficiency
         timings_by_split[split] = stage_timings
         for method, positive_counts in (("bm25", bm25_positive), ("tfidf", tfidf_positive)):
             for qid, count in positive_counts.items():
@@ -1056,6 +1152,8 @@ def main() -> None:
     dev_metrics, dev_predictions = summarize_split(
         all_rankings[metric_bucket], data, metric_bucket, candidate_pools_by_split[metric_bucket],
         candidate_sufficiency_by_split[metric_bucket], include_strata=not is_v2_benchmark,
+        hybrid_candidate_pools=hybrid_candidate_pools_by_split[metric_bucket],
+        hybrid_candidate_sufficiency=hybrid_candidate_sufficiency_by_split[metric_bucket],
     )
     if is_v2_benchmark:
         run_v2_benchmark_report(args, package, data, matrix, output_dir, run_id, started,
@@ -1109,13 +1207,20 @@ def main() -> None:
     reranked, candidate_pools, candidate_sufficiency, stage_timings["cross_encoder_rerank"] = rerank_tfidf_top20(
         tfidf, data["docs"], queries, data["evidence_by_query"], reranker,
     )
+    (hybrid_reranked, hybrid_candidate_pools, hybrid_candidate_sufficiency,
+     stage_timings["hybrid_cross_encoder_rerank"], hybrid_reranker_scores) = rerank_hybrid_top30(
+        hybrid, data["docs"], queries, data["evidence_by_query"], reranker, include_scores=True,
+    )
     all_rankings["test"] = {"bm25": bm25, "tfidf": tfidf, "dense": dense,
                              "hybrid_bm25_dense_rrf": hybrid, ADDITIONAL_METHOD: three_way,
-                             RERANKER_METHOD: reranked}
+                             RERANKER_METHOD: reranked, HYBRID_RERANK_METHOD: hybrid_reranked}
     all_scores["test"] = {"bm25": bm25_scores, "tfidf": tfidf_scores, "dense": dense_scores,
-                           "hybrid_bm25_dense_rrf": hybrid_scores, ADDITIONAL_METHOD: three_way_scores}
+                           "hybrid_bm25_dense_rrf": hybrid_scores, ADDITIONAL_METHOD: three_way_scores,
+                           HYBRID_RERANK_METHOD: hybrid_reranker_scores}
     candidate_pools_by_split["test"] = candidate_pools
     candidate_sufficiency_by_split["test"] = candidate_sufficiency
+    hybrid_candidate_pools_by_split["test"] = hybrid_candidate_pools
+    hybrid_candidate_sufficiency_by_split["test"] = hybrid_candidate_sufficiency
     timings_by_split["test"] = stage_timings
     for method, positive_counts in (("bm25", bm25_positive), ("tfidf", tfidf_positive)):
         for qid, count in positive_counts.items():
@@ -1126,6 +1231,8 @@ def main() -> None:
     test_metrics, test_predictions = summarize_split(
         all_rankings["test"], data, "test", candidate_pools_by_split["test"],
         candidate_sufficiency_by_split["test"],
+        hybrid_candidate_pools=hybrid_candidate_pools_by_split["test"],
+        hybrid_candidate_sufficiency=hybrid_candidate_sufficiency_by_split["test"],
     )
     predictions = dev_predictions + test_predictions
     for row in predictions:
@@ -1163,7 +1270,7 @@ def main() -> None:
         },
         "timings_seconds_by_split": timings_by_split,
         "reranker_model_load_seconds_excluded_from_retrieval_latency": round(reranker_model_load_seconds, 3),
-        "latency_definition": "Per-method split-stage wall time divided by query count; shared index/encode work is amortized; model loading excluded. TF-IDF reranker includes the TF-IDF stage plus candidate assembly and CrossEncoder scoring.",
+        "latency_definition": "Per-method split-stage wall time divided by query count; shared index/encode work is amortized; model loading excluded. TF-IDF reranker includes the TF-IDF stage plus candidate assembly and CrossEncoder scoring; the hybrid reranker includes BM25, dense, RRF fusion, candidate assembly and CrossEncoder scoring.",
         "run01_control_deltas": comparison,
         "configuration": {
             "chunker": method_config["shared"]["chunker"],
@@ -1180,6 +1287,12 @@ def main() -> None:
                               "max_pair_tokens": RERANKER_MAX_LENGTH, "device": "cpu",
                               "batch_size": RERANKER_BATCH_SIZE, "tie_break": "preserve TF-IDF candidate order",
                               "latency_excludes_model_load": True},
+            HYBRID_RERANK_METHOD: {"candidate_retriever": "hybrid_bm25_dense_rrf (equal-weight RRF, positive BM25 plus full dense)",
+                                   "rrf_k": RRF_K, "candidate_k": HYBRID_RERANK_CANDIDATE_K,
+                                   "model": RERANKER_MODEL, "revision": RERANKER_REVISION,
+                                   "max_pair_tokens": RERANKER_MAX_LENGTH, "device": "cpu",
+                                   "batch_size": RERANKER_BATCH_SIZE, "tie_break": "preserve RRF candidate order",
+                                   "latency_excludes_model_load": True},
         },
         "warnings": {"lexical_zero_score_warnings": len(warnings), "runtime_errors": 0},
         "integrity": {"dataset_ref": args.expected_dataset_ref, "dataset_version": args.expected_dataset_version,
@@ -1225,8 +1338,8 @@ def main() -> None:
 
 def render_v2_report(rows: list[dict[str, Any]], selected: str, run_id: str, protocol_text: str | None = None) -> list[str]:
     benchmark_n = rows[0].get("benchmark_n") if rows else 0
-    if len(rows) != 6 or not isinstance(benchmark_n, int) or benchmark_n < 1 or any(row.get("benchmark_n") != benchmark_n for row in rows):
-        raise ValueError("primary report must contain six rows with one verified benchmark denominator")
+    if len(rows) != len(METHODS) or not isinstance(benchmark_n, int) or benchmark_n < 1 or any(row.get("benchmark_n") != benchmark_n for row in rows):
+        raise ValueError("primary report must contain one row per fixed method with one verified benchmark denominator")
     lines = ["# Trung Lâm RQ1 retrieval benchmark", "", f"Run ID: `{run_id}`", "",
              protocol_text or f"All {benchmark_n} verified scored question IDs were evaluated together as one benchmark. Historical split fields are retained only as provenance and were not used for selection, scheduling, stratification, or reporting. No independent test claim is made.", "",
              f"Selected method by full-evidence@5: `{selected}`. Methods with the same integer full-evidence pass count share a rank; fixed method order breaks a selection tie.", "",
@@ -1234,8 +1347,8 @@ def render_v2_report(rows: list[dict[str, Any]], selected: str, run_id: str, pro
              "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for row in rows:
         lines.append(f"| {row['method']} | {benchmark_n} | {row['full_evidence@5_display']} | {row['recall@5']:.4f} | {row['mrr@5']:.4f} | {row['ndcg@5']:.4f} | {row['latency_ms_per_query']:.3f} | {row['rank']} |")
-    if len([line for line in lines if line.startswith("| ")]) != 7:
-        raise ValueError("primary markdown report must contain a header plus six method rows")
+    if len([line for line in lines if line.startswith("| ")]) != len(METHODS) + 1:
+        raise ValueError("primary markdown report must contain a header plus one row per fixed method")
     return lines
 
 
@@ -1270,8 +1383,8 @@ def run_v2_benchmark_report(args: Any, package: dict[str, Any], data: dict[str, 
             "ndcg@5": mean(item["ndcg@5"] for item in values),
             "latency_ms_per_query": method_latency_ms_per_query(stage_seconds, len(queries))[method],
         })
-    if len(rows) != 6 or any(row["benchmark_n"] != benchmark_n for row in rows):
-        raise ValueError("primary report must have exactly six methods and the verified denominator")
+    if len(rows) != len(METHODS) or any(row["benchmark_n"] != benchmark_n for row in rows):
+        raise ValueError("primary report must have exactly one row per fixed method and the verified denominator")
     order = {method: index for index, method in enumerate(METHODS)}
     selected = sorted(rows, key=lambda row: (-row["full_evidence_questions"], order[row["method"]]))[0]["method"]
     rank_by_method = {row["method"]: 1 + sum(other["full_evidence_questions"] > row["full_evidence_questions"] for other in rows) for row in rows}
@@ -1296,7 +1409,7 @@ def run_v2_benchmark_report(args: Any, package: dict[str, Any], data: dict[str, 
         "method_selection_tie_break": "fixed predeclared method order", "primary_results": rows,
         "configuration": {
             "predeclared_method_matrix_sha256": sha256(MATRIX_PATH),
-            "six_fixed_configurations": method_config["control_methods"] + method_config["additional_methods"],
+            "fixed_configurations": method_config["control_methods"] + method_config["additional_methods"],
             "top_k": TOP_K,
             "exact_score_tie_policy": "deterministic chunk-ID/candidate-order top-5 membership; MRR and nDCG use average shared rank for exact equal scores",
             "latency_definition": "per-method total benchmark stage wall time divided by the verified scored-question count; model loading excluded",
@@ -1306,6 +1419,13 @@ def run_v2_benchmark_report(args: Any, package: dict[str, Any], data: dict[str, 
                       "scored_ids": benchmark_n, "corpus_chunks_indexed": len(data["docs"]), "qrel_pairs": len(data["qrel_rows"])},
         "warnings": {"lexical_zero_score_warnings": len(warnings), "runtime_errors": 0},
         "reranker_model_load_seconds_excluded": round(model_load_seconds, 3),
+        "candidate_pool_full_evidence": {
+            RERANKER_METHOD: {"candidate_k": RERANKER_CANDIDATE_K,
+                              "rate": raw_metrics[RERANKER_METHOD]["all"]["candidate_full_evidence@20"]},
+            HYBRID_RERANK_METHOD: {"candidate_k": HYBRID_RERANK_CANDIDATE_K,
+                                   "rate": raw_metrics[HYBRID_RERANK_METHOD]["all"][f"candidate_full_evidence@{HYBRID_RERANK_CANDIDATE_K}"]},
+            "definition": "macro rate of questions whose pre-rerank candidate pool contains at least one complete OR evidence bundle (all AND chunks present)",
+        },
     }
     write_json(output_dir / "metrics.json", metrics)
     report_protocol = ("The clean v3/v4 input contains one scored question set and no split or hold fields; all verified scored IDs were evaluated together. No independent test claim is made."
@@ -1335,17 +1455,17 @@ def write_report(path: Path, metrics: dict[str, Any]) -> None:
         "",
         "Test72 is a previously viewed test set and is reported as a seen-test diagnostic. It was not used to select a configuration.",
         "",
-        "| Split | Method | n | Recall@5 | MRR@5 | nDCG@5 | Full-evidence@5 | Candidate full evidence@20 | Latency ms/query |",
+        "| Split | Method | n | Recall@5 | MRR@5 | nDCG@5 | Full-evidence@5 | Candidate full evidence (@20 TF-IDF / @30 RRF) | Latency ms/query |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for split in ("dev", "test"):
         for method in METHODS:
             row = metrics["splits"][split][method]["all"]
-            candidate_rate = row.get("candidate_full_evidence@20")
+            candidate_rate = row.get("candidate_full_evidence@20", row.get(f"candidate_full_evidence@{HYBRID_RERANK_CANDIDATE_K}"))
             candidate_cell = f"{candidate_rate:.4f}" if candidate_rate is not None else "—"
             latency = metrics["latency_ms_per_query"][split][method]
             lines.append(f"| {split} | {method} | {row['n']} | {row['recall@5']:.4f} | {row['mrr@5']:.4f} | {row['ndcg@5']:.4f} | {row['full_evidence@5']:.4f} | {candidate_cell} | {latency:.3f} |")
-    lines.extend(["", f"Selected on dev only: `{metrics['selected_on_dev']}`.", "", "Candidate full evidence@20 is the rate whose TF-IDF candidate pool contains at least one complete OR evidence bundle (all AND chunks present). Latency is split-stage wall time/query, amortizes shared index/encoding work, and excludes model loading.", "", "Test multi-chunk rows: 7; reported descriptively, not used for selection.", ""])
+    lines.extend(["", f"Selected on dev only: `{metrics['selected_on_dev']}`.", "", "Candidate full evidence is the rate whose TF-IDF top-20 (or BM25+dense RRF top-30) candidate pool contains at least one complete OR evidence bundle (all AND chunks present). Latency is split-stage wall time/query, amortizes shared index/encoding work, and excludes model loading.", "", "Test multi-chunk rows: 7; reported descriptively, not used for selection.", ""])
     path.write_text("\n".join(lines), encoding="utf-8")
 
 

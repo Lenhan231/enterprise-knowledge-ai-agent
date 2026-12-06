@@ -32,6 +32,9 @@ Metric chính: **full_evidence@5** — tỉ lệ câu hỏi có đủ toàn bộ
 | 4 | Hybrid BM25 + TF-IDF + dense (RRF) | 290/346 (83.82%) | 0.836 | 0.653 | 0.685 |
 | 5 | Hybrid BM25 + dense (RRF) | 258/346 (74.57%) | 0.747 | 0.587 | 0.610 |
 | 6 | Dense | 162/346 (46.82%) | 0.474 | 0.370 | 0.381 |
+| — | Hybrid BM25 + dense (RRF) top-30 + rerank mMiniLM → top-5 | chưa chạy | chưa chạy | chưa chạy | chưa chạy |
+
+Phương pháp thứ 7 (hybrid BM25 + dense RRF top-30 rồi rerank, khớp sơ đồ pipeline hệ thống) đã được đăng ký trước, chưa chạy trên Kaggle; khi chạy, xếp hạng và lựa chọn sẽ tính trên cả 7 phương pháp (phương pháp mới đứng cuối trong thứ tự tie-break cố định). Sáu kết quả ở trên thuộc code pin `4762637e`.
 
 Chi tiết phương pháp, model và cách chọn: [rq1/README.md](rq1/README.md).
 

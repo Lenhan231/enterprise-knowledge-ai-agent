@@ -33,7 +33,7 @@ Các file đánh dấu *[pin bởi notebook]* được notebook Kaggle tải t�
 | RQ2 — sinh câu trả lời với gold context | **Chưa chạy** trên tập đánh giá đã review. So sánh dự kiến: base vs SFT của cùng một LLM, cùng câu hỏi, gold context, prompt, schema và decoding. Các pilot cũ (pre-SFT 16 câu; SFT Qwen/Gemma với 9 dòng train, 15 câu holdout nháp) dùng nhãn nháp, chỉ mang tính khám phá. |
 | RQ3 — RAG end-to-end với TF-IDF top-5 đã đóng băng | **Chưa chạy.** Ranking TF-IDF top-5 của run01 đã được lưu trong package RQ1 private. Pilot RQ2/RQ3 cũ dùng ngữ cảnh BM25 top-5 và nhãn nháp, chỉ là lưu trữ lịch sử. |
 
-Input, notebook, cấu hình và output của pilot RQ2/RQ3 chung được lưu một lần ở `shared/private-package/shared/kaggle/rq23-joint-pilot/` (RQ2 dùng điều kiện `rq2_gold_context`). Thư mục `rq2/`, `rq3/` sẽ được tạo khi có code cho các RQ này.
+Input, notebook, cấu hình và output của pilot RQ2/RQ3 chung được lưu một lần ở `shared/private-package/shared/kaggle/rq23-joint-pilot/` (RQ2 dùng điều kiện `rq2_gold_context`). Thư mục `rq2/`, `rq3/` giữ trạng thái và code cho từng RQ (README mỗi thư mục mô tả hiện trạng).
 
 ## Tái lập RQ1
 

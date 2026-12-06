@@ -1,68 +1,55 @@
-# Trung Lâm evaluation
+# Đánh giá Trung Lâm
 
-Điểm vào duy nhất cho ba câu hỏi nghiên cứu (RQ) trên corpus Trung Lâm. Cây public chỉ chứa code runner, tài liệu, schema và dữ liệu giả lập (synthetic). Corpus thật, câu hỏi, đáp án tham chiếu, qrels, input/output Kaggle và checkpoint nằm trong package private bị Git ignore tại `shared/private-package/` — không stage, không push.
+Thư mục này chứa phần đánh giá của luận văn trên corpus website Trung Lâm, gồm ba câu hỏi nghiên cứu: **RQ1** so sánh các phương pháp retrieval, **RQ2** đánh giá sinh câu trả lời khi có sẵn gold context, **RQ3** đánh giá RAG end-to-end dùng ngữ cảnh TF-IDF top-5 đã đóng băng. Trên GitHub chỉ có code, tài liệu và ví dụ giả lập; dữ liệu thật là private.
 
-## Bản đồ thư mục
+## Thư mục
 
-```text
-artifacts/trunglam/
-├── README.md                      # file này: trạng thái RQ + cách chạy
-├── .gitignore                     # lock, private package, rq1/runs/, __pycache__
-├── rq1/                           # RQ1 — retrieval (chi tiết: rq1/README.md)
-│   ├── run_expanded.py            # runner chính cho Kaggle (6 phương pháp)   [pin bởi notebook]
-│   ├── full_engine.py             # BM25 / TF-IDF / dense / RRF + metric     [pin bởi notebook]
-│   ├── runner_diagnostics.py      # bọc subprocess, log stage an toàn        [pin bởi notebook]
-│   ├── expanded_method_matrix.json# ma trận phương pháp đã khoá              [pin bởi notebook]
-│   ├── requirements-kaggle.txt    # pin dependency khi chạy trên Kaggle
-│   ├── pyproject.toml, uv.lock, .python-version   # môi trường local (Python 3.11.16)
-│   ├── stage_kaggle_package.py    # dựng transfer package Kaggle từ package run01 private
-│   ├── run.py, run_config.json    # runner run01 gốc (baseline 4 phương pháp) + smoke
-└── shared/
-    ├── AGENT_GUIDE.md             # quy tắc vận hành cho agent / người chạy
-    ├── version_dataset.py         # cập nhật version dataset Kaggle có kiểm tra (mặc định dry-run)
-    └── dataset-package/           # data card, schema, validator, ví dụ synthetic
-```
-
-Các file đánh dấu *[pin bởi notebook]* được notebook Kaggle tải từ commit `4762637eb48ffa96b4a3a95256df936ed42003cc`; không đổi tên hay sửa logic. `full_engine.py` import `src/core/retrieval/lexical.py` từ gốc repo.
+| Đường dẫn | Nội dung |
+|---|---|
+| [`rq1/`](rq1/README.md) | RQ1 — runner retrieval (BM25, TF-IDF, dense, RRF, rerank), cấu hình đã khoá, pin dependency. |
+| [`rq2/`](rq2/README.md) | RQ2 — trạng thái và giao thức sinh câu trả lời với gold context. |
+| [`rq3/`](rq3/README.md) | RQ3 — trạng thái và giao thức RAG end-to-end với TF-IDF top-5. |
+| [`shared/`](shared/dataset-package/README.md) | Dùng chung: data card, schema, validator, ví dụ synthetic, [quy tắc vận hành](shared/AGENT_GUIDE.md), công cụ cập nhật version dataset Kaggle. |
+| `dataset.lock.json` | File local (bị Git ignore, không có trên GitHub): pin owner/slug, version và manifest SHA-256 của dataset Kaggle private. |
 
 ## Trạng thái
 
 | RQ | Trạng thái |
 |---|---|
-| RQ1 — retrieval | Xem [rq1/README.md](rq1/README.md). Lần chạy Kaggle gần nhất được ghi nhận dừng ở bước import dependency trước dev selection; chưa có metric/prediction. Test72 chỉ là diagnostic trên tập đã xem (seen-test). |
-| RQ2 — sinh câu trả lời với gold context | **Chưa chạy** trên tập đánh giá đã review. So sánh dự kiến: base vs SFT của cùng một LLM, cùng câu hỏi, gold context, prompt, schema và decoding. Các pilot cũ (pre-SFT 16 câu; SFT Qwen/Gemma với 9 dòng train, 15 câu holdout nháp) dùng nhãn nháp, chỉ mang tính khám phá. |
-| RQ3 — RAG end-to-end với TF-IDF top-5 đã đóng băng | **Chưa chạy.** Ranking TF-IDF top-5 của run01 đã được lưu trong package RQ1 private. Pilot RQ2/RQ3 cũ dùng ngữ cảnh BM25 top-5 và nhãn nháp, chỉ là lưu trữ lịch sử. |
+| RQ1 — retrieval | **Đã chạy xong trên Kaggle.** Notebook private `ltrngnhn/trunglam-rq1-expanded-eval-20261205`; dataset version 5, manifest `a5387bf32ceaac81bf30df89629c22a1c06d5b835049e125f3595ff52412f732`; 346 câu hỏi / 432 qrels; code pin ở commit `4762637e`. |
+| RQ2 — sinh câu trả lời (gold context) | **Chưa chạy** trên tập đánh giá đã review. Xem [rq2/README.md](rq2/README.md). |
+| RQ3 — RAG end-to-end (TF-IDF top-5) | **Chưa chạy** trên tập đánh giá đã review. Xem [rq3/README.md](rq3/README.md). |
 
-Input, notebook, cấu hình và output của pilot RQ2/RQ3 chung được lưu một lần ở `shared/private-package/shared/kaggle/rq23-joint-pilot/` (RQ2 dùng điều kiện `rq2_gold_context`). Thư mục `rq2/`, `rq3/` giữ trạng thái và code cho từng RQ (README mỗi thư mục mô tả hiện trạng).
+### Kết quả RQ1
+
+Metric chính: **full_evidence@5** — tỉ lệ câu hỏi có đủ toàn bộ evidence cần thiết trong top-5. RRF dùng trọng số bằng nhau, `k=60`.
+
+| Hạng | Phương pháp | full_evidence@5 | R@5 | MRR@5 | nDCG@5 |
+|---|---|---|---|---|---|
+| 1 | TF-IDF top-20 + rerank mMiniLM → top-5 | 322/346 (93.06%) | 0.933 | 0.825 | 0.842 |
+| 2 | BM25 | 304/346 (87.86%) | 0.893 | 0.780 | 0.796 |
+| 2 | TF-IDF | 304/346 (87.86%) | 0.886 | 0.736 | 0.763 |
+| 4 | Hybrid BM25 + TF-IDF + dense (RRF) | 290/346 (83.82%) | 0.836 | 0.653 | 0.685 |
+| 5 | Hybrid BM25 + dense (RRF) | 258/346 (74.57%) | 0.747 | 0.587 | 0.610 |
+| 6 | Dense | 162/346 (46.82%) | 0.474 | 0.370 | 0.381 |
+
+Chi tiết phương pháp, model và cách chọn: [rq1/README.md](rq1/README.md).
 
 ## Tái lập RQ1
 
-Chạy từ gốc repo.
+**Trên Kaggle (kết quả chính thức).** Notebook private checkout repo tại commit `4762637eb48ffa96b4a3a95256df936ed42003cc`, lấy `rq1/run_expanded.py`, `rq1/full_engine.py`, `rq1/runner_diagnostics.py`, `rq1/expanded_method_matrix.json`, cài đúng các package trong [`rq1/requirements-kaggle.txt`](rq1/requirements-kaggle.txt), chạy smoke, kiểm tra dataset private đã pin (owner/slug, version, manifest SHA-256) rồi mới chạy retrieval. Dataset thiếu hoặc sai hash thì dừng trước khi retrieval.
 
-1. Smoke không cần dữ liệu (import engine thật rồi chạy trên dữ liệu giả lập; metric smoke không phải kết quả benchmark):
+**Local smoke (không cần dữ liệu, chạy từ gốc repo):**
 
-   ```bash
-   uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/run_expanded.py --smoke
-   python3.11 artifacts/trunglam/rq1/runner_diagnostics.py --smoke
-   ```
+```bash
+uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/run_expanded.py --smoke
+python3.11 artifacts/trunglam/rq1/runner_diagnostics.py --smoke
+```
 
-2. Chạy đầy đủ (cần package private đã được cấp quyền; notebook Kaggle làm đúng các bước này với dataset private đã pin):
+Smoke chỉ kiểm tra pipeline trên dữ liệu giả lập; số liệu smoke không phải kết quả benchmark. Môi trường được pin bởi `rq1/pyproject.toml`, `rq1/uv.lock` (Python 3.11).
 
-   ```bash
-   uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/run_expanded.py \
-     --dataset-root /path/to/rq1-transfer-package \
-     --expected-dataset-ref <owner/slug> --expected-dataset-version <N> \
-     --expected-manifest-sha256 <sha256> --output-root /path/to/runs
-   ```
+## Dữ liệu và quyền riêng tư
 
-   Runner kiểm tra hash của package trước khi nạp model; package thiếu hoặc khác pin sẽ dừng trước retrieval. Chọn phương pháp chỉ dựa trên dev; test72 chỉ báo cáo diagnostic.
-
-3. Tái lập baseline run01 gốc (4 phương pháp) từ package `rq1/` private: xem mục *Run01 baseline* trong [rq1/README.md](rq1/README.md).
-
-## Package private và dataset Kaggle
-
-- Bố cục package và validator: [shared/dataset-package/README.md](shared/dataset-package/README.md); mô tả dữ liệu: [DATA_CARD.md](shared/dataset-package/DATA_CARD.md).
-- Quy tắc vận hành: [shared/AGENT_GUIDE.md](shared/AGENT_GUIDE.md).
-- Cập nhật version dataset Kaggle: `python3 artifacts/trunglam/shared/version_dataset.py --self-test`, sau đó `--verify-only`. Kiểm tra thật cần `artifacts/trunglam/dataset.lock.json` (local, bị ignore), bản sao byte-for-byte của release đã pin và Kaggle CLI xác thực qua `KAGGLE_API_TOKEN`. Chỉ `--publish` mới ghi; mặc định là dry-run.
-
-Trước khi chia sẻ package private, hãy validate manifest và xác nhận người nhận có quyền với corpus và artifact Kaggle.
+- Public: code, tài liệu, schema và ví dụ **giả lập** trong [`shared/dataset-package/examples/`](shared/dataset-package/examples/).
+- Private (không có trên GitHub): corpus thật, câu hỏi, đáp án tham chiếu, qrels/nhãn, prediction và output Kaggle. Chúng nằm trong dataset Kaggle private và package local bị Git ignore.
+- Mô tả dữ liệu đã ẩn thông tin nhạy cảm: [DATA_CARD.md](shared/dataset-package/DATA_CARD.md).

@@ -38,6 +38,7 @@ def safe_json_event(prefix: str, raw: str) -> str | None:
         return None
     if not isinstance(data, dict):
         return None
+    allowed: dict[str, object] = {}
     if prefix == "PREFLIGHT_OK":
         allowed = {
             key: value for key, value in data.items()
@@ -49,8 +50,21 @@ def safe_json_event(prefix: str, raw: str) -> str | None:
         digest = data.get("manifest_sha256")
         if isinstance(digest, str) and SAFE_SHA256.fullmatch(digest):
             allowed["manifest_sha256"] = digest
+        supplemental = data.get("multichunk_v6r5")
+        if isinstance(supplemental, dict):
+            counts: dict[str, object] = {
+                key: supplemental[key] for key in ("scored_questions", "qrel_pairs", "evidence_bundles")
+                if type(supplemental.get(key)) is int and supplemental[key] >= 0
+            }
+            digest = supplemental.get("manifest_sha256")
+            if isinstance(digest, str) and SAFE_SHA256.fullmatch(digest):
+                counts["manifest_sha256"] = digest
+            sizes = supplemental.get("evidence_size_distribution")
+            if isinstance(sizes, dict):
+                counts["evidence_size_distribution"] = {key: sizes[key] for key in ("2", "3", "5")
+                                                         if type(sizes.get(key)) is int and sizes[key] >= 0}
+            allowed["multichunk_v6r5"] = counts
         return f"PREFLIGHT_OK {json.dumps(allowed, sort_keys=True)}" if allowed else None
-    allowed: dict[str, object] = {}
     run_id = data.get("run_id")
     if isinstance(run_id, str) and SAFE_RUN_ID.fullmatch(run_id):
         allowed["run_id"] = run_id
@@ -313,6 +327,12 @@ def smoke_test() -> None:
         assert "PRIVATE_QUERY_456" not in event and '"dev"' not in event
         preflight = safe_event('PREFLIGHT_OK {"pages":119,"chunks":619,"dev":274,"test":72,"secret":"PRIVATE_QUERY_456"}')
         assert preflight is not None and '"pages": 119' in preflight and "PRIVATE_QUERY_456" not in preflight
+        supplemental = safe_json_event("PREFLIGHT_OK", json.dumps({"multichunk_v6r5": {
+            "scored_questions": 53, "qrel_pairs": 157, "manifest_sha256": "a" * 64,
+            "evidence_size_distribution": {"2": 38, "3": 12, "5": 3, "PRIVATE_QUERY": 0},
+            "file_sha256": {"PRIVATE_PATH": "b" * 64},
+        }}))
+        assert supplemental is not None and '"qrel_pairs": 157' in supplemental and "PRIVATE" not in supplemental
     print("DIAGNOSTICS_SMOKE_OK: stage, return code, filtered traceback, and stdout allowlist")
 
 

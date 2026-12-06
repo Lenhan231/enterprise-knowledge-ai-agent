@@ -47,6 +47,10 @@ METHODS = BASELINE_METHODS + [ADDITIONAL_METHOD, RERANKER_METHOD, HYBRID_RERANK_
 SOURCE_HTML_ARCHIVE_SHA256 = "026ab6e9a282e6cae92d0489a156fbaf62b9065c9981ae98fd1989324b6e4cbf"
 SOURCE_HTML_INDEX_SHA256 = "a2715315a85f582ee54e7321f7af83e7ef679103b7e1b7334f16f1dde66f4fbf"
 SOURCE_TEXT_INDEX_SHA256 = "2d0847c031fadd4c00bf3992024535d23e4932545ef4733f61da9231b2d7d1ab"
+V5_MANIFEST_SHA256 = "a5387bf32ceaac81bf30df89629c22a1c06d5b835049e125f3595ff52412f732"
+MULTICHUNK = "multichunk_v6r5"
+MULTICHUNK_MANIFEST_SHA256 = "8a01e7e557193eff2cd2fd8fb69a50e3325bbf1e0497089c337f6db658c10d32"
+MULTICHUNK_FILES = {"queries.jsonl", "qrels.tsv", "evidence_bundles.jsonl"}
 engine = None
 
 
@@ -226,12 +230,17 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
         "trunglam-rq1-kaggle-private-v4": ("ltrngnhn/trunglam-rq1-eval-20261205", 4),
         "trunglam-rq1-kaggle-private-v5": ("ltrngnhn/trunglam-rq1-eval-20261205", 5),
     }
-    if package_id in required_pins and (expected_ref, expected_version) != required_pins[package_id]:
+    with_multichunk = package_id == "trunglam-rq1-kaggle-private-v5" and expected_version > 5
+    # The combined mount keeps the embedded v5 release metadata byte-identical.
+    release_version = 5 if with_multichunk else expected_version
+    if with_multichunk and actual_manifest_sha != V5_MANIFEST_SHA256:
+        raise ValueError("combined mount requires the frozen v5 manifest SHA-256")
+    if package_id in required_pins and (expected_ref, release_version) != required_pins[package_id]:
         raise ValueError("input-only package requires its exact owner/slug/version pin")
     release_path = root / "release.json"
     release = json.loads(release_path.read_text(encoding="utf-8"))
-    if release.get("dataset_ref") != expected_ref or release.get("version") != expected_version:
-        raise ValueError("private dataset owner/slug/version does not match the notebook pin")
+    if release.get("dataset_ref") != expected_ref or release.get("version") != release_version:
+        raise ValueError("private dataset release owner/slug/version does not match the expected base release")
     if release.get("package_id") != manifest["package_id"]:
         raise ValueError("private dataset release/package IDs differ")
     files = manifest.get("files")
@@ -288,7 +297,7 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
             if metadata.get("id") != expected_ref or metadata.get("isPrivate") is not True:
                 raise ValueError("v3 Kaggle metadata does not identify the pinned private dataset")
     if package_id in {"trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}:
-        prefix = "source_text/" if expected_version == 5 else ""
+        prefix = "source_text/" if package_id == "trunglam-rq1-kaggle-private-v5" else ""
         required_provenance = {prefix + "source_text_index.json"}
         if not required_provenance <= listed:
             raise ValueError("v4 manifest is missing normalized source text provenance index")
@@ -303,8 +312,11 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
                 raise ValueError("source text folder contains an unsafe entry")
             if {f"source_text/{child.name}" for child in tree.iterdir()} != {n for n in listed if n.startswith(prefix)}:
                 raise ValueError("source text folder inventory differs from the manifest")
-        if actual != expected_root_files or dirs != ({"source_text"} if prefix else set()):
-            raise ValueError("v4 private package inventory differs from its manifest")
+        expected_dirs = {"source_text"} if prefix else set()
+        if with_multichunk:
+            expected_dirs.add(MULTICHUNK)
+        if actual != expected_root_files or dirs != expected_dirs:
+            raise ValueError("private package inventory differs from the expected base and supplemental layout")
         sums = {}
         for line in (root / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
             digest, name = line.strip().split(maxsplit=1)
@@ -322,10 +334,64 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
             if metadata.get("id") != expected_ref or metadata.get("isPrivate") is not True:
                 raise ValueError("v4 Kaggle metadata does not identify the pinned private dataset")
     result = {"root": root, "manifest": manifest, "release": release, "manifest_sha256": actual_manifest_sha,
-              "listed_files": listed}
+              "listed_files": listed, "with_multichunk": with_multichunk}
     if package_id == "trunglam-rq1-kaggle-private-v3": result["source_html_ids"] = source_html_ids
     if package_id in {"trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}: result["source_text_ids"] = source_text_ids
     return result
+
+
+def load_multichunk(root: Path, v5: dict[str, Any]) -> dict[str, Any]:
+    folder = root / MULTICHUNK
+    if not folder.is_dir() or folder.is_symlink():
+        raise ValueError("missing or unsafe v6r5 supplemental directory")
+    entries = {path.name: path for path in folder.iterdir()}
+    if (set(entries) != MULTICHUNK_FILES | {"manifest.json", "SHA256SUMS"}
+            or any(path.is_symlink() or not path.is_file() for path in entries.values())):
+        raise ValueError("unexpected v6r5 supplemental file inventory")
+    manifest_hash = sha256(entries["manifest.json"])
+    if manifest_hash != MULTICHUNK_MANIFEST_SHA256:
+        raise ValueError("v6r5 manifest SHA-256 mismatch")
+    manifest = json.loads(entries["manifest.json"].read_text(encoding="utf-8"))
+    data_hashes = {row["path"]: row["sha256"] for row in manifest["files"] if row["path"] in MULTICHUNK_FILES}
+    file_hashes = {name: sha256(entries[name]) for name in sorted(MULTICHUNK_FILES)}
+    if file_hashes != data_hashes:
+        raise ValueError("v6r5 file hashes differ from the pinned manifest")
+    file_hashes["manifest.json"] = manifest_hash
+    checksums = entries["SHA256SUMS"].read_text(encoding="utf-8").splitlines()
+    if sorted(checksums) != sorted(f"{digest}  {name}" for name, digest in file_hashes.items()):
+        raise ValueError("v6r5 SHA256SUMS differs from the supplemental file inventory")
+    file_hashes["SHA256SUMS"] = sha256(entries["SHA256SUMS"])
+
+    queries = read_jsonl(entries["queries.jsonl"])
+    query_ids = {row["query_id"] for row in queries}
+    qrel_rows = read_tsv(entries["qrels.tsv"])
+    qrels: dict[str, set[str]] = {}
+    for row in qrel_rows:
+        qid, chunk_id = row["query_id"], row["corpus_id"]
+        if int(row["score"]) <= 0 or chunk_id not in v5["corpus_by_id"] or chunk_id in qrels.get(qid, ()):
+            raise ValueError("v6r5 qrels contain a duplicate, non-positive, or unknown chunk link")
+        qrels.setdefault(qid, set()).add(chunk_id)
+    bundle_rows = read_jsonl(entries["evidence_bundles.jsonl"])
+    evidence = {}
+    for row in bundle_rows:
+        qid = row["query_id"]
+        bundles = [set(bundle) for bundle in row["sufficient_evidence_sets"]]
+        if qid in evidence or not bundles or any(not bundle for bundle in bundles) or set.union(*bundles) != qrels.get(qid):
+            raise ValueError("v6r5 evidence bundles differ from the unique query IDs or shared-corpus qrels")
+        evidence[qid] = bundles
+    counts = manifest["counts"]
+    if (len(query_ids) != len(queries) or len(queries) != counts["queries"]
+            or len(qrel_rows) != counts["qrels"] or len(evidence) != counts["bundle_records"]
+            or query_ids != qrels.keys() or query_ids != evidence.keys() or query_ids & v5["query_by_id"].keys()):
+        raise ValueError("v6r5 query, qrel, and bundle populations do not match the pinned counts")
+    evidence_sizes = {qid: min(map(len, bundles)) for qid, bundles in evidence.items()}
+    size_counts = Counter(str(size) for size in evidence_sizes.values())
+    if size_counts != counts["evidence_size_distribution"] or sum(map(len, evidence.values())) != counts["sufficient_evidence_sets"]:
+        raise ValueError("v6r5 evidence size or sufficient set counts differ from the pinned manifest")
+    return {"queries": queries, "qrels": qrels, "evidence": evidence, "evidence_sizes": evidence_sizes,
+            "integrity": {"manifest_sha256": manifest_hash, "file_sha256": file_hashes,
+                          "scored_questions": len(queries), "qrel_pairs": len(qrel_rows),
+                          "evidence_bundles": len(evidence), "evidence_size_distribution": dict(size_counts)}}
 
 
 def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dict[str, Any]:
@@ -785,6 +851,53 @@ def shared_tie_metrics(ranked: list[str], scores: dict[str, float], relevant: se
     return base
 
 
+def score_multichunk(data: dict[str, Any], rankings: dict[str, Any], scores: dict[str, Any]) -> dict[str, Any]:
+    import numpy as np
+
+    metric_names = ["full_evidence@5", "recall@5", "mrr@5", "ndcg@5"] + [f"hit@{k}" for k in range(1, TOP_K + 1)]
+    query_ids = [row["query_id"] for row in data["queries"]]
+    sizes = np.array([data["evidence_sizes"][qid] for qid in query_ids])
+    group_indices = {"all": np.arange(len(query_ids))}
+    group_indices.update({str(size): np.flatnonzero(sizes == size) for size in (2, 3, 5)})
+    bootstrap_seed, resamples = 42, 2000
+    random = np.random.default_rng(bootstrap_seed)
+    samples = {group: random.choice(indices, size=(resamples, len(indices)), replace=True)
+               for group, indices in group_indices.items()}
+
+    rows = []
+    for method in METHODS:
+        values = []
+        for qid in query_ids:
+            ranked = rankings[method][qid]
+            relevant = data["qrels"][qid]
+            metrics = shared_tie_metrics(ranked, scores[method][qid], relevant, data["evidence"][qid])
+            for k in range(1, TOP_K + 1):
+                metrics[f"hit@{k}"] = float(any(chunk in relevant for chunk in ranked[:k]))
+            values.append([metrics[name] for name in metric_names])
+        values = np.array(values)
+        groups = {}
+        for group, indices in group_indices.items():
+            group_values = values[indices]
+            lower, upper = np.percentile(values[samples[group]].mean(axis=1), [2.5, 97.5], axis=0)
+            groups[group] = {"n": len(indices), "full_evidence_questions": int(group_values[:, 0].sum()),
+                             **dict(zip(metric_names, group_values.mean(axis=0).tolist())),
+                             "ci95": {name: [float(lo), float(hi)] for name, lo, hi in zip(metric_names, lower, upper)}}
+        overall = groups.pop("all")
+        rows.append({"method": method, **overall, "by_evidence_size": groups})
+
+    # max preserves the fixed method order on ties.
+    selected = max(rows, key=lambda row: row["full_evidence_questions"])["method"]
+    for row in rows:
+        row["rank"] = 1 + sum(other["full_evidence_questions"] > row["full_evidence_questions"] for other in rows)
+    return {"integrity": data["integrity"], "benchmark_n": len(query_ids), "results": rows,
+            "selected_method": selected, "selection_metric": "macro full_evidence@5",
+            "method_selection_tie_break": "fixed predeclared method order",
+            "evidence_size_rule": "number of chunks in the smallest sufficient set",
+            "full_evidence_rule": "top 5 contains every chunk in at least one sufficient set",
+            "bootstrap": {"method": "query-level percentile", "confidence_level": 0.95,
+                          "resamples": resamples, "seed": bootstrap_seed}}
+
+
 def method_latency_ms_per_query(stage_seconds: dict[str, float], query_count: int) -> dict[str, float]:
     if query_count < 1:
         return {method: 0.0 for method in METHODS}
@@ -1010,8 +1123,12 @@ def main() -> None:
     emit_stage("package_preflight")
     package = verify_package(args.dataset_root, args.expected_dataset_ref, args.expected_dataset_version, args.expected_manifest_sha256)
     data = load_and_validate(package, matrix)
+    multichunk = load_multichunk(package["root"], data) if package["with_multichunk"] else None
     is_v2_benchmark = package["manifest"].get("package_id") in {"trunglam-rq1-kaggle-private-v2", "trunglam-rq1-kaggle-private-v3", "trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}
-    print("PREFLIGHT_OK " + json.dumps({**data["validation_counts"], "manifest_sha256": package["manifest_sha256"]}), flush=True)
+    preflight = {**data["validation_counts"], "manifest_sha256": package["manifest_sha256"]}
+    if multichunk:
+        preflight[MULTICHUNK] = multichunk["integrity"]
+    print("PREFLIGHT_OK " + json.dumps(preflight), flush=True)
     if args.preflight_only:
         print(json.dumps({"status": "preflight_ok", "retrieval_started": False, "model_loaded": False}), flush=True)
         return
@@ -1043,6 +1160,8 @@ def main() -> None:
         "test_was_used_for_selection": False,
         "protocol": ("single benchmark over all verified scored IDs; historical split metadata used only for integrity provenance" if is_v2_benchmark else "legacy dev/test"),
     }
+    if multichunk:
+        config[MULTICHUNK] = multichunk["integrity"]
     write_json(output_dir / "run_config.json", config)
     started = now()
     write_json(output_dir / "run_started.json", {"run_id": run_id, "status": "running", "started_at_utc": started})
@@ -1087,9 +1206,14 @@ def main() -> None:
     warnings: list[dict[str, Any]] = []
     method_config = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
 
-    # Dev is the only split used for configuration selection.
-    for split in (("benchmark",) if is_v2_benchmark else ("dev",)):
-        queries = data["split_queries"][split]
+    splits = ("benchmark",) if is_v2_benchmark else ("dev",)
+    multichunk_results = None
+    if multichunk:
+        splits += (MULTICHUNK,)
+    for split in splits:
+        is_multichunk = split == MULTICHUNK
+        queries = multichunk["queries"] if is_multichunk else data["split_queries"][split]
+        evidence = multichunk["evidence"] if is_multichunk else data["evidence_by_query"]
         stage_timings: dict[str, float] = {}
         if not is_v2_benchmark: emit_stage("bm25_dev")
         stage_started = perf_counter()
@@ -1101,8 +1225,14 @@ def main() -> None:
         stage_timings["tfidf"] = perf_counter() - stage_started
         if not is_v2_benchmark: emit_stage("dense_encode_dev")
         stage_started = perf_counter()
-        dense, dense_scores, dense_doc_vectors, dense_config = engine.encode_dense(model, data["docs"], queries)
-        stage_timings["dense"] = perf_counter() - stage_started
+        if is_multichunk:
+            dense, dense_scores = multichunk_dense
+        else:
+            dense, dense_scores, dense_doc_vectors, dense_config = engine.encode_dense(model, data["docs"], queries)
+            stage_timings["dense"] = perf_counter() - stage_started
+            if multichunk:
+                # Preserve v5 encoder batches and reuse its corpus embeddings.
+                multichunk_dense = engine.encode_dense_queries(model, data["docs"], dense_doc_vectors, multichunk["queries"])
         if not is_v2_benchmark: emit_stage("rrf_dev")
         stage_started = perf_counter()
         hybrid, hybrid_scores = engine.rrf_rank(bm25, bm25_positive, dense, [row["query_id"] for row in queries])
@@ -1117,7 +1247,7 @@ def main() -> None:
             reranker, reranker_model_load_seconds = load_reranker()
         if not is_v2_benchmark: emit_stage("tfidf_rerank_dev", RERANKER_REVISION)
         rerank_result = rerank_tfidf_top20(
-            tfidf, data["docs"], queries, data["evidence_by_query"], reranker, include_scores=is_v2_benchmark,
+            tfidf, data["docs"], queries, evidence, reranker, include_scores=is_v2_benchmark,
         )
         if is_v2_benchmark:
             reranked, candidate_pools, candidate_sufficiency, stage_timings["cross_encoder_rerank"], reranker_scores = rerank_result
@@ -1125,7 +1255,7 @@ def main() -> None:
             reranked, candidate_pools, candidate_sufficiency, stage_timings["cross_encoder_rerank"] = rerank_result
         (hybrid_reranked, hybrid_candidate_pools, hybrid_candidate_sufficiency,
          stage_timings["hybrid_cross_encoder_rerank"], hybrid_reranker_scores) = rerank_hybrid_top30(
-            hybrid, data["docs"], queries, data["evidence_by_query"], reranker, include_scores=True,
+            hybrid, data["docs"], queries, evidence, reranker, include_scores=True,
         )
         all_rankings[split] = {
             "bm25": bm25, "tfidf": tfidf, "dense": dense,
@@ -1137,6 +1267,11 @@ def main() -> None:
             "hybrid_bm25_dense_rrf": hybrid_scores, ADDITIONAL_METHOD: three_way_scores,
             HYBRID_RERANK_METHOD: hybrid_reranker_scores,
         }
+        if is_v2_benchmark:
+            all_scores[split][RERANKER_METHOD] = reranker_scores
+        if is_multichunk:
+            multichunk_results = score_multichunk(multichunk, all_rankings[split], all_scores[split])
+            continue
         candidate_pools_by_split[split] = candidate_pools
         candidate_sufficiency_by_split[split] = candidate_sufficiency
         hybrid_candidate_pools_by_split[split] = hybrid_candidate_pools
@@ -1158,8 +1293,8 @@ def main() -> None:
     if is_v2_benchmark:
         run_v2_benchmark_report(args, package, data, matrix, output_dir, run_id, started,
                                 dev_metrics, dev_predictions, all_rankings["benchmark"],
-                                all_scores["benchmark"], reranker_scores, timings_by_split["benchmark"],
-                                warnings, reranker_model_load_seconds, method_config, engine)
+                                all_scores["benchmark"], all_scores["benchmark"][RERANKER_METHOD], timings_by_split["benchmark"],
+                                warnings, reranker_model_load_seconds, method_config, engine, multichunk_results)
         return
     selection_order = {method: index for index, method in enumerate(METHODS)}
     emit_stage("dev_selection_lock")
@@ -1357,7 +1492,8 @@ def run_v2_benchmark_report(args: Any, package: dict[str, Any], data: dict[str, 
                            predictions: list[dict[str, Any]], rankings: dict[str, dict[str, list[str]]],
                            score_maps: dict[str, dict[str, dict[str, float]]], reranker_scores: dict[str, dict[str, float]],
                            stage_seconds: dict[str, float], warnings: list[dict[str, Any]],
-                           model_load_seconds: float, method_config: dict[str, Any], engine: Any) -> None:
+                           model_load_seconds: float, method_config: dict[str, Any], engine: Any,
+                           multichunk_results: dict[str, Any] | None = None) -> None:
     queries = data["split_queries"]["benchmark"]
     benchmark_n = len({row["query_id"] for row in queries})
     if not queries or benchmark_n != len(queries):
@@ -1427,6 +1563,8 @@ def run_v2_benchmark_report(args: Any, package: dict[str, Any], data: dict[str, 
             "definition": "macro rate of questions whose pre-rerank candidate pool contains at least one complete OR evidence bundle (all AND chunks present)",
         },
     }
+    if multichunk_results is not None:
+        metrics[MULTICHUNK] = multichunk_results
     write_json(output_dir / "metrics.json", metrics)
     report_protocol = ("The clean v3/v4 input contains one scored question set and no split or hold fields; all verified scored IDs were evaluated together. No independent test claim is made."
                        if package["manifest"].get("package_id") in {"trunglam-rq1-kaggle-private-v3", "trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}
@@ -1441,6 +1579,8 @@ def run_v2_benchmark_report(args: Any, package: dict[str, Any], data: dict[str, 
                 "output_sha256": {name: sha256(output_dir / name) for name in names},
                 "counts": data["validation_counts"], "selected_method": selected,
                 "protocol": "single benchmark over all verified scored IDs", "model_loaded_local_or_downloaded_by_name_revision": True}
+    if multichunk_results is not None:
+        manifest[MULTICHUNK] = multichunk_results["integrity"]
     write_json(output_dir / "run_manifest.json", manifest)
     emit_stage("write_metrics")
     print("RUN_COMPLETED " + json.dumps({"run_id": run_id, "status": "completed",

@@ -38,9 +38,11 @@ Phương pháp thứ 7 (hybrid BM25 + dense RRF top-30 rồi rerank, khớp sơ 
 
 Chi tiết phương pháp, model và cách chọn: [rq1/README.md](rq1/README.md).
 
+Lần chạy bổ sung dùng cùng 7 phương pháp cho hai bảng kết quả. Bảng v5 gồm 346 câu và 432 qrels. Bảng `multichunk_v6r5` gồm 53 câu đã duyệt và 157 qrels, dùng chung 619 đoạn của v5. Kết quả bổ sung được lưu riêng trong `metrics.json`.
+
 ## Tái lập RQ1
 
-**Trên Kaggle (kết quả chính thức).** Notebook private checkout repo tại commit `4762637eb48ffa96b4a3a95256df936ed42003cc`, lấy `rq1/run_expanded.py`, `rq1/full_engine.py`, `rq1/runner_diagnostics.py`, `rq1/expanded_method_matrix.json`, dùng runtime Kaggle có sẵn (không `pip install`), in phiên bản package, probe encoder và reranker đã pin, kiểm tra dataset private khớp `PIN` (owner/slug, version, manifest SHA-256) rồi mới chạy retrieval. Probe lỗi hoặc dataset sai hash thì dừng trước khi retrieval.
+**Trên Kaggle.** Dùng [notebook RQ1](rq1/trunglam-rq1-expanded-eval-20261205.ipynb) sau khi gắn phiên bản dataset private chứa hai tập và điền `VERSION`. Notebook lấy runner theo `COMMIT`, kiểm tra SHA-256 của cả hai manifest, in phiên bản thư viện và probe encoder cùng reranker trên runtime Kaggle có sẵn trước khi chạy truy hồi.
 
 **Local smoke (không cần dữ liệu, chạy từ gốc repo):**
 

@@ -8,12 +8,12 @@ Folder map and the short reproduction recipe are in the [Trung Lâm README](../R
 | `full_engine.py` | Shared retrievers and metrics (BM25, TF-IDF, dense, RRF, AND/OR evidence). |
 | `runner_diagnostics.py` | Subprocess wrapper that keeps only safe stage/failure lines. |
 | `expanded_method_matrix.json` | Locked method matrix for the expanded run. |
-| `requirements-kaggle.txt` | Packages the Kaggle notebook installs. |
+| `requirements-kaggle.txt` | Dependency list for earlier Kaggle runs. |
 | `pyproject.toml`, `uv.lock`, `.python-version` | Local runtime pin (Python 3.11.16). |
 | `stage_kaggle_package.py` | Builds the Kaggle transfer package from the private run01 package. |
 | `run.py`, `run_config.json` | Original run01 runner (four methods) and its locked config. |
 
-The Kaggle notebook fetches `run_expanded.py`, `full_engine.py`, `runner_diagnostics.py` and `expanded_method_matrix.json` from pinned commit `4762637eb48ffa96b4a3a95256df936ed42003cc`. Do not rename them or change their logic without re-pinning the notebook. The seventh method (below) changes `run_expanded.py` and `expanded_method_matrix.json`, so it runs only after the notebook is re-pinned to a commit that contains it; the recorded six-method result stays tied to `4762637e`.
+The Kaggle notebook fetches `run_expanded.py`, `full_engine.py`, `runner_diagnostics.py` and `expanded_method_matrix.json` from its `COMMIT` pin. The recorded six-method result used commit `4762637e`.
 
 ## Expanded Kaggle run
 
@@ -36,9 +36,13 @@ The locked comparison matrix is in [`expanded_method_matrix.json`](expanded_meth
 
 ### Selection and reporting
 
-Test72 is reported as a **seen-test diagnostic** because run01 already scored it. The selection rule is dev only (full-evidence@5, then nDCG@5, MRR@5, fixed method order); selection and ranking span all seven methods, with the hybrid reranker last in the fixed order; the historical run01 TF-IDF selection is not changed. Test metrics are not used to tune or select. The notebook saves ordered top-5 chunk IDs and aggregate reports under a new run ID; it does not print query text, source text, reference answers, or credentials.
+The legacy dev/test profile uses full-evidence@5 on dev, then nDCG@5, MRR@5 and fixed method order. Test72 remains a **seen-test diagnostic**. In the v5 benchmark, selection uses the full-evidence pass count over all 346 scored queries and fixed method order on ties. Methods with equal pass counts share a rank.
 
-The notebook installs only the pins in [`requirements-kaggle.txt`](requirements-kaggle.txt), runs the import-plus-synthetic smoke, then preflights the private dataset before starting retrieval. The full run requires the exact owner/slug/version and manifest SHA in the private notebook pin; it fails if the dataset is absent or differs and never falls back to either RQ2/RQ3 pilot dataset.
+### Combined v5 and v6r5 run
+
+Attach the approved new version of `ltrngnhn/trunglam-rq1-eval-20261205` and replace `VERSION = "<TO_SET>"` in the [notebook](trunglam-rq1-expanded-eval-20261205.ipynb). The local combined mount copies all 128 v5 files and adds `multichunk_v6r5/` with the original v6r5 manifest, queries, qrels, evidence bundles and `SHA256SUMS`. The mounted `release.json` still identifies the v5 base and the notebook records the attached Kaggle version. Verify that attachment when setting `VERSION`. The runner checks both manifest pins, the exact file inventories and the shared 619-chunk corpus before loading models on the stock runtime.
+
+The supplemental `metrics.json` block reports 53 queries and 157 qrel pairs in its own seven-method ranking. Groups use the smallest sufficient set size (2, 3 or 5 chunks). Full-evidence@5 succeeds when any complete sufficient set appears in the top five. Recall, MRR, nDCG and Hit@1 through Hit@5 use the positive qrels. Each metric includes a 95% percentile interval from 2,000 query-level bootstrap resamples overall and within each size, using seed 42. The notebook shows both score tables in a single run.
 
 ## Run01 baseline (`run.py`)
 

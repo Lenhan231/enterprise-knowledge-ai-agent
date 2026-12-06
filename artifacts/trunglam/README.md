@@ -37,7 +37,7 @@ Chi tiết phương pháp, model và cách chọn: [rq1/README.md](rq1/README.md
 
 ## Tái lập RQ1
 
-**Trên Kaggle (kết quả chính thức).** Notebook private checkout repo tại commit `4762637eb48ffa96b4a3a95256df936ed42003cc`, lấy `rq1/run_expanded.py`, `rq1/full_engine.py`, `rq1/runner_diagnostics.py`, `rq1/expanded_method_matrix.json`, cài đúng các package trong [`rq1/requirements-kaggle.txt`](rq1/requirements-kaggle.txt), chạy smoke, kiểm tra dataset private đã pin (owner/slug, version, manifest SHA-256) rồi mới chạy retrieval. Dataset thiếu hoặc sai hash thì dừng trước khi retrieval.
+**Trên Kaggle (kết quả chính thức).** Notebook private checkout repo tại commit `4762637eb48ffa96b4a3a95256df936ed42003cc`, lấy `rq1/run_expanded.py`, `rq1/full_engine.py`, `rq1/runner_diagnostics.py`, `rq1/expanded_method_matrix.json`, dùng runtime Kaggle có sẵn (không `pip install`), in phiên bản package, probe encoder và reranker đã pin, kiểm tra dataset private khớp `PIN` (owner/slug, version, manifest SHA-256) rồi mới chạy retrieval. Probe lỗi hoặc dataset sai hash thì dừng trước khi retrieval.
 
 **Local smoke (không cần dữ liệu, chạy từ gốc repo):**
 

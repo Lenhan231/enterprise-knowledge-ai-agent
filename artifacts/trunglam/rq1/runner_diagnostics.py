@@ -19,7 +19,7 @@ STAGES = {
     "tfidf_rerank_dev", "tfidf_rerank_test",
     "bm25_dev", "tfidf_dev", "dense_encode_dev", "rrf_dev", "dev_selection_lock",
     "bm25_test", "tfidf_test", "dense_encode_test", "rrf_test", "write_metrics", "launch_runner",
-    "package_preflight",
+    "package_preflight", "bootstrap", "dependencies",
 }
 STAGE_LINE = re.compile(r"^RQ1_STAGE ([a-z0-9_]+)(?: revision=([0-9a-f]{7,40}))?$")
 FRAME_LINE = re.compile(r'^\s*File ".*", line (\d+), in ([A-Za-z0-9_<>.]+)')
@@ -43,7 +43,7 @@ def safe_json_event(prefix: str, raw: str) -> str | None:
             key: value for key, value in data.items()
             if key in {"pages", "chunks", "dev", "test", "qrel_pairs", "evidence_bundles",
                        "single_dev", "multi_dev", "single_test", "multi_test",
-                       "answerability_rows_transferred"}
+                       "answerability_rows_transferred", "scored_questions"}
             and isinstance(value, int) and not isinstance(value, bool) and value >= 0
         }
         digest = data.get("manifest_sha256")
@@ -54,7 +54,7 @@ def safe_json_event(prefix: str, raw: str) -> str | None:
     run_id = data.get("run_id")
     if isinstance(run_id, str) and SAFE_RUN_ID.fullmatch(run_id):
         allowed["run_id"] = run_id
-    selected = data.get("selected_on_dev")
+    selected = data.get("selected_on_dev", data.get("selected_method"))
     if isinstance(selected, str) and SAFE_METHOD.fullmatch(selected):
         allowed["selected_on_dev"] = selected
     if prefix == "RUN_COMPLETED":

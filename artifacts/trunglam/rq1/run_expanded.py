@@ -13,6 +13,7 @@ import re
 import sys
 import traceback
 import uuid
+import zipfile
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -38,6 +39,9 @@ RERANKER_MAX_LENGTH = 512
 RERANKER_CANDIDATE_K = 20
 RERANKER_BATCH_SIZE = 8
 METHODS = BASELINE_METHODS + [ADDITIONAL_METHOD, RERANKER_METHOD]
+SOURCE_HTML_ARCHIVE_SHA256 = "026ab6e9a282e6cae92d0489a156fbaf62b9065c9981ae98fd1989324b6e4cbf"
+SOURCE_HTML_INDEX_SHA256 = "a2715315a85f582ee54e7321f7af83e7ef679103b7e1b7334f16f1dde66f4fbf"
+SOURCE_TEXT_INDEX_SHA256 = "2d0847c031fadd4c00bf3992024535d23e4932545ef4733f61da9231b2d7d1ab"
 engine = None
 
 
@@ -94,6 +98,104 @@ def safe_file(root: Path, rel: str) -> Path:
     return path
 
 
+def _source_html_index_records(index_bytes: bytes) -> tuple[dict[str, str], set[str], set[str]]:
+    if hashlib.sha256(index_bytes).hexdigest() != SOURCE_HTML_INDEX_SHA256:
+        raise ValueError("source HTML provenance index SHA-256 mismatch")
+    records = json.loads(index_bytes.decode("utf-8"))
+    if not isinstance(records, list) or len(records) != 119:
+        raise ValueError("source HTML index must describe exactly 119 frozen pages")
+    expected_hashes: dict[str, str] = {}
+    source_ids: set[str] = set()
+    for record in records:
+        if not isinstance(record, dict) or set(record) != {"source_id", "file", "source_url", "sha256"}:
+            raise ValueError("source HTML index record has an unexpected schema")
+        source_id, name, digest = record["source_id"], record["file"], record["sha256"]
+        pure = PurePosixPath(name) if isinstance(name, str) else None
+        if (not isinstance(source_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", source_id)
+                or pure is None or pure.is_absolute() or len(pure.parts) != 1 or pure.name != f"{source_id}.html"
+                or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or name in expected_hashes or source_id in source_ids):
+            raise ValueError("source HTML index contains an unsafe or duplicate entry")
+        if not isinstance(record["source_url"], str) or not record["source_url"].startswith("https://"):
+            raise ValueError("source HTML index contains an invalid source reference")
+        expected_hashes[name] = digest
+        source_ids.add(source_id)
+    return expected_hashes, {"source_index.json", *expected_hashes}, source_ids
+
+
+def verify_source_html_provenance(root: Path, archive_present: bool) -> set[str]:
+    archive_path = root / "source_html.zip"
+    tree_path = root / "source_html"
+    if archive_present:
+        if not archive_path.is_file() or tree_path.exists():
+            raise ValueError("source HTML archive/tree representation is ambiguous")
+        if sha256(archive_path) != SOURCE_HTML_ARCHIVE_SHA256:
+            raise ValueError("source HTML archive differs from its pinned manifest entry")
+        try:
+            with zipfile.ZipFile(archive_path) as archive:
+                names = archive.namelist()
+                if len(names) != 120 or len(set(names)) != 120 or "source_index.json" not in names:
+                    raise ValueError("source HTML archive inventory is malformed")
+                expected_hashes, expected_names, source_ids = _source_html_index_records(archive.read("source_index.json"))
+                if set(names) != expected_names:
+                    raise ValueError("source HTML archive members differ from the pinned index")
+                for name, expected in expected_hashes.items():
+                    digest = hashlib.sha256()
+                    with archive.open(name) as stream:
+                        for block in iter(lambda: stream.read(1024 * 1024), b""):
+                            digest.update(block)
+                    if digest.hexdigest() != expected:
+                        raise ValueError("source HTML archive member hash mismatch")
+        except zipfile.BadZipFile as exc:
+            raise ValueError("source HTML archive is malformed") from exc
+        return source_ids
+    if not tree_path.is_dir() or tree_path.is_symlink():
+        raise ValueError("Kaggle-expanded source HTML directory is missing or unsafe")
+    children = list(tree_path.iterdir())
+    if any(not child.is_file() or child.is_symlink() for child in children):
+        raise ValueError("expanded source HTML tree contains an unexpected directory or link")
+    index_path = tree_path / "source_index.json"
+    if not index_path.is_file():
+        raise ValueError("expanded source HTML index is missing")
+    expected_hashes, expected_names, source_ids = _source_html_index_records(index_path.read_bytes())
+    if {child.name for child in children} != expected_names:
+        raise ValueError("expanded source HTML inventory differs from the pinned index")
+    for name, expected in expected_hashes.items():
+        if sha256(tree_path / name) != expected:
+            raise ValueError("expanded source HTML page hash mismatch")
+    return source_ids
+
+
+def verify_source_text_provenance(root: Path, listed: set[str], prefix: str = "") -> set[str]:
+    index_name = prefix + "source_text_index.json"
+    index_path = safe_file(root, index_name)
+    if not index_path.is_file() or sha256(index_path) != SOURCE_TEXT_INDEX_SHA256:
+        raise ValueError("source text provenance index differs from its pinned digest")
+    records = json.loads(index_path.read_text(encoding="utf-8"))
+    if not isinstance(records, list) or len(records) != 119:
+        raise ValueError("source text index must describe exactly 119 frozen pages")
+    source_ids: set[str] = set()
+    expected_files = {index_name}
+    for record in records:
+        if not isinstance(record, dict) or set(record) != {"source_id", "file", "sha256"}:
+            raise ValueError("source text index record has an unexpected schema")
+        source_id, name, digest = record["source_id"], record["file"], record["sha256"]
+        if (not isinstance(source_id, str) or not re.fullmatch(r"tl-source-[a-f0-9]{16}", source_id)
+                or name != f"page-{source_id}.txt"
+                or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or source_id in source_ids):
+            raise ValueError("source text index contains an unsafe or duplicate entry")
+        path = safe_file(root, prefix + name)
+        if sha256(path) != digest:
+            raise ValueError("normalized source text page hash mismatch")
+        source_ids.add(source_id)
+        expected_files.add(prefix + name)
+    source_files = {name for name in listed if name.startswith(prefix + "page-tl-") and name.endswith(".txt")}
+    if source_files != expected_files - {index_name}:
+        raise ValueError("normalized source text inventory differs from the pinned index")
+    return source_ids
+
+
 def verify_package(root: Path, expected_ref: str, expected_version: int, expected_manifest_sha: str) -> dict[str, Any]:
     root = root.expanduser().resolve()
     manifest_path = root / "manifest.json"
@@ -103,10 +205,24 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
     if actual_manifest_sha != expected_manifest_sha:
         raise ValueError("private dataset manifest SHA-256 mismatch")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("package_id") != "trunglam-rq1-kaggle-private-v1":
-        raise ValueError("unexpected private dataset package ID")
-    if manifest.get("package_status") != "frozen_run_transfer":
-        raise ValueError("private dataset package status mismatch")
+    package_id = manifest.get("package_id")
+    package_status = manifest.get("package_status")
+    if (package_id, package_status) not in {
+        ("trunglam-rq1-kaggle-private-v1", "frozen_run_transfer"),
+        ("trunglam-rq1-kaggle-private-v2", "frozen_input_only"),
+        ("trunglam-rq1-kaggle-private-v3", "frozen_input_only"),
+        ("trunglam-rq1-kaggle-private-v4", "frozen_input_only"),
+        ("trunglam-rq1-kaggle-private-v5", "frozen_input_only"),
+    }:
+        raise ValueError("unexpected private dataset package ID/status")
+    required_pins = {
+        "trunglam-rq1-kaggle-private-v2": ("ltrngnhn/trunglam-rq1-eval-20261205", 2),
+        "trunglam-rq1-kaggle-private-v3": ("ltrngnhn/trunglam-rq1-eval-20261205", 3),
+        "trunglam-rq1-kaggle-private-v4": ("ltrngnhn/trunglam-rq1-eval-20261205", 4),
+        "trunglam-rq1-kaggle-private-v5": ("ltrngnhn/trunglam-rq1-eval-20261205", 5),
+    }
+    if package_id in required_pins and (expected_ref, expected_version) != required_pins[package_id]:
+        raise ValueError("input-only package requires its exact owner/slug/version pin")
     release_path = root / "release.json"
     release = json.loads(release_path.read_text(encoding="utf-8"))
     if release.get("dataset_ref") != expected_ref or release.get("version") != expected_version:
@@ -123,13 +239,191 @@ def verify_package(root: Path, expected_ref: str, expected_version: int, expecte
         if not isinstance(rel, str) or rel in listed or not isinstance(expected, str):
             raise ValueError("private dataset manifest contains duplicate or invalid entries")
         listed.add(rel)
+        if package_id == "trunglam-rq1-kaggle-private-v3" and rel == "source_html.zip" and not (root / rel).is_file():
+            if expected != SOURCE_HTML_ARCHIVE_SHA256:
+                raise ValueError("expanded source HTML package does not match the pinned archive digest")
+            continue
         if sha256(safe_file(root, rel)) != expected:
             raise ValueError("private dataset file hash mismatch")
-    return {"root": root, "manifest": manifest, "release": release, "manifest_sha256": actual_manifest_sha,
-            "listed_files": listed}
+    if package_id == "trunglam-rq1-kaggle-private-v3":
+        archive_present = (root / "source_html.zip").is_file()
+        if "source_html.zip" not in listed:
+            raise ValueError("v3 manifest does not list frozen source HTML provenance")
+        source_html_ids = verify_source_html_provenance(root, archive_present)
+        special = {"manifest.json", "SHA256SUMS.txt"}
+        actual = {p.name for p in root.iterdir() if p.is_file()}
+        dirs = {p.name for p in root.iterdir() if p.is_dir()}
+        expected_root_files = listed | special | ({"dataset-metadata.json"} & actual)
+        if not archive_present:
+            expected_root_files.remove("source_html.zip")
+            dirs_expected = {"source_html"}
+        else:
+            dirs_expected = set()
+        if actual != expected_root_files or dirs != dirs_expected:
+            raise ValueError("v3 private package inventory differs from the manifest and verified provenance")
+        sums = {}
+        for line in (root / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
+            digest, name = line.strip().split(maxsplit=1)
+            name = name.lstrip("*")
+            if name in sums or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError("v3 checksum file contains a duplicate or malformed entry")
+            sums[name] = digest
+        if set(sums) != listed | {"manifest.json"}:
+            raise ValueError("v3 checksum file does not cover the exact manifest inventory")
+        for name, expected in sums.items():
+            if name == "source_html.zip" and not archive_present:
+                if expected != SOURCE_HTML_ARCHIVE_SHA256:
+                    raise ValueError("expanded source HTML archive checksum differs from the pinned digest")
+                continue
+            if sha256(root / name) != expected:
+                raise ValueError("v3 package checksum file verification failed")
+        metadata_path = root / "dataset-metadata.json"
+        if metadata_path.is_file():
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            if metadata.get("id") != expected_ref or metadata.get("isPrivate") is not True:
+                raise ValueError("v3 Kaggle metadata does not identify the pinned private dataset")
+    if package_id in {"trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}:
+        prefix = "source_text/" if expected_version == 5 else ""
+        required_provenance = {prefix + "source_text_index.json"}
+        if not required_provenance <= listed:
+            raise ValueError("v4 manifest is missing normalized source text provenance index")
+        source_text_ids = verify_source_text_provenance(root, listed, prefix)
+        special = {"manifest.json", "SHA256SUMS.txt"}
+        actual = {p.name for p in root.iterdir() if p.is_file()}
+        dirs = {p.name for p in root.iterdir() if p.is_dir()}
+        expected_root_files = {n for n in listed if "/" not in n} | special | ({"dataset-metadata.json"} & actual)
+        if prefix:
+            tree = root / "source_text"
+            if tree.is_symlink() or not tree.is_dir() or any(child.is_symlink() or not child.is_file() for child in tree.iterdir()):
+                raise ValueError("source text folder contains an unsafe entry")
+            if {f"source_text/{child.name}" for child in tree.iterdir()} != {n for n in listed if n.startswith(prefix)}:
+                raise ValueError("source text folder inventory differs from the manifest")
+        if actual != expected_root_files or dirs != ({"source_text"} if prefix else set()):
+            raise ValueError("v4 private package inventory differs from its manifest")
+        sums = {}
+        for line in (root / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
+            digest, name = line.strip().split(maxsplit=1)
+            name = name.lstrip("*")
+            if name in sums or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError("v4 checksum file contains a duplicate or malformed entry")
+            sums[name] = digest
+        if set(sums) != listed | {"manifest.json"}:
+            raise ValueError("v4 checksum file does not cover the exact manifest inventory")
+        if any(sha256(root / name) != expected for name, expected in sums.items()):
+            raise ValueError("v4 package checksum file verification failed")
+        metadata_path = root / "dataset-metadata.json"
+        if metadata_path.is_file():
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            if metadata.get("id") != expected_ref or metadata.get("isPrivate") is not True:
+                raise ValueError("v4 Kaggle metadata does not identify the pinned private dataset")
+    result = {"root": root, "manifest": manifest, "release": release, "manifest_sha256": actual_manifest_sha,
+              "listed_files": listed}
+    if package_id == "trunglam-rq1-kaggle-private-v3": result["source_html_ids"] = source_html_ids
+    if package_id in {"trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}: result["source_text_ids"] = source_text_ids
+    return result
+
+
+def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dict[str, Any]:
+    root: Path = package["root"]
+    required = {"corpus.jsonl", "queries.jsonl", "qrels.tsv", "evidence_bundles.jsonl", "chunks_manifest.json", "release.json"}
+    package_id = package["manifest"].get("package_id")
+    if package_id in {"trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}:
+        prefix = "source_text/" if package["release"]["version"] == 5 else ""
+        allowed = required | {prefix + "source_text_index.json"} | {
+            name for name in package["listed_files"] if name.startswith(prefix + "page-tl-") and name.endswith(".txt")
+        }
+    else:
+        allowed = required | {"source_html.zip"}
+    if not required <= package["listed_files"] or package["listed_files"] - allowed:
+        raise ValueError("v3 package must contain the six clean RQ1 files and may include only source_html.zip provenance")
+    files = {name: safe_file(root, name) for name in required}
+    manifest = package["manifest"]
+    snapshot = manifest.get("source_snapshot", {})
+    expected_snapshot = {
+        "documents": 119, "chunks": 619, "questions": 346, "qrel_rows": 432,
+        "corpus_sha256": matrix["snapshot"]["corpus_sha256"],
+        "chunks_manifest_sha256": matrix["snapshot"]["chunks_manifest_sha256"],
+        "qrels_sha256": matrix["snapshot"]["qrels_sha256"],
+    }
+    if any(snapshot.get(key) != value for key, value in expected_snapshot.items()):
+        raise ValueError("v3 source snapshot differs from the frozen corpus/label benchmark")
+    queries = read_jsonl(files["queries.jsonl"])
+    docs = read_jsonl(files["corpus.jsonl"])
+    qrel_rows = read_tsv(files["qrels.tsv"])
+    bundle_rows = read_jsonl(files["evidence_bundles.jsonl"])
+    chunks_manifest = json.loads(files["chunks_manifest.json"].read_text(encoding="utf-8"))
+    query_by_id = {row.get("query_id"): row for row in queries}
+    corpus_ids = [row.get("_id") for row in docs]
+    corpus_id_set = set(corpus_ids)
+    if len(queries) != 346 or len(query_by_id) != 346 or None in query_by_id:
+        raise ValueError("v3 must contain exactly 346 unique scored query IDs")
+    if any(set(row) != {"query_id", "text"} or not isinstance(row.get("text"), str) or not row["text"] for row in queries):
+        raise ValueError("v3 queries must contain only query_id and nonempty text")
+    corpus_page_ids = {r.get("metadata", {}).get("source_page_id") for r in docs}
+    if len(docs) != 619 or len(corpus_id_set) != 619 or len(corpus_page_ids) != 119:
+        raise ValueError("v3 corpus must contain the frozen 119-page/619-chunk snapshot")
+    if package_id == "trunglam-rq1-kaggle-private-v3" and package.get("source_html_ids") != corpus_page_ids:
+        raise ValueError("source HTML provenance IDs differ from frozen corpus page IDs")
+    if package_id in {"trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"} and package.get("source_text_ids") != corpus_page_ids:
+        raise ValueError("normalized source text provenance IDs differ from frozen corpus page IDs")
+    if sha256(files["corpus.jsonl"]) != matrix["snapshot"]["corpus_sha256"]:
+        raise ValueError("v3 corpus differs from the frozen corpus hash")
+    if chunks_manifest.get("documents") != 119 or chunks_manifest.get("chunks") != 619 or chunks_manifest.get("corpus_sha256") != matrix["snapshot"]["corpus_sha256"]:
+        raise ValueError("v3 chunks manifest dimensions or corpus hash mismatch")
+    if sha256(files["chunks_manifest.json"]) != matrix["snapshot"]["chunks_manifest_sha256"]:
+        raise ValueError("v3 chunks manifest differs from the frozen snapshot")
+    chunking = {(r["metadata"].get("chunk_strategy"), r["metadata"].get("chunk_size_chars"), r["metadata"].get("chunk_overlap_chars")) for r in docs}
+    if chunking != {("sentence", 600, 0)}:
+        raise ValueError("v3 chunker differs from the frozen RQ1 snapshot")
+    if sha256(files["qrels.tsv"]) != matrix["snapshot"]["qrels_sha256"]:
+        raise ValueError("v3 qrels differ from the unchanged frozen labels")
+    if snapshot.get("query_only_sha256") != sha256(files["queries.jsonl"]):
+        raise ValueError("v3 query-only source snapshot hash mismatch")
+    if snapshot.get("evidence_bundles_sha256") != sha256(files["evidence_bundles.jsonl"]):
+        raise ValueError("v3 evidence source snapshot hash mismatch")
+    if snapshot.get("qrels_sha256") != sha256(files["qrels.tsv"]):
+        raise ValueError("v3 qrel source snapshot hash mismatch")
+    qrels: dict[str, set[str]] = {}
+    pairs: set[tuple[str, str]] = set()
+    for row in qrel_rows:
+        if set(row) != {"query_id", "corpus_id", "score"}:
+            raise ValueError("v3 qrel rows have an unexpected schema")
+        if int(row["score"]) <= 0: continue
+        pair = (row["query_id"], row["corpus_id"])
+        if pair in pairs: raise ValueError("v3 qrels contain duplicate label links")
+        pairs.add(pair); qrels.setdefault(pair[0], set()).add(pair[1])
+    bundles = {row.get("query_id"): row for row in bundle_rows}
+    if len(pairs) != 432 or len(qrel_rows) != 432 or set(qrels) != set(query_by_id) or len(bundles) != 346:
+        raise ValueError("v3 qrels/evidence/query counts do not match the frozen 346-question benchmark")
+    evidence = {}
+    for qid, row in bundles.items():
+        if set(row) != {"query_id", "sufficient_evidence_sets"}:
+            raise ValueError("v3 evidence bundles must contain only query_id and sufficient_evidence_sets")
+        sets = [set(bundle) for bundle in row["sufficient_evidence_sets"]]
+        if not sets or any(not bundle for bundle in sets): raise ValueError("v3 evidence bundle is empty")
+        if len({len(bundle) for bundle in sets}) != 1:
+            raise ValueError("v3 alternative evidence bundles for one query must have equal chunk counts")
+        union = set.union(*sets)
+        if union != qrels.get(qid, set()) or not union <= corpus_id_set:
+            raise ValueError("v3 evidence bundles, unchanged qrels, and corpus chunk IDs differ")
+        evidence[qid] = sets
+    if set(bundles) != set(query_by_id): raise ValueError("v3 evidence bundle IDs differ from scored queries")
+    return {
+        "root": root, "manifest": manifest, "docs": docs, "queries": queries, "population": [],
+        "qrel_rows": qrel_rows, "bundle_rows": bundle_rows, "chunk_manifest": chunks_manifest,
+        "query_by_id": query_by_id, "population_by_id": {qid: {"query_id": qid} for qid in query_by_id},
+        "corpus_by_id": {row["_id"]: row for row in docs}, "qrels": qrels, "evidence": evidence,
+        "evidence_by_query": evidence, "split_queries": {"benchmark": queries},
+        "file_hashes": {key: sha256(path) for key, path in files.items()},
+        "validation_counts": {"pages": 119, "chunks": 619, "scored_questions": len(query_by_id),
+                              "qrel_pairs": len(pairs), "evidence_bundles": len(bundles),
+                              "answerability_rows_transferred": 0},
+    }
 
 
 def load_and_validate(package: dict[str, Any], matrix: dict[str, Any]) -> dict[str, Any]:
+    if package["manifest"].get("package_id") in {"trunglam-rq1-kaggle-private-v3", "trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}:
+        return load_and_validate_v3(package, matrix)
     root: Path = package["root"]
     paths = {
         "corpus": "corpus.jsonl",
@@ -140,13 +434,14 @@ def load_and_validate(package: dict[str, Any], matrix: dict[str, Any]) -> dict[s
         "overlay": "run_exclusion_overlay.tsv",
         "chunks_manifest": "chunks_manifest.json",
         "split_manifest": "split_manifest.json",
-        "baseline_dev": "run01_dev_predictions.jsonl",
-        "baseline_test": "run01_test_predictions.jsonl",
-        "baseline_metrics": "run01_metrics.json",
-        "baseline_selection": "run01_dev_selection.json",
-        "baseline_config": "run01_run_config.json",
-        "baseline_manifest": "run01_run_manifest.json",
     }
+    is_v1 = package["manifest"].get("package_id") == "trunglam-rq1-kaggle-private-v1"
+    if is_v1:
+        paths.update({
+            "baseline_dev": "run01_dev_predictions.jsonl", "baseline_test": "run01_test_predictions.jsonl",
+            "baseline_metrics": "run01_metrics.json", "baseline_selection": "run01_dev_selection.json",
+            "baseline_config": "run01_run_config.json", "baseline_manifest": "run01_run_manifest.json",
+        })
     for path in paths.values():
         if path not in package["listed_files"]:
             raise ValueError("private dataset is missing an RQ1-required file")
@@ -160,12 +455,13 @@ def load_and_validate(package: dict[str, Any], matrix: dict[str, Any]) -> dict[s
         "overlay": read_tsv(files["overlay"]),
         "chunk_manifest": json.loads(files["chunks_manifest"].read_text(encoding="utf-8")),
         "split_manifest": json.loads(files["split_manifest"].read_text(encoding="utf-8")),
-        "baseline_dev": read_jsonl(files["baseline_dev"]),
-        "baseline_test": read_jsonl(files["baseline_test"]),
-        "baseline_metrics": json.loads(files["baseline_metrics"].read_text(encoding="utf-8")),
-        "baseline_selection": json.loads(files["baseline_selection"].read_text(encoding="utf-8")),
-        "baseline_config": json.loads(files["baseline_config"].read_text(encoding="utf-8")),
-        "baseline_manifest": json.loads(files["baseline_manifest"].read_text(encoding="utf-8")),
+        **({
+            "baseline_dev": read_jsonl(files["baseline_dev"]), "baseline_test": read_jsonl(files["baseline_test"]),
+            "baseline_metrics": json.loads(files["baseline_metrics"].read_text(encoding="utf-8")),
+            "baseline_selection": json.loads(files["baseline_selection"].read_text(encoding="utf-8")),
+            "baseline_config": json.loads(files["baseline_config"].read_text(encoding="utf-8")),
+            "baseline_manifest": json.loads(files["baseline_manifest"].read_text(encoding="utf-8")),
+        } if is_v1 else {}),
         "file_hashes": {key: sha256(path) for key, path in files.items()},
     }
     docs = data["docs"]
@@ -266,54 +562,62 @@ def load_and_validate(package: dict[str, Any], matrix: dict[str, Any]) -> dict[s
     }
     if multi_by_split != {"dev": 32, "test": 7}:
         raise ValueError("multi-chunk counts differ from locked run01")
-    if data["baseline_manifest"].get("run_id") != matrix["source_run_id"] or data["baseline_manifest"].get("status") != "completed":
-        raise ValueError("frozen run01 reference manifest is missing or mismatched")
-    if data["baseline_selection"].get("selected_on_dev") != "tfidf":
-        raise ValueError("run01 TF-IDF dev selection was not preserved")
-    if data["baseline_manifest"].get("input_sha256", {}).get("corpus.jsonl") != matrix["snapshot"]["corpus_sha256"]:
-        raise ValueError("run01 baseline references a different corpus")
-    if data["baseline_manifest"].get("input_sha256", {}).get("trunglam-gt-neutral-style.json") != matrix["snapshot"]["source_gt_sha256"]:
-        raise ValueError("run01 baseline references a different source GT snapshot")
-    source_input_hashes = data["baseline_manifest"].get("input_sha256", {})
-    if source_input_hashes.get("documents.jsonl") != matrix["snapshot"]["source_documents_sha256_not_transferred"]:
-        raise ValueError("run01 baseline source document index hash differs")
-    for key, expected in (
-        ("qrels.tsv", matrix["snapshot"]["qrels_sha256"]),
-        ("evidence_bundles.jsonl", matrix["snapshot"]["evidence_bundles_sha256"]),
-        ("run_population.tsv", matrix["snapshot"]["run_population_sha256"]),
-        ("run_exclusion_overlay.tsv", matrix["snapshot"]["run_exclusion_overlay_sha256"]),
-        ("chunks-600-manifest.json", matrix["snapshot"]["chunks_manifest_sha256"]),
-        ("split-manifest.json", matrix["snapshot"]["split_manifest_sha256"]),
-    ):
-        if source_input_hashes.get(key) != expected:
-            raise ValueError("run01 baseline reference input hashes do not match the locked snapshot")
+    if is_v1:
+        if data["baseline_manifest"].get("run_id") != matrix["source_run_id"] or data["baseline_manifest"].get("status") != "completed":
+            raise ValueError("frozen run01 reference manifest is missing or mismatched")
+        if data["baseline_selection"].get("selected_on_dev") != "tfidf":
+            raise ValueError("run01 TF-IDF dev selection was not preserved")
+        if data["baseline_manifest"].get("input_sha256", {}).get("corpus.jsonl") != matrix["snapshot"]["corpus_sha256"]:
+            raise ValueError("run01 baseline references a different corpus")
+        if data["baseline_manifest"].get("input_sha256", {}).get("trunglam-gt-neutral-style.json") != matrix["snapshot"]["source_gt_sha256"]:
+            raise ValueError("run01 baseline references a different source GT snapshot")
+        source_input_hashes = data["baseline_manifest"].get("input_sha256", {})
+        if source_input_hashes.get("documents.jsonl") != matrix["snapshot"]["source_documents_sha256_not_transferred"]:
+            raise ValueError("run01 baseline source document index hash differs")
+        for key, expected in (
+            ("qrels.tsv", matrix["snapshot"]["qrels_sha256"]),
+            ("evidence_bundles.jsonl", matrix["snapshot"]["evidence_bundles_sha256"]),
+            ("run_population.tsv", matrix["snapshot"]["run_population_sha256"]),
+            ("run_exclusion_overlay.tsv", matrix["snapshot"]["run_exclusion_overlay_sha256"]),
+            ("chunks-600-manifest.json", matrix["snapshot"]["chunks_manifest_sha256"]),
+            ("split-manifest.json", matrix["snapshot"]["split_manifest_sha256"]),
+        ):
+            if source_input_hashes.get(key) != expected:
+                raise ValueError("run01 baseline reference input hashes do not match the locked snapshot")
+        if sha256(files["baseline_manifest"]) != snapshot.get("source_run_manifest_sha256"):
+            raise ValueError("run01 reference manifest SHA-256 mismatch")
+        if len(data["baseline_test"]) != 72 * 4 or len(data["baseline_dev"]) != 274 * 4:
+            raise ValueError("run01 reference prediction rows are incomplete")
+        for prediction in data["baseline_dev"] + data["baseline_test"]:
+            qid = prediction["query_id"]
+            if qid not in query_by_id or query_by_id[qid]["text"] != prediction["query_text"]:
+                raise ValueError("query-only text differs from the frozen run01 baseline query")
+            if prediction["split"] != query_by_id[qid]["split"]:
+                raise ValueError("run01 baseline query split differs from query-only assignment")
+
     if data["split_manifest"].get("source_gt", {}).get("sha256") != matrix["snapshot"]["source_gt_sha256"]:
         raise ValueError("split manifest references a different GT snapshot")
     if data["split_manifest"].get("source_corpus", {}).get("sha256") != matrix["snapshot"]["corpus_sha256"]:
         raise ValueError("split manifest references a different corpus snapshot")
-    if sha256(files["baseline_manifest"]) != snapshot.get("source_run_manifest_sha256"):
-        raise ValueError("run01 reference manifest SHA-256 mismatch")
-    if len(data["baseline_test"]) != 72 * 4 or len(data["baseline_dev"]) != 274 * 4:
-        raise ValueError("run01 reference prediction rows are incomplete")
-    for prediction in data["baseline_dev"] + data["baseline_test"]:
-        qid = prediction["query_id"]
-        if qid not in query_by_id or query_by_id[qid]["text"] != prediction["query_text"]:
-            raise ValueError("query-only text differs from the frozen run01 baseline query")
-        if prediction["split"] != query_by_id[qid]["split"]:
-            raise ValueError("run01 baseline query split differs from query-only assignment")
 
+    if not is_v1 and (len(population_by_id) != 346 or len(set(population_by_id)) != 346 or excluded & set(population_by_id)):
+        raise ValueError("v2 benchmark must contain exactly the 346 scored IDs and exclude all overlay holds")
     data.update({
         "query_by_id": query_by_id,
         "population_by_id": population_by_id,
         "corpus_by_id": {row["_id"]: row for row in docs},
         "qrels": qrels,
         "evidence": evidence,
-        "split_queries": {
-            split: [query_by_id[row["query_id"]] for row in population if row["split"] == split]
-            for split in ("dev", "test")
-        },
+        "evidence_by_query": evidence,
+        "split_queries": ({
+            "dev": [query_by_id[row["query_id"]] for row in population if row["split"] == "dev"],
+            "test": [query_by_id[row["query_id"]] for row in population if row["split"] == "test"],
+        } if is_v1 else {
+            "benchmark": [{"query_id": row["query_id"], "text": query_by_id[row["query_id"]]["text"],
+                           "group_id": row["group_id"]} for row in population]
+        }),
         "multi_by_split": multi_by_split,
-        "validation_counts": {"pages": 119, "chunks": 619, "dev": 274, "test": 72,
+        "validation_counts": {"pages": 119, "chunks": 619, "scored_questions": len(population_by_id), "dev": 274, "test": 72,
                               "qrel_pairs": 432, "evidence_bundles": 346,
                               "single_dev": 242, "multi_dev": 32, "single_test": 65, "multi_test": 7,
                               "answerability_rows_transferred": 0},
@@ -341,7 +645,7 @@ def three_way_rrf(bm25: dict[str, list[str]], bm25_positive: dict[str, int],
 
 def rerank_tfidf_top20(tfidf_rankings: dict[str, list[str]], docs: list[dict[str, Any]],
                        queries: list[dict[str, Any]], evidence_by_query: dict[str, list[set[str]]],
-                       cross_encoder: Any) -> tuple[dict[str, list[str]], dict[str, list[str]], dict[str, float], float]:
+                       cross_encoder: Any, include_scores: bool = False):
     started = perf_counter()
     docs_by_id = {row["_id"]: row for row in docs}
     candidate_pools: dict[str, list[str]] = {}
@@ -372,27 +676,32 @@ def rerank_tfidf_top20(tfidf_rankings: dict[str, list[str]], docs: list[dict[str
         raise ValueError("CrossEncoder returned invalid candidate scores")
 
     rankings: dict[str, list[str]] = {}
+    reranker_scores: dict[str, dict[str, float]] = {}
     for qid, (start, end) in pair_slices.items():
         candidate_ids = candidate_pools[qid]
         candidate_scores = raw_scores[start:end]
+        reranker_scores[qid] = {chunk_id: float(score) for chunk_id, score in zip(candidate_ids, candidate_scores)}
         reranked = [candidate_ids[index] for index in sorted(
-            range(len(candidate_ids)), key=lambda index: -float(candidate_scores[index]))
+            range(len(candidate_ids)), key=lambda index: (-float(candidate_scores[index]), index))
         ]
         candidate_set = set(candidate_ids)
         rankings[qid] = reranked + [chunk_id for chunk_id in tfidf_rankings[qid] if chunk_id not in candidate_set]
     rerank_seconds = perf_counter() - started
+    if include_scores:
+        return rankings, candidate_pools, candidate_sufficiency, rerank_seconds, reranker_scores
     return rankings, candidate_pools, candidate_sufficiency, rerank_seconds
 
 
 def summarize_split(rankings: dict[str, dict[str, list[str]]], data: dict[str, Any], split: str,
-                    candidate_pools: dict[str, list[str]],
-                    candidate_sufficiency: dict[str, float]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+                    candidate_pools: dict[str, list[str]], candidate_sufficiency: dict[str, float],
+                    include_strata: bool = True) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     rows = data["split_queries"][split]
-    groups = {
-        "all": rows,
-        "single_chunk": [row for row in rows if not any(len(bundle) > 1 for bundle in data["evidence"][row["query_id"]])],
-        "multi_chunk": [row for row in rows if any(len(bundle) > 1 for bundle in data["evidence"][row["query_id"]])],
-    }
+    groups = {"all": rows}
+    if include_strata:
+        groups.update({
+            "single_chunk": [row for row in rows if not any(len(bundle) > 1 for bundle in data["evidence"][row["query_id"]])],
+            "multi_chunk": [row for row in rows if any(len(bundle) > 1 for bundle in data["evidence"][row["query_id"]])],
+        })
     summaries: dict[str, Any] = {}
     predictions: list[dict[str, Any]] = []
     for method in METHODS:
@@ -414,7 +723,7 @@ def summarize_split(rankings: dict[str, dict[str, list[str]]], data: dict[str, A
                 "split": split,
                 "method": method,
                 "query_id": qid,
-                "group_id": row["group_id"],
+                "group_id": row.get("group_id"),
                 "evidence_pattern": "multi_chunk" if multi else "single_chunk",
                 "sufficient_evidence_sets": [sorted(bundle) for bundle in data["evidence"][qid]],
                 "top5_chunk_ids": rankings[method][qid][:TOP_K],
@@ -425,6 +734,23 @@ def summarize_split(rankings: dict[str, dict[str, list[str]]], data: dict[str, A
                 prediction["candidate_full_evidence@20"] = candidate_sufficiency[qid]
             predictions.append(prediction)
     return summaries, predictions
+
+
+def shared_tie_metrics(ranked: list[str], scores: dict[str, float], relevant: set[str], evidence_sets: list[set[str]]) -> dict[str, float]:
+    """Use deterministic top-5 membership with shared average ranks for exact score ties."""
+    top = ranked[:TOP_K]
+    base = engine.query_metrics(ranked, relevant, evidence_sets)
+    positions: dict[str, float] = {}
+    for chunk_id in top:
+        score = scores.get(chunk_id, 0.0)
+        tied = [other for other in top if scores.get(other, 0.0) == score]
+        positions[chunk_id] = (sum(top.index(other) + 1 for other in tied) / len(tied))
+    reciprocal = [1.0 / positions[chunk_id] for chunk_id in top if chunk_id in relevant]
+    dcg = sum((1.0 / math.log2(positions[chunk_id] + 1.0)) for chunk_id in top if chunk_id in relevant)
+    ideal = sum(1.0 / math.log2(rank + 1) for rank in range(1, min(len(relevant), TOP_K) + 1))
+    base["mrr@5"] = max(reciprocal, default=0.0)
+    base["ndcg@5"] = dcg / ideal if ideal else 0.0
+    return base
 
 
 def method_latency_ms_per_query(stage_seconds: dict[str, float], query_count: int) -> dict[str, float]:
@@ -578,9 +904,30 @@ def main() -> None:
         }, 1)
         if synthetic_latency[RERANKER_METHOD] != 2500.0:
             raise ValueError("synthetic reranker latency aggregation smoke failed")
+        tie_metrics = shared_tie_metrics(["SYN-C01", "SYN-C02", "SYN-C03"],
+                                         {"SYN-C01": 1.0, "SYN-C02": 1.0, "SYN-C03": 0.5},
+                                         {"SYN-C02"}, [{"SYN-C02"}])
+        if not math.isclose(tie_metrics["mrr@5"], 2.0 / 3.0):
+            raise ValueError("synthetic exact-score shared-rank smoke failed")
+        fake_counts = [3, 3, 2, 1, 1, 0]
+        fake_rows = [{"method": method, "benchmark_n": 7, "full_evidence_questions": count,
+                      "full_evidence@5_display": f"{count} / 7 ({100.0 * count / 7:.2f}%)",
+                      "full_evidence@5": count / 7, "recall@5": 0.6, "mrr@5": 0.4,
+                      "ndcg@5": 0.45 + index / 100, "latency_ms_per_query": 1.0}
+                     for index, (method, count) in enumerate(zip(METHODS, fake_counts))]
+        fake_rows[1]["ndcg@5"] += 0.01
+        fake_ranks = [1 + sum(other["full_evidence_questions"] > row["full_evidence_questions"] for other in fake_rows)
+                      for row in fake_rows]
+        fake_ids, hold_ids = {f"SYN-Q-{i:03d}" for i in range(7)}, {"SYN-HOLD-1", "SYN-HOLD-2", "SYN-HOLD-3", "SYN-HOLD-4"}
+        for row, rank in zip(fake_rows, fake_ranks): row["rank"] = rank
+        fake_report = render_v2_report(fake_rows, METHODS[0], "SYNTHETIC-RUN")
+        if len(fake_rows) != 6 or fake_ranks[0] != fake_ranks[1] or fake_ranks[1] == fake_ranks[2] or fake_ids & hold_ids or len([line for line in fake_report if line.startswith("| ")]) != 7 or "3 / 7 (42.86%)" not in fake_report[10]:
+            raise ValueError("synthetic six-row shared-rank/exclusion report smoke failed")
         print(json.dumps({"status": "smoke_ok", "methods": METHODS,
                           "synthetic_candidate_k": len(pools["SYN-Q-01"]), "synthetic_top_k": TOP_K,
                           "synthetic_candidate_full_evidence@20": candidate_metric,
+                          "synthetic_primary_report_rows": len(fake_rows), "synthetic_full_evidence_k": fake_rows[0]["full_evidence_questions"], "synthetic_denominator": fake_rows[0]["benchmark_n"], "synthetic_shared_tie_rank": fake_ranks[0],
+                          "synthetic_overlay_holds_scored": len(fake_ids & hold_ids),
                           "source_data_loaded": False}), flush=True)
         return
     if not all((args.dataset_root, args.expected_dataset_ref, args.expected_dataset_version, args.expected_manifest_sha256)):
@@ -592,6 +939,7 @@ def main() -> None:
     emit_stage("package_preflight")
     package = verify_package(args.dataset_root, args.expected_dataset_ref, args.expected_dataset_version, args.expected_manifest_sha256)
     data = load_and_validate(package, matrix)
+    is_v2_benchmark = package["manifest"].get("package_id") in {"trunglam-rq1-kaggle-private-v2", "trunglam-rq1-kaggle-private-v3", "trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}
     print("PREFLIGHT_OK " + json.dumps({**data["validation_counts"], "manifest_sha256": package["manifest_sha256"]}), flush=True)
     if args.preflight_only:
         print(json.dumps({"status": "preflight_ok", "retrieval_started": False, "model_loaded": False}), flush=True)
@@ -607,19 +955,22 @@ def main() -> None:
     output_dir.mkdir(parents=True, exist_ok=False)
     config = {
         "run_id": run_id,
-        "profile": matrix["run_profile"],
+        "profile": (("rq1-clean-single-benchmark-v3" if package["manifest"].get("package_id") == "trunglam-rq1-kaggle-private-v3" else "rq1-single-verified-population-benchmark-v2") if is_v2_benchmark else matrix["run_profile"]),
         "source_run_id": matrix["source_run_id"],
         "dataset_ref": args.expected_dataset_ref,
         "dataset_version": args.expected_dataset_version,
         "dataset_manifest_sha256": package["manifest_sha256"],
-        "source_snapshot": package["manifest"]["source_snapshot"],
+        "source_snapshot": package["manifest"].get("source_snapshot", {}),
         "methods": METHODS,
+        "predeclared_method_configs": matrix["control_methods"] + matrix["additional_methods"],
         "method_matrix_sha256": sha256(MATRIX_PATH),
         "chunker": matrix["shared"]["chunker"],
         "top_k": TOP_K,
-        "selection": matrix["shared"]["selection"],
-        "test_status": "seen_test_diagnostic",
+        "selection": ({"benchmark": "all verified scored IDs", "primary": "full_evidence@5",
+                       "method_tie_break": "fixed predeclared method order"} if is_v2_benchmark else matrix["shared"]["selection"]),
+        "test_status": (None if is_v2_benchmark else "seen_test_diagnostic"),
         "test_was_used_for_selection": False,
+        "protocol": ("single benchmark over all verified scored IDs; historical split metadata used only for integrity provenance" if is_v2_benchmark else "legacy dev/test"),
     }
     write_json(output_dir / "run_config.json", config)
     started = now()
@@ -654,32 +1005,36 @@ def main() -> None:
     method_config = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
 
     # Dev is the only split used for configuration selection.
-    for split in ("dev",):
+    for split in (("benchmark",) if is_v2_benchmark else ("dev",)):
         queries = data["split_queries"][split]
         stage_timings: dict[str, float] = {}
-        emit_stage("bm25_dev")
+        if not is_v2_benchmark: emit_stage("bm25_dev")
         stage_started = perf_counter()
         bm25, bm25_scores, bm25_positive = engine.bm25_rank(data["docs"], queries)
         stage_timings["bm25"] = perf_counter() - stage_started
-        emit_stage("tfidf_dev")
+        if not is_v2_benchmark: emit_stage("tfidf_dev")
         stage_started = perf_counter()
         tfidf, tfidf_scores, tfidf_positive, _ = engine.tfidf_rank(data["docs"], queries)
         stage_timings["tfidf"] = perf_counter() - stage_started
-        emit_stage("dense_encode_dev")
+        if not is_v2_benchmark: emit_stage("dense_encode_dev")
         stage_started = perf_counter()
         dense, dense_scores, dense_doc_vectors, dense_config = engine.encode_dense(model, data["docs"], queries)
         stage_timings["dense"] = perf_counter() - stage_started
-        emit_stage("rrf_dev")
+        if not is_v2_benchmark: emit_stage("rrf_dev")
         stage_started = perf_counter()
         hybrid, hybrid_scores = engine.rrf_rank(bm25, bm25_positive, dense, [row["query_id"] for row in queries])
         stage_timings["hybrid_fusion"] = perf_counter() - stage_started
         stage_started = perf_counter()
         three_way, three_way_scores = three_way_rrf(bm25, bm25_positive, tfidf, tfidf_positive, dense, [row["query_id"] for row in queries])
         stage_timings["three_way_fusion"] = perf_counter() - stage_started
-        emit_stage("tfidf_rerank_dev", RERANKER_REVISION)
-        reranked, candidate_pools, candidate_sufficiency, stage_timings["cross_encoder_rerank"] = rerank_tfidf_top20(
-            tfidf, data["docs"], queries, data["evidence_by_query"], reranker,
+        if not is_v2_benchmark: emit_stage("tfidf_rerank_dev", RERANKER_REVISION)
+        rerank_result = rerank_tfidf_top20(
+            tfidf, data["docs"], queries, data["evidence_by_query"], reranker, include_scores=is_v2_benchmark,
         )
+        if is_v2_benchmark:
+            reranked, candidate_pools, candidate_sufficiency, stage_timings["cross_encoder_rerank"], reranker_scores = rerank_result
+        else:
+            reranked, candidate_pools, candidate_sufficiency, stage_timings["cross_encoder_rerank"] = rerank_result
         all_rankings[split] = {
             "bm25": bm25, "tfidf": tfidf, "dense": dense,
             "hybrid_bm25_dense_rrf": hybrid, ADDITIONAL_METHOD: three_way, RERANKER_METHOD: reranked,
@@ -697,10 +1052,17 @@ def main() -> None:
                     warnings.append({"split": split, "method": method, "query_id": qid,
                                      "warning": "fewer_than_5_positive_score_matches; zero-score fallback remains chunk-ID ordered",
                                      "positive_score_matches": count})
+    metric_bucket = "benchmark" if is_v2_benchmark else "dev"
     dev_metrics, dev_predictions = summarize_split(
-        all_rankings["dev"], data, "dev", candidate_pools_by_split["dev"],
-        candidate_sufficiency_by_split["dev"],
+        all_rankings[metric_bucket], data, metric_bucket, candidate_pools_by_split[metric_bucket],
+        candidate_sufficiency_by_split[metric_bucket], include_strata=not is_v2_benchmark,
     )
+    if is_v2_benchmark:
+        run_v2_benchmark_report(args, package, data, matrix, output_dir, run_id, started,
+                                dev_metrics, dev_predictions, all_rankings["benchmark"],
+                                all_scores["benchmark"], reranker_scores, timings_by_split["benchmark"],
+                                warnings, reranker_model_load_seconds, method_config, engine)
+        return
     selection_order = {method: index for index, method in enumerate(METHODS)}
     emit_stage("dev_selection_lock")
     selected = sorted(METHODS, key=lambda method: (
@@ -772,15 +1134,13 @@ def main() -> None:
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in predictions), encoding="utf-8")
     write_json(output_dir / "warnings.json", warnings)
 
-    baseline_metrics = data["baseline_metrics"]["splits"]
-    comparison = {}
-    for split, results in (("dev", dev_metrics), ("test", test_metrics)):
-        comparison[split] = {}
-        for method in BASELINE_METHODS:
-            comparison[split][method] = {
-                metric: round(results[method]["all"][metric] - baseline_metrics[split][method]["all"][metric], 12)
-                for metric in ("recall@5", "mrr@5", "ndcg@5", "full_evidence@5")
-            }
+    comparison = None
+    if "baseline_metrics" in data:
+        baseline_metrics = data["baseline_metrics"]["splits"]
+        comparison = {split: {method: {
+            metric: round(results[method]["all"][metric] - baseline_metrics[split][method]["all"][metric], 12)
+            for metric in ("recall@5", "mrr@5", "ndcg@5", "full_evidence@5")
+        } for method in BASELINE_METHODS} for split, results in (("dev", dev_metrics), ("test", test_metrics))}
 
     multi_test_ids = sorted(row["query_id"] for row in data["split_queries"]["test"]
                             if any(len(bundle) > 1 for bundle in data["evidence"][row["query_id"]]))
@@ -863,6 +1223,110 @@ def main() -> None:
     }, ensure_ascii=False), flush=True)
 
 
+def render_v2_report(rows: list[dict[str, Any]], selected: str, run_id: str, protocol_text: str | None = None) -> list[str]:
+    benchmark_n = rows[0].get("benchmark_n") if rows else 0
+    if len(rows) != 6 or not isinstance(benchmark_n, int) or benchmark_n < 1 or any(row.get("benchmark_n") != benchmark_n for row in rows):
+        raise ValueError("primary report must contain six rows with one verified benchmark denominator")
+    lines = ["# Trung Lâm RQ1 retrieval benchmark", "", f"Run ID: `{run_id}`", "",
+             protocol_text or f"All {benchmark_n} verified scored question IDs were evaluated together as one benchmark. Historical split fields are retained only as provenance and were not used for selection, scheduling, stratification, or reporting. No independent test claim is made.", "",
+             f"Selected method by full-evidence@5: `{selected}`. Methods with the same integer full-evidence pass count share a rank; fixed method order breaks a selection tie.", "",
+             f"| Method | Benchmark n | Full-evidence@5 (k / {benchmark_n}, %) | Recall@5 | MRR@5 | nDCG@5 | Latency ms/query | Rank |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for row in rows:
+        lines.append(f"| {row['method']} | {benchmark_n} | {row['full_evidence@5_display']} | {row['recall@5']:.4f} | {row['mrr@5']:.4f} | {row['ndcg@5']:.4f} | {row['latency_ms_per_query']:.3f} | {row['rank']} |")
+    if len([line for line in lines if line.startswith("| ")]) != 7:
+        raise ValueError("primary markdown report must contain a header plus six method rows")
+    return lines
+
+
+def run_v2_benchmark_report(args: Any, package: dict[str, Any], data: dict[str, Any], matrix: dict[str, Any],
+                           output_dir: Path, run_id: str, started: str, raw_metrics: dict[str, Any],
+                           predictions: list[dict[str, Any]], rankings: dict[str, dict[str, list[str]]],
+                           score_maps: dict[str, dict[str, dict[str, float]]], reranker_scores: dict[str, dict[str, float]],
+                           stage_seconds: dict[str, float], warnings: list[dict[str, Any]],
+                           model_load_seconds: float, method_config: dict[str, Any], engine: Any) -> None:
+    queries = data["split_queries"]["benchmark"]
+    benchmark_n = len({row["query_id"] for row in queries})
+    if not queries or benchmark_n != len(queries):
+        raise ValueError("v2 report requires a nonempty unique verified benchmark population")
+    rows = []
+    for method in METHODS:
+        values = []
+        for query in queries:
+            qid = query["query_id"]
+            scores = reranker_scores[qid] if method == RERANKER_METHOD else score_maps[method][qid]
+            values.append(shared_tie_metrics(rankings[method][qid], scores, data["qrels"][qid], data["evidence"][qid]))
+        full_evidence_questions = sum(
+            1 for prediction in predictions
+            if prediction["method"] == method and prediction["metrics"]["full_evidence@5"] == 1.0
+        )
+        rows.append({
+            "method": method, "benchmark_n": len(values),
+            "full_evidence_questions": full_evidence_questions,
+            "full_evidence@5_display": f"{full_evidence_questions} / {benchmark_n} ({100.0 * full_evidence_questions / benchmark_n:.2f}%)",
+            "full_evidence@5": full_evidence_questions / benchmark_n,
+            "recall@5": mean(item["recall@5"] for item in values),
+            "mrr@5": mean(item["mrr@5"] for item in values),
+            "ndcg@5": mean(item["ndcg@5"] for item in values),
+            "latency_ms_per_query": method_latency_ms_per_query(stage_seconds, len(queries))[method],
+        })
+    if len(rows) != 6 or any(row["benchmark_n"] != benchmark_n for row in rows):
+        raise ValueError("primary report must have exactly six methods and the verified denominator")
+    order = {method: index for index, method in enumerate(METHODS)}
+    selected = sorted(rows, key=lambda row: (-row["full_evidence_questions"], order[row["method"]]))[0]["method"]
+    rank_by_method = {row["method"]: 1 + sum(other["full_evidence_questions"] > row["full_evidence_questions"] for other in rows) for row in rows}
+    for row in rows: row["rank"] = rank_by_method[row["method"]]
+    for row in predictions:
+        row.pop("split", None)
+        if package["manifest"].get("package_id") == "trunglam-rq1-kaggle-private-v3":
+            row.pop("group_id", None)
+            row.pop("evidence_pattern", None)
+        row["metrics"] = shared_tie_metrics(
+            rankings[row["method"]][row["query_id"]],
+            reranker_scores[row["query_id"]] if row["method"] == RERANKER_METHOD else score_maps[row["method"]][row["query_id"]],
+            data["qrels"][row["query_id"]], data["evidence"][row["query_id"]],
+        )
+    for row in predictions: row["run_id"] = run_id
+    (output_dir / "predictions.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in predictions), encoding="utf-8")
+    write_json(output_dir / "warnings.json", warnings)
+    metrics = {
+        "run_id": run_id, "status": "completed", "started_at_utc": started, "completed_at_utc": now(),
+        "benchmark_n": benchmark_n, "methods": METHODS, "method_ranks_shared_on_equal_full_evidence_question_count": True,
+        "selected_method": selected, "selection_metric": "macro full_evidence@5 on all verified scored IDs",
+        "method_selection_tie_break": "fixed predeclared method order", "primary_results": rows,
+        "configuration": {
+            "predeclared_method_matrix_sha256": sha256(MATRIX_PATH),
+            "six_fixed_configurations": method_config["control_methods"] + method_config["additional_methods"],
+            "top_k": TOP_K,
+            "exact_score_tie_policy": "deterministic chunk-ID/candidate-order top-5 membership; MRR and nDCG use average shared rank for exact equal scores",
+            "latency_definition": "per-method total benchmark stage wall time divided by the verified scored-question count; model loading excluded",
+        },
+        "integrity": {"dataset_ref": args.expected_dataset_ref, "dataset_version": args.expected_dataset_version,
+                      "dataset_manifest_sha256": package["manifest_sha256"], "file_sha256": data["file_hashes"],
+                      "scored_ids": benchmark_n, "corpus_chunks_indexed": len(data["docs"]), "qrel_pairs": len(data["qrel_rows"])},
+        "warnings": {"lexical_zero_score_warnings": len(warnings), "runtime_errors": 0},
+        "reranker_model_load_seconds_excluded": round(model_load_seconds, 3),
+    }
+    write_json(output_dir / "metrics.json", metrics)
+    report_protocol = ("The clean v3/v4 input contains one scored question set and no split or hold fields; all verified scored IDs were evaluated together. No independent test claim is made."
+                       if package["manifest"].get("package_id") in {"trunglam-rq1-kaggle-private-v3", "trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}
+                       else f"All {benchmark_n} verified scored question IDs were evaluated together as one benchmark. Historical split fields are retained only as provenance and were not used for selection, scheduling, stratification, or reporting. No independent test claim is made.")
+    lines = render_v2_report(rows, selected, run_id, report_protocol)
+    (output_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    names = ["run_config.json", "run_started.json", "predictions.jsonl", "warnings.json", "metrics.json", "report.md"]
+    manifest = {"run_id": run_id, "status": "completed", "started_at_utc": started,
+                "completed_at_utc": metrics["completed_at_utc"], "dataset_ref": args.expected_dataset_ref,
+                "dataset_version": args.expected_dataset_version, "dataset_manifest_sha256": package["manifest_sha256"],
+                "method_matrix_sha256": sha256(MATRIX_PATH), "input_sha256": data["file_hashes"],
+                "output_sha256": {name: sha256(output_dir / name) for name in names},
+                "counts": data["validation_counts"], "selected_method": selected,
+                "protocol": "single benchmark over all verified scored IDs", "model_loaded_local_or_downloaded_by_name_revision": True}
+    write_json(output_dir / "run_manifest.json", manifest)
+    emit_stage("write_metrics")
+    print("RUN_COMPLETED " + json.dumps({"run_id": run_id, "status": "completed",
+          "selected_method": selected, "run_manifest_sha256": sha256(output_dir / "run_manifest.json")}), flush=True)
+
+
 def write_report(path: Path, metrics: dict[str, Any]) -> None:
     lines = [
         "# Trung Lâm RQ1 expanded retrieval run",
@@ -870,7 +1334,6 @@ def write_report(path: Path, metrics: dict[str, Any]) -> None:
         f"Run ID: `{metrics['run_id']}`",
         "",
         "Test72 is a previously viewed test set and is reported as a seen-test diagnostic. It was not used to select a configuration.",
-        "Run01's previously selected TF-IDF configuration remains unchanged.",
         "",
         "| Split | Method | n | Recall@5 | MRR@5 | nDCG@5 | Full-evidence@5 | Candidate full evidence@20 | Latency ms/query |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|",

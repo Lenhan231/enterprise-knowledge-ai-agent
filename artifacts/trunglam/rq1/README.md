@@ -43,7 +43,7 @@ So với lượt CPU trước trên 346 câu, cả bảy phương pháp có 0 c�
 
 ## Tái lập
 
-Để tái lập CPU v22, gắn dataset v7 riêng tư vào [notebook Kaggle](notebook/trunglam-rq1-expanded-eval-20261205.ipynb). Notebook lấy runner từ commit `3fd8e75b5c8297e46e9227395bf14aba86142c7e`. Xem lệnh preflight, chạy CPU và dựng gói trong [hướng dẫn tái lập](../docs/CODE_GUIDE.md#tai-lap).
+Để chạy RQ1 trên CPU, gắn dataset v7 riêng tư vào [notebook Kaggle v24](notebook/trunglam-rq1-expanded-eval-20261205.ipynb). Notebook ghim commit `506ae0770d80ca6858593b824418579357a31dfa` và gọi `runner/run_expanded.py` cùng các module trong `runner/`. Xem lệnh preflight, chạy CPU và dựng gói trong [hướng dẫn tái lập](../docs/CODE_GUIDE.md#tai-lap).
 
 ### Mã nguồn runner
 

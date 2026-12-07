@@ -125,7 +125,7 @@ Một dòng `predictions.jsonl` rút gọn với toàn bộ ID giả lập và m
 
 Chạy [smoke local](../rq1/README.md#smoke-local) từ gốc repo bằng môi trường `uv` đã khóa. Smoke dùng dữ liệu giả lập và không nạp checkpoint model.
 
-Các lệnh bên dưới dùng runner trong checkout hiện tại. Để tái lập lượt CPU v22 với mã nguồn đã ghim, dùng notebook Kaggle. Đặt `TRUNGLAM_RQ1_DATASET_ROOT` tới mount v7 riêng tư và `TRUNGLAM_RQ1_DATASET_REF` bằng hằng `DATASET` trong notebook. Dùng `--preflight-only` để chỉ kiểm pin và cấu trúc. Bỏ cờ này để chạy một lượt CPU đầy đủ. Lượt đầy đủ cần quyền lấy hai revision model hoặc cache tương ứng.
+Các lệnh bên dưới dùng runner trong checkout hiện tại. Notebook Kaggle v24 chạy CPU với mã nguồn đã ghim. Đặt `TRUNGLAM_RQ1_DATASET_ROOT` tới mount v7 riêng tư và `TRUNGLAM_RQ1_DATASET_REF` bằng hằng `DATASET` trong notebook. Dùng `--preflight-only` để chỉ kiểm pin và cấu trúc. Bỏ cờ này để chạy một lượt CPU đầy đủ. Lượt đầy đủ cần quyền lấy hai revision model hoặc cache tương ứng.
 
 ```bash
 uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/runner/run_expanded.py \
@@ -152,9 +152,9 @@ python3.11 artifacts/trunglam/rq1/tools/stage_kaggle_package.py \
 
 ### Kaggle
 
-Mount đúng dataset v7. Notebook tìm đúng một manifest theo SHA-256 dưới `/kaggle/input`, hoặc dùng `TRUNGLAM_RQ1_DATASET_ROOT`. Cell 3 xác minh commit và lấy runner, ma trận, helper lexical theo bố cục của commit đó. Môi trường stock được ghi phiên bản, rồi `guarded()` chạy preflight và `--probe-only` để thử model bằng input giả lập. `run_benchmark()` thực thi đúng một benchmark khi `RUN_BENCHMARK=True`. `verify_metrics()` kiểm runtime, kích thước dataset, SHA-256 output và độ phủ đối chiếu CPU trước khi hiển thị bảng.
+Mount đúng dataset v7. Notebook tìm đúng một manifest theo SHA-256 dưới `/kaggle/input`, hoặc dùng `TRUNGLAM_RQ1_DATASET_ROOT`. Cell 3 xác minh commit và lấy `runner/run_expanded.py`, các module trong `runner/`, ma trận và helper lexical. Môi trường stock được ghi phiên bản, rồi `guarded()` chạy preflight và `--probe-only` để thử model bằng input giả lập. `run_benchmark()` thực thi đúng một benchmark khi `RUN_BENCHMARK=True`. `verify_metrics()` kiểm runtime, kích thước dataset, SHA-256 output và độ phủ đối chiếu CPU trước khi hiển thị bảng.
 
-Bản notebook trong repo ghim commit `3fd8e75b5c8297e46e9227395bf14aba86142c7e`, dùng `DEVICE="cpu"` và kiểm CPU FP32 trong `verify_metrics()`. Chạy trên Kaggle với Accelerator tắt để tái lập v22.
+Bản notebook Kaggle v24 trong repo ghim commit `506ae0770d80ca6858593b824418579357a31dfa`, dùng `DEVICE="cpu"` và kiểm CPU FP32 trong `verify_metrics()`. Chạy trên Kaggle với Accelerator tắt.
 
 <a id="notebook-sft"></a>
 

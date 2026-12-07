@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib
 import json
 import math
 import re
@@ -336,8 +335,9 @@ def main(argv: list[str] | None = None) -> int:
             output_dir = create_run_dir(args.output_root, run_id)
             full_config = {**config, "private_package": {**config["private_package"], "manifest_sha256": package_info["manifest_sha256"]}}
             sys.path.insert(0, str(HERE.parent / "runner"))
-            engine = importlib.import_module("full_engine")
-            engine.run_full(package_info["root"], run_id, output_dir, full_config, package_info["run_manifest"]["input_sha256"])
+            from legacy_run01 import run_full
+
+            run_full(package_info["root"], run_id, output_dir, full_config, package_info["run_manifest"]["input_sha256"])
         else:
             output_dir = create_run_dir(args.output_root, run_id)
             run_smoke(output_dir, run_id, config)

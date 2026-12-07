@@ -1,15 +1,12 @@
+"""Historical run01 configuration, integrity checks and four-method evaluator."""
+
 from __future__ import annotations
 
-import csv
-import hashlib
 import json
-import math
 import os
 import platform
-import re
 import sys
 from collections import Counter
-from datetime import datetime, timezone
 from pathlib import Path
 from statistics import mean
 from time import perf_counter
@@ -20,26 +17,22 @@ import sklearn
 import torch
 import sentence_transformers
 from sentence_transformers import SentenceTransformer
-from sklearn.feature_extraction.text import TfidfVectorizer
+
+from config import BM25_B, BM25_K1, MAX_SEQ_LENGTH, MODEL_NAME, MODEL_REVISION, RRF_K, TOP_K
+from package import read_jsonl, read_tsv, sha256
+from report import now, write_json, write_jsonl
+from retrieval import bm25_rank, encode_dense, encode_dense_queries, rrf_rank, tfidf_rank
+from scoring import query_metrics
 
 HERE = Path(__file__).resolve().parent
 RQ1_ROOT = HERE.parent
 PROJECT_ROOT = RQ1_ROOT.parents[2]
-sys.path.insert(0, str(PROJECT_ROOT / "src"))
-from core.retrieval.lexical import lexical_tsquery  # noqa: E402
 
 RUN_ID = ""
 OUTPUT_DIR = RQ1_ROOT
 PACKAGE_ROOT: Path | None = None
 INPUTS: dict[str, Path] = {}
 METHODS = ["bm25", "tfidf", "dense", "hybrid_bm25_dense_rrf"]
-BM25_K1 = 1.2
-BM25_B = 0.75
-RRF_K = 60
-MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-MODEL_REVISION = "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
-MAX_SEQ_LENGTH = 512
-TOP_K = 5
 EXPECTED_SPLITS = {"dev": 274, "test": 72}
 EXPECTED_EXCLUSION_COUNT = 4
 
@@ -91,35 +84,6 @@ def validate_config(config: dict[str, Any]) -> None:
     for key, value in expected.items():
         if config.get(key) != value:
             raise ValueError(f"locked config mismatch for {key}; refusing to run with changed settings")
-
-
-def now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def read_jsonl(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
-def read_tsv(path: Path) -> list[dict[str, str]]:
-    with path.open(encoding="utf-8", newline="") as handle:
-        return list(csv.DictReader(handle, delimiter="\t"))
-
-
-def write_json(path: Path, value: Any) -> None:
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-
-def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
-    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
-
-
-def tokenize(text: str) -> list[str]:
-    return re.findall(r"[\w]+", text.casefold(), flags=re.UNICODE)
 
 
 def preflight(config: dict[str, Any]) -> dict[str, Any]:
@@ -262,125 +226,6 @@ def preflight(config: dict[str, Any]) -> dict[str, Any]:
     return {"docs": docs, "corpus_by_id": corpus_by_id, "qrels": qrels, "bundles": bundles,
             "evidence_by_query": evidence_by_query, "split_groups": split_groups,
             "input_hashes": actual_hashes, "validation": validation}
-
-
-def score_ordered(doc_ids: list[str], scores: np.ndarray, top_scores_out: dict[str, float]) -> list[str]:
-    order = sorted(range(len(doc_ids)), key=lambda i: (-float(scores[i]), doc_ids[i]))
-    top = order[:TOP_K]
-    top_scores_out.update({doc_ids[i]: float(scores[i]) for i in top})
-    return [doc_ids[i] for i in order]
-
-
-def bm25_rank(docs: list[dict[str, Any]], queries: list[dict[str, Any]], *,
-              deterministic_terms: bool = False) -> tuple[dict[str, list[str]], dict[str, dict[str, float]], dict[str, int]]:
-    tokenized = {doc["_id"]: tokenize(doc["text"]) for doc in docs}
-    lengths = {qid: len(tokens) for qid, tokens in tokenized.items()}
-    average_length = mean(lengths.values())
-    doc_frequency: Counter[str] = Counter()
-    frequencies = {}
-    for doc_id, tokens in tokenized.items():
-        frequencies[doc_id] = Counter(tokens)
-        doc_frequency.update(set(tokens))
-    doc_ids = [doc["_id"] for doc in docs]
-    rankings, top_scores, positive_counts = {}, {}, {}
-    for query in queries:
-        terms = set(tokenize(lexical_tsquery(query["text"])))
-        ordered_terms = sorted(terms) if deterministic_terms else terms
-        scores = np.zeros(len(docs), dtype=np.float64)
-        for i, doc in enumerate(docs):
-            doc_id = doc["_id"]
-            doc_len = lengths[doc_id]
-            total = 0.0
-            for term in ordered_terms:
-                tf = frequencies[doc_id].get(term, 0)
-                df = doc_frequency.get(term, 0)
-                if tf and df:
-                    idf = math.log(1.0 + (len(docs) - df + 0.5) / (df + 0.5))
-                    total += idf * (tf * (BM25_K1 + 1.0)) / (tf + BM25_K1 * (1.0 - BM25_B + BM25_B * doc_len / average_length))
-            scores[i] = total
-        rankings[query["query_id"]] = score_ordered(doc_ids, scores, top_scores.setdefault(query["query_id"], {}))
-        positive_counts[query["query_id"]] = int(np.count_nonzero(scores > 0))
-    return rankings, top_scores, positive_counts
-
-
-def tfidf_rank(docs: list[dict[str, Any]], queries: list[dict[str, Any]]) -> tuple[dict[str, list[str]], dict[str, dict[str, float]], dict[str, int], dict[str, Any]]:
-    vectorizer = TfidfVectorizer(
-        analyzer="word", token_pattern=r"(?u)\b\w+\b", ngram_range=(1, 2), lowercase=True,
-        strip_accents=None, use_idf=True, smooth_idf=True, sublinear_tf=True, norm="l2",
-    )
-    doc_ids = [doc["_id"] for doc in docs]
-    matrix = vectorizer.fit_transform([doc["text"] for doc in docs])
-    rankings, top_scores, positive_counts = {}, {}, {}
-    for query in queries:
-        scores = (vectorizer.transform([query["text"]]) @ matrix.T).toarray().ravel()
-        qid = query["query_id"]
-        rankings[qid] = score_ordered(doc_ids, scores, top_scores.setdefault(qid, {}))
-        positive_counts[qid] = int(np.count_nonzero(scores > 0))
-    config = {"fit_on": "corpus chunks only", "ngram_range": [1, 2], "lowercase": True,
-              "strip_accents": None, "sublinear_tf": True, "norm": "l2",
-              "zero_score_tie_break": "chunk ID ascending"}
-    return rankings, top_scores, positive_counts, config
-
-
-def encode_dense(model: SentenceTransformer, docs: list[dict[str, Any]], queries: list[dict[str, Any]]) -> tuple[dict[str, list[str]], dict[str, dict[str, float]], np.ndarray, dict[str, Any]]:
-    doc_ids = [doc["_id"] for doc in docs]
-    doc_vectors = model.encode([doc["text"] for doc in docs], batch_size=8, normalize_embeddings=True,
-                               convert_to_numpy=True, show_progress_bar=False)
-    query_vectors = model.encode([query["text"] for query in queries], batch_size=8, normalize_embeddings=True,
-                                 convert_to_numpy=True, show_progress_bar=False)
-    rankings, top_scores = {}, {}
-    for i, query in enumerate(queries):
-        scores = doc_vectors @ query_vectors[i]
-        qid = query["query_id"]
-        rankings[qid] = score_ordered(doc_ids, scores, top_scores.setdefault(qid, {}))
-    return rankings, top_scores, doc_vectors, {"model": MODEL_NAME, "revision": MODEL_REVISION, "device": str(model.device),
-        "max_seq_length": model.max_seq_length, "normalize_embeddings": True, "batch_size": 8,
-        "similarity": "dot product on L2-normalized embeddings", "local_files_only": True}
-
-
-def encode_dense_queries(model: SentenceTransformer, docs: list[dict[str, Any]], doc_vectors: np.ndarray,
-                         queries: list[dict[str, Any]]) -> tuple[dict[str, list[str]], dict[str, dict[str, float]]]:
-    doc_ids = [doc["_id"] for doc in docs]
-    query_vectors = model.encode([query["text"] for query in queries], batch_size=8, normalize_embeddings=True,
-                                 convert_to_numpy=True, show_progress_bar=False)
-    rankings, top_scores = {}, {}
-    for i, query in enumerate(queries):
-        scores = doc_vectors @ query_vectors[i]
-        qid = query["query_id"]
-        rankings[qid] = score_ordered(doc_ids, scores, top_scores.setdefault(qid, {}))
-    return rankings, top_scores
-
-
-def rrf_rank(bm25: dict[str, list[str]], bm25_positive: dict[str, int],
-             dense: dict[str, list[str]], qids: list[str]) -> tuple[dict[str, list[str]], dict[str, dict[str, float]]]:
-    rankings, top_scores = {}, {}
-    for qid in qids:
-        scores: dict[str, float] = {}
-        for rank, doc_id in enumerate(bm25[qid][:bm25_positive[qid]], start=1):
-            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (RRF_K + rank)
-        for rank, doc_id in enumerate(dense[qid], start=1):
-            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (RRF_K + rank)
-        ranked = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
-        rankings[qid] = [doc_id for doc_id, _ in ranked]
-        top_scores[qid] = {doc_id: float(score) for doc_id, score in ranked[:TOP_K]}
-    return rankings, top_scores
-
-
-def query_metrics(ranked: list[str], relevant: set[str], evidence_sets: list[set[str]]) -> dict[str, float]:
-    top = ranked[:TOP_K]
-    top_set = set(top)
-    recall = sum(cid in relevant for cid in top) / len(relevant) if relevant else 0.0
-    first_rank = next((rank for rank, cid in enumerate(top, start=1) if cid in relevant), None)
-    mrr = 1.0 / first_rank if first_rank is not None else 0.0
-    dcg = sum(1.0 / math.log2(rank + 1) for rank, cid in enumerate(top, start=1) if cid in relevant)
-    ideal_hits = min(len(relevant), TOP_K)
-    ideal = sum(1.0 / math.log2(rank + 1) for rank in range(1, ideal_hits + 1))
-    ndcg = dcg / ideal if ideal else 0.0
-    full = any(evidence <= top_set for evidence in evidence_sets)
-    budget = min(len(evidence) for evidence in evidence_sets)
-    budget_complete = any(evidence <= set(ranked[:budget]) for evidence in evidence_sets)
-    return {"recall@5": recall, "mrr@5": mrr, "ndcg@5": ndcg,
-            "full_evidence@5": float(full), "evidence_complete@budget": float(budget_complete)}
 
 
 def split_metrics(rankings: dict[str, dict[str, list[str]]], score_maps: dict[str, dict[str, dict[str, float]]], data: dict[str, Any], split_rows: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -561,7 +406,10 @@ def execute(config: dict[str, Any]) -> None:
     manifest = {"run_id": RUN_ID, "status": "completed", "pid": os.getpid(), "started_at_utc": started_at,
         "completed_at_utc": metrics["completed_at_utc"], "command": " ".join(sys.argv),
         "package_manifest_sha256": config["private_package"]["manifest_sha256"],
-        "runner_sha256": {"run.py": sha256(RQ1_ROOT / "smoke" / "run.py"), "full_engine.py": sha256(HERE / "full_engine.py")},
+        # Keep the historical key for the relocated evaluator and record its shared modules.
+        "runner_sha256": {"run.py": sha256(HERE / "run.py"), "full_engine.py": sha256(Path(__file__)),
+                          **{name: sha256(RQ1_ROOT / "runner" / name)
+                             for name in ("config.py", "package.py", "retrieval.py", "scoring.py", "report.py")}},
         "input_sha256": data["input_hashes"], "output_sha256": {name: sha256(OUTPUT_DIR / name) for name in outputs},
         "counts": data["validation"]["counts"], "selected_on_dev": selected,
         "test_multi_chunk_ids": metrics["test_multi_chunk_ids"], "no_network_model_load": True}

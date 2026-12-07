@@ -14,12 +14,16 @@
 | Đường dẫn | Vai trò |
 |---|---|
 | [README.md](../README.md), `.gitignore` | Điểm vào RQ1–RQ3 và quy tắc bỏ qua gói riêng tư, lock local, output RQ1 và cache Python. |
-| [rq1/README.md](../rq1/README.md), [run_expanded.py](../rq1/runner/run_expanded.py) | Giao thức RQ1 và CLI chính. `main()` chọn preflight, smoke, probe hoặc benchmark. `write_merged_results()` xuất báo cáo v7. |
-| [full_engine.py](../rq1/runner/full_engine.py), [lexical.py](../../../src/core/retrieval/lexical.py) | BM25, TF-IDF, dense, RRF hai nguồn và metric dùng chung. `lexical_tsquery()` chuẩn hóa từ khóa truy vấn BM25. |
+| [rq1/README.md](../rq1/README.md), [run_expanded.py](../rq1/runner/run_expanded.py), [config.py](../rq1/runner/config.py) | Giao thức, CLI, điều phối benchmark và cấu hình đã ghim. `main()` chọn preflight, smoke, probe hoặc benchmark. |
+| [package.py](../rq1/runner/package.py), [data.py](../rq1/runner/data.py) | Kiểm pin và provenance, nạp corpus, qrels, bộ bằng chứng và tham chiếu CPU. |
+| [retrieval.py](../rq1/runner/retrieval.py), [lexical.py](../../../src/core/retrieval/lexical.py) | BM25, TF-IDF, dense, RRF, rerank và probe model. `lexical_tsquery()` chuẩn hóa từ khóa truy vấn BM25. |
+| [scoring.py](../rq1/runner/scoring.py) | Metric theo câu, phân tầng, bootstrap, McNemar–Holm và chọn phương pháp. |
+| [report.py](../rq1/runner/report.py) | Chẩn đoán rerank, drift CPU và ghi artifact. `write_merged_results()` xuất báo cáo v7. |
+| [smoke_checks.py](../rq1/runner/smoke_checks.py) | Kiểm tra bảy phương pháp và báo cáo với dữ liệu giả lập. |
 | [runner_diagnostics.py](../rq1/runner/runner_diagnostics.py) | `run_captured()` chạy subprocess, lọc sự kiện và traceback để chẩn đoán theo bước. |
 | [expanded_method_matrix.json](../rq1/runner/expanded_method_matrix.json) | Thứ tự bảy phương pháp, tham số, revision model, pin snapshot và mô tả giao thức dev/test cũ. Runner v7 áp dụng quy tắc chọn riêng bên dưới. |
 | [stage_kaggle_package.py](../rq1/tools/stage_kaggle_package.py) | `build()` dựng gói chuyển từ run01. `build_merged()` dựng mount v7 từ v5 + v6r5, overlay loại trừ và predictions CPU v5. |
-| [run.py](../rq1/smoke/run.py), [run_config.json](../rq1/smoke/run_config.json) | Run01 với bốn phương pháp đầu, cấu hình và pin đầu vào gốc. Test72 thuộc tập chẩn đoán đã thấy. |
+| [run.py](../rq1/smoke/run.py), [legacy_run01.py](../rq1/smoke/legacy_run01.py), [run_config.json](../rq1/smoke/run_config.json) | Chế độ `--mode full` tái lập run01 bốn phương pháp và giữ cấu hình, pin đầu vào gốc. Test72 thuộc tập chẩn đoán đã thấy. |
 | [Notebook RQ1](../rq1/notebook/trunglam-rq1-expanded-eval-20261205.ipynb) | Tải runner đã ghim, kiểm dữ liệu, probe model, chạy một benchmark, kiểm và trình bày output. |
 | `rq1/.python-version`, `pyproject.toml`, `uv.lock`, `requirements-kaggle.txt` | Pin môi trường local Python 3.11.16, dependency lock và danh sách dependency cho các lượt Kaggle cũ. |
 | [rq2/README.md](../rq2/README.md), [rq3/README.md](../rq3/README.md) | Hai giao thức sinh câu trả lời với gold context và ngữ cảnh truy hồi đã đóng băng. |
@@ -43,7 +47,7 @@ flowchart LR
     F --> G
 ```
 
-`verify_package()` và `load_and_validate_v3()` trong `run_expanded.py` kiểm package ref/version, manifest SHA-256, checksum từng file, provenance, 619 chunk duy nhất từ 119 trang, số lượng câu/qrels/bộ bằng chứng và xác nhận loại các câu hold. Runner đọc chunk có sẵn theo snapshot tách theo câu (tối đa 600 ký tự, overlap 0). Với mỗi câu, hợp các bộ bằng chứng phải bằng tập qrels dương và mọi chunk tham chiếu phải có trong corpus. `load_cpu_reference()` kiểm độ phủ của tham chiếu CPU trên nguồn v5 và tính lại cờ đủ bằng chứng để xác minh.
+`verify_package()` trong `package.py` và `load_and_validate_v3()` trong `data.py` kiểm package ref/version, manifest SHA-256, checksum từng file, provenance, 619 chunk duy nhất từ 119 trang, số lượng câu/qrels/bộ bằng chứng và xác nhận loại các câu hold. Runner đọc chunk có sẵn theo snapshot tách theo câu (tối đa 600 ký tự, overlap 0). Với mỗi câu, hợp các bộ bằng chứng phải bằng tập qrels dương và mọi chunk tham chiếu phải có trong corpus. `load_cpu_reference()` kiểm độ phủ của tham chiếu CPU trên nguồn v5 và tính lại cờ đủ bằng chứng để xác minh.
 
 <a id="bay-phuong-phap"></a>
 
@@ -69,7 +73,7 @@ Hai reranker dùng `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` revision `1427fd
 
 ## Metric và chẩn đoán
 
-`query_metrics()` trong `full_engine.py` và `shared_tie_metrics()`, `score_merged()` trong `run_expanded.py` tính điểm theo câu.
+`query_metrics()`, `shared_tie_metrics()` và `score_merged()` trong `scoring.py` tính điểm theo câu.
 
 | Metric | Cách tính |
 |---|---|
@@ -82,7 +86,7 @@ Hai reranker dùng `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` revision `1427fd
 
 MRR và nDCG dùng hạng trung bình của các mục có điểm bằng nhau trong top-5. Các metric còn lại dùng top-k theo đúng thứ tự trả về. `summarize_merged()` lấy trung bình theo câu và tính CI percentile 95% (phân vị 2,5 và 97,5) từ 2.000 lần lấy mẫu lại có hoàn lại, NumPy seed 42. Các phương pháp dùng chung chỉ số mẫu trong từng nhóm. Phân tầng theo nguồn (346 v5, 53 v6r5) và kích thước bộ đủ nhỏ nhất (1, 2, 3, 5+ tương ứng 307, 76, 13, 3 câu).
 
-`write_merged_results()` chọn phương pháp có nhiều câu đạt `full_evidence@5` nhất trên cả 399 câu. Hạng bằng 1 cộng số phương pháp có nhiều câu đạt hơn. Các phương pháp đồng hạng được phân xử khi chọn bằng thứ tự cố định trong bảng phương pháp. `mcnemar_holm()` so sánh cờ đủ bằng chứng theo cặp trên cùng câu, dùng kiểm định nhị thức chính xác hai phía dựa vào hai ô bất đồng. Holm hiệu chỉnh 21 p-value riêng trong mỗi nhóm 399 câu và 53 câu. Đây là benchmark chẩn đoán trên tập đã biết.
+`select_by_full_evidence()` chọn phương pháp có nhiều câu đạt `full_evidence@5` nhất trên cả 399 câu. Hạng bằng 1 cộng số phương pháp có nhiều câu đạt hơn. Các phương pháp đồng hạng được phân xử khi chọn bằng thứ tự cố định trong bảng phương pháp. `mcnemar_holm()` so sánh cờ đủ bằng chứng theo cặp trên cùng câu, dùng kiểm định nhị thức chính xác hai phía dựa vào hai ô bất đồng. Holm hiệu chỉnh 21 p-value riêng trong mỗi nhóm 399 câu và 53 câu. Đây là benchmark chẩn đoán trên tập đã biết.
 
 `diagnose_merged()` đo độ phủ bộ đủ trong pool của từng reranker, rồi phân loại câu reranker thất bại khi ít nhất một trong BM25 và TF-IDF thành công. Thứ tự ưu tiên như sau.
 
@@ -148,7 +152,7 @@ python3.11 artifacts/trunglam/rq1/tools/stage_kaggle_package.py \
 
 ### Kaggle
 
-Mount đúng dataset v7. Notebook tìm đúng một manifest theo SHA-256 dưới `/kaggle/input`, hoặc dùng `TRUNGLAM_RQ1_DATASET_ROOT`. Phần bootstrap xác minh commit và lấy runner, ma trận, helper lexical. Môi trường stock được ghi phiên bản, rồi `guarded()` chạy preflight và `--probe-only` để thử model bằng input giả lập. `run_benchmark()` thực thi đúng một benchmark khi `RUN_BENCHMARK=True`. `verify_metrics()` kiểm runtime, kích thước dataset, SHA-256 output và độ phủ đối chiếu CPU trước khi hiển thị bảng.
+Mount đúng dataset v7. Notebook tìm đúng một manifest theo SHA-256 dưới `/kaggle/input`, hoặc dùng `TRUNGLAM_RQ1_DATASET_ROOT`. Cell 3 xác minh commit và lấy runner, ma trận, helper lexical theo bố cục của commit đó. Môi trường stock được ghi phiên bản, rồi `guarded()` chạy preflight và `--probe-only` để thử model bằng input giả lập. `run_benchmark()` thực thi đúng một benchmark khi `RUN_BENCHMARK=True`. `verify_metrics()` kiểm runtime, kích thước dataset, SHA-256 output và độ phủ đối chiếu CPU trước khi hiển thị bảng.
 
 Bản notebook trong repo ghim commit `3fd8e75b5c8297e46e9227395bf14aba86142c7e`, dùng `DEVICE="cpu"` và kiểm CPU FP32 trong `verify_metrics()`. Chạy trên Kaggle với Accelerator tắt để tái lập v22.
 

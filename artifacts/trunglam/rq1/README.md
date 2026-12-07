@@ -45,6 +45,19 @@ So với lượt CPU trước trên 346 câu, cả bảy phương pháp có 0 c�
 
 Để tái lập CPU v22, gắn dataset v7 riêng tư vào [notebook Kaggle](notebook/trunglam-rq1-expanded-eval-20261205.ipynb). Notebook lấy runner từ commit `3fd8e75b5c8297e46e9227395bf14aba86142c7e`. Xem lệnh preflight, chạy CPU và dựng gói trong [hướng dẫn tái lập](../docs/CODE_GUIDE.md#tai-lap).
 
+### Mã nguồn runner
+
+| File | Vai trò |
+|---|---|
+| [run_expanded.py](runner/run_expanded.py), [config.py](runner/config.py) | CLI, điều phối bảy phương pháp và cấu hình đã ghim. |
+| [package.py](runner/package.py), [data.py](runner/data.py) | Xác minh gói và provenance, nạp corpus, qrels, bộ bằng chứng và tham chiếu CPU. |
+| [retrieval.py](runner/retrieval.py) | BM25, TF-IDF, dense, RRF, rerank và probe model. |
+| [scoring.py](runner/scoring.py) | Chấm điểm, phân tầng, bootstrap, McNemar–Holm và chọn phương pháp. |
+| [report.py](runner/report.py) | Chẩn đoán rerank, so sánh drift CPU và ghi artifact. |
+| [smoke_checks.py](runner/smoke_checks.py), [runner_diagnostics.py](runner/runner_diagnostics.py) | Kiểm tra tổng hợp bằng dữ liệu giả lập và lọc chẩn đoán subprocess. |
+
+[run.py](smoke/run.py) chạy smoke riêng. Chế độ `--mode full` gọi [legacy_run01.py](smoke/legacy_run01.py) để tái lập run01 bốn phương pháp với gói nội bộ đã ghim.
+
 ### Smoke local
 
 Từ gốc repo, chạy với Python 3.11 trong môi trường `uv` đã khóa. Cả ba lệnh dùng dữ liệu giả lập.

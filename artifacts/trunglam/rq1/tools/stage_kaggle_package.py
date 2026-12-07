@@ -8,6 +8,7 @@ import csv
 import hashlib
 import json
 import shutil
+import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -220,6 +221,7 @@ def build(source: Path, destination: Path) -> dict[str, Any]:
 
 
 def build_merged(source: Path, destination: Path, overlay: Path, cpu_predictions: Path) -> dict[str, Any]:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "runner"))
     import run_expanded as runner
 
     if destination.exists():

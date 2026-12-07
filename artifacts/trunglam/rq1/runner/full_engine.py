@@ -23,12 +23,13 @@ from sentence_transformers import SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 HERE = Path(__file__).resolve().parent
-PROJECT_ROOT = HERE.parents[2]
+RQ1_ROOT = HERE.parent
+PROJECT_ROOT = RQ1_ROOT.parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from core.retrieval.lexical import lexical_tsquery  # noqa: E402
 
 RUN_ID = ""
-OUTPUT_DIR = HERE
+OUTPUT_DIR = RQ1_ROOT
 PACKAGE_ROOT: Path | None = None
 INPUTS: dict[str, Path] = {}
 METHODS = ["bm25", "tfidf", "dense", "hybrid_bm25_dense_rrf"]
@@ -560,7 +561,7 @@ def execute(config: dict[str, Any]) -> None:
     manifest = {"run_id": RUN_ID, "status": "completed", "pid": os.getpid(), "started_at_utc": started_at,
         "completed_at_utc": metrics["completed_at_utc"], "command": " ".join(sys.argv),
         "package_manifest_sha256": config["private_package"]["manifest_sha256"],
-        "runner_sha256": {"run.py": sha256(HERE / "run.py"), "full_engine.py": sha256(HERE / "full_engine.py")},
+        "runner_sha256": {"run.py": sha256(RQ1_ROOT / "smoke" / "run.py"), "full_engine.py": sha256(HERE / "full_engine.py")},
         "input_sha256": data["input_hashes"], "output_sha256": {name: sha256(OUTPUT_DIR / name) for name in outputs},
         "counts": data["validation"]["counts"], "selected_on_dev": selected,
         "test_multi_chunk_ids": metrics["test_multi_chunk_ids"], "no_network_model_load": True}

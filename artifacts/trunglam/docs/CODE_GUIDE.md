@@ -14,13 +14,13 @@
 | Đường dẫn | Vai trò |
 |---|---|
 | [README.md](../README.md), `.gitignore` | Điểm vào RQ1–RQ3 và quy tắc bỏ qua gói riêng tư, lock local, output RQ1 và cache Python. |
-| [rq1/README.md](../rq1/README.md), [run_expanded.py](../rq1/run_expanded.py) | Giao thức RQ1 và CLI chính. `main()` chọn preflight, smoke, probe hoặc benchmark. `write_merged_results()` xuất báo cáo v7. |
-| [full_engine.py](../rq1/full_engine.py), [lexical.py](../../../src/core/retrieval/lexical.py) | BM25, TF-IDF, dense, RRF hai nguồn và metric dùng chung. `lexical_tsquery()` chuẩn hóa từ khóa truy vấn BM25. |
-| [runner_diagnostics.py](../rq1/runner_diagnostics.py) | `run_captured()` chạy subprocess, lọc sự kiện và traceback để chẩn đoán theo bước. |
-| [expanded_method_matrix.json](../rq1/expanded_method_matrix.json) | Thứ tự bảy phương pháp, tham số, revision model, pin snapshot và mô tả giao thức dev/test cũ. Runner v7 áp dụng quy tắc chọn riêng bên dưới. |
-| [stage_kaggle_package.py](../rq1/stage_kaggle_package.py) | `build()` dựng gói chuyển từ run01. `build_merged()` dựng mount v7 từ v5 + v6r5, overlay loại trừ và predictions CPU v5. |
-| [run.py](../rq1/run.py), [run_config.json](../rq1/run_config.json) | Run01 với bốn phương pháp đầu, cấu hình và pin đầu vào gốc. |
-| [Notebook RQ1](../rq1/trunglam-rq1-expanded-eval-20261205.ipynb) | Tải runner đã ghim, kiểm dữ liệu, probe model, chạy một benchmark, kiểm và trình bày output. |
+| [rq1/README.md](../rq1/README.md), [run_expanded.py](../rq1/runner/run_expanded.py) | Giao thức RQ1 và CLI chính. `main()` chọn preflight, smoke, probe hoặc benchmark. `write_merged_results()` xuất báo cáo v7. |
+| [full_engine.py](../rq1/runner/full_engine.py), [lexical.py](../../../src/core/retrieval/lexical.py) | BM25, TF-IDF, dense, RRF hai nguồn và metric dùng chung. `lexical_tsquery()` chuẩn hóa từ khóa truy vấn BM25. |
+| [runner_diagnostics.py](../rq1/runner/runner_diagnostics.py) | `run_captured()` chạy subprocess, lọc sự kiện và traceback để chẩn đoán theo bước. |
+| [expanded_method_matrix.json](../rq1/runner/expanded_method_matrix.json) | Thứ tự bảy phương pháp, tham số, revision model, pin snapshot và mô tả giao thức dev/test cũ. Runner v7 áp dụng quy tắc chọn riêng bên dưới. |
+| [stage_kaggle_package.py](../rq1/tools/stage_kaggle_package.py) | `build()` dựng gói chuyển từ run01. `build_merged()` dựng mount v7 từ v5 + v6r5, overlay loại trừ và predictions CPU v5. |
+| [run.py](../rq1/smoke/run.py), [run_config.json](../rq1/smoke/run_config.json) | Run01 với bốn phương pháp đầu, cấu hình và pin đầu vào gốc. Test72 thuộc tập chẩn đoán đã thấy. |
+| [Notebook RQ1](../rq1/notebook/trunglam-rq1-expanded-eval-20261205.ipynb) | Tải runner đã ghim, kiểm dữ liệu, probe model, chạy một benchmark, kiểm và trình bày output. |
 | `rq1/.python-version`, `pyproject.toml`, `uv.lock`, `requirements-kaggle.txt` | Pin môi trường local Python 3.11.16, dependency lock và danh sách dependency cho các lượt Kaggle cũ. |
 | [rq2/README.md](../rq2/README.md), [rq3/README.md](../rq3/README.md) | Hai giao thức sinh câu trả lời với gold context và ngữ cảnh truy hồi đã đóng băng. |
 | [rq2/sft-preflight/](../rq2/sft-preflight/README.md) | `rq23_sft_qwen.ipynb` là nguồn thực thi chung, `rq23_sft_gemma.ipynb` là bản sinh cho Gemma. `generate_model_notebooks.py` sinh hoặc so khớp bản Gemma. `config.json` ghi pin, cấu hình và điều kiện preflight. Notebook lấy hằng số từ cell cấu hình. |
@@ -119,18 +119,12 @@ Một dòng `predictions.jsonl` rút gọn với toàn bộ ID giả lập và m
 
 ### Local
 
-Từ gốc repo, chạy smoke không cần gói dữ liệu và không nạp model.
+Chạy [smoke local](../rq1/README.md#smoke-local) từ gốc repo bằng môi trường `uv` đã khóa. Smoke dùng dữ liệu giả lập và không nạp checkpoint model.
+
+Các lệnh bên dưới dùng runner trong checkout hiện tại. Để tái lập lượt CPU v22 với mã nguồn đã ghim, dùng notebook Kaggle. Đặt `TRUNGLAM_RQ1_DATASET_ROOT` tới mount v7 riêng tư và `TRUNGLAM_RQ1_DATASET_REF` bằng hằng `DATASET` trong notebook. Dùng `--preflight-only` để chỉ kiểm pin và cấu trúc. Bỏ cờ này để chạy một lượt CPU đầy đủ. Lượt đầy đủ cần quyền lấy hai revision model hoặc cache tương ứng.
 
 ```bash
-uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/run_expanded.py --smoke
-python3.11 artifacts/trunglam/rq1/runner_diagnostics.py --smoke
-python3.11 artifacts/trunglam/rq1/run.py --mode smoke
-```
-
-Lượt v7 dùng runner tại commit `3fd8e75b5c8297e46e9227395bf14aba86142c7e`. Kiểm bằng `git rev-parse HEAD` ở checkout dùng để tái lập. Đặt `TRUNGLAM_RQ1_DATASET_ROOT` tới mount v7 riêng tư và `TRUNGLAM_RQ1_DATASET_REF` bằng hằng `DATASET` trong notebook. Dùng `--preflight-only` để chỉ kiểm pin và cấu trúc. Bỏ cờ này để chạy một lượt CPU đầy đủ. Lượt đầy đủ cần quyền lấy hai revision model hoặc cache tương ứng.
-
-```bash
-uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/run_expanded.py \
+uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/runner/run_expanded.py \
   --dataset-root "$TRUNGLAM_RQ1_DATASET_ROOT" --expected-dataset-ref "$TRUNGLAM_RQ1_DATASET_REF" \
   --expected-dataset-version 7 --expected-manifest-sha256 93f49f03f40a8f7f0609fb418f920fd1eb3d390e3cc8285ddc4f2575c4312c50 \
   --device cpu --output-root artifacts/trunglam/rq1/runs --preflight-only
@@ -139,7 +133,7 @@ uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/r
 Nếu cần dựng lại mount, dùng gói cha đã xác minh và chỉ định file overlay cùng dự đoán CPU v5 đã ghim.
 
 ```bash
-python3.11 artifacts/trunglam/rq1/stage_kaggle_package.py \
+python3.11 artifacts/trunglam/rq1/tools/stage_kaggle_package.py \
   --merge-v7-from "$COMBINED_MOUNT" --hold-overlay "$HOLD_OVERLAY" \
   --v5-cpu-predictions "$V5_CPU_PREDICTIONS" --destination "$TRUNGLAM_RQ1_DATASET_ROOT"
 ```
@@ -156,7 +150,7 @@ python3.11 artifacts/trunglam/rq1/stage_kaggle_package.py \
 
 Mount đúng dataset v7. Notebook tìm đúng một manifest theo SHA-256 dưới `/kaggle/input`, hoặc dùng `TRUNGLAM_RQ1_DATASET_ROOT`. Phần bootstrap xác minh commit và lấy runner, ma trận, helper lexical. Môi trường stock được ghi phiên bản, rồi `guarded()` chạy preflight và `--probe-only` để thử model bằng input giả lập. `run_benchmark()` thực thi đúng một benchmark khi `RUN_BENCHMARK=True`. `verify_metrics()` kiểm runtime, kích thước dataset, SHA-256 output và độ phủ đối chiếu CPU trước khi hiển thị bảng.
 
-Bản notebook trong repo dùng `DEVICE="cuda"` và kiểm tra T4 trong `verify_metrics()`. Để tái lập v21 trên Kaggle, tạo bản chạy dùng `DEVICE="cpu"`, tắt GPU trong metadata và đặt điều kiện thiết bị của `verify_metrics()` thành `runtime["device"] == "cpu"` với `runtime["dtype"] == "float32"`. Giữ các pin, kiểm tra checksum và `RUN_BENCHMARK=True`.
+Bản notebook trong repo ghim commit `3fd8e75b5c8297e46e9227395bf14aba86142c7e`, dùng `DEVICE="cpu"` và kiểm CPU FP32 trong `verify_metrics()`. Chạy trên Kaggle với Accelerator tắt để tái lập v22.
 
 <a id="notebook-sft"></a>
 

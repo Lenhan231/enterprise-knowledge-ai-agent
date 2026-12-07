@@ -1,32 +1,18 @@
 # RQ1 — So sánh phương pháp truy hồi
 
-Benchmark hợp nhất v7 gồm 399 câu (346 câu v5 và 53 câu multi-chunk v6r5), cùng một corpus 619 chunk, 589 qrels và 399 dòng bộ bằng chứng. Đây là benchmark chẩn đoán trên tập câu đã biết. Hai cách phân tầng dùng chung dự đoán của lượt chạy gồm nguồn v5 hoặc v6r5 và kích thước của bộ bằng chứng đủ nhỏ nhất (1, 2, 3, 5+ chunk, tương ứng 307, 76, 13, 3 câu).
+RQ1 so sánh bảy phương pháp truy hồi trên benchmark chẩn đoán v7 gồm 399 câu đã biết (346 câu v5 và 53 câu multi-chunk v6r5), 619 chunk và 589 qrels. `full_evidence@5` đo tỷ lệ câu có ít nhất một bộ bằng chứng đủ trong năm chunk truy hồi. Khi đồng điểm, chọn phương pháp đứng trước trong [ma trận phương pháp](runner/expanded_method_matrix.json). Chi tiết cấu hình, metric và kiểm định nằm trong [hướng dẫn code](../docs/CODE_GUIDE.md).
 
-## Phương pháp
+## Bản đồ thư mục
 
-Thứ tự cố định trong [ma trận phương pháp](expanded_method_matrix.json) cũng là thứ tự ưu tiên khi đồng điểm.
+- [`notebook/`](notebook/) chứa notebook Kaggle đã ghim mã nguồn.
+- [`runner/`](runner/) chứa benchmark bảy phương pháp, engine, chẩn đoán và ma trận cấu hình.
+- [`smoke/`](smoke/) chứa runner và cấu hình run01 với bốn phương pháp, có chế độ smoke dùng dữ liệu giả lập.
+- [`tools/`](tools/) chứa script dựng gói chuyển riêng tư.
+- `pyproject.toml`, `uv.lock`, `.python-version` và `requirements-kaggle.txt` nằm ở gốc `rq1/`.
 
-1. BM25.
-2. TF-IDF.
-3. Dense với multilingual MiniLM.
-4. BM25 + dense RRF.
-5. BM25 + TF-IDF + dense RRF.
-6. TF-IDF top-20 + CrossEncoder mMiniLM rerank.
-7. BM25 + dense RRF top-30 + cùng CrossEncoder rerank.
+## Kết quả đã kiểm (Kaggle CPU v22, FP32)
 
-RRF dùng trọng số bằng nhau và `k=60`. Mỗi phương pháp trả top-5. Xem tham số và model revision trong [hướng dẫn code](../docs/CODE_GUIDE.md#bay-phuong-phap).
-
-## Chấm điểm và chọn phương pháp
-
-`full_evidence@5` bằng 1 khi top-5 chứa toàn bộ chunk của ít nhất một bộ bằng chứng đủ. Phương pháp có số câu đạt cao nhất trên cả 399 câu được chọn. Khi bằng nhau, các phương pháp cùng hạng và phương pháp đứng trước trong thứ tự đã định được chọn. Recall@5, MRR@5, nDCG@5 và Hit@1–5 dùng qrels dương. Báo cáo có CI bootstrap percentile 95% (2.000 mẫu theo câu, seed 42) và McNemar chính xác hai phía với hiệu chỉnh Holm riêng cho 21 cặp trên toàn bộ 399 câu và 21 cặp trên 53 câu multi-chunk.
-
-Chẩn đoán ghi thứ hạng trước và sau rerank, độ phủ bằng chứng của pool, điểm reranker và độ dài chunk. Với câu BM25 hoặc TF-IDF đủ bằng chứng mà reranker thất bại, báo cáo phân nhóm theo thứ tự pool thiếu bộ đủ, rerank làm mất bộ đủ ban đầu, dấu hiệu thiếu chunk ngắn dưới 100 ký tự, rồi nhóm còn lại. Drift so sánh thứ tự, thành phần top-5 và trạng thái đủ bằng chứng trên v5 với tham chiếu CPU đã ghim.
-
-## Kết quả đã kiểm (Kaggle CPU, 399 câu)
-
-- Mã lượt chạy `trunglam-rq1-kaggle-expanded-20261206T154534Z-1e5cfb83`.
-- Dataset `ltrngnhn/trunglam-rq1-eval-20261205` v7, manifest SHA-256 `93f49f03f40a8f7f0609fb418f920fd1eb3d390e3cc8285ddc4f2575c4312c50`.
-- Thiết bị `cpu` (FP32).
+Lượt chạy `trunglam-rq1-kaggle-expanded-20261206T154534Z-1e5cfb83` dùng dataset v7 với manifest SHA-256 `93f49f03f40a8f7f0609fb418f920fd1eb3d390e3cc8285ddc4f2575c4312c50`.
 
 | Phương pháp | full_evidence@5 | CI95 của full_evidence@5 | Recall@5 | MRR@5 | nDCG@5 |
 |---|---:|---:|---:|---:|---:|
@@ -38,7 +24,8 @@ Chẩn đoán ghi thứ hạng trước và sau rerank, độ phủ bằng chứ
 | BM25 + dense RRF | 272/399 (68.17%) | 63.66%–72.68% | 0.7169 | 0.5954 | 0.5973 |
 | Dense | 170/399 (42.61%) | 38.10%–47.12% | 0.4590 | 0.3853 | 0.3789 |
 
-Số câu đạt `full_evidence@5` theo kích thước bộ bằng chứng đủ nhỏ nhất.
+<details>
+<summary>Kết quả theo số chunk trong bộ bằng chứng đủ nhỏ nhất và đối chiếu CPU</summary>
 
 | Phương pháp | 1 chunk | 2 chunk | 3 chunk | 5+ chunk |
 |---|---:|---:|---:|---:|
@@ -52,16 +39,18 @@ Số câu đạt `full_evidence@5` theo kích thước bộ bằng chứng đủ
 
 So với lượt CPU trước trên 346 câu, cả bảy phương pháp có 0 câu đổi trạng thái `full_evidence@5`. Thứ tự top-5 đổi ở Dense, BM25 + dense RRF và hai phương pháp rerank. Cả hai phương pháp rerank cũng có câu đổi thành phần top-5.
 
+</details>
+
 ## Tái lập
 
-- **CPU v22 trên Kaggle.** Gắn gói v7 riêng tư. Notebook lấy runner và ma trận từ `3fd8e75b5c8297e46e9227395bf14aba86142c7e`, kiểm manifest và số lượng, probe encoder và reranker trên CPU, thực thi đúng một benchmark FP32 rồi kiểm checksum output. [Notebook RQ1](trunglam-rq1-expanded-eval-20261205.ipynb)
-- **Local.** Dùng Python 3.11 và môi trường khóa bởi `pyproject.toml` và `uv.lock`. Lệnh preflight và CPU đầy đủ dùng cùng pin. [Lệnh tái lập](../docs/CODE_GUIDE.md#tai-lap)
+Để tái lập CPU v22, gắn dataset v7 riêng tư vào [notebook Kaggle](notebook/trunglam-rq1-expanded-eval-20261205.ipynb). Notebook lấy runner từ commit `3fd8e75b5c8297e46e9227395bf14aba86142c7e`. Xem lệnh preflight, chạy CPU và dựng gói trong [hướng dẫn tái lập](../docs/CODE_GUIDE.md#tai-lap).
 
-Smoke từ gốc repo dùng dữ liệu giả lập.
+### Smoke local
+
+Từ gốc repo, chạy với Python 3.11 trong môi trường `uv` đã khóa. Cả ba lệnh dùng dữ liệu giả lập.
 
 ```bash
-uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/run_expanded.py --smoke
-python3.11 artifacts/trunglam/rq1/runner_diagnostics.py --smoke
+uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/runner/run_expanded.py --smoke
+uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/runner/runner_diagnostics.py --smoke
+uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/smoke/run.py --mode smoke
 ```
-
-`run.py` và `run_config.json` tái lập run01 với bốn phương pháp đầu. Run01 có giao thức dev/test cũ và giữ test72 ở mức chẩn đoán đã thấy. Gói benchmark, dữ liệu, nhãn và mọi dự đoán thật được lưu riêng tư.

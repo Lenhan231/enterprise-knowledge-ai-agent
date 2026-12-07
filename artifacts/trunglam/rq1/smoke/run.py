@@ -319,7 +319,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--mode", choices=("smoke", "full"), default="smoke")
     parser.add_argument("--package", type=Path, help="path to the private internal package (full mode only)")
     parser.add_argument("--run-id", help="optional unique run ID; defaults to a timestamped ID")
-    parser.add_argument("--output-root", type=Path, default=HERE / "runs")
+    parser.add_argument("--output-root", type=Path, default=HERE.parent / "runs")
     return parser.parse_args(argv)
 
 
@@ -335,6 +335,7 @@ def main(argv: list[str] | None = None) -> int:
             package_info = verify_private_package(args.package, config)
             output_dir = create_run_dir(args.output_root, run_id)
             full_config = {**config, "private_package": {**config["private_package"], "manifest_sha256": package_info["manifest_sha256"]}}
+            sys.path.insert(0, str(HERE.parent / "runner"))
             engine = importlib.import_module("full_engine")
             engine.run_full(package_info["root"], run_id, output_dir, full_config, package_info["run_manifest"]["input_sha256"])
         else:

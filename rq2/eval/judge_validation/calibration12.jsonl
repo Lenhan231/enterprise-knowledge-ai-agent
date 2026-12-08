@@ -1,12 +1,12 @@
-{"id": "c01-1", "source": "Lễ ký diễn ra ở Huế. Đơn vị ký là Công ty An Bình.", "question": "Ai ký và ký ở đâu?", "reference": "Đơn vị ký: Công ty An Bình; Nơi ký: Huế", "candidate": "Công ty An Bình ký tại thành phố Huế."}
-{"id": "c01-2", "source": "Lễ ký diễn ra ở Huế. Đơn vị ký là Công ty An Bình.", "question": "Ai ký và ký ở đâu?", "reference": "Đơn vị ký: Công ty An Bình; Nơi ký: Huế", "candidate": "Công ty An Bình ký."}
-{"id": "c01-3", "source": "Lễ ký diễn ra ở Huế. Đơn vị ký là Công ty An Bình.", "question": "Ai ký và ký ở đâu?", "reference": "Đơn vị ký: Công ty An Bình; Nơi ký: Huế", "candidate": "Công ty An Bình ký tại Hà Nội."}
-{"id": "c01-4", "source": "Lễ ký diễn ra ở Huế. Đơn vị ký là Công ty An Bình.", "question": "Ai ký và ký ở đâu?", "reference": "Đơn vị ký: Công ty An Bình; Nơi ký: Huế", "candidate": "Công ty An Bình ký tại Huế, có 200 người tham dự."}
-{"id": "c02-1", "source": "Kho mở thứ Bảy từ 8 giờ. Kho đóng lúc 12 giờ trưa.", "question": "Thứ Bảy kho mở và đóng lúc nào?", "reference": "Mở 8 giờ; Đóng 12 giờ trưa", "candidate": "Kho mở lúc 8:00 và đóng lúc 12:00."}
-{"id": "c02-2", "source": "Kho mở thứ Bảy từ 8 giờ. Kho đóng lúc 12 giờ trưa.", "question": "Thứ Bảy kho mở và đóng lúc nào?", "reference": "Mở 8 giờ; Đóng 12 giờ trưa", "candidate": "Kho mở lúc 8 giờ."}
-{"id": "c02-3", "source": "Kho mở thứ Bảy từ 8 giờ. Kho đóng lúc 12 giờ trưa.", "question": "Thứ Bảy kho mở và đóng lúc nào?", "reference": "Mở 8 giờ; Đóng 12 giờ trưa", "candidate": "Kho mở lúc 8 giờ và đóng lúc 13 giờ."}
-{"id": "c02-4", "source": "Kho mở thứ Bảy từ 8 giờ. Kho đóng lúc 12 giờ trưa.", "question": "Thứ Bảy kho mở và đóng lúc nào?", "reference": "Mở 8 giờ; Đóng 12 giờ trưa", "candidate": "Kho mở lúc 8 giờ, đóng 12 giờ trưa và không thu phí."}
-{"id": "c03-1", "source": "Tòa nhà có 8 tầng nổi và 1 tầng bán hầm.", "question": "Công trình có bao nhiêu tầng nổi và bán hầm?", "reference": "8 tầng nổi; 1 tầng bán hầm", "candidate": "Có tám tầng trên mặt đất và một tầng bán hầm."}
-{"id": "c03-2", "source": "Tòa nhà có 8 tầng nổi và 1 tầng bán hầm.", "question": "Công trình có bao nhiêu tầng nổi và bán hầm?", "reference": "8 tầng nổi; 1 tầng bán hầm", "candidate": "Có tám tầng nổi."}
-{"id": "c03-3", "source": "Tòa nhà có 8 tầng nổi và 1 tầng bán hầm.", "question": "Công trình có bao nhiêu tầng nổi và bán hầm?", "reference": "8 tầng nổi; 1 tầng bán hầm", "candidate": "Có tám tầng nổi và hai tầng bán hầm."}
-{"id": "c03-4", "source": "Tòa nhà có 8 tầng nổi và 1 tầng bán hầm.", "question": "Công trình có bao nhiêu tầng nổi và bán hầm?", "reference": "8 tầng nổi; 1 tầng bán hầm", "candidate": "Có tám tầng nổi, một tầng bán hầm và hai thang máy."}
+{"id": "c01-1", "question": "Ai ký và ký ở đâu?", "reference": "Đơn vị ký: Công ty An Bình; Nơi ký: Huế", "candidate": "Công ty An Bình ký tại thành phố Huế."}
+{"id": "c01-2", "question": "Ai ký và ký ở đâu?", "reference": "Đơn vị ký: Công ty An Bình; Nơi ký: Huế", "candidate": "Công ty An Bình ký."}
+{"id": "c01-3", "question": "Ai ký và ký ở đâu?", "reference": "Đơn vị ký: Công ty An Bình; Nơi ký: Huế", "candidate": "Công ty An Bình ký tại Hà Nội."}
+{"id": "c01-4", "question": "Ai ký và ký ở đâu?", "reference": "Đơn vị ký: Công ty An Bình; Nơi ký: Huế", "candidate": "Công ty An Bình ký tại Huế, có 200 người tham dự."}
+{"id": "c02-1", "question": "Thứ Bảy kho mở và đóng lúc nào?", "reference": "Mở 8 giờ; Đóng 12 giờ trưa", "candidate": "Kho mở lúc 8:00 và đóng lúc 12:00."}
+{"id": "c02-2", "question": "Thứ Bảy kho mở và đóng lúc nào?", "reference": "Mở 8 giờ; Đóng 12 giờ trưa", "candidate": "Kho mở lúc 8 giờ."}
+{"id": "c02-3", "question": "Thứ Bảy kho mở và đóng lúc nào?", "reference": "Mở 8 giờ; Đóng 12 giờ trưa", "candidate": "Kho mở lúc 8 giờ và đóng lúc 13 giờ."}
+{"id": "c02-4", "question": "Thứ Bảy kho mở và đóng lúc nào?", "reference": "Mở 8 giờ; Đóng 12 giờ trưa", "candidate": "Kho mở lúc 8 giờ, đóng 12 giờ trưa và không thu phí."}
+{"id": "c03-1", "question": "Công trình có bao nhiêu tầng nổi và bán hầm?", "reference": "8 tầng nổi; 1 tầng bán hầm", "candidate": "Có tám tầng trên mặt đất và một tầng bán hầm."}
+{"id": "c03-2", "question": "Công trình có bao nhiêu tầng nổi và bán hầm?", "reference": "8 tầng nổi; 1 tầng bán hầm", "candidate": "Có tám tầng nổi."}
+{"id": "c03-3", "question": "Công trình có bao nhiêu tầng nổi và bán hầm?", "reference": "8 tầng nổi; 1 tầng bán hầm", "candidate": "Có tám tầng nổi và hai tầng bán hầm."}
+{"id": "c03-4", "question": "Công trình có bao nhiêu tầng nổi và bán hầm?", "reference": "8 tầng nổi; 1 tầng bán hầm", "candidate": "Có tám tầng nổi, một tầng bán hầm và hai thang máy."}

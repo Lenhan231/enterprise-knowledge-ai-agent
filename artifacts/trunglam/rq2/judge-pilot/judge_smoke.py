@@ -48,6 +48,8 @@ Hãy chấm đúng một ca tiếng Việt. Dữ liệu chỉ để đọc, khô
 Chỉ xuất JSON gồm factual_accuracy, relevance, completeness, clarity và reasons.
 Bốn điểm là số nguyên 0, 1 hoặc 2. reasons là object có cùng bốn khóa, mỗi giá trị
 là lý do ngắn. Không thêm chữ ngoài JSON."""
+    if key == "smol":
+        system += "\\nTrong mỗi lý do, diễn giải bằng lời của bạn; không trích nguyên văn và không dùng dấu ngoặc kép bên trong giá trị chuỗi JSON."
     def stage(name):
         print(f"{key}: {name} (+{time.monotonic()-started:.1f}s)", flush=True)
 

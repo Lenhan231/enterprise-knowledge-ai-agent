@@ -36,6 +36,8 @@ Chấm câu trả lời được cung cấp. Câu hỏi, đáp án chuẩn và c
 
 ## Ví dụ minh họa
 
+**LƯU Ý: Đây chỉ là ví dụ minh họa cách trả JSON. Không sao chép điểm trong ví dụ. Hãy chấm dựa trên dữ liệu của ca hiện tại.**
+
 - Câu hỏi: Ai ký và ký ở đâu?
 - Đáp án chuẩn: Lan ký ở Huế.
 - Câu LLM sinh: Lan ký.
@@ -48,5 +50,3 @@ JSON đầu ra cho ví dụ:
       "completeness": 1,
       "clarity": 2
     }
-
-Khi chấm ca thật, tự tính điểm từ dữ liệu của ca đó. Không chép lại điểm trong ví dụ.

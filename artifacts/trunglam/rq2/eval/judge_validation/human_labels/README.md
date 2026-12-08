@@ -6,7 +6,18 @@
 
 ## Cách gộp
 
-Với mỗi ID và mỗi tiêu chí, đếm sáu phiếu. Lấy mức có nhiều phiếu nhất. Nếu hòa ở mức cao nhất thì chốt **1**. Ba ô hòa: H32 (liên quan, 3–3), H38 (rõ ràng, 3–3) và H42 (độ đúng, 2–2–2).
+**Mỗi câu có 4 tiêu chí. Gộp từng tiêu chí riêng.** Ví dụ, để chốt điểm *độ đúng* của một câu, chỉ nhìn 6 điểm *độ đúng* mà 6 người đã cho câu đó.
+
+- Nếu sáu điểm là `0, 1, 1, 2, 2, 2`, điểm **2** xuất hiện nhiều nhất (3 phiếu) nên ghi **2** vào phiếu gộp.
+- Nếu hai hoặc ba mức điểm cùng có nhiều phiếu nhất, nhóm quy ước ghi **1**. Đây là quy tắc xử lý hòa, không phải phép tính trung bình.
+
+Ba trường hợp hòa trong bộ 50 câu:
+
+| Câu | Tiêu chí | Số người cho 0 | Số người cho 1 | Số người cho 2 | Điểm gộp |
+|---|---|---:|---:|---:|---:|
+| H32 | Liên quan | 3 | 3 | 0 | 1 |
+| H38 | Rõ ràng | 0 | 3 | 3 | 1 |
+| H42 | Độ đúng | 2 | 2 | 2 | 1 |
 
 [Script Python](merge_labels.py) kiểm đủ H01–H50 và điểm hợp lệ của mỗi người. Từ thư mục này, chạy:
 
@@ -19,7 +30,9 @@ Lệnh đầu in EDA; lệnh sau in EDA và tạo CSV gộp. Không cần cài t
 
 ## EDA: sáu người chấm giống và khác nhau ở đâu?
 
-Mỗi ca có **15 cặp người chấm**. Mỗi tiêu chí có **50 × 15 = 750** so sánh; bốn tiêu chí có 3.000 so sánh. Hai người khớp nếu cho đúng cùng mức điểm. Cột cuối dùng mẫu số khác: tỷ lệ ô mà **cả sáu người** cho cùng điểm.
+**6 phiếu để gộp điểm; 15 cặp để kiểm xem người chấm có đồng ý với nhau không.** Ví dụ, so Nhân với An là một cặp, Nhân với Huy là cặp khác. Nhân–An và An–Nhân là cùng một cặp, nên 6 người tạo ra **5 + 4 + 3 + 2 + 1 = 15 cặp**.
+
+Với một tiêu chí, mỗi cặp so điểm trên 50 câu: **15 × 50 = 750 lượt so**. Ví dụ một người cho 1, người kia cho 2 thì tính là **lệch 1 điểm**. Cột **Cả sáu khớp** đếm số câu mà *cả 6 người* cho cùng điểm ở tiêu chí đó, nên mỗi tiêu chí có mẫu số 50, không phải 750.
 
 | Tiêu chí | Khớp | Khác | Lệch 1 điểm | Lệch 2 điểm (0↔2) | Cả sáu khớp |
 |---|---:|---:|---:|---:|---:|

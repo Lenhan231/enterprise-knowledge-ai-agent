@@ -2,6 +2,8 @@
 
 RQ1 so sánh bảy phương pháp truy hồi trên benchmark chẩn đoán v7 gồm 399 câu đã biết (346 câu v5 và 53 câu multi-chunk v6r5), 619 chunk và 589 qrels. `full_evidence@5` đo tỷ lệ câu có ít nhất một bộ bằng chứng đủ trong năm chunk truy hồi. Khi đồng điểm, chọn phương pháp đứng trước trong [ma trận phương pháp](runner/expanded_method_matrix.json). Chi tiết cấu hình, metric và kiểm định nằm trong [hướng dẫn code](../docs/CODE_GUIDE.md).
 
+Xem [phương pháp thu thập, gán nhãn và kiểm tra dữ liệu RQ1](DATA_METHOD.md), cùng giới hạn của bộ v7 và điều kiện tái lập.
+
 ## Bản đồ thư mục
 
 - [`notebook/`](notebook/) chứa notebook Kaggle đã ghim mã nguồn.

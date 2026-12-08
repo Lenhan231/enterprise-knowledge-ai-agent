@@ -1,6 +1,7 @@
-# Kiểm định bộ ba judge RQ2 · 3 trạng thái
+# Kiểm định bộ ba judge RQ2 · 50 ca nâng độ khó
 - An, Huy, Nhân chấm riêng cùng 50 ca tiếng Việt mô phỏng, không xem điểm nhau hay judge. Mỗi ca chỉ có câu hỏi, đáp án chuẩn và câu LLM sinh. Không có nguồn, không đo faithfulness hay tỷ lệ bịa.
 - Bốn tiêu chí cùng thang 0/1/2. Xem bảng từng trạng thái và ví dụ trong [rubric.md](rubric.md). Không thêm cột bắt buộc ngoài bốn điểm. Tab chấm có ô ghi chú tùy chọn.
+- Phiên bản H01–H50 thay cho J01–J50. Không gộp điểm hai bản. Bộ mới gồm điều kiện kết hợp, ngoại lệ, nhầm mốc/đơn vị, đúng kết luận nhưng sai lý do, thiếu ý tinh vi, diễn đạt tương đương và trường hợp không đủ thông tin. Giữ cả câu đúng lẫn câu sai để không thưởng judge cứ chấm thấp.
 - 12 ca calibration dùng riêng để thử formatter và sửa prompt. Khóa model, revision và prompt trước khi chạy 50 ca. Không sửa theo 50 ca rồi dùng lại như kiểm định độc lập.
 - Đề xuất khóa ngưỡng trước khi xem điểm: mỗi tiêu chí cần ≥80% khớp tuyệt đối giữa ba cặp người; nhãn chuẩn là trung vị 3 người cho từng tiêu chí. Rà ca có người chấm 0, người chấm 2; nếu đổi hướng dẫn, khóa lại rồi chấm độc lập. Mỗi judge và ensemble cần đủ 50 đầu ra và khớp ít nhất 40/50 cho từng tiêu chí. Với độ đúng, phải phát hiện ≥90% ca điểm 0 và không báo 0 sai ở ≥80% ca điểm khác 0 (ít nhất 5 ca mỗi nhóm; nếu thiếu chưa kết luận). Điểm 0 không đồng nghĩa bịa.
 - Kiểm định ensemble dùng trạng thái trung vị, do điểm chuẩn là 0/1/2. Khi báo điểm liên tục của RQ2, lấy trung bình cộng điểm ba judge rồi chia 2. Hai phép tính dùng cho hai mục đích khác nhau.

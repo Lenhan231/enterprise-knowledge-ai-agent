@@ -1,20 +1,18 @@
-# Kiểm định bộ ba judge RQ2 · 50 ca nâng độ khó
+# Kiểm định 3 judge RQ2 trên 50 ca
 
-Notebook pilot và [bộ 50 ca chuẩn](../../judge-pilot/holdout50.jsonl) nằm trong [RQ2 Trung Lâm](../../README.md). Chạy các lệnh bên dưới từ thư mục hiện tại (`artifacts/trunglam/rq2/eval/judge_validation`).
-- An, Huy, Nhân chấm riêng cùng 50 ca tiếng Việt mô phỏng, không xem điểm nhau hay judge. Mỗi ca chỉ có câu hỏi, đáp án chuẩn và câu LLM sinh. Không có nguồn, không đo faithfulness hay tỷ lệ bịa.
-- Bốn tiêu chí cùng thang 0/1/2. Xem bảng từng trạng thái và ví dụ trong [rubric.md](rubric.md). Không thêm cột bắt buộc ngoài bốn điểm. Tab chấm có ô ghi chú tùy chọn.
-- Phiên bản H01–H50 thay cho J01–J50. Không gộp điểm hai bản. Bộ mới gồm điều kiện kết hợp, ngoại lệ, nhầm mốc/đơn vị, đúng kết luận nhưng sai lý do, thiếu ý tinh vi, diễn đạt tương đương và trường hợp không đủ thông tin. Giữ cả câu đúng lẫn câu sai để không thưởng judge cứ chấm thấp.
-- 12 ca calibration dùng riêng để thử formatter và sửa prompt. Khóa model, revision và prompt trước khi chạy 50 ca. Không sửa theo 50 ca rồi dùng lại như kiểm định độc lập.
-- Đề xuất khóa ngưỡng trước khi xem điểm: mỗi tiêu chí cần ≥80% khớp tuyệt đối giữa ba cặp người; nhãn chuẩn là trung vị 3 người cho từng tiêu chí. Rà ca có người chấm 0, người chấm 2; nếu đổi hướng dẫn, khóa lại rồi chấm độc lập. Mỗi judge và ensemble cần đủ 50 đầu ra và khớp ít nhất 40/50 cho từng tiêu chí. Với độ đúng, phải phát hiện ≥90% ca điểm 0 và không báo 0 sai ở ≥80% ca điểm khác 0 (ít nhất 5 ca mỗi nhóm; nếu thiếu chưa kết luận). Điểm 0 không đồng nghĩa bịa.
-- Kiểm định ensemble dùng trạng thái trung vị, do điểm chuẩn là 0/1/2. Khi báo điểm liên tục của RQ2, lấy trung bình cộng điểm ba judge rồi chia 2. Hai phép tính dùng cho hai mục đích khác nhau.
-- Qua ngưỡng thì kiểm một nhóm nhỏ câu Qwen thật đã che tên trước, rồi mới chấm toàn bộ Base và Fine-tuned. Không đụng phần citation/refusal. Không công bố điểm người chấm. Bộ 50 ca mô phỏng không đảm bảo tổng quát hóa sang Trung Lâm.
+Mục đích là xem Phi-4, Mistral và Hermes chấm khớp với người đến đâu trước khi dùng để chấm câu trả lời Qwen. Bộ 50 ca mô phỏng này **không phải** tập validation của RQ2.
 
-```
-python judge.py prompts calibration12.jsonl calibration-prompts.jsonl
-python judge.py run calibration12.jsonl ORG/MODEL judge1-cal.jsonl --revision COMMIT
-python judge.py run ../../judge-pilot/holdout50.jsonl ORG/MODEL judge1.jsonl --revision COMMIT
-python judge.py compare nguoi1.csv nguoi2.csv nguoi3.csv judge1.jsonl judge2.jsonl judge3.jsonl
-```
-Lặp lệnh run với hai model khác họ hỗ trợ system role, mỗi model một file. JSON lỗi không bị bỏ khỏi mẫu số. Phiếu tương thích runner dùng tab `Anh chấm 50 ca` với cột A là ID, B–D là ba ô thông tin, và E–H là bốn điểm theo thứ tự rubric. Chưa chạy judge thật.
+## 1. Dữ liệu và thang điểm
 
-Phiếu từ web: dùng **Xuất CSV** cho mỗi người. Lệnh `compare` nhận trực tiếp CSV UTF-8 hoặc XLSX, có thể trộn hai loại. CSV cần ID và 4 cột điểm có tên như rubric, không cần đổi thứ tự cột. Chương trình kiểm đủ đúng 50 ID và không có điểm trống; không nhập lại thủ công.
+- [50 ca H01–H50](../../judge-pilot/holdout50.jsonl). Mỗi judge chỉ thấy câu hỏi, đáp án chuẩn và câu cần chấm. Không xem phiếu người, nguồn tài liệu hay tên model sinh câu trả lời.
+- [Rubric 0/1/2](rubric.md): độ đúng so với đáp án, liên quan, đủ ý, rõ ràng. Không đánh giá citation, faithfulness hay tỷ lệ bịa.
+- [Ba phiếu gốc và phiếu gộp](human_labels/). Với mỗi tiêu chí của mỗi ca, theo đa số; nếu cả ba chọn khác nhau thì lấy 1. Mức khớp trung bình giữa các cặp người chấm là khoảng 73–76%, dưới mốc đề xuất 80%. Phiếu gộp là mốc so sánh, không phải chân lý tuyệt đối.
+
+## 2. Chạy và đọc kết quả
+
+- [Notebook Kaggle](../../judge-pilot/rq2-judge-eval50.ipynb) gọi [runner đã ghim](../../judge-pilot/judge_eval50.py), lưu từng ca rồi mới đọc nhãn người ở bước tổng hợp. Bộ [12 ca calibration](calibration12.jsonl) để thử định dạng riêng, không gộp vào 50 ca.
+- Báo số đầu ra hợp lệ và số ca khớp trên 50 cho từng tiêu chí, riêng từng model và bộ ba gộp. Đầu ra sai định dạng vẫn nằm trong mẫu số. Điểm gộp của judge khi so nhãn 0/1/2 là trung vị ba điểm hợp lệ; nếu thiếu một điểm thì không tạo nhãn gộp cho ca đó.
+- Điểm nội dung khi so Base/Fine-tuned là phép khác: trung bình ba điểm judge chia 2. Không áp dụng trước khi hiểu những lệch đáng kể trên bộ kiểm định.
+- Không sửa theo ca 50 rồi dùng lại chính bộ đó để tuyên bố kiểm định độc lập. Bộ mô phỏng cũng không chứng minh mức khớp tương tự trên dữ liệu Trung Lâm thật.
+
+[`judge.py`](judge.py) giữ giao diện CLI cũ để kiểm tra score bằng CSV hoặc XLSX khi cần.

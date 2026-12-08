@@ -1,25 +1,15 @@
-# RQ2 — Sinh câu trả lời với gold context
+# RQ2 — Chất lượng câu trả lời khi có ngữ cảnh vàng
+
+**Câu hỏi nghiên cứu:** Khi nhận cùng câu hỏi, đoạn nguồn đúng và prompt, bản fine-tuned có trả lời tốt hơn model gốc không? RQ2 không đo retrieval hay citation.
+
+- **Đầu vào model:** câu hỏi và ngữ cảnh vàng. **Đầu ra:** câu trả lời dạng văn bản. Đáp án mẫu dùng khi train và khi chấm, không đưa cho model lúc sinh câu trả lời validation.
+- **Bốn tiêu chí:** độ đúng so với đáp án chuẩn, liên quan, đủ ý và rõ ràng. Mỗi tiêu chí chấm 0/1/2 theo [rubric](eval/judge_validation/rubric.md).
+- **Không chấm:** có trích dẫn hay không, trích đúng nguồn hay không, hoặc mức bám nguồn. Judge chỉ thấy câu hỏi, đáp án chuẩn và câu cần chấm; không được xem các đoạn nguồn.
 
 ## Mở đúng phần cần dùng
 
-- [Hướng dẫn chạy](RUNBOOK.md), [runner](runner/), [đánh giá](eval/) và [mô tả dữ liệu](data/DATA_CARD.md).
+1. [Quy trình thực nghiệm](RUNBOOK.md): khóa dữ liệu và prompt, sinh Base/Fine-tuned, rồi mới chấm.
+2. [Kiểm định judge](eval/judge_validation/README.md): Phi-4, Mistral và Hermes đối chiếu với nhãn người trên 50 ca mô phỏng. Đây không phải điểm RQ2.
+3. [Notebook Kaggle để kiểm judge](judge-pilot/rq2-judge-eval50.ipynb) · [50 ca](judge-pilot/holdout50.jsonl) · [phiếu người và phiếu gộp](eval/judge_validation/human_labels/).
 
-## Kiểm thử LLM judge
-
-- [Notebook pilot 3 judge](judge-pilot/rq2-judge-pilot.ipynb) và [bộ 50 ca](judge-pilot/holdout50.jsonl).
-- [Rubric và bộ chấm Python](eval/judge_validation/README.md).
-- Pilot chỉ đối chiếu với phiếu Nhân, không phải kết quả chính thức của RQ2.
-
-**Trạng thái: chưa chạy trên gói v2.** Mỗi model được đánh giá trên cùng prompt gold context trước và sau khi gắn adapter SFT. Giữ nguyên định dạng đầu ra và giải mã greedy giữa hai lượt. Test split được đóng băng và không dùng trong huấn luyện, chọn cấu hình hay đánh giá validation.
-
-| Model | Cách nạp | Notebook |
-|---|---|---|
-| Qwen3.5-4B | FP16 | [rq23_sft_qwen.ipynb](sft-preflight/rq23_sft_qwen.ipynb) |
-| Gemma-4-E4B-it | NF4 4-bit, tính toán FP16 | [rq23_sft_gemma.ipynb](sft-preflight/rq23_sft_gemma.ipynb) |
-
-Cả hai dùng LoRA `r=8`, `alpha=16`, `dropout=0.05`, 3 epoch và learning rate `5e-5` ở chế độ full. Gói dữ liệu v2 gồm 194 mẫu train gốc, 155 biến thể lỗi gõ chỉ dùng cho train và 42 mẫu validation. Bật `TRAIN_WITH_TYPOS` dùng 349 mẫu train.
-
-1. **Probe.** Kiểm tra checksum, split và độ dài token. Train một bước trên mỗi mẫu trong hai mẫu train dài nhất. So sánh trước và sau SFT trên hai prompt validation dài nhất.
-2. **Full.** Train đủ 3 epoch và đánh giá trước/sau trên cả 42 mẫu validation với gold context.
-
-Dữ liệu huấn luyện, nhãn đánh giá, đáp án tham chiếu và dự đoán được lưu riêng tư. [Hướng dẫn notebook](sft-preflight/README.md)
+[Notebook preflight cũ](sft-preflight/README.md) và [runner cũ](runner/) giữ để tái lập các lượt trước. Không lấy bảng citation hoặc điểm từ lượt đó làm kết quả RQ2 hiện tại.

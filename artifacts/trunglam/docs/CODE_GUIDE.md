@@ -158,7 +158,9 @@ Bản notebook Kaggle v25 trong repo ghim commit `af05ee5a7772fdb0db77dc62395b0b
 
 <a id="notebook-sft"></a>
 
-## Notebook SFT cho RQ2 và RQ3
+## Notebook SFT cho RQ2 và RQ3 (pipeline cũ)
+
+**RQ2 hiện tại không dùng chỉ số citation ở phần dưới.** Xem [quy trình trả lời và chấm nội dung hiện tại](../rq2/RUNBOOK.md). Bảng dưới mô tả notebook lịch sử để tái lập, không đặt phạm vi cho RQ2 mới.
 
 Hai notebook dùng cùng cell chạy. `generate_model_notebooks.py --check` kiểm tra bản Gemma sinh từ Qwen bằng cách thay tiêu đề và bốn hằng số model. Có thể chạy lệnh bằng Python từ thư mục `rq2/sft-preflight/` mà không cần mount dữ liệu.
 

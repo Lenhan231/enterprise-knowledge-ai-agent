@@ -1,5 +1,7 @@
 # RQ2 JSONL schema
 
+> Đây là schema của runner cũ có citation. Xem [phạm vi RQ2 hiện tại](../README.md) trước khi dùng.
+
 Each file has one JSON object per line. Text uses UTF-8.
 
 ## Gold

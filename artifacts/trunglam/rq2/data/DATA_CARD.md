@@ -1,5 +1,7 @@
 # Thẻ dữ liệu RQ2
 
+> Thẻ này mô tả gói cũ có nhãn trích dẫn. [RQ2 hiện tại](../README.md) chỉ benchmark chất lượng câu trả lời, không dùng nhãn hoặc điểm citation. Giữ phần dưới để tái lập dữ liệu cũ.
+
 ## 1. Mục đích
 
 Gói dữ liệu riêng phục vụ SFT và đánh giá câu trả lời theo ngữ cảnh vàng của RQ2.
@@ -43,9 +45,9 @@ Mỗi ví dụ gồm thông điệp hệ thống, thông điệp người dùng 
 ## 8. Tái lập
 
 1. Gắn dữ liệu riêng theo [ATTACH.md](ATTACH.md).
-2. Chạy SFT bằng `rq2.runner.sft` với đường dẫn dữ liệu và đầu ra.
-3. Chạy `rq2.runner.generate` cho Base và Fine-tuned trên validation.
-4. Chạy `rq2.eval.scores` trực tiếp với gold đã gắn theo [SCHEMA.md](SCHEMA.md).
+2. Chạy SFT bằng `artifacts.trunglam.rq2.runner.sft` với đường dẫn dữ liệu và đầu ra.
+3. Chạy `artifacts.trunglam.rq2.runner.generate` cho Base và Fine-tuned trên validation.
+4. Chạy `artifacts.trunglam.rq2.eval.scores` trực tiếp với gold đã gắn theo [SCHEMA.md](SCHEMA.md).
 
 ## 9. Đọc đầu ra
 

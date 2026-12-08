@@ -5,7 +5,7 @@ Thư mục này chứa code và giao thức đánh giá của luận văn trên 
 | Đường dẫn | Nội dung |
 |---|---|
 | [RQ1](rq1/README.md) | So sánh bảy phương pháp truy hồi trên benchmark hợp nhất v7. |
-| [RQ2](rq2/README.md) | So sánh model gốc và model SFT khi cùng được cung cấp gold context. Chưa chạy. |
+| [RQ2](rq2/README.md) | So sánh Base và fine-tuned trên cùng ngữ cảnh vàng; chấm bốn tiêu chí nội dung, không benchmark citation. |
 | [RQ3](rq3/README.md) | So sánh model gốc và model SFT với ngữ cảnh RRF30 + rerank top-5 đã đóng băng. Chưa chạy, đang chờ gói ngữ cảnh. |
 | [Hướng dẫn đọc code](docs/CODE_GUIDE.md) | Sơ đồ pipeline, cấu hình, metric, định dạng output và cách tái lập RQ1–RQ3. |
 | [Dữ liệu dùng chung](shared/dataset-package/README.md) | Data card đã ẩn thông tin nhạy cảm, schema, validator và ví dụ giả lập. |

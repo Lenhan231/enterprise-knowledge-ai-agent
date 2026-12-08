@@ -1,5 +1,7 @@
 # Notebook SFT cho RQ2 và RQ3
 
+> Notebook lịch sử. Giữ để tái lập gói v2; không sử dụng số citation/BLEU/BERTScore từ các notebook này làm kết quả [RQ2 hiện tại](../README.md).
+
 Chạy [Qwen3.5-4B FP16](rq23_sft_qwen.ipynb) hoặc [Gemma-4-E4B-it NF4](rq23_sft_gemma.ipynb) với gói v2 riêng tư. Gói có 194 mẫu train gốc, 155 biến thể lỗi gõ chỉ dành cho train, 42 mẫu validation và corpus 619 chunk. Loader kiểm SHA-256, nguồn gốc biến thể và giao nhau giữa hai split ở cả cấp mẫu, câu nguồn, nhóm sự kiện, thành phần leakage, trang và chunk của mọi bộ bằng chứng.
 
 ## Chạy notebook

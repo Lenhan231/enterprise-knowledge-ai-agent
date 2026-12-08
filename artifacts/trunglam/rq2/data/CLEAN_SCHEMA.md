@@ -1,5 +1,7 @@
 # RQ2: schema dữ liệu tách câu hỏi, nguồn và đáp án
 
+> Trang này mô tả bộ chuyển schema cũ, trước khi bỏ citation. Bản RQ2 chỉ sinh câu trả lời giữ `id`, `question`, `context`, `answer`; prompt nằm trong code, không yêu cầu citation và không dùng nhãn citation để chấm. Xem [quy trình hiện tại](../RUNBOOK.md).
+
 Mỗi dòng JSONL trong `data/` chỉ có bốn trường:
 
 ```json

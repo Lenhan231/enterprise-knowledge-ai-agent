@@ -1,4 +1,4 @@
-"""Merge six RQ2 score sheets and summarize agreement on H01–H50."""
+"""Merge eight RQ2 score sheets and summarize agreement on H01–H50."""
 import argparse
 import csv
 from collections import Counter
@@ -6,7 +6,7 @@ from itertools import combinations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-REVIEWERS = ("nhan", "an", "huy", "lan", "anh-thu", "dung")
+REVIEWERS = ("nhan", "an", "huy", "lan", "anh-thu", "dung", "loc", "tai")
 IDS = tuple(f"H{i:02}" for i in range(1, 51))
 FIELDS = ("do_dung", "lien_quan", "du_y", "ro_rang")
 VI = ("Độ đúng so với đáp án", "Liên quan", "Đủ ý", "Rõ ràng")

@@ -30,9 +30,19 @@ def parse(raw):
     return result
 
 
+def score_complete(raw):
+    if not raw.rstrip().endswith(("}", "```")):
+        return False
+    try:
+        parse(raw)
+    except (ValueError, KeyError, TypeError, AssertionError):
+        return False
+    return True
+
+
 def run(key, out):
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, StoppingCriteria, StoppingCriteriaList
 
     assert torch.cuda.is_available(), "Kaggle chưa bật GPU"
     started = time.monotonic()
@@ -73,9 +83,18 @@ là lý do ngắn. Không thêm chữ ngoài JSON."""
     ).eval()
     stage(f"GENERATE {case['id']}")
     batch = tok(chat, add_special_tokens=False, return_tensors="pt").to("cuda")
+    prompt_len = batch.input_ids.shape[1]
+
+    class StopAfterScore(StoppingCriteria):
+        def __call__(self, input_ids, scores, **kwargs):
+            generated = tok.decode(input_ids[0, prompt_len:], skip_special_tokens=True)
+            return score_complete(generated)
+
+    stop = {"stopping_criteria": StoppingCriteriaList([StopAfterScore()])} if key == "hermes" else {}
     with torch.inference_mode():
-        y = model.generate(**batch, max_new_tokens=384, max_time=65, do_sample=False, pad_token_id=tok.eos_token_id)
-    raw = tok.decode(y[0, batch.input_ids.shape[1]:], skip_special_tokens=True)
+        y = model.generate(**batch, max_new_tokens=384, max_time=65, do_sample=False,
+                           pad_token_id=tok.eos_token_id, **stop)
+    raw = tok.decode(y[0, prompt_len:], skip_special_tokens=True)
     row = {"model": model_id, "revision": revision, "case_id": case["id"], "raw": raw}
     report.write_text(json.dumps(row, ensure_ascii=False, indent=2))
     stage("PARSE")

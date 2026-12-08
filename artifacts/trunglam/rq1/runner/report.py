@@ -14,10 +14,9 @@ from config import (
     MODEL_REVISION, RERANKER_BATCH_SIZE, RERANKER_CANDIDATE_K, RERANKER_MAX_LENGTH,
     RERANKER_METHOD, RERANKER_MODEL, RERANKER_REVISION, RRF_K, SEED, TOP_K,
 )
-from data import MERGED_SIZES, MERGED_SOURCE_COUNTS
 from package import MULTICHUNK, sha256
 from scoring import (
-    BOOTSTRAP_RESAMPLES, evidence_size_group, mcnemar_holm, merged_groups, score_merged,
+    BOOTSTRAP_RESAMPLES, evidence_size_group, mcnemar_holm, merged_groups, query_strata, score_merged,
     score_single_benchmark, select_by_full_evidence, shared_tie_metrics, summarize_merged,
 )
 
@@ -66,9 +65,10 @@ def diagnose_merged(data, predictions, rankings, scores):
     doc_lengths = {doc["_id"]: len(doc["text"]) for doc in data["docs"]}
     successes = {(row["query_id"], row["method"]): bool(row["metrics"]["full_evidence@5"]) for row in predictions}
     summary = {}
-    for source in ("all", *MERGED_SOURCE_COUNTS):
+    sources, sizes = query_strata(data["queries"])
+    for source in ("all", *sources):
         summary[source] = {
-            method: {size: {cause: 0 for cause in FAILURE_CAUSES} for size in MERGED_SIZES}
+            method: {size: {cause: 0 for cause in FAILURE_CAUSES} for size in sizes}
             for method in RERANK_INPUTS
         }
     diagnostics = []
@@ -161,7 +161,8 @@ def write_merged_results(output_dir, config, started, data, rankings, scores, st
     run_id = config["run_id"]
     predictions = score_merged(data, rankings, scores, run_id)
     queries = data["queries"]
-    groups = merged_groups(queries, MERGED_SOURCE_COUNTS, MERGED_SIZES)
+    sources, sizes = query_strata(queries)
+    groups = merged_groups(queries, sources, sizes)
     summaries = summarize_merged(predictions, groups)
     headline = summaries["all"]
     n = len(queries)
@@ -177,15 +178,15 @@ def write_merged_results(output_dir, config, started, data, rankings, scores, st
     candidate_sufficiency = {
         method: {source: mean(row["candidate_contains_sufficient_bundle"] for row in diagnostics
                               if row["method"] == method and (source == "all" or row["source_set"] == source))
-                 for source in ("all", *MERGED_SOURCE_COUNTS)}
+                 for source in ("all", *sources)}
         for method in RERANK_INPUTS
     }
     metrics = {
         "run_id": run_id, "status": "completed", "started_at_utc": started, "completed_at_utc": now(),
         "benchmark_n": n, "methods": METHODS, "selected_method": selected, "selection": config["selection"],
         "primary_results": headline, "runtime": config["runtime"],
-        "by_source_set": {source: summaries[source] for source in MERGED_SOURCE_COUNTS},
-        "by_evidence_size": {size: summaries[size] for size in MERGED_SIZES},
+        "by_source_set": {source: summaries[source] for source in sources},
+        "by_evidence_size": {size: summaries[size] for size in sizes},
         "evidence_size_rule": "number of chunks in the smallest sufficient set",
         "bootstrap": {"method": "query-level percentile", "resamples": BOOTSTRAP_RESAMPLES, "seed": SEED,
                       "confidence_level": 0.95},

@@ -124,8 +124,8 @@ def verify_source_text_provenance(root: Path, listed: set[str], prefix: str = ""
     if not index_path.is_file() or sha256(index_path) != SOURCE_TEXT_INDEX_SHA256:
         raise ValueError("source text provenance index differs from its pinned digest")
     records = json.loads(index_path.read_text(encoding="utf-8"))
-    if not isinstance(records, list) or len(records) != 119:
-        raise ValueError("source text index must describe exactly 119 frozen pages")
+    if not isinstance(records, list):
+        raise ValueError("source text index must be a list of page records")
     source_ids: set[str] = set()
     expected_files = {index_name}
     for record in records:

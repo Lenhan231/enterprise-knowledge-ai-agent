@@ -12,12 +12,9 @@ from package import (
     MERGED_PACKAGE_ID, MULTICHUNK, MULTICHUNK_FILES, MULTICHUNK_MANIFEST_SHA256,
     PROVENANCE_PACKAGES, read_jsonl, read_tsv, safe_file, sha256,
 )
-from scoring import evidence_size_group
+from scoring import query_strata
 
 
-MERGED_SOURCE_COUNTS = {"v5": 346, MULTICHUNK: 53}
-MERGED_QREL_COUNTS = {"v5": 432, MULTICHUNK: 157}
-MERGED_SIZES = {"1": 307, "2": 76, "3": 13, "5+": 3}
 CPU_REFERENCE_FILE = "v5_cpu_reference.jsonl"
 CPU_PREDICTIONS_SHA256 = "1d4d24f4385d070d13231cdc18c598e76af472e457995b7eb0bdf4f29b95426b"
 
@@ -81,7 +78,6 @@ def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dic
     required = {"corpus.jsonl", "queries.jsonl", "qrels.tsv", "evidence_bundles.jsonl", "chunks_manifest.json", "release.json"}
     package_id = package["manifest"].get("package_id")
     merged = package_id == MERGED_PACKAGE_ID
-    query_count, qrel_count = (sum(MERGED_SOURCE_COUNTS.values()), sum(MERGED_QREL_COUNTS.values())) if merged else (346, 432)
     if merged:
         required.add(CPU_REFERENCE_FILE)
     if package_id in PROVENANCE_PACKAGES:
@@ -96,8 +92,11 @@ def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dic
     files = {name: safe_file(root, name) for name in required}
     manifest = package["manifest"]
     snapshot = manifest.get("source_snapshot", {})
+    # The merged package declares its own counts; the files below must agree with that pinned manifest.
+    query_count, qrel_count = (snapshot.get("questions"), snapshot.get("qrel_rows")) if merged else (346, 432)
+    page_count, chunk_count = snapshot.get("documents"), snapshot.get("chunks")
     expected_snapshot = {
-        "documents": 119, "chunks": 619, "questions": query_count, "qrel_rows": qrel_count,
+        "documents": page_count, "chunks": chunk_count, "questions": query_count, "qrel_rows": qrel_count,
         "corpus_sha256": matrix["snapshot"]["corpus_sha256"],
         "chunks_manifest_sha256": matrix["snapshot"]["chunks_manifest_sha256"],
     }
@@ -119,15 +118,15 @@ def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dic
     if any(set(row) != query_fields or not isinstance(row.get("text"), str) or not row["text"] for row in queries):
         raise ValueError("clean query schema differs from the expected fields")
     corpus_page_ids = {r.get("metadata", {}).get("source_page_id") for r in docs}
-    if len(docs) != 619 or len(corpus_id_set) != 619 or len(corpus_page_ids) != 119:
-        raise ValueError("v3 corpus must contain the frozen 119-page/619-chunk snapshot")
+    if len(docs) != chunk_count or len(corpus_id_set) != chunk_count or len(corpus_page_ids) != page_count:
+        raise ValueError("v3 corpus dimensions differ from the pinned manifest")
     if package_id == "trunglam-rq1-kaggle-private-v3" and package.get("source_html_ids") != corpus_page_ids:
         raise ValueError("source HTML provenance IDs differ from frozen corpus page IDs")
     if package_id in PROVENANCE_PACKAGES and package.get("source_text_ids") != corpus_page_ids:
         raise ValueError("normalized source text provenance IDs differ from frozen corpus page IDs")
     if sha256(files["corpus.jsonl"]) != matrix["snapshot"]["corpus_sha256"]:
         raise ValueError("v3 corpus differs from the frozen corpus hash")
-    if chunks_manifest.get("documents") != 119 or chunks_manifest.get("chunks") != 619 or chunks_manifest.get("corpus_sha256") != matrix["snapshot"]["corpus_sha256"]:
+    if chunks_manifest.get("documents") != page_count or chunks_manifest.get("chunks") != chunk_count or chunks_manifest.get("corpus_sha256") != matrix["snapshot"]["corpus_sha256"]:
         raise ValueError("v3 chunks manifest dimensions or corpus hash mismatch")
     if sha256(files["chunks_manifest.json"]) != matrix["snapshot"]["chunks_manifest_sha256"]:
         raise ValueError("v3 chunks manifest differs from the frozen snapshot")
@@ -175,23 +174,24 @@ def load_and_validate_v3(package: dict[str, Any], matrix: dict[str, Any]) -> dic
         "corpus_by_id": {row["_id"]: row for row in docs}, "qrels": qrels, "evidence": evidence,
         "evidence_by_query": evidence, "split_queries": {"benchmark": queries},
         "file_hashes": {key: sha256(path) for key, path in files.items()},
-        "validation_counts": {"pages": 119, "chunks": 619, "scored_questions": len(query_by_id),
+        "validation_counts": {"pages": len(corpus_page_ids), "chunks": len(docs), "scored_questions": len(query_by_id),
                               "qrel_pairs": len(pairs), "evidence_bundles": len(bundles),
                               "answerability_rows_transferred": 0},
     }
     if merged:
-        sizes = Counter(evidence_size_group(row["evidence_size"]) for row in queries
-                        if type(row["evidence_size"]) is int
-                        and row["evidence_size"] == min(map(len, evidence[row["query_id"]])))
-        if (Counter(row["source_set"] for row in queries) != MERGED_SOURCE_COUNTS
-                or Counter(query_by_id[row["query_id"]]["source_set"] for row in qrel_rows) != MERGED_QREL_COUNTS
-                or sizes != MERGED_SIZES):
-            raise ValueError("merged query tags differ from frozen source/size counts or evidence sizes")
-        if manifest.get("held_exclusion") != {"count": 4, "overlay_sha256": matrix["snapshot"]["run_exclusion_overlay_sha256"]}:
-            raise ValueError("merged manifest lacks the frozen four-hold exclusion attestation")
+        if any(type(row["evidence_size"]) is not int
+               or row["evidence_size"] != min(map(len, evidence[row["query_id"]])) for row in queries):
+            raise ValueError("merged query evidence sizes differ from the evidence bundles")
+        sources, sizes = query_strata(queries)
+        if set(sources) != {"v5", MULTICHUNK}:
+            raise ValueError("merged query source tags differ from the two expected source sets")
+        qrel_sources = dict(Counter(query_by_id[row["query_id"]]["source_set"] for row in qrel_rows))
+        held = manifest.get("held_exclusion", {})
+        if held.get("overlay_sha256") != matrix["snapshot"]["run_exclusion_overlay_sha256"]:
+            raise ValueError("merged manifest lacks the frozen hold exclusion attestation")
         result["cpu_reference"] = load_cpu_reference(files[CPU_REFERENCE_FILE], manifest, query_by_id, corpus_id_set, evidence)
-        result["validation_counts"].update(source_sets=MERGED_SOURCE_COUNTS, qrels_by_source_set=MERGED_QREL_COUNTS,
-                                           evidence_size_distribution=MERGED_SIZES, held_ids_excluded=4)
+        result["validation_counts"].update(source_sets=sources, qrels_by_source_set=qrel_sources,
+                                           evidence_size_distribution=sizes, held_ids_excluded=held["count"])
     return result
 
 

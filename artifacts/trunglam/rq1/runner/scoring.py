@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections import Counter
 from itertools import combinations
 from statistics import mean
 from typing import Any
@@ -220,6 +221,14 @@ def mcnemar_holm(predictions, qids):
         adjusted = max(adjusted, min(1.0, (len(pairs) - index) * row["p_exact"]))
         row["p_holm"] = adjusted
     return pairs
+
+
+def query_strata(queries):
+    """Count questions per source set and evidence size, read from the queries themselves."""
+    sources = dict(Counter(query["source_set"] for query in queries))
+    sizes = dict(Counter(evidence_size_group(query["evidence_size"])
+                         for query in sorted(queries, key=lambda query: query["evidence_size"])))
+    return sources, sizes
 
 
 def merged_groups(queries, source_sets, sizes):

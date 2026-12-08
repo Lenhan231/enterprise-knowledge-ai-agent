@@ -16,9 +16,9 @@ Benchmark v7 có 399 câu (346 câu v5 và 53 câu multi-chunk v6r5), 619 chunk 
 
 Bảy phương pháp theo thứ tự đã định gồm BM25, TF-IDF, dense, BM25 + dense RRF, BM25 + TF-IDF + dense RRF, TF-IDF top-20 + rerank, và BM25 + dense RRF top-30 + rerank. Mỗi phương pháp trả top-5. Chỉ số chính là `full_evidence@5`. Chọn phương pháp có nhiều câu đủ bằng chứng nhất trên cả 399 câu và dùng thứ tự trên để phá hòa. McNemar chính xác hai phía với hiệu chỉnh Holm so sánh 21 cặp phương pháp trên toàn bộ 399 câu và riêng 53 câu multi-chunk.
 
-Lượt CPU v21 dùng runner pin `3fd8e75b5c8297e46e9227395bf14aba86142c7e`, kiểm tra manifest v7 và probe model trước đúng một lượt benchmark. [Notebook trong repo](rq1/notebook/trunglam-rq1-expanded-eval-20261205.ipynb) là bản Kaggle v25 chạy CPU và ghim commit `af05ee5a`. Báo cáo phân tầng theo nguồn câu hỏi và kích thước bằng chứng, đồng thời ghi độ phủ pool, nhóm lỗi rerank và thay đổi top-5 so với tham chiếu CPU v5. [Giao thức và lệnh tái lập](rq1/README.md)
+Lượt Kaggle CPU FP32 v25 (`trunglam-rq1-kaggle-expanded-20261208T002423Z-7095a6ed`) dùng dataset v7 và runner ghim commit `af05ee5a`. [Notebook tái lập](rq1/notebook/trunglam-rq1-expanded-eval-20261205.ipynb) kiểm manifest và probe mô hình trước khi chạy. [Giao thức và bảng kết quả v25](rq1/README.md)
 
-**Kết quả: sẽ cập nhật sau khi lượt chạy v21 được kiểm**
+**Kết quả v25:** hybrid BM25 + dense RRF top-30 + rerank đạt 341/399 (85,46%) theo Full-evidence@5, còn TF-IDF top-20 + rerank đạt 340/399 (85,21%). Đây là kết quả trên bộ chẩn đoán v7, không phải tập test độc lập.
 
 ## Dữ liệu và quyền riêng tư
 

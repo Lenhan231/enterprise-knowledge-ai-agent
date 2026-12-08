@@ -10,7 +10,6 @@
 | [50 ca](holdout50.jsonl) và [rubric 0/1/2](rubric.md) | Câu hỏi, đáp án chuẩn và câu cần chấm. Bốn tiêu chí: độ đúng so với đáp án, liên quan, đủ ý và rõ ràng. Không chấm citation. |
 | [Prompt mới](judge_prompt.md) | JSON chỉ có bốn điểm 0–2, không có `reasons`. Có một ví dụ hoàn chỉnh. |
 | [Phiếu người và cách gộp](human_labels/README.md) | Tám phiếu gốc, phiếu gộp và mức đồng thuận. |
-| [So điểm đã có](judge.py) | Đối chiếu file điểm với nhãn người mà không cần chạy lại model. |
 
 ## Kết quả nào dùng phiếu nào?
 

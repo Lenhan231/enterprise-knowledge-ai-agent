@@ -15,6 +15,6 @@ Ví dụ giả lập: hỏi **bảo hành bao lâu và bắt đầu tính từ k
 
 1. Xin quyền truy cập đúng gói dataset v7 riêng tư từ người quản lý đồ án. Repo public không phát hành văn bản gốc, câu hỏi thật, nhãn hay dự đoán.
 2. Làm theo [hướng dẫn tái lập](../docs/CODE_GUIDE.md#tai-lap) và [notebook đã ghim mã nguồn](notebook/trunglam-rq1-expanded-eval-20261205.ipynb). Preflight phải khớp manifest, 399 câu, 619 chunk và 589 qrels trước khi chạy.
-3. Giữ `run_manifest.json` và `metrics.json` cùng mã lượt chạy và phiên bản Kaggle. Đối chiếu trên đúng snapshot và cấu hình trước khi thay số trong [bảng kết quả](README.md#kết-quả-đã-kiểm-kaggle-cpu-v22-fp32).
+3. Giữ `run_manifest.json` và `metrics.json` cùng mã lượt chạy và phiên bản Kaggle. Đối chiếu trên đúng snapshot và cấu hình trước khi thay số trong [bảng kết quả](README.md#kết-quả-đã-kiểm-kaggle-cpu-v25-fp32).
 
 Nguồn: [Data Card](../shared/dataset-package/DATA_CARD.md), [mô tả gói dữ liệu](../shared/dataset-package/README.md) và [giao thức RQ1](README.md).

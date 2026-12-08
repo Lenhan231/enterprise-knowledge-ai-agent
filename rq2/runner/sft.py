@@ -40,6 +40,9 @@ def manifest_files_ok(manifest):
 
 
 def load_rows(root):
+    if json.loads((root / "manifest.json").read_bytes()).get("schema") == "rq2-clean-v1":
+        from ..data.clean_schema import load_clean_rows
+        return load_clean_rows(root)
     manifest = json.loads(read_pinned(root / "manifest.json", EXPECTED_MANIFEST_SHA256))
     if (manifest.get("schema_version") != 4 or manifest.get("counts") !=
             {"train": 232, "train-typo-candidates": 145, "validation": 47} or

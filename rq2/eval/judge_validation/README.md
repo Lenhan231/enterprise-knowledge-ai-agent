@@ -1,4 +1,6 @@
 # Kiểm định bộ ba judge RQ2 · 50 ca nâng độ khó
+
+Notebook pilot và [bộ 50 ca chuẩn](../../../artifacts/trunglam/rq2/judge-pilot/holdout50.jsonl) nằm trong [RQ2 Trung Lâm](../../../artifacts/trunglam/rq2/README.md). Chạy các lệnh bên dưới từ thư mục hiện tại (`rq2/eval/judge_validation`).
 - An, Huy, Nhân chấm riêng cùng 50 ca tiếng Việt mô phỏng, không xem điểm nhau hay judge. Mỗi ca chỉ có câu hỏi, đáp án chuẩn và câu LLM sinh. Không có nguồn, không đo faithfulness hay tỷ lệ bịa.
 - Bốn tiêu chí cùng thang 0/1/2. Xem bảng từng trạng thái và ví dụ trong [rubric.md](rubric.md). Không thêm cột bắt buộc ngoài bốn điểm. Tab chấm có ô ghi chú tùy chọn.
 - Phiên bản H01–H50 thay cho J01–J50. Không gộp điểm hai bản. Bộ mới gồm điều kiện kết hợp, ngoại lệ, nhầm mốc/đơn vị, đúng kết luận nhưng sai lý do, thiếu ý tinh vi, diễn đạt tương đương và trường hợp không đủ thông tin. Giữ cả câu đúng lẫn câu sai để không thưởng judge cứ chấm thấp.
@@ -10,7 +12,7 @@
 ```
 python judge.py prompts calibration12.jsonl calibration-prompts.jsonl
 python judge.py run calibration12.jsonl ORG/MODEL judge1-cal.jsonl --revision COMMIT
-python judge.py run holdout50.jsonl ORG/MODEL judge1.jsonl --revision COMMIT
+python judge.py run ../../../artifacts/trunglam/rq2/judge-pilot/holdout50.jsonl ORG/MODEL judge1.jsonl --revision COMMIT
 python judge.py compare nguoi1.csv nguoi2.csv nguoi3.csv judge1.jsonl judge2.jsonl judge3.jsonl
 ```
 Lặp lệnh run với hai model khác họ hỗ trợ system role, mỗi model một file. JSON lỗi không bị bỏ khỏi mẫu số. Phiếu tương thích runner dùng tab `Anh chấm 50 ca` với cột A là ID, B–D là ba ô thông tin, và E–H là bốn điểm theo thứ tự rubric. Chưa chạy judge thật.

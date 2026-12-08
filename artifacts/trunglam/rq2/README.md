@@ -1,5 +1,11 @@
 # RQ2 — Sinh câu trả lời với gold context
 
+## Kiểm thử LLM judge
+
+- [Notebook pilot 3 judge](judge-pilot/rq2-judge-pilot.ipynb) và [bộ 50 ca](judge-pilot/holdout50.jsonl).
+- [Rubric và bộ chấm Python](../../../rq2/eval/judge_validation/README.md).
+- Pilot chỉ đối chiếu với phiếu Nhân, không phải kết quả chính thức của RQ2.
+
 **Trạng thái: chưa chạy trên gói v2.** Mỗi model được đánh giá trên cùng prompt gold context trước và sau khi gắn adapter SFT. Giữ nguyên định dạng đầu ra và giải mã greedy giữa hai lượt. Test split được đóng băng và không dùng trong huấn luyện, chọn cấu hình hay đánh giá validation.
 
 | Model | Cách nạp | Notebook |

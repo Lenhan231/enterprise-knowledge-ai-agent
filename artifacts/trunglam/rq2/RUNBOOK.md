@@ -4,7 +4,7 @@ Xem [phạm vi RQ2](README.md) trước. Không dùng nhãn citation để tạo
 
 1. **Khóa dữ liệu và prompt.** Mỗi mẫu có mã, câu hỏi, đoạn nguồn và đáp án mẫu. Prompt chung nằm trong code. Giữ nguyên các đoạn nguồn và thứ tự giữa hai lượt; validation không dùng để huấn luyện.
 2. **Sinh Base và Fine-tuned.** So sánh hai bản của cùng model, trên cùng câu hỏi, cùng ngữ cảnh, cùng prompt và cấu hình sinh. Chỉ bản Fine-tuned có adapter. Lưu đầu ra theo ID; không trộn kết quả dùng prompt yêu cầu citation với lượt không yêu cầu citation.
-3. **Kiểm judge trước khi chấm đầu ra thật.** Dùng [bộ 50 ca mô phỏng và phiếu gộp](eval/judge_validation/README.md). Kết quả ở đây là độ khớp của judge với người chấm, không phải chất lượng của Qwen.
+3. **Kiểm judge trước khi chấm đầu ra thật.** Dùng [bộ 50 ca mô phỏng và phiếu gộp](eval/judge_validation/README.md). Kết quả ở đây là độ khớp của judge với người chấm, không phải chất lượng của Qwen. Lượt kiểm 50 ca đã hoàn tất nhưng bộ ba hiện chưa đủ tin cậy để dùng chấm Base/Fine-tuned.
 4. **Chấm chất lượng câu trả lời.** Judge nhận câu hỏi, đáp án chuẩn và câu model sinh ở dạng ẩn danh. Báo từng tiêu chí, số trường hợp đầu ra không hợp lệ, và chênh lệch Fine-tuned so với Base. Mỗi điểm liên tục là trung bình của ba judge chia 2, chỉ khi đủ ba điểm hợp lệ; báo riêng số ca đủ điểm. Không dùng chỉ số citation để kết luận.
 
 ## Tham chiếu: pipeline cũ có citation

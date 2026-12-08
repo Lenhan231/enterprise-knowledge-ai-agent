@@ -62,9 +62,7 @@ def human_rows(path):
    yield (r[cols[0]] or "").strip(), tuple(score(r[c]) for c in cols[1:])
 
 def evaluate(humans,files):
- fixture=ROOT/'holdout50.jsonl'
- if not fixture.is_file(): fixture=ROOT.parents[2]/'artifacts/trunglam/rq2/judge-pilot/holdout50.jsonl'
- cases=load(fixture)
+ cases=load(ROOT.parents[1]/'judge-pilot/holdout50.jsonl')
  ids={c['id'] for c in cases}
  labels_h=[]
  for human in humans:

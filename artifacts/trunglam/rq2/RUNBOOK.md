@@ -12,10 +12,10 @@ Gói này tách logic huấn luyện, tạo câu trả lời và tính điểm c
 ## Thứ tự chạy
 
 1. Gắn dữ liệu riêng theo [ATTACH](data/ATTACH.md).
-2. Chạy `python -m rq2.runner.sft --data-dir DIR --out-dir DIR`.
-3. Chạy `python -m rq2.runner.generate --model base --split validation --data-dir DIR --out FILE`.
-4. Chạy `python -m rq2.runner.generate --model finetuned --split validation --adapter-dir DIR --data-dir DIR --out FILE`.
-5. Chạy `python -m rq2.eval.scores --predictions FILE --gold FILE --split validation` trực tiếp với tệp gold đã gắn cho mỗi tệp dự đoán.
+2. Chạy `python -m artifacts.trunglam.rq2.runner.sft --data-dir DIR --out-dir DIR`.
+3. Chạy `python -m artifacts.trunglam.rq2.runner.generate --model base --split validation --data-dir DIR --out FILE`.
+4. Chạy `python -m artifacts.trunglam.rq2.runner.generate --model finetuned --split validation --adapter-dir DIR --data-dir DIR --out FILE`.
+5. Chạy `python -m artifacts.trunglam.rq2.eval.scores --predictions FILE --gold FILE --split validation` trực tiếp với tệp gold đã gắn cho mỗi tệp dự đoán.
 
 Đường dẫn dữ liệu và đầu ra do người chạy cấp. Chạy hai model với hai tệp đầu ra khác nhau.
 
@@ -47,10 +47,10 @@ Notebook nguồn đã có `citation_correct` và `refusal`. `citation_accuracy` 
 Từ gốc repo, chạy:
 
 ```sh
-python -m py_compile rq2/runner/sft.py rq2/runner/generate.py rq2/eval/scores.py
-python -m unittest discover -s rq2/eval/tests -t .
-python -m rq2.runner.sft --help
-python -m rq2.runner.generate --help
+python -m py_compile artifacts/trunglam/rq2/runner/sft.py artifacts/trunglam/rq2/runner/generate.py artifacts/trunglam/rq2/eval/scores.py
+python -m unittest artifacts.trunglam.rq2.eval.tests.test_scores
+python -m artifacts.trunglam.rq2.runner.sft --help
+python -m artifacts.trunglam.rq2.runner.generate --help
 ```
 
 Các lệnh help chỉ dùng thư viện chuẩn ở lúc import. Chúng không nạp model.

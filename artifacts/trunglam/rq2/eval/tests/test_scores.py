@@ -1,6 +1,6 @@
 import unittest
-from rq2.eval.scores import aggregate_judge, score
-from rq2.runner.sft import EXPECTED_FILES, manifest_files_ok
+from artifacts.trunglam.rq2.eval.scores import aggregate_judge, score
+from artifacts.trunglam.rq2.runner.sft import EXPECTED_FILES, manifest_files_ok
 
 class ScoreTests(unittest.TestCase):
     def test_fake_records(self):

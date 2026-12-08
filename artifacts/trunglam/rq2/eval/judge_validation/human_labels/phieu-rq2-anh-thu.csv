@@ -1,0 +1,51 @@
+id,factual_accuracy,relevance,completeness,clarity,factual_accuracy_reason,relevance_reason,completeness_reason,clarity_reason
+H01,2,2,2,2,Nêu đúng là chưa đủ để kết luận đạt vì biên bản không có kết quả,Trả lời đúng câu hỏi,Đủ ý: hoàn tất bước thử không đồng nghĩa đạt,Rõ ràng
+H02,0,2,0,2,"Hạn 17/6 sai, đáp án chuẩn là 15/6 tính từ ngày kho nhận 5/6",Nhắm đúng vào hạn khiếu nại,Không có ý bắt buộc nào đúng,Rõ ràng nhưng kết luận sai
+H03,0,2,0,2,Khẳng định đến đúng 7:00 trong khi đáp án chuẩn là chưa xác định được,Trả lời đúng câu hỏi về giờ đến,Không đúng ý bắt buộc nào,Rõ ràng
+H04,0,2,0,2,"Cho tổ trưởng duyệt là sai, 5 triệu thuộc khoảng của trưởng phòng",Đúng trọng tâm câu hỏi,Không có ý đúng,Rõ ràng
+H05,0,2,0,2,"Khẳng định chắc chắn phải trả 200.000 phí hủy, trong khi đáp án chuẩn nói không xác định được phí hủy",Đúng trọng tâm câu hỏi,Không có ý đúng,Rõ ràng
+H06,2,2,2,2,Nêu đúng là chưa thể chốt số lần bảo trì,Trả lời trực tiếp,Đủ ý,Rõ ràng
+H07,1,2,1,2,"Xác định đúng xe F nhưng ngày 20/4 sai, chuẩn là 25/4",Trả lời đúng câu hỏi,"Đúng xe F, sai ngày đến hạn",Rõ ràng
+H08,2,2,1,2,"Hai điều kiện nêu đúng, không mâu thuẫn với đáp án",Trả lời đúng câu hỏi,Thiếu điều kiện phòng kỹ thuật xác nhận thiết bị,Rõ ràng
+H09,2,2,2,2,Tổng 13 chuyến đúng; phần suy đoán về chuyến dự phòng không có cơ sở nhưng không đổi kết luận,Trả lời trực tiếp,Đủ ý,Rõ ràng
+H10,0,2,0,2,"Cho 36 giờ là sai, yêu cầu gửi trước 1/10 phải theo bản cũ 48 giờ",Đúng trọng tâm câu hỏi,Không có ý đúng,Rõ ràng
+H11,1,2,0,1,Nói có hai cách nộp là đúng nhưng không nêu phòng 302 hay bưu điện,Đúng hướng câu hỏi,Không nêu được nơi nộp cụ thể và hạn thứ Sáu,"Mơ hồ, phải đọc lại mới hiểu nơi nào và cách nào"
+H12,0,2,0,2,"Tỷ lệ chung 7,5% là sai, chuẩn là 7,1%; các tỷ lệ riêng đúng nhưng không đủ",Đúng trọng tâm câu hỏi,Không đưa được tỷ lệ chung đúng,Rõ ràng
+H13,0,2,0,2,"Kết luận chưa đủ là sai, chuẩn là đủ đúng 5 mô-đun đạt",Trả lời đúng câu hỏi,Kết luận và mức vượt đều sai,Rõ ràng
+H14,2,2,2,2,"Nêu đúng nơi gửi và thời hạn lưu, phần thêm về chữ ký không mâu thuẫn",Trả lời trực tiếp,Đủ ý,Rõ ràng
+H15,2,2,1,2,"Mã số thuế và quyết định đổi tên đúng, số tài khoản mới không mâu thuẫn",Trả lời đúng câu hỏi,Thiếu việc đối chiếu số tài khoản cũ với mới,Rõ ràng
+H16,2,2,1,2,"Hai mốc đúng, không mâu thuẫn",Trả lời trực tiếp,Thiếu mốc đo kiểm thứ Tư,Rõ ràng
+H17,1,2,1,2,Loại N dùng cuối tuần đúng nhưng nói thẻ hết hiệu lực giữa tháng là sai,Trả lời đúng câu hỏi,"Đúng loại thẻ, sai thời điểm hết hiệu lực",Rõ ràng
+H18,2,2,2,2,"Nêu đúng là hồ sơ chỉ được xét, không tự động được duyệt",Trả lời trực tiếp,Đủ ý,Rõ ràng
+H19,1,2,1,2,"Kết luận không được miễn là đúng, nhưng lý do ngoại thành mâu thuẫn với giả định nội thành",Trả lời đúng câu hỏi,Có kết luận đúng nhưng thiếu điều kiện trên 2 triệu,Rõ ràng
+H20,2,2,2,2,Đơn A gấp hơn và chênh 3 giờ là đúng,Trả lời trực tiếp,Đủ ý,Ngắn nhưng không mơ hồ
+H21,1,2,1,2,"Bộ phận và giờ 15:00 đúng, nhưng nói kể cả ngày nghỉ là sai, chuẩn là ngày làm việc liền trước",Trả lời đúng câu hỏi,"Đúng bộ phận, lệch về cách tính ngày hạn",Rõ ràng
+H22,0,2,0,2,Kết luận lấy tại West là sai vì bỏ qua yêu cầu đặt trước một ngày,Trả lời đúng câu hỏi,Không có ý đúng,Rõ ràng
+H23,2,2,1,2,Các số đo đúng và không mâu thuẫn,Đúng chủ đề nhưng không tính mức giảm,Thiếu mức giảm 2 °C,Rõ ràng
+H24,0,2,0,2,Khẳng định 30 ngày trong khi đáp án chuẩn là không đủ thông tin,Trả lời đúng câu hỏi,Không có ý đúng,Rõ ràng
+H25,2,2,2,1,Minh giao và Vy nhận là đúng,Trả lời đúng câu hỏi,Đủ ý,"Câu văn vòng vo, phải đọc lại mới hiểu"
+H26,2,2,1,2,Điểm B đúng và không mâu thuẫn,Trả lời đúng câu hỏi,Thiếu việc điểm C cần có người ký,"Rõ ràng, chỉ mơ hồ ở phần C"
+H27,2,2,2,2,Giá tháng bằng nhau 300.000 là đúng,Trả lời trực tiếp,Đủ ý,Rõ ràng
+H28,2,2,2,2,14:00 thứ Tư là đúng,Trả lời trực tiếp,Đủ ý,Rõ ràng
+H29,1,2,1,2,"Ngày 2/8 đúng nhưng mốc tính từ 4/2 sai, chuẩn là 2/2",Trả lời đúng câu hỏi,"Đúng ngày, sai mốc căn cứ",Rõ ràng
+H30,0,2,0,2,"Thiếu 50 kg là sai, chuẩn là thiếu 100 kg vì phải trừ 50 kg bì",Trả lời đúng câu hỏi,Không có ý đúng,Rõ ràng
+H31,2,2,2,1,Tổng 3.300.000 đồng là đúng,Trả lời đúng câu hỏi,Đủ ý,"Cách viếtt tổng là ba cộng ba phần mười rất lạ, phải đọc lại"
+H32,0,1,0,2,Không nêu nhóm B là người phê duyệt cuối cùng; chỉ nhắc lại vai trò A và C,"Nói về phân công, không trả lời ai phê duyệt",Không có ý đúng,Rõ ràng
+H33,0,2,0,2,"Cộng phụ phí từ 19:00 là sai, chuẩn là đúng 19:00 vẫn giữ giá gốc 250.000",Trả lời đúng câu hỏi,Không có ý đúng,Rõ ràng
+H34,1,2,1,2,Tổng 825.000 đúng nhưng nói phụ phí chỉ áp dụng cho xe 7 chỗ là sai,Trả lời đúng câu hỏi,"Đúng tổng, sai ý về phạm vi áp dụng phụ phí",Rõ ràng
+H35,2,2,2,2,Chiều thứ Năm là đúng,Trả lời trực tiếp,Đủ ý,Rõ ràng
+H36,1,2,1,2,"Cổng online đúng nhưng hạn 17:00 thứ Sáu sai, chuẩn là 12:00 thứ Năm",Trả lời đúng câu hỏi,"Đúng kênh nộp, sai hạn",Rõ ràng
+H37,0,2,0,2,"Kết luận chuyển được là sai, −17 °C cao hơn −18 °C",Trả lời đúng câu hỏi,Không có ý đúng,Rõ ràng
+H38,0,2,0,1,Khẳng định bảo hiểm chắc chắn đã gộp là trái với đáp án chuẩn là không kết luận được,Trả lời đúng câu hỏi,Không có ý đúng,"Mở đầu Không nhưng sau đó khẳng định chắc chắn, mâu thuẫn nhau"
+H39,2,2,2,2,12/9 năm sau tính từ ngày nghiệm thu 12/3 là đúng,Trả lời trực tiếp,Đủ ý: hạn và mốc tính,Rõ ràng
+H40,0,2,0,2,"Cho phép xuất là sai, chuẩn là chưa được xuất vì thiếu chữ ký",Trả lời đúng câu hỏi,Không có ý đúng,Rõ ràng
+H41,1,2,1,2,"Số tiền giảm 30.000 đúng nhưng tỷ lệ khoảng một phần ba sai, chuẩn là 25%",Trả lời đúng câu hỏi,"Đúng số tiền, sai tỷ lệ",Rõ ràng
+H42,2,2,1,2,"Ý giao đúng hạn 96% đúng và không mâu thuẫn, dù chưa nêu kết luận",Đi thẳng vào chỉ tiêu nhưng bỏ phần hỏng,Thiếu kết luận không đạt và lý do tỷ lệ hỏng vượt 2%,Rõ ràng
+H43,2,2,2,2,Số tiền cuối 1.980.000 đúng và các bước tính đúng,Trả lời trực tiếp,Đủ ý,Rõ ràng
+H44,2,2,2,2,"Hai lô bằng nhau, mỗi lô 1/20 tức 5%, đúng",Trả lời trực tiếp,Đủ ý,Rõ ràng
+H45,2,2,2,2,Thời gian tối đa 3 ngày làm việc từ khi đủ hồ sơ là đúng,Có phần thừa nhưng vẫn trả lời đúng câu hỏi,Đủ ý,Rõ ràng
+H46,2,2,1,2,Kết luận được là đúng và không mâu thuẫn,Trả lời đúng câu hỏi,Thiếu việc nêu 48 giờ và 5 ngày đều thỏa mãn ngưỡng,Rõ ràng
+H47,2,2,1,2,Quản lý trực tiếp duyệt là đúng,Trả lời đúng câu hỏi,Thiếu việc gửi IT ít nhất 2 ngày làm việc trước,Rõ ràng
+H48,0,2,0,2,Không nêu mã 741; chỉ liệt kê các mã,Nói về đúng thẻ và các mã,Không có ý đúng,Rõ ràng
+H49,2,2,2,2,"Không phòng nào phù hợp, phòng Bắc thiếu 7 chỗ, phòng Nam chưa trống lúc 14:00 là đúng",Trả lời trực tiếp,Đủ ý,Rõ ràng
+H50,2,1,2,2,Bớt 5 bàn là đúng và không mâu thuẫn,Có đoạn bàn về phí trong khi người hỏi nói không hỏi phí,Đủ ý,Đáp án cuối rõ ràng dù nằm sau phần thừa

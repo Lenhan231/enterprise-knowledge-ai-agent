@@ -11,6 +11,8 @@
 python judge.py prompts calibration12.jsonl calibration-prompts.jsonl
 python judge.py run calibration12.jsonl ORG/MODEL judge1-cal.jsonl --revision COMMIT
 python judge.py run holdout50.jsonl ORG/MODEL judge1.jsonl --revision COMMIT
-python judge.py compare nguoi1.xlsx nguoi2.xlsx nguoi3.xlsx judge1.jsonl judge2.jsonl judge3.jsonl
+python judge.py compare nguoi1.csv nguoi2.csv nguoi3.csv judge1.jsonl judge2.jsonl judge3.jsonl
 ```
 Lặp lệnh run với hai model khác họ hỗ trợ system role, mỗi model một file. JSON lỗi không bị bỏ khỏi mẫu số. Phiếu tương thích runner dùng tab `Anh chấm 50 ca` với cột A là ID, B–D là ba ô thông tin, và E–H là bốn điểm theo thứ tự rubric. Chưa chạy judge thật.
+
+Phiếu từ web: dùng **Xuất CSV** cho mỗi người. Lệnh `compare` nhận trực tiếp CSV UTF-8 hoặc XLSX, có thể trộn hai loại. CSV cần ID và 4 cột điểm có tên như rubric, không cần đổi thứ tự cột. Chương trình kiểm đủ đúng 50 ID và không có điểm trống; không nhập lại thủ công.

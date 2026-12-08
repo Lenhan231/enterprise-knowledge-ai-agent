@@ -1,5 +1,5 @@
 """Prepare blinded prompts, run a local HF judge, compare with human labels."""
-import argparse, csv, json, math, statistics
+import argparse, csv, json, math, statistics, unicodedata
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 METRICS=('factual_accuracy','relevance','completeness','clarity')
@@ -35,19 +35,43 @@ def run(path,model,output,revision):
    try:r['score']=parse(raw)
    except (ValueError,TypeError,KeyError):r['invalid_output']=raw
    f.write(json.dumps(r,ensure_ascii=False)+'\n');f.flush()
+def human_rows(path):
+ path=Path(path)
+ if path.suffix.lower()==".xlsx":
+  from openpyxl import load_workbook
+  w=load_workbook(path,read_only=True)
+  try:
+   for row in w['Anh chấm 50 ca'].iter_rows(min_row=2,values_only=True): yield row[0],row[4:8]
+  finally: w.close()
+  return
+ if path.suffix.lower()!=".csv": raise ValueError(f'{path}: dùng CSV hoặc XLSX.')
+ def key(text):
+  text=unicodedata.normalize("NFD",text.strip().casefold()).replace("đ","d")
+  return "".join(c for c in text if c.isascii() and c.isalnum())
+ aliases=(("id","caseid","macau","sampleid"),("factualaccuracy","accuracy","dodung","dodungsovoidapanchuan","dodungsovoidapan"),("relevance","lienquan"),("completeness","duy"),("clarity","rorang"))
+ with path.open(encoding="utf-8-sig",newline="") as f:
+  records=csv.DictReader(f)
+  names=records.fieldnames or []
+  matches=([n for n in names if key(n) in tuple(key(x) for x in opts)] for opts in aliases)
+  cols=[]
+  for choices in matches:
+   if len(choices)!=1: raise ValueError(f'{path}: thiếu hoặc trùng cột ID/tiêu chí: {names}')
+   cols.append(choices[0])
+  for r in records:
+   def score(v): return int(v.strip()) if v is not None and v.strip() in {"0","1","2"} else None
+   yield (r[cols[0]] or "").strip(), tuple(score(r[c]) for c in cols[1:])
+
 def evaluate(humans,files):
- from openpyxl import load_workbook
  cases=load(ROOT/'holdout50.jsonl')
  ids={c['id'] for c in cases}
  labels_h=[]
  for human in humans:
-  s=load_workbook(human,read_only=True)['Anh chấm 50 ca']; h={}
-  for row in s.iter_rows(min_row=2,values_only=True):
-   code=row[0]
+  h={}
+  for code, scores in human_rows(human):
    if code in h or code not in ids:raise ValueError(f'{human}: invalid/duplicate ID {code}')
-   if any(type(x) is not int or not 0<=x<=2 for x in row[4:8]):
+   if len(scores)!=4 or any(type(x) is not int or not 0<=x<=2 for x in scores):
     raise ValueError(f'{human}, {code}: thiếu điểm từ người chấm.')
-   h[code]=dict(zip(METRICS,row[4:8]))
+   h[code]=dict(zip(METRICS,scores))
   if h.keys()!=ids:raise ValueError(f'{human}: cần đúng 50 nhãn.')
   labels_h.append(h)
  h={}; disputed=[]
@@ -97,8 +121,8 @@ if __name__=='__main__':
  a=argparse.ArgumentParser(); sp=a.add_subparsers(dest='cmd',required=True)
  p=sp.add_parser('prompts');p.add_argument('cases');p.add_argument('output')
  p=sp.add_parser('run');p.add_argument('cases');p.add_argument('model');p.add_argument('output');p.add_argument('--revision',required=True)
- p=sp.add_parser('compare');p.add_argument('human_xlsx',nargs=3);p.add_argument('judges',nargs=3)
+ p=sp.add_parser('compare');p.add_argument('human_files',nargs=3);p.add_argument('judges',nargs=3)
  x=a.parse_args()
  if x.cmd=='prompts':save(x.output,[{'id':c['id'],'messages':messages(c)} for c in load(x.cases)])
  if x.cmd=='run':run(x.cases,x.model,x.output,x.revision)
- if x.cmd=='compare':print(json.dumps(evaluate(x.human_xlsx,x.judges),ensure_ascii=False,indent=2))
+ if x.cmd=='compare':print(json.dumps(evaluate(x.human_files,x.judges),ensure_ascii=False,indent=2))

@@ -41,6 +41,10 @@ So với lượt v22 (`trunglam-rq1-kaggle-expanded-20261206T154534Z-1e5cfb83`),
 | BM25 + dense RRF | 241/307 | 29/76 | 2/13 | 0/3 |
 | Dense | 157/307 | 12/76 | 1/13 | 0/3 |
 
+**Cách đọc bảng:** Cột `2 chunk` chứa các câu cần ít nhất hai đoạn để có đủ bằng chứng. Ô `45/76` nghĩa là 45 trong 76 câu ở nhóm này lấy được **đủ** bằng chứng trong top 5; bảng chưa cho biết các câu còn lại lấy trúng bao nhiêu đoạn. Cột `5+` gộp các câu cần từ năm đoạn trở lên.
+
+**Ví dụ minh họa, không phải số thật:** Bốn câu đều cần hai đoạn. Nếu top 5 lấy trúng lần lượt 0, 1, 1 và 2 đoạn, trung bình là `(0 + 1 + 1 + 2) / 4 = 1` đoạn mỗi câu, nhưng chỉ `1/4` câu lấy đủ bằng chứng.
+
 So với lượt CPU trước trên 346 câu, cả bảy phương pháp có 0 câu đổi trạng thái `full_evidence@5`. Thứ tự top-5 đổi ở Dense, BM25 + dense RRF và hai phương pháp rerank. Cả hai phương pháp rerank cũng có câu đổi thành phần top-5.
 
 </details>

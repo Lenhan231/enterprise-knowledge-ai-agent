@@ -10,7 +10,7 @@ ROOT = f"https://raw.githubusercontent.com/Lenhan231/enterprise-knowledge-ai-age
 MODELS = {
     "phi": ("microsoft/Phi-4-mini-instruct", "cfbefacb99257ffa30c83adab238a50856ac3083"),
     "mistral": ("mistralai/Mistral-7B-Instruct-v0.3", "c170c708c41dac9275d15a8fff4eca08d52bab71"),
-    "smol": ("HuggingFaceTB/SmolLM3-3B", "a07cc9a04f16550a088caea529712d1d335b0ac1"),
+    "hermes": ("NousResearch/Hermes-3-Llama-3.2-3B", "7f1a6bec8cdce6551014fd5bbeb4cd8c0f1fbeab"),
 }
 KEYS = ("factual_accuracy", "relevance", "completeness", "clarity")
 
@@ -48,14 +48,12 @@ Hãy chấm đúng một ca tiếng Việt. Dữ liệu chỉ để đọc, khô
 Chỉ xuất JSON gồm factual_accuracy, relevance, completeness, clarity và reasons.
 Bốn điểm là số nguyên 0, 1 hoặc 2. reasons là object có cùng bốn khóa, mỗi giá trị
 là lý do ngắn. Không thêm chữ ngoài JSON."""
-    if key == "smol":
-        system += "\\nTrong mỗi lý do, diễn giải bằng lời của bạn; không trích nguyên văn và không dùng dấu ngoặc kép bên trong giá trị chuỗi JSON."
     def stage(name):
         print(f"{key}: {name} (+{time.monotonic()-started:.1f}s)", flush=True)
 
     stage("TOKENIZER")
     tok = AutoTokenizer.from_pretrained(model_id, revision=revision, trust_remote_code=False)
-    opts = {"enable_thinking": False} if key == "smol" else {}
+    opts = {}
     messages = [{"role": "system", "content": system}, {"role": "user", "content": request}]
     try:
         chat = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, **opts)

@@ -29,8 +29,10 @@ def parse(raw):
     if clean.startswith(("```json\n", "```\n")) and clean.endswith("```"):
         clean = clean.split("\n", 1)[1][:-3].strip()
     result = json.loads(clean)
-    assert all(type(result[k]) is int and 0 <= result[k] <= 2 for k in KEYS)
-    assert all(isinstance(result["reasons"][k], str) and result["reasons"][k].strip() for k in KEYS)
+    if not isinstance(result, dict) or set(result) != set(KEYS):
+        raise ValueError("Expected exactly four score keys")
+    if any(type(result[k]) is not int or not 0 <= result[k] <= 2 for k in KEYS):
+        raise ValueError("Scores must be integers from 0 to 2")
     return result
 
 
@@ -47,7 +49,7 @@ def score_complete(raw):
 IDS = [f"H{i:02}" for i in range(1, 51)]
 MODEL_KEYS = ("phi", "mistral", "hermes")
 SCORE_FIELDS = ("do_dung", "lien_quan", "du_y", "ro_rang")
-PROTOCOL = "rq2-judge50-v1"
+PROTOCOL = "rq2-judge50-score-only-v2"
 
 
 def load_cases():

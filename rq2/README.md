@@ -58,3 +58,7 @@ Unit test tạo mẫu giả trong bộ nhớ; nó không dùng bản ghi riêng.
 Tệp `manifest_example.json` cũng chỉ chứa ví dụ giả và checksum được ghim.
 Khi chạy thật, môi trường phải có GPU và đúng thư viện của notebook nguồn.
 Không ghi adapter hoặc dự đoán vào thư mục source của repo.
+
+## Qwen3.5-2B baseline
+
+[Runner baseline](runner/rq2_baseline_qwen2b.py): chỉ sinh câu trả lời gốc trên 47 mẫu validation, không fine-tune. Bản chạy đặt cùng [dataset Kaggle Private v2](https://www.kaggle.com/datasets/ltrngnhn/trung-lam-rq2-clean-schema-review) để giữ code và dữ liệu cùng phiên bản. Repo chỉ lưu code, không lưu dữ liệu hoặc kết quả riêng tư.

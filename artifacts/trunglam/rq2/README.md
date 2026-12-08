@@ -10,6 +10,6 @@
 
 1. [Quy trình thực nghiệm](RUNBOOK.md): khóa dữ liệu và prompt, sinh Base/Fine-tuned, rồi mới chấm.
 2. [Kiểm định judge](eval/judge_validation/README.md): Phi-4, Mistral và Hermes đối chiếu với nhãn người trên 50 ca mô phỏng. Đây không phải điểm RQ2.
-3. [Notebook Kaggle để kiểm judge](judge-pilot/rq2-judge-eval50.ipynb) · [50 ca](judge-pilot/holdout50.jsonl) · [phiếu người và phiếu gộp](eval/judge_validation/human_labels/).
+3. [Notebook Kaggle để kiểm judge](eval/judge_validation/rq2-judge-eval50.ipynb) · [50 ca](eval/judge_validation/holdout50.jsonl) · [phiếu người và phiếu gộp](eval/judge_validation/human_labels/).
 
 [Notebook preflight cũ](sft-preflight/README.md) và [runner cũ](runner/) giữ để tái lập các lượt trước. Không lấy bảng citation hoặc điểm từ lượt đó làm kết quả RQ2 hiện tại.

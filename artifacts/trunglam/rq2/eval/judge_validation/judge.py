@@ -62,7 +62,7 @@ def human_rows(path):
    yield (r[cols[0]] or "").strip(), tuple(score(r[c]) for c in cols[1:])
 
 def evaluate(humans,files):
- cases=load(ROOT.parents[1]/'judge-pilot/holdout50.jsonl')
+ cases=load(ROOT/'holdout50.jsonl')
  ids={c['id'] for c in cases}
  labels_h=[]
  for human in humans:

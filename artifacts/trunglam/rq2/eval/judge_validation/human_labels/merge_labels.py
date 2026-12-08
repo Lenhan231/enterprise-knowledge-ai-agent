@@ -38,7 +38,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, help="CSV phiếu gộp; bỏ qua nếu chỉ xem EDA")
     args = parser.parse_args()
-    sheets = [read_scores(ROOT / f"phieu-rq2-{r}.csv") for r in REVIEWERS]
+    sheets = [read_scores(ROOT / "individual" / f"phieu-rq2-{r}.csv") for r in REVIEWERS]
     votes = {case: list(zip(*(s[case] for s in sheets))) for case in IDS}
 
     if args.out:

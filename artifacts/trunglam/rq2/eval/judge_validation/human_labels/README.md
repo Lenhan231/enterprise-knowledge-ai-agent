@@ -1,6 +1,6 @@
 # Phiếu chấm người cho RQ2
 
-- **Phiếu gốc:** [Nhân](phieu-rq2-nhan.csv), [An](phieu-rq2-an.csv), [Huy](phieu-rq2-huy.csv), [Lan](phieu-rq2-lan.csv), [Anh Thư](phieu-rq2-anh-thu.csv), [Dũng](phieu-rq2-dung.csv).
+- **Phiếu gốc:** [Nhân](individual/phieu-rq2-nhan.csv), [An](individual/phieu-rq2-an.csv), [Huy](individual/phieu-rq2-huy.csv), [Lan](individual/phieu-rq2-lan.csv), [Anh Thư](individual/phieu-rq2-anh-thu.csv), [Dũng](individual/phieu-rq2-dung.csv).
 - **Đầu ra:** [Phiếu gộp 6 người, 50 ca](rq2-nhan-gop-6-nguoi-50-ca.csv).
 - **Thang điểm:** 0/1/2 theo [rubric](../rubric.md); không dùng điểm citation.
 

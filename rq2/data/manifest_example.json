@@ -1,0 +1,12 @@
+{
+  "records": [
+    {"id": "example-001", "split": "train", "question": "Fake question A", "context": "Fake context A", "answer": "Fake answer A", "evidence_ids": ["fake-a"], "answerable": true},
+    {"id": "example-002", "split": "validation", "question": "Fake question B", "context": "Fake context B", "answer": "Fake refusal", "evidence_ids": [], "answerable": false}
+  ],
+  "expected": {
+    "manifest_sha256": "52ee20faba79e6b83e68883a30d0ae89400650eccf2069162ca50b3dea145791",
+    "corpus_sha256": "4cd701051ea2c51d41aee9b5f4387ce7f98660f7c1e552ea0b9c3fde9f8aafa4",
+    "files": {"train.jsonl": "277a16726dc1f6679291a636979da20bbb51482dc7d42ccc75c62b8cab5f963f", "train-typo-candidates.jsonl": "ab980d67022c424fc6df3e4eae777c250cae7258790090659f7f2a3d0189c1a7", "validation.jsonl": "774f8f519b9ae83a56eac40b34d84260629a3df83d45dcdbce6c86c0bbc4d543"},
+    "counts": {"train_total": 377, "train_original": 232, "train_typo": 145, "validation_total": 47, "validation_with_evidence": 42, "validation_without_evidence": 5}
+  }
+}

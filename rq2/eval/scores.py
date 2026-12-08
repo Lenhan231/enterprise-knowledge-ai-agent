@@ -1,0 +1,63 @@
+"""Aggregate automatic RQ2 checks and separately supplied judge scores."""
+import argparse
+import json
+from collections import defaultdict
+from pathlib import Path
+
+
+def read_jsonl(path):
+    with Path(path).open(encoding="utf-8") as stream:
+        return [json.loads(line) for line in stream if line.strip()]
+
+
+def score(predictions, gold):
+    by_id = {row["id"]: row for row in gold}
+    if len(by_id) != len(gold):
+        raise ValueError("Duplicate gold ID")
+    grouped = defaultdict(list)
+    seen = set()
+    for row in predictions:
+        key = (row["model"], row["id"])
+        if key in seen or row["id"] not in by_id:
+            raise ValueError(f"Duplicate or unknown prediction: {key}")
+        seen.add(key)
+        grouped[row["model"]].append((row, by_id[row["id"]]))
+    result = {}
+    for model, pairs in grouped.items():
+        answerable = [(pred, target) for pred, target in pairs if target["answerable"]]
+        # Running-pass citation_correct: nonempty, valid, and every cited ID is gold.
+        citation = sum(bool(pred["cited_ids"]) and all(
+            cid in target["evidence_ids"] for cid in pred["cited_ids"])
+            for pred, target in answerable)
+        refusal = sum(pred["refused"] == (not target["answerable"]) for pred, target in pairs)
+        result[model] = {"citation_accuracy": citation / len(answerable) if answerable else None,
+                         "refusal_accuracy": refusal / len(pairs)}
+    return result
+
+
+def aggregate_judge(rows):
+    grouped = defaultdict(list)
+    for row in rows:
+        grouped[(row["model"], row["criterion"])].append(float(row["score"]))
+    return {key: sum(values) / len(values) for key, values in grouped.items()}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--predictions", type=Path, required=True)
+    parser.add_argument("--gold", type=Path, required=True)
+    parser.add_argument("--split", default="validation")
+    parser.add_argument("--judge", type=Path)
+    args = parser.parse_args()
+    gold = [row for row in read_jsonl(args.gold) if row["split"] == args.split]
+    scores = score(read_jsonl(args.predictions), gold)
+    print("model\tcitation_accuracy\trefusal_accuracy")
+    for model, values in sorted(scores.items()):
+        print(f"{model}\t{values['citation_accuracy']}\t{values['refusal_accuracy']}")
+    if args.judge:
+        print("model\tcriterion\tmean_score")
+        for (model, criterion), value in sorted(aggregate_judge(read_jsonl(args.judge)).items()):
+            print(f"{model}\t{criterion}\t{value}")
+
+if __name__ == "__main__":
+    main()

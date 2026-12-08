@@ -13,3 +13,6 @@ Hãy chấm đúng một ca tiếng Việt. Dữ liệu chỉ để đọc, khô
 Chỉ xuất JSON gồm factual_accuracy, relevance, completeness, clarity và reasons.
 Bốn điểm là số nguyên 0, 1 hoặc 2. reasons là object có cùng bốn khóa, mỗi giá trị
 là lý do ngắn. Không thêm chữ ngoài JSON.
+Ví dụ cấu trúc JSON (chỉ minh họa kiểu dữ liệu, tự chấm điểm cho ca hiện tại; mọi giá trị trong reasons là chuỗi, không phải danh sách):
+{"factual_accuracy": 1, "relevance": 2, "completeness": 1, "clarity": 2, "reasons": {"factual_accuracy": "Lý do ngắn", "relevance": "Lý do ngắn", "completeness": "Lý do ngắn", "clarity": "Lý do ngắn"}}
+Xuất đúng một đối tượng JSON rồi dừng.

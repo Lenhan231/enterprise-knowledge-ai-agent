@@ -10,17 +10,15 @@ REVIEWERS = ("nhan", "an", "huy", "lan", "anh-thu", "dung")
 IDS = tuple(f"H{i:02}" for i in range(1, 51))
 FIELDS = ("do_dung", "lien_quan", "du_y", "ro_rang")
 VI = ("Độ đúng so với đáp án", "Liên quan", "Đủ ý", "Rõ ràng")
-EN = ("factual_accuracy", "relevance", "completeness", "clarity")
 
 
 def read_scores(path):
     scores = {}
     with path.open(encoding="utf-8-sig", newline="") as f:
         rows = csv.DictReader(f)
-        id_field, score_fields = ("ID", VI) if "ID" in rows.fieldnames else ("id", EN)
         for row in rows:
-            case = row[id_field]
-            points = tuple(row[field] for field in score_fields)
+            case = row["ID"]
+            points = tuple(row[field] for field in VI)
             if case in scores or any(p not in {"0", "1", "2"} for p in points):
                 raise ValueError(f"{path.name}: ID trùng hoặc điểm không hợp lệ tại {case}")
             scores[case] = tuple(map(int, points))

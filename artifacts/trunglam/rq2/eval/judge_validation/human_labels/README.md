@@ -4,6 +4,8 @@
 - **Đầu ra:** [Phiếu gộp 6 người, 50 ca](rq2-nhan-gop-6-nguoi-50-ca.csv).
 - **Thang điểm:** 0/1/2 theo [rubric](../rubric.md); không dùng điểm citation.
 
+**Định dạng chung (mẫu Nhân):** ID, Câu hỏi, Đáp án chuẩn, Câu LLM sinh, Độ đúng so với đáp án, Liên quan, Đủ ý, Rõ ràng, Ghi chú. Nếu phiếu có lý do riêng cho từng tiêu chí, các lý do được giữ nguyên trong cột Ghi chú, có tên tiêu chí đi kèm.
+
 ## Cách gộp
 
 **Mỗi câu có 4 tiêu chí. Gộp từng tiêu chí riêng.** Ví dụ, để chốt điểm *độ đúng* của một câu, chỉ nhìn 6 điểm *độ đúng* mà 6 người đã cho câu đó.

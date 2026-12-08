@@ -12,4 +12,4 @@
 2. [Kiểm định judge](eval/judge_validation/README.md): Phi-4, Mistral và Hermes đối chiếu với nhãn người trên 50 ca mô phỏng. Đây không phải điểm RQ2.
 3. [Notebook Kaggle để kiểm judge](eval/judge_validation/rq2-judge-eval50.ipynb) · [50 ca](eval/judge_validation/holdout50.jsonl) · [phiếu người và phiếu gộp](eval/judge_validation/human_labels/).
 
-[Notebook preflight cũ](sft-preflight/README.md) và [runner cũ](runner/) giữ để tái lập các lượt trước. Không lấy bảng citation hoặc điểm từ lượt đó làm kết quả RQ2 hiện tại.
+[Notebook preflight cũ](https://github.com/Lenhan231/enterprise-knowledge-ai-agent/blob/de8812a91a26b4190d88db50e8ddf1ee4956cc91/artifacts/trunglam/rq2/sft-preflight/README.md) chỉ lưu trong lịch sử Git để tái lập. Không lấy bảng citation hoặc điểm từ lượt đó làm kết quả RQ2 hiện tại.

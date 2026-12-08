@@ -27,7 +27,6 @@
 | [Notebook RQ1](../rq1/notebook/trunglam-rq1-expanded-eval-20261205.ipynb) | Tải runner đã ghim, kiểm dữ liệu, probe model, chạy một benchmark, kiểm và trình bày output. |
 | `rq1/.python-version`, `pyproject.toml`, `uv.lock`, `requirements-kaggle.txt` | Pin môi trường local Python 3.11.16, dependency lock và danh sách dependency cho các lượt Kaggle cũ. |
 | [rq2/README.md](../rq2/README.md), [rq3/README.md](../rq3/README.md) | Hai giao thức sinh câu trả lời với gold context và ngữ cảnh truy hồi đã đóng băng. |
-| [rq2/sft-preflight/](../rq2/sft-preflight/README.md) | `rq23_sft_qwen.ipynb` là nguồn thực thi chung, `rq23_sft_gemma.ipynb` là bản sinh cho Gemma. `generate_model_notebooks.py` sinh hoặc so khớp bản Gemma. `config.json` ghi pin, cấu hình và điều kiện preflight. Notebook lấy hằng số từ cell cấu hình. |
 | [shared/AGENT_GUIDE.md](../shared/AGENT_GUIDE.md), [version_dataset.py](../shared/version_dataset.py) | Giao thức vận hành và CLI xác minh gói, lock, phiên bản dataset private. |
 | [shared/dataset-package/](../shared/dataset-package/README.md) | `DATA_CARD.md` và README mô tả gói. `schema/` định nghĩa manifest và dòng multi-evidence. `examples/` chứa ví dụ giả lập. `tools/validate_package.py` kiểm checksum, đường dẫn và dòng theo schema của validator. |
 | `dataset.lock.json`, `shared/private-package/`, `rq1/runs/` | Lock dataset, dữ liệu/gói local và output benchmark riêng tư do Git bỏ qua. |
@@ -162,7 +161,7 @@ Bản notebook Kaggle v25 trong repo ghim commit `af05ee5a7772fdb0db77dc62395b0b
 
 **RQ2 hiện tại không dùng chỉ số citation ở phần dưới.** Xem [quy trình trả lời và chấm nội dung hiện tại](../rq2/RUNBOOK.md). Bảng dưới mô tả notebook lịch sử để tái lập, không đặt phạm vi cho RQ2 mới.
 
-Hai notebook dùng cùng cell chạy. `generate_model_notebooks.py --check` kiểm tra bản Gemma sinh từ Qwen bằng cách thay tiêu đề và bốn hằng số model. Có thể chạy lệnh bằng Python từ thư mục `rq2/sft-preflight/` mà không cần mount dữ liệu.
+Hai notebook dùng cùng cell chạy. `generate_model_notebooks.py --check` kiểm tra bản Gemma sinh từ Qwen bằng cách thay tiêu đề và bốn hằng số model. Hai notebook đã được dọn khỏi nhánh hiện tại; nếu cần tái lập, mở [bản preflight đã lưu trong lịch sử Git](https://github.com/Lenhan231/enterprise-knowledge-ai-agent/blob/de8812a91a26b4190d88db50e8ddf1ee4956cc91/artifacts/trunglam/rq2/sft-preflight/README.md).
 
 | Cell theo thứ tự chạy | Luồng thực thi |
 |---|---|

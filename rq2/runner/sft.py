@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import random
+import re
 from pathlib import Path
 
 MODEL_REPO = "Qwen/Qwen3.5-4B"
@@ -33,13 +34,18 @@ def read_pinned(path, digest):
     return data
 
 
+def manifest_files_ok(manifest):
+    files = manifest.get("files")
+    return isinstance(files, dict) and all(files.get(name) == digest for name, digest in EXPECTED_FILES.items())
+
+
 def load_rows(root):
     manifest = json.loads(read_pinned(root / "manifest.json", EXPECTED_MANIFEST_SHA256))
     if (manifest.get("schema_version") != 4 or manifest.get("counts") !=
             {"train": 232, "train-typo-candidates": 145, "validation": 47} or
             manifest.get("product_prompt_sha256") != PRODUCT_PROMPT_SHA256 or
             manifest.get("insufficient_answer") != INSUFFICIENT_ANSWER or
-            manifest.get("files") != EXPECTED_FILES):
+            not manifest_files_ok(manifest)):
         raise ValueError("Unexpected manifest contract")
     corpus = [json.loads(line) for line in read_pinned(root / "corpus.jsonl", EXPECTED_CORPUS_SHA256).decode().splitlines() if line.strip()]
     corpus_ids = {row["_id"] for row in corpus}
@@ -64,10 +70,27 @@ def load_rows(root):
                 raise ValueError("Unexpected variant")
             if row["answerable"] != (row["row_type"] == "answer_from_evidence"):
                 raise ValueError("Answerability mismatch")
-            if not set(row["supplied_chunk_ids"]) <= corpus_ids:
-                raise ValueError("Unknown supplied chunk")
             if hashlib.sha256(row["system"].encode()).hexdigest() != PRODUCT_PROMPT_SHA256:
                 raise ValueError("Product prompt mismatch")
+            supplied = row["supplied_chunk_ids"]
+            gold = set(row["gold_evidence_ids"])
+            if len(supplied) < 5 or len(supplied) != len(set(supplied)) or not set(supplied) <= corpus_ids:
+                raise ValueError(f"invalid supplied chunks: {row['sample_id']}")
+            markers = re.findall(r"\[S(\d+)\]", row["target"])
+            mapped = []
+            for marker in markers:
+                index = int(marker) - 1
+                if index < 0 or index >= len(supplied):
+                    raise ValueError(f"citation outside supplied sources: {row['sample_id']}")
+                mapped.append(supplied[index])
+            if row["answerable"]:
+                if not gold or not gold <= set(supplied) or set(mapped) != gold:
+                    raise ValueError(f"gold/citation mismatch: {row['sample_id']}")
+            elif row["row_type"] != "state_insufficient_evidence" or row["target"] != INSUFFICIENT_ANSWER or markers:
+                raise ValueError(f"invalid insufficient target: {row['sample_id']}")
+            source_markers = re.findall(r"(?m)^\[(S\d+)\]\nTài liệu:", row["user"])
+            if source_markers != [f"S{i}" for i in range(1, len(supplied) + 1)]:
+                raise ValueError(f"user source numbering mismatch: {row['sample_id']}")
     train = rows["train.jsonl"] + rows["train-typo-candidates.jsonl"]
     validation = rows["validation.jsonl"]
     train_gold = {cid for row in train for cid in row["gold_evidence_ids"]}

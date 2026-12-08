@@ -15,13 +15,13 @@ Gói này tách logic huấn luyện, tạo câu trả lời và tính điểm c
 2. Chạy `python -m rq2.runner.sft --data-dir DIR --out-dir DIR`.
 3. Chạy `python -m rq2.runner.generate --model base --split validation --data-dir DIR --out FILE`.
 4. Chạy `python -m rq2.runner.generate --model finetuned --split validation --adapter-dir DIR --data-dir DIR --out FILE`.
-5. Chuẩn hóa gold theo [schema](data/SCHEMA.md); chạy `python -m rq2.eval.scores --predictions FILE --gold FILE --split validation` cho mỗi tệp dự đoán.
+5. Chạy `python -m rq2.eval.scores --predictions FILE --gold FILE --split validation` trực tiếp với tệp gold đã gắn cho mỗi tệp dự đoán.
 
 Đường dẫn dữ liệu và đầu ra do người chạy cấp. Chạy hai model với hai tệp đầu ra khác nhau.
 
 ## Quy tắc điểm
 
-Notebook nguồn đã có `citation_correct` và `refusal`. Gói này dùng đúng điều kiện citation của notebook: có marker, marker hợp lệ, mọi nguồn dẫn thuộc gold. `citation_accuracy` lấy trung bình điều kiện đó trên mục trả lời được. `refusal_accuracy` lấy trung bình `refused == not answerable` trên mọi mục. Điểm nội dung là đầu vào judge riêng, chỉ được tổng hợp.
+Notebook nguồn đã có `citation_correct` và `refusal`. `citation_accuracy` lấy trung bình trên mục trả lời được: có ít nhất một nguồn dẫn, mọi marker hợp lệ và mọi ID được dẫn thuộc gold. `refusal_rate_insufficient` là tỷ lệ từ chối trên mục không trả lời được; `false_refusal_rate_answerable` là tỷ lệ từ chối trên mục trả lời được. Nếu nhóm tương ứng rỗng, tỷ lệ là `None`. Điểm nội dung là đầu vào judge riêng, chỉ được tổng hợp.
 
 ## Trạng thái
 

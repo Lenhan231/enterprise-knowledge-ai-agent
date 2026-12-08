@@ -11,7 +11,7 @@ def read_jsonl(path):
 
 
 def score(predictions, gold):
-    by_id = {row["id"]: row for row in gold}
+    by_id = {row.get("id", row.get("sample_id")): row for row in gold}
     if len(by_id) != len(gold):
         raise ValueError("Duplicate gold ID")
     grouped = defaultdict(list)
@@ -27,11 +27,12 @@ def score(predictions, gold):
         answerable = [(pred, target) for pred, target in pairs if target["answerable"]]
         # Running-pass citation_correct: nonempty, valid, and every cited ID is gold.
         citation = sum(bool(pred["cited_ids"]) and all(
-            cid in target["evidence_ids"] for cid in pred["cited_ids"])
+            cid in target.get("evidence_ids", target.get("gold_evidence_ids")) for cid in pred["cited_ids"])
             for pred, target in answerable)
-        refusal = sum(pred["refused"] == (not target["answerable"]) for pred, target in pairs)
+        insufficient = [(pred, target) for pred, target in pairs if not target["answerable"]]
         result[model] = {"citation_accuracy": citation / len(answerable) if answerable else None,
-                         "refusal_accuracy": refusal / len(pairs)}
+                         "refusal_rate_insufficient": sum(pred["refused"] for pred, _ in insufficient) / len(insufficient) if insufficient else None,
+                         "false_refusal_rate_answerable": sum(pred["refused"] for pred, _ in answerable) / len(answerable) if answerable else None}
     return result
 
 
@@ -51,9 +52,9 @@ def main():
     args = parser.parse_args()
     gold = [row for row in read_jsonl(args.gold) if row["split"] == args.split]
     scores = score(read_jsonl(args.predictions), gold)
-    print("model\tcitation_accuracy\trefusal_accuracy")
+    print("model\tcitation_accuracy\trefusal_rate_insufficient\tfalse_refusal_rate_answerable")
     for model, values in sorted(scores.items()):
-        print(f"{model}\t{values['citation_accuracy']}\t{values['refusal_accuracy']}")
+        print(f"{model}\t{values['citation_accuracy']}\t{values['refusal_rate_insufficient']}\t{values['false_refusal_rate_answerable']}")
     if args.judge:
         print("model\tcriterion\tmean_score")
         for (model, criterion), value in sorted(aggregate_judge(read_jsonl(args.judge)).items()):

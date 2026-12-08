@@ -22,7 +22,7 @@ Biến thể lỗi gõ chỉ thuộc train, không thuộc validation hoặc tes
 
 ## 5. Kiểm soát rò rỉ
 
-Quy tắc chia tập yêu cầu không trùng ID, không đưa biến thể của cùng bản gốc sang tập khác, không có bản trùng hoặc gần trùng, và không chia sẻ bằng chứng giữa train và eval. Notebook nguồn kiểm tra ID trùng trong từng tệp và giao bằng chứng train/validation; các điều kiện còn lại chưa được xác minh độc lập trong gói này.
+`load_rows` kiểm tra checksum, manifest, số lượng và loại mẫu; ID mẫu không trùng trong từng tệp; ID corpus không trùng và corpus có đúng số chunk được ghim; vai trò split/variant, cờ answerable và hash system prompt; mỗi mẫu có ít nhất 5 nguồn cấp, không trùng, đều thuộc corpus; marker đích nằm trong nguồn cấp; gold không rỗng, thuộc nguồn cấp và khớp tập nguồn dẫn với mẫu trả lời được; câu từ chối và không có marker với mẫu không trả lời được; đánh số nguồn người dùng liên tiếp; và không có gold train trong nguồn validation hoặc gold validation trong nguồn train. Gói này không chạy kiểm tra gần trùng.
 
 ## 6. Định dạng ví dụ huấn luyện
 
@@ -45,11 +45,11 @@ Mỗi ví dụ gồm thông điệp hệ thống, thông điệp người dùng 
 1. Gắn dữ liệu riêng theo [ATTACH.md](ATTACH.md).
 2. Chạy SFT bằng `rq2.runner.sft` với đường dẫn dữ liệu và đầu ra.
 3. Chạy `rq2.runner.generate` cho Base và Fine-tuned trên validation.
-4. Chuẩn hóa gold theo [SCHEMA.md](SCHEMA.md), rồi chạy `rq2.eval.scores`.
+4. Chạy `rq2.eval.scores` trực tiếp với gold đã gắn theo [SCHEMA.md](SCHEMA.md).
 
 ## 9. Đọc đầu ra
 
-Predictions JSONL lưu ID, model, câu trả lời, ID nguồn được dẫn và cờ từ chối. Bảng score lưu `citation_accuracy` và `refusal_accuracy`. Quy tắc citation lấy từ `citation_correct` của notebook chạy: câu trả lời có dẫn nguồn, mọi marker hợp lệ và mọi ID dẫn đều là gold; nó không chấm nội dung hoặc độ đầy đủ của bằng chứng. Refusal đo cờ từ chối khớp `not answerable`, không chấm chất lượng diễn đạt. Chấm nội dung lấy từ tệp judge riêng; chương trình chỉ tổng hợp, không gọi judge.
+Predictions JSONL lưu ID, model, câu trả lời, ID nguồn được dẫn và cờ từ chối. Bảng score lưu `citation_accuracy`, `refusal_rate_insufficient` và `false_refusal_rate_answerable`. Citation yêu cầu có nguồn dẫn, mọi marker hợp lệ và mọi ID dẫn đều là gold; không chấm nội dung hoặc độ đầy đủ của bằng chứng. Hai tỷ lệ từ chối lần lượt đo trên nhóm không trả lời được và nhóm trả lời được; nhóm rỗng cho `None`. Chấm nội dung lấy từ tệp judge riêng; chương trình chỉ tổng hợp, không gọi judge.
 
 ## 10. Trạng thái
 

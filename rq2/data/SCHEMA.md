@@ -4,15 +4,15 @@ Each file has one JSON object per line. Text uses UTF-8.
 
 ## Gold
 
-- `id`: string, unique sample ID. In the attached package this maps from `sample_id`.
+- `sample_id` or `id`: string, unique sample ID. The attached package uses `sample_id`.
 - `split`: string, `train` or `validation`.
 - `question`: string. The attached package provides its rendered `user` message.
 - `context`: string. The attached package includes context in `user`.
 - `answer`: string. The attached package uses `target`.
-- `evidence_ids`: array of strings. The attached package uses `gold_evidence_ids`.
+- `gold_evidence_ids` or `evidence_ids`: array of strings. The attached package uses `gold_evidence_ids`.
 - `answerable`: boolean.
 
-The scorer expects normalized gold with these names. The runner reads the pinned private package's native fields directly.
+The scorer reads either the attached package's native field names or the alternate names directly.
 
 ## Predictions
 

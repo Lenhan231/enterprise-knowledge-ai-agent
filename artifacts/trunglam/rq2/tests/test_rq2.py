@@ -6,7 +6,7 @@ from unittest import mock
 
 from config import MODELS, MODEL_KEY, PRODUCT_PROMPT_SHA256, SYSTEM_PROMPT, model_spec
 from evaluation.scores import aggregate_judge, length_report, score
-from methods.common import chat_messages, judge_text, template_batch
+from methods.common import chat_messages, fewshot_examples, fewshot_messages, judge_text, template_batch
 import run
 from evaluation.stats import bootstrap_ci, compare, sign_test
 from evaluation.tiered import CRITERIA, HUMAN, decide, pick_sample, pilot_report, route
@@ -143,3 +143,39 @@ class ModelTests(unittest.TestCase):
         self.assertNotIn("enable_thinking", template_batch(Fake(), llama, True, "llama"))
         self.assertNotIn("processor_kwargs", template_batch(Fake(), llama, True, "llama"))
         self.assertFalse(template_batch(Fake(), qwen, True, "qwen3.5")["enable_thinking"])
+
+
+def fake_train(n=20):
+    system = "Nguồn:\n{context}\n\nCâu hỏi:\n{question}\n\nTrả lời bằng tiếng Việt:\n"
+    return [{"sample_id": f"t{i:02d}", "answerable": i % 4 != 0, "system": system,
+             "user": "Nguồn:\n[S1]\n" + "x" * (10 * i + 5) + f"\n\nCâu hỏi:\nQ{i}?\n\nTrả lời bằng tiếng Việt:",
+             "target": f"Đáp án {i} [S1]"} for i in range(n)]
+
+
+class FewshotTests(unittest.TestCase):
+    def test_selection_deterministic_train_only_mix(self):
+        rows = fake_train()
+        picked = fewshot_examples(rows)
+        self.assertEqual([r["sample_id"] for r in picked], [r["sample_id"] for r in fewshot_examples(list(reversed(rows)))])
+        self.assertEqual([r["answerable"] for r in picked], [True, True, False])
+        self.assertTrue(all(r in rows for r in picked))
+        # shortest half of each pool: answerable ids 1..19 minus multiples of 4 (15 rows -> 7 shortest)
+        self.assertTrue(all(int(r["sample_id"][1:]) <= 10 for r in picked[:2]))
+
+    def test_message_shape_both_families(self):
+        rows = fake_train()
+        picked, real = fewshot_examples(rows), rows[1]
+        for family in ("qwen3.5", "llama"):
+            messages = fewshot_messages(picked, real, family)
+            self.assertEqual([m["role"] for m in messages], ["user", "assistant"] * 3 + ["user"])
+            self.assertEqual(messages[1]["content"], picked[0]["target"])
+            self.assertIsInstance(messages[1]["content"], str)
+            self.assertEqual(messages[-1], chat_messages(real["system"], real["user"], family)[0])
+            self.assertEqual(messages[0], chat_messages(picked[0]["system"], picked[0]["user"], family)[0])
+
+    def test_cli_accepts_fewshot(self):
+        calls = []
+        argv = ["run.py", "generate", "--model", "fewshot", "--data-dir", "d", "--out", "o"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.dict(sys.modules, {"methods.generate": mock.Mock(generate=lambda *a: calls.append(a))}):
+            run.main()
+        self.assertEqual(calls[0][0], "fewshot")

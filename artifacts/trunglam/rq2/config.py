@@ -30,6 +30,10 @@ GRAD_CLIP = 1.0
 
 # Generation (greedy, same for Base and Fine-tuned)
 MAX_NEW_TOKENS = 288
+# Base + few-shot style control: worked examples from train only (2 answerable + 1 refusal), picked once by seed
+FEWSHOT_K = 3
+FEWSHOT_SEED = 42
+FEWSHOT_MAX_INPUT_TOKENS = 8192
 INSUFFICIENT_ANSWER = "Thông tin trong các tài liệu được phép truy cập chưa đủ để trả lời câu hỏi này."
 
 # Prompt: identical to the production prompt; the data files do not carry it

@@ -15,17 +15,18 @@
 Judge và người chấm không thấy đoạn nguồn, nên điểm chỉ đo **mức khớp với đáp án chuẩn**, không đo mức bám nguồn hay độ đầy đủ thật.
 - Ý thêm ngoài đáp án chuẩn không bị trừ điểm và cũng không được thưởng, kể cả khi đúng nguồn. Ý bịa thật cũng không bị phát hiện bằng điểm này.
 - Fine-tuned học đúng văn phong ngắn của đáp án chuẩn. Base thường trả lời dài và thêm ý, nên Fine-tuned có thể có điểm cao hơn chỉ vì viết giống đáp án chuẩn. Vì vậy mọi kết luận "Fine-tuned tốt hơn" chỉ được hiểu là "khớp đáp án chuẩn hơn với cùng ngữ cảnh".
-- Để lộ hiệu ứng văn phong, báo kèm độ dài câu trả lời (`python run.py score` in `mean_answer_chars`) và làm kiểm tra phụ ở bước 6.
+- Để lộ hiệu ứng văn phong, báo kèm độ dài câu trả lời (`python run.py score` in `mean_answer_chars`) và làm kiểm tra phụ ở bước 7.
 
 ## Quy trình
 
 1. **Khóa dữ liệu và prompt.** Train 231 mẫu; validation không dùng để huấn luyện; giữ nguyên đoạn nguồn và thứ tự giữa hai lượt.
 2. **Sinh Base và Fine-tuned.** Cùng model gốc, cùng câu hỏi, ngữ cảnh, prompt và cấu hình sinh (greedy). Chỉ bản Fine-tuned có adapter. Lưu theo ID, mỗi model một file.
-3. **Kiểm judge trước khi chấm đầu ra thật** theo [JUDGE_SELECTION](evaluation/judge_validation/JUDGE_SELECTION.md). Quy trình theo tầng này chưa chạy trên lô mới; độ khớp trên 50 ca không phải chất lượng của Qwen.
-4. **Chấm.** Judge và người nhận câu hỏi, đáp án chuẩn và `judge_answer` đã cắt `[S#]`, ẩn danh, giống nhau cho Base và Fine-tuned. Điểm cuối theo [quy trình theo tầng](evaluation/judge_validation/JUDGE_SELECTION.md#quy-trình-chấm-theo-tầng), không lấy trung bình ba judge. Báo từng tiêu chí, số đầu ra không hợp lệ, số ca chuyển người và chênh lệch Fine-tuned so với Base.
-5. **Điều kiện đưa lên production (ngoài điểm RQ2).** Trên validation, đếm tỷ lệ câu trả lời có ít nhất một `[S#]` và không dẫn mã không được cấp, cho Base và Fine-tuned.
+3. **Đối chứng văn phong: Base + few-shot.** Model gốc chưa huấn luyện, nhận thêm 3 ví dụ làm mẫu từ train (2 có đáp án, 1 từ chối; chọn cố định theo seed 42 trong nửa ngắn nhất theo độ dài prompt), mỗi ví dụ là một cặp lượt chat prompt production và đáp án chuẩn. Fine-tuned học văn phong ngắn của đáp án chuẩn; nếu Base + few-shot cũng ngắn và đạt điểm tương đương thì lợi thế của fine-tuning chỉ là văn phong. Không dùng validation hoặc test; id ví dụ ghi ở `<out>.fewshot.json`.
+4. **Kiểm judge trước khi chấm đầu ra thật** theo [JUDGE_SELECTION](evaluation/judge_validation/JUDGE_SELECTION.md). Quy trình theo tầng này chưa chạy trên lô mới; độ khớp trên 50 ca không phải chất lượng của Qwen.
+5. **Chấm.** Judge và người nhận câu hỏi, đáp án chuẩn và `judge_answer` đã cắt `[S#]`, ẩn danh, giống nhau cho Base và Fine-tuned. Điểm cuối theo [quy trình theo tầng](evaluation/judge_validation/JUDGE_SELECTION.md#quy-trình-chấm-theo-tầng), không lấy trung bình ba judge. Báo từng tiêu chí, số đầu ra không hợp lệ, số ca chuyển người và chênh lệch Fine-tuned so với Base.
+6. **Điều kiện đưa lên production (ngoài điểm RQ2).** Trên validation, đếm tỷ lệ câu trả lời có ít nhất một `[S#]` và không dẫn mã không được cấp, cho Base và Fine-tuned.
 
-6. **Kiểm tra phụ có nguồn (không đổi điểm chính).** Chọn khoảng 10 câu mà model nêu ý ngoài đáp án chuẩn; người chấm xem đoạn nguồn và phân loại ý thừa là đúng nguồn hay bịa. Báo kết quả như mô tả giới hạn ở trên, không trộn vào điểm bốn tiêu chí.
+7. **Kiểm tra phụ có nguồn (không đổi điểm chính).** Chọn khoảng 10 câu mà model nêu ý ngoài đáp án chuẩn; người chấm xem đoạn nguồn và phân loại ý thừa là đúng nguồn hay bịa. Báo kết quả như mô tả giới hạn ở trên, không trộn vào điểm bốn tiêu chí.
 
 ## Chạy
 
@@ -34,6 +35,7 @@ Từ thư mục `rq2`, trên máy có GPU. Dữ liệu và đầu ra do người
 ```sh
 python run.py --model-key qwen3.5-2b train --data-dir DIR --out-dir DIR --seed 42
 python run.py --model-key qwen3.5-2b generate --model base --data-dir DIR --out base.jsonl
+python run.py --model-key qwen3.5-2b generate --model fewshot --data-dir DIR --out fewshot.jsonl
 python run.py --model-key qwen3.5-2b generate --model finetuned --adapter-dir DIR --data-dir DIR --out finetuned.jsonl
 python run.py score --predictions base.jsonl --gold validation.metadata.jsonl
 python -m unittest discover -s tests -t .

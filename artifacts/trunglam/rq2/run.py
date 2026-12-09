@@ -14,7 +14,7 @@ def main():
     train.add_argument("--out-dir", type=Path, required=True)
     train.add_argument("--seed", type=int, default=SEED)
     gen = sub.add_parser("generate", help="answer validation with Base or Fine-tuned")
-    gen.add_argument("--model", choices=("base", "finetuned"), required=True)
+    gen.add_argument("--model", choices=("base", "finetuned", "fewshot"), required=True)
     gen.add_argument("--adapter-dir", type=Path)
     gen.add_argument("--data-dir", type=Path, required=True)
     gen.add_argument("--out", type=Path, required=True)

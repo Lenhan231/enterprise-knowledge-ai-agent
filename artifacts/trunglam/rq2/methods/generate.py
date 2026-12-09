@@ -2,22 +2,27 @@
 import json
 import re
 
-from config import INSUFFICIENT_ANSWER, MAX_NEW_TOKENS, MAX_SEQUENCE_TOKENS, model_spec
-from methods.common import (chat_messages, judge_text, load_base_model, load_processor,
+from config import (FEWSHOT_K, FEWSHOT_MAX_INPUT_TOKENS, FEWSHOT_SEED, INSUFFICIENT_ANSWER, MAX_NEW_TOKENS,
+                    MAX_SEQUENCE_TOKENS, model_spec)
+from methods.common import (chat_messages, fewshot_examples, fewshot_messages, judge_text, load_base_model, load_processor,
                             normalize_citations, template_batch, to_model_device)
 from tools.data import load
 
 
 def generate(model_name, data_dir, adapter_dir, out, model_key):
     import torch
-    rows = load(data_dir)["validation.jsonl"]
+    data = load(data_dir)
+    rows = data["validation.jsonl"]
+    examples = fewshot_examples(data["train.jsonl"]) if model_name == "fewshot" else None  # train rows only
     if not torch.cuda.is_available():
         raise RuntimeError("A CUDA GPU is required")
     family = model_spec(model_key)["family"]
     processor = load_processor(model_key)
-    batches = [(row, template_batch(processor, chat_messages(row["system"], row["user"], family), True, family)) for row in rows]
+    build = (lambda row: fewshot_messages(examples, row, family)) if examples else (lambda row: chat_messages(row["system"], row["user"], family))
+    limit = FEWSHOT_MAX_INPUT_TOKENS if examples else MAX_SEQUENCE_TOKENS - MAX_NEW_TOKENS
+    batches = [(row, template_batch(processor, build(row), True, family)) for row in rows]
     for row, batch in batches:
-        if batch["input_ids"].shape[-1] > MAX_SEQUENCE_TOKENS - MAX_NEW_TOKENS:
+        if batch["input_ids"].shape[-1] > limit:
             raise ValueError(f"Input length limit exceeded: {row['sample_id']}")
     model = load_base_model(torch, model_key)
     if model_name == "finetuned":
@@ -26,6 +31,10 @@ def generate(model_name, data_dir, adapter_dir, out, model_key):
     model.eval()
     if out.exists():
         raise FileExistsError(out)
+    if examples:
+        sidecar = out.with_name(out.name + ".fewshot.json")
+        sidecar.write_text(json.dumps({"k": FEWSHOT_K, "seed": FEWSHOT_SEED, "example_ids": [e["sample_id"] for e in examples]},
+                                      ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     with out.open("x", encoding="utf-8") as stream:
         for row, cpu_batch in batches:
             inputs = to_model_device(torch, model, cpu_batch)

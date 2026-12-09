@@ -2,7 +2,9 @@
 import re
 import unicodedata
 
-from config import LLAMA_DATE_STRING, MAX_MEMORY, model_spec
+import random
+
+from config import FEWSHOT_K, FEWSHOT_SEED, LLAMA_DATE_STRING, MAX_MEMORY, model_spec
 
 # Copy of CITATION_PATTERN in production core/agents/knowledge/rag_service.py.
 CITATION = re.compile(r"\[\s*(?:(?:source|nguồn)\s*:\s*)?([A-Z]\d+)\s*\]"
@@ -16,6 +18,27 @@ def chat_messages(system, user, family="qwen3.5"):
     # The prompt text is identical for every family; only the message container differs.
     content = prompt if family == "llama" else [{"type": "text", "text": prompt}]
     return [{"role": "user", "content": content}]
+
+
+def fewshot_examples(train_rows, k=FEWSHOT_K, seed=FEWSHOT_SEED):
+    """k-1 answerable + 1 refusal row from train: shortest half by prompt length, then seeded sample."""
+    rng = random.Random(seed)
+    picked = []
+    for answerable, count in ((True, k - 1), (False, 1)):
+        pool = sorted((r for r in train_rows if bool(r["answerable"]) is answerable), key=lambda r: r["sample_id"])
+        pool = sorted(pool, key=lambda r: (len(chat_messages(r["system"], r["user"], "llama")[0]["content"]), r["sample_id"]))
+        pool = pool[:max(count, len(pool) // 2)]
+        picked += rng.sample(pool, count)
+    return picked
+
+
+def fewshot_messages(examples, row, family="qwen3.5"):
+    """[u1, a1, ..., u_real]: each example is a production-style prompt followed by its gold answer verbatim."""
+    messages = []
+    for example in examples:
+        messages += chat_messages(example["system"], example["user"], family)
+        messages.append({"role": "assistant", "content": example["target"]})
+    return messages + chat_messages(row["system"], row["user"], family)
 
 
 def template_batch(processor, messages, add_generation_prompt, family="qwen3.5"):

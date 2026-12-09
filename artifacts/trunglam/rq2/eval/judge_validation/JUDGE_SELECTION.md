@@ -14,7 +14,7 @@
 |---|---|---|
 | **1. Gemma** | Mọi ca | Chấm đủ bốn tiêu chí. Nếu cả bốn điểm là 2 và JSON hợp lệ, tạm nhận kết quả; lấy ngẫu nhiên một phần ca ở nhóm này để kiểm tra lỗi lọt. |
 | **2. Ministral + Llama** | Gemma có ít nhất một điểm 0–1 hoặc lỗi định dạng | Cả hai chấm độc lập trên cùng đầu vào. Ưu tiên dùng Ministral để rà **độ đúng** và Llama để rà **độ liên quan**. |
-| **3. Người chấm** | Điểm độ đúng có cả 0 và 2, một tiêu chí nhận ba điểm khác nhau, không đủ phiếu hợp lệ sau kiểm chéo, hoặc ca được lấy mẫu ngẫu nhiên | Chấm mù trước: chỉ xem câu hỏi, đáp án tham chiếu và câu cần chấm. Điểm người chấm thay điểm tạm ở tiêu chí được rà; giữ lại điểm từng judge để đối chiếu. |
+| **3. Người chấm** | Điểm độ đúng có cả 0 và 2, có tiêu chí không tìm được hai phiếu hợp lệ trùng điểm sau kiểm chéo, hoặc ca được lấy mẫu ngẫu nhiên | Chấm mù trước: chỉ xem câu hỏi, đáp án tham chiếu và câu cần chấm. Điểm người chấm thay điểm tạm ở tiêu chí được rà; giữ lại điểm từng judge để đối chiếu. |
 
 **Cách gộp ở tầng 2:** gộp theo từng tiêu chí. Hai phiếu hợp lệ trùng nhau thì lấy làm điểm tạm (ví dụ `2–2–1 → 2`). Với độ đúng, `2–2–0` vẫn phải chuyển người xem. Nếu một đầu ra lỗi nhưng hai phiếu hợp lệ trùng nhau ở mọi tiêu chí, có thể tạm nhận và ghi lại lỗi. Khi so Base với Fine-tuned, không cho judge hoặc người chấm biết câu trả lời đến từ model nào.
 
@@ -28,7 +28,7 @@ Hệ thống dùng điểm và trạng thái JSON để tự quyết định ca 
 
 Quy trình trên là **thiết kế đã chốt, chưa chạy trên lô mới**. Thử trước trên một lô nhỏ chưa dùng để chọn judge, có nhãn người chấm mù. So với Gemma đơn trên **cùng lô**:
 
-- **Tỷ lệ lỗi nghiêm trọng bị lọt:** số ca người chấm cho độ đúng 0 nhưng quy trình chấp nhận với độ đúng 1–2, chia cho tổng số ca người chấm cho độ đúng 0.
+- **Tỷ lệ lỗi nghiêm trọng bị lọt:** số ca người chấm cho độ đúng 0 nhưng hệ thống tự chấp nhận với độ đúng 1–2, không chuyển người, chia cho tổng số ca người chấm cho độ đúng 0.
 - **Tỷ lệ ca chuyển người:** số ca được gửi người chấm, gồm cả mẫu kiểm ngẫu nhiên, chia cho tổng số ca.
 - **Số lượt gọi judge:** ghi thêm để kiểm chi phí thực tế; các ca chấm máy nhiều hơn phải mang lại lợi ích đo được.
 

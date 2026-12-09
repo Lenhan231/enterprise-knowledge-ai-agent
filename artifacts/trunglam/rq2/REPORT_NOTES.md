@@ -15,7 +15,7 @@ File này ghi những gì **đã chạy và đã đo được**, kèm bằng ch�
 | LoRA + Fine-tuned | Qwen3.5-2B | 43, 44 | `295ced55` | `rq2-sft-qwen2b-seed43`, `-seed44` | Chưa đẩy (Kaggle giới hạn 2 phiên GPU) |
 | Base + few-shot | Qwen3.5-2B, Llama-3.2-3B | — | `4697597f` | `rq2-fewshot-*` | Chưa đẩy |
 | Base trả lời validation | Llama-3.2-3B | — | `4697597f` | `rq2-base-llama3b` | Chưa đẩy |
-| Kiểm tra công khai UIT-ViQuAD 2.0 | Qwen3.5-2B Base và seed 43 | — | chưa push | `rq2-public-viquad` | Chưa chạy |
+| Kiểm tra công khai UIT-ViQuAD 2.0 | Qwen3.5-2B Base và seed 43 | — | `21a87c7e` | `rq2-public-viquad` | Chưa chạy |
 
 Code train của seed 43 và 44 trùng với seed 42 (commit `295ced55` chỉ thêm log). Chỉ seed khác nhau.
 

@@ -37,19 +37,24 @@ Mục tiêu là kho tri thức **về chính doanh nghiệp**, nên chỉ giữ 
 
 Ví dụ giả lập: hỏi **bảo hành bao lâu và tính từ khi nào**. Nếu S1 nêu “12 tháng” còn S2 nêu “từ ngày bàn giao”, top 5 phải chứa **cả S1 lẫn S2**. Nếu S3 tự chứa đủ cả hai ý và được gán làm bộ thay thế, chỉ cần S3.
 
-## Kiểm lại nhãn (2026-12-08)
+## Kiểm lại nhãn (2026-12-08 và 2026-12-09)
 
-Hai người chấm độc lập cùng 60 câu ngoài tập test (20 multi-chunk, 40 v5), mỗi câu chọn giữ, sửa hoặc bỏ.
+Ba người chấm độc lập cùng 60 câu ngoài tập test (20 multi-chunk, 40 v5), mỗi câu chọn giữ, sửa hoặc bỏ. Hai người là bên ngoài đề tài, người còn lại là người thực hiện đề tài.
 
-| Chỉ số | Giá trị |
-|---|---:|
-| Đồng ý (giữ / cần sửa) | 81,7% |
-| Cohen's kappa, 2 lớp | 0,175 |
-| Cohen's kappa, 3 lớp | 0,185 |
+| Cặp | Đồng ý (giữ / cần sửa) | Cohen's kappa |
+|---|---:|---:|
+| Người 1 – người thực hiện | 81,7% | 0,175 |
+| Người 1 – người 3 | 95,0% | 0,640 |
+| Người thực hiện – người 3 | 86,7% | 0,368 |
+| **Cả ba (Fleiss)** | **87,8%** | **0,353** |
 
-Kappa thấp: hai người chưa thống nhất câu nào cần sửa. Một phần do đa số câu được giữ nên đồng ý ngẫu nhiên vốn cao, nhưng không được trình bày 81,7% như bằng chứng nhãn đã tin cậy. Người chấm thứ hai là người thực hiện đề tài và đã thấy ghi chú rà trước đó ở 5 trong 60 câu.
+Kappa 3 lớp (giữ / sửa / bỏ) của cả ba người là 0,305. Mức 0,35 là thấp đến vừa: các người chấm chưa thống nhất câu nào cần sửa. Một phần do đa số câu được giữ nên đồng ý ngẫu nhiên vốn cao, nên không được trình bày tỷ lệ đồng ý như bằng chứng nhãn đã tin cậy.
 
-Sau kiểm, v8 viết lại 8 câu hỏi cho rõ; đoạn văn, nhãn và tập test giữ nguyên.
+- **Bốn câu được từ hai người trở lên đánh dấu** đều đã được sửa ở v8. Đây là chỗ các đánh giá độc lập trùng nhau.
+- Người thực hiện đề tài đã thấy ghi chú rà trước đó ở 5 trong 60 câu trước khi chấm.
+- Mẫu 60 câu chỉ phản ánh phần ngoài tập test và chưa chứng minh chất lượng của cả 399 câu.
+
+Sau kiểm, v8 viết lại 8 câu hỏi cho rõ; đoạn văn, nhãn và tập test giữ nguyên. Các câu mà chỉ một người đánh dấu không sửa thêm.
 
 ## Giới hạn
 

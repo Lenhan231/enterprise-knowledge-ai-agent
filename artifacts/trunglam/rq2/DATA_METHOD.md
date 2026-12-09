@@ -6,8 +6,8 @@ Dữ liệu fine-tune và kiểm định câu trả lời tiếng Việt khi đ�
 
 | Tập | Tổng | 0 đoạn (từ chối) | 1 đoạn | 2 đoạn | từ 3 đoạn |
 |---|---:|---:|---:|---:|---:|
-| train | 232 | 24 | 167 | 34 | 7 |
-| validation | 47 | 5 | 29 | 11 | 2 |
+| train | 231 | 24 | 166 | 34 | 7 |
+| validation | 46 | 5 | 28 | 11 | 2 |
 
 Cột đoạn là số đoạn bằng chứng của câu. Tập test là 72 câu Run01 đã đóng băng, không nằm trong repo và không đọc trước bước cuối.
 
@@ -49,7 +49,10 @@ Chưa kiểm: câu hỏi trùng ý nhưng khác chữ, và trùng với 72 câu 
 ## Duyệt và sửa dữ liệu
 
 - **Lượt trước:** An xem 47/279 mẫu khi chấm RQ1 (40 train, 7 validation): 43 giữ, 3 sửa, 1 bỏ.
-- **Lượt hiện tại:** 232 mẫu còn lại chia cho An, Huy và Nhân; 50 mẫu chung cả ba để tính kappa. Đã nhận phiếu của An (111 mẫu) và Nhân (110 mẫu); chờ Huy. **Chưa có kappa chính thức** và chưa áp dụng các sửa từ lượt này.
+- **Lượt hiện tại:** 232 mẫu còn lại chia cho An, Huy và Nhân; 50 mẫu chung cả ba. Đủ ba phiếu (An 111, Huy 111, Nhân 110 mẫu). Trên 50 mẫu chung, cả ba giống nhau ở 40 mẫu (80%); Fleiss kappa 0,10 cho keep/edit/drop. Kappa thấp vì gần như mọi quyết định là "keep", nên chỉ báo cùng tỷ lệ đồng thuận. Các phiếu không mù hoàn toàn: Nhân đã xem kết quả sàng lọc sơ bộ bằng AI ở một số mẫu chung.
+- **Quy tắc áp dụng:** mẫu chung theo đa số (2/3 trở lên cùng sửa thì sửa; chỉ 1 người phản đối thì giữ). Mẫu một người chấm: áp dụng sửa khi người chấm viết sẵn chữ cụ thể. Đề nghị bỏ thì bỏ. Câu thiếu chữ sửa cụ thể hoặc mâu thuẫn với câu hỏi thì chưa áp dụng.
+- **Đã áp dụng:** 6 mẫu sửa (`tl-audit-q026`, `tl_q07`, `tl-manual-q129`, `tl_q05`, `tl3k-q111`, `tl3k-q175`), 2 mẫu từ chối đổi chữ câu hỏi (`tl3k-v2-boundary-086`, `-100`), và bỏ 2 mẫu: một train, một validation.
+- **Chưa áp dụng:** `tl-manual-q007`, `tl-manual-q026`, `tl1000-q061` (ghi chú không có chữ sửa), `tl-audit-q067` và `tls_q068` (đáp án đề xuất lệch câu hỏi), `tl3k-v2-q162` (An muốn bỏ, hai người giữ), và 5 mẫu một người sửa nhưng hai người giữ (`tl-audit-q020`, `tl1000-q041`, `tl3k-q119`, `tl3k-v2-boundary-069`, `tl3k-v2-boundary-088`).
 - **Đồng bộ với RQ1:** RQ1 (Kaggle `trunglam-rq1-eval-20261205`, từ v8) là nguồn chuẩn cho chữ của các id dùng chung. Ngày 2026-12-09, 10 id (8 train, 2 validation) đổi theo RQ1 v8: nhãn, ngữ cảnh và split không đổi. RQ3 đã đóng băng giữ chữ cũ của 10 id này.
 
 ## Dựng lại và ghim

@@ -43,7 +43,7 @@ def split_row(old):
 
 
 def read_edits(path, digest):
-    """Private TSV (id, question, answer); an empty cell keeps the original. Pinned by hash, never committed."""
+    """Private TSV (id, question, answer, drop); an empty cell keeps the original, drop=1 removes the row. Pinned by hash, never committed."""
     data = path.read_bytes()
     if sha(data) != digest:
         raise ValueError("SHA-256 mismatch: " + path.name)
@@ -66,9 +66,15 @@ def build(source, out, edits=None):
     todo = read_edits(*edits) if edits else {}
     for name, digest in SOURCE_SHA256.items():
         pairs = [split_row(old) for old in read(source / name, digest)]
-        for row, _ in pairs:
-            if row["id"] in todo:
-                apply_edits(row, todo.pop(row["id"]))
+        kept = []
+        for row, label in pairs:
+            edit = todo.pop(row["id"], None)
+            if edit and edit.get("drop") == "1":
+                continue
+            if edit:
+                apply_edits(row, edit)
+            kept.append((row, label))
+        pairs = kept
         counts[name] = len(pairs)
         for filename, rows in ((name, [r for r, _ in pairs]),
                                (name.replace(".jsonl", ".metadata.jsonl"), [m for _, m in pairs])):

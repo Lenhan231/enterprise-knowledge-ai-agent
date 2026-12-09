@@ -4,7 +4,7 @@
 
 **Trạng thái:** chưa có kết quả Base hoặc Fine-tuned. Dữ liệu đang được duyệt; xem [DATA_METHOD.md](DATA_METHOD.md).
 
-- **Dữ liệu:** 232 mẫu train, 47 mẫu validation, Private trên Kaggle. Cách tạo, chống rò rỉ, duyệt và giới hạn: [DATA_METHOD.md](DATA_METHOD.md).
+- **Dữ liệu:** 231 mẫu train, 46 mẫu validation, Private trên Kaggle. Cách tạo, chống rò rỉ, duyệt và giới hạn: [DATA_METHOD.md](DATA_METHOD.md).
 - **Model:** Qwen3.5-4B, LoRA trên train. Mọi tham số nằm trong [config.py](config.py).
 - **Đầu vào model:** câu hỏi và ngữ cảnh vàng, một user message theo prompt production. **Đầu ra:** câu trả lời có `[S#]`. `[S#]` được cắt trước khi chấm. Đáp án mẫu dùng khi train và khi chấm, không đưa cho model lúc sinh.
 - **Bốn tiêu chí:** độ đúng so với đáp án chuẩn, liên quan, đủ ý, rõ ràng; mỗi tiêu chí 0/1/2 theo [rubric](evaluation/judge_validation/rubric.md). Judge chỉ thấy câu hỏi, đáp án chuẩn và câu cần chấm, không thấy đoạn nguồn.
@@ -12,7 +12,7 @@
 
 ## Quy trình
 
-1. **Khóa dữ liệu và prompt.** Train 232 mẫu; validation không dùng để huấn luyện; giữ nguyên đoạn nguồn và thứ tự giữa hai lượt.
+1. **Khóa dữ liệu và prompt.** Train 231 mẫu; validation không dùng để huấn luyện; giữ nguyên đoạn nguồn và thứ tự giữa hai lượt.
 2. **Sinh Base và Fine-tuned.** Cùng model gốc, cùng câu hỏi, ngữ cảnh, prompt và cấu hình sinh (greedy). Chỉ bản Fine-tuned có adapter. Lưu theo ID, mỗi model một file.
 3. **Kiểm judge trước khi chấm đầu ra thật** theo [JUDGE_SELECTION](evaluation/judge_validation/JUDGE_SELECTION.md). Quy trình theo tầng này chưa chạy trên lô mới; độ khớp trên 50 ca không phải chất lượng của Qwen.
 4. **Chấm.** Judge và người nhận câu hỏi, đáp án chuẩn và `judge_answer` đã cắt `[S#]`, ẩn danh, giống nhau cho Base và Fine-tuned. Điểm cuối theo [quy trình theo tầng](evaluation/judge_validation/JUDGE_SELECTION.md#quy-trình-chấm-theo-tầng), không lấy trung bình ba judge. Báo từng tiêu chí, số đầu ra không hợp lệ, số ca chuyển người và chênh lệch Fine-tuned so với Base.

@@ -51,7 +51,7 @@ python -m unittest discover -s tests -t .
 
 **Chỉ số** ([evaluation/viquad_score.py](evaluation/viquad_score.py)): trên câu có đáp án, EM và F1 theo token (tốt nhất trong các đáp án vàng; chuẩn hoá kiểu SQuAD cho tiếng Việt: NFC, chữ thường, bỏ dấu câu, gộp khoảng trắng, không bỏ mạo từ), token recall (tỉ lệ token vàng có trong câu trả lời, công bằng hơn với câu trả lời dài) và tỉ lệ từ chối nhầm; trên câu không có đáp án, tỉ lệ từ chối đúng; chung: độ dài trung bình và tỉ lệ có trích dẫn. Câu có đáp án mà bị từ chối tính EM = F1 = recall = 0. `--compare` in hiệu cặp, khoảng tin cậy bootstrap và kiểm định dấu.
 
-**Dữ liệu không được phân phối lại.** Repo chỉ giữ danh sách id và điểm; dữ liệu tải lại từ Hugging Face lúc chạy. Thẻ dataset trên HF không ghi giấy phép; chủ đề tài xem việc dùng cho nghiên cứu theo điều khoản VLSP là được phép.
+**Dữ liệu không được phân phối lại.** Repo chỉ giữ danh sách id và điểm; dữ liệu tải lại từ Hugging Face lúc chạy. Thẻ dataset trên HF không ghi giấy phép; nhóm tác giả UIT công bố UIT-ViQuAD miễn phí cho mục đích nghiên cứu, và luận văn này là nghiên cứu học thuật phi thương mại tại FPT University. Trích dẫn: VLSP 2021 - ViMRC Challenge (arXiv 2203.11400).
 
 **Diễn giải.** Số liệu không so trực tiếp được với baseline trích xuất (mBERT EM 53,55 / F1 63,03) vì ở đây mô hình sinh tự do và có trích dẫn. Model fine-tuned có văn phong ngắn nên có lợi cho EM; vì vậy báo thêm token recall và độ dài câu trả lời.
 

@@ -1,0 +1,14 @@
+model,protocol,stage,attempted,valid,accuracy_exact,relevance_exact,completeness_exact,clarity_exact,total_exact,factual_zero_caught,factual_zero_total,false_zero,factual_nonzero_total,note,revision
+gemma-sea-lion-v3-9b,v5,full,50,50,39,46,33,44,162,13,18,1,32,primary,
+ministral-3-8b-instruct-2512-bf16,v5,full,50,50,33,34,35,45,147,18,18,10,32,strict_review,fb3313d27dd71163eb24636a1845883489b542f2
+llama-sea-lion-v3-8b,v5,full,50,50,29,45,27,37,138,7,18,1,32,relevance_review,
+mistral-7b-instruct-v0.3,v5,full,50,50,30,36,22,36,124,13,18,7,32,comparator,c170c708c41dac9275d15a8fff4eca08d52bab71
+sailor2-8b-chat,v5,full,50,30,22,28,17,25,92,1,18,0,32,qwen_lineage_comparator,577d5b2745863cec11e1b2f1c92586a91cea446e
+qwen2.5-7b-instruct,v5,full,50,50,33,39,27,41,140,12,18,1,32,excluded_by_design,a09a35458c702b33eeacc393d103063234e8bc28
+llama3-viettelsolutions-8b,v5,pilot,8,1,,,,,,,,,,7_extra_data,9b64a071655bff7253a3f69e330083ae79974004
+seallms-v3-7b,v5,pilot,8,0,,,,,,,,,,7_invalid_json_1_wrong_keys,
+aya-expanse-8b,v5,blocked,0,,,,,,,,,,,hf_access_401,
+vistral-7b-chat,v5,blocked,0,,,,,,,,,,,hf_access_401,
+phi-4-mini-instruct,legacy,historical,,,,,,,,,,,,older_protocol,
+hermes-3-llama-3.2-3b,legacy,historical,,,,,,,,,,,,older_protocol,
+smollm3-3b,legacy,historical,,,,,,,,,,,,malformed_json_in_pilot,

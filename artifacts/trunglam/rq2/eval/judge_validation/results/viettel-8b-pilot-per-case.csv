@@ -1,0 +1,9 @@
+model,case_id,valid,factual_accuracy,relevance,completeness,clarity
+VTSNLP/Llama3-ViettelSolutions-8B,H01,0,,,,
+VTSNLP/Llama3-ViettelSolutions-8B,H05,0,,,,
+VTSNLP/Llama3-ViettelSolutions-8B,H13,1,1,2,2,2
+VTSNLP/Llama3-ViettelSolutions-8B,H26,0,,,,
+VTSNLP/Llama3-ViettelSolutions-8B,H31,0,,,,
+VTSNLP/Llama3-ViettelSolutions-8B,H34,0,,,,
+VTSNLP/Llama3-ViettelSolutions-8B,H39,0,,,,
+VTSNLP/Llama3-ViettelSolutions-8B,H48,0,,,,

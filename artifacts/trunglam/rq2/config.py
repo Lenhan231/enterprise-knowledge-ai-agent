@@ -1,8 +1,12 @@
 """Every RQ2 parameter in one place: model, training, generation, prompt and data pins."""
 
-# Model
-MODEL_REPO = "Qwen/Qwen3.5-4B"
-MODEL_REVISION = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+# Model: one entry is used for every run. 2B is the working model (faster); 4B is kept for the full run.
+MODELS = {
+    "qwen3.5-2b": ("Qwen/Qwen3.5-2B", "15852e8c16360a2fea060d615a32b45270f8a8fc"),
+    "qwen3.5-4b": ("Qwen/Qwen3.5-4B", "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"),
+}
+MODEL_KEY = "qwen3.5-2b"
+MODEL_REPO, MODEL_REVISION = MODELS[MODEL_KEY]
 MAX_MEMORY = {0: "12GiB", "cpu": "24GiB"}
 
 # LoRA training (train.jsonl only)

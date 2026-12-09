@@ -1,16 +1,18 @@
 """RQ2 LoRA training on train.jsonl; data stays outside this repository."""
+import json
 import random
 
 from config import (EPOCHS, GRAD_CLIP, LEARNING_RATE, LORA_ALPHA, LORA_DROPOUT, LORA_R, MAX_SEQUENCE_TOKENS,
-                    MODEL_REPO, MODEL_REVISION, PROJECTIONS, SEED, WEIGHT_DECAY)
-from methods.common import chat_messages, load_base_model, template_batch, to_model_device
+                    PROJECTIONS, WEIGHT_DECAY, model_spec)
+from methods.common import chat_messages, load_base_model, load_processor, template_batch, to_model_device
 from tools.data import load
 
 
-def training_sequence(torch, processor, row):
-    messages = chat_messages(row["system"], row["user"])
-    prefix = template_batch(processor, messages, True)["input_ids"]
-    full = template_batch(processor, messages + [{"role": "assistant", "content": row["target"]}], False)
+def training_sequence(torch, processor, row, family="qwen3.5"):
+    messages = chat_messages(row["system"], row["user"], family)
+    prefix = template_batch(processor, messages, True, family)["input_ids"]
+    # The assistant content is a plain string for every family.
+    full = template_batch(processor, messages + [{"role": "assistant", "content": row["target"]}], False, family)
     ids = full["input_ids"]
     prefix_len = int(prefix.shape[-1])
     if prefix_len >= ids.shape[-1] or not torch.equal(ids[0, :prefix_len], prefix[0]):
@@ -20,24 +22,24 @@ def training_sequence(torch, processor, row):
     return {**full, "labels": labels}
 
 
-def train(data_dir, out_dir):
+def train(data_dir, out_dir, model_key, seed):
     import torch
     from peft import LoraConfig, get_peft_model
-    from transformers import AutoProcessor
 
     rows = load(data_dir)
     train = rows["train.jsonl"]  # typo variants change one word only; not trained on
     if not torch.cuda.is_available():
         raise RuntimeError("A CUDA GPU is required")
-    random.seed(SEED)
-    torch.manual_seed(SEED)
-    torch.cuda.manual_seed_all(SEED)
-    processor = AutoProcessor.from_pretrained(MODEL_REPO, revision=MODEL_REVISION)
-    batches = [(row["sample_id"], training_sequence(torch, processor, row)) for row in train]
+    spec = model_spec(model_key)
+    random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    processor = load_processor(model_key)
+    batches = [(row["sample_id"], training_sequence(torch, processor, row, spec["family"])) for row in train]
     for sample_id, batch in batches:
         if batch["input_ids"].shape[-1] > MAX_SEQUENCE_TOKENS:
             raise ValueError(f"Input length limit exceeded: {sample_id}")
-    model = load_base_model(torch)
+    model = load_base_model(torch, model_key)
     model.config.use_cache = False
     model.gradient_checkpointing_enable()
     if hasattr(model, "enable_input_require_grads"):
@@ -51,7 +53,7 @@ def train(data_dir, out_dir):
     model.train()
     for epoch in range(EPOCHS):
         order = list(range(len(batches)))
-        random.Random(SEED + epoch).shuffle(order)
+        random.Random(seed + epoch).shuffle(order)
         for idx in order:
             sample_id, cpu_batch = batches[idx]
             batch = to_model_device(torch, model, cpu_batch)
@@ -74,3 +76,5 @@ def train(data_dir, out_dir):
     out_dir.mkdir(parents=True, exist_ok=False)
     model.save_pretrained(out_dir)
     processor.save_pretrained(out_dir)
+    info = {"model_key": model_key, "repo": spec["repo"], "revision": spec["revision"], "seed": seed}
+    (out_dir / "run_info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")

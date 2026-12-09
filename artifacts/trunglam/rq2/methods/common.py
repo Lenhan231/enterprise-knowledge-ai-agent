@@ -2,21 +2,28 @@
 import re
 import unicodedata
 
-from config import MAX_MEMORY, MODEL_REPO, MODEL_REVISION
+from config import MAX_MEMORY, model_spec
 
 # Copy of CITATION_PATTERN in production core/agents/knowledge/rag_service.py.
 CITATION = re.compile(r"\[\s*(?:(?:source|nguồn)\s*:\s*)?([A-Z]\d+)\s*\]"
                       r"|【\s*(?:(?:source|nguồn)\s*:\s*)?([A-Z]\d+)\s*】", re.IGNORECASE)
 
 
-def chat_messages(system, user):
+def chat_messages(system, user, family="qwen3.5"):
     # Same input as production: one user message holding the filled prompt template.
     context, question = user.removeprefix("Nguồn:\n").rsplit("\n\nCâu hỏi:\n", 1)
     prompt = system.format(context=context, question=question.removesuffix("\n\nTrả lời bằng tiếng Việt:"))
-    return [{"role": "user", "content": [{"type": "text", "text": prompt}]}]
+    # The prompt text is identical for every family; only the message container differs.
+    content = prompt if family == "llama" else [{"type": "text", "text": prompt}]
+    return [{"role": "user", "content": content}]
 
 
-def template_batch(processor, messages, add_generation_prompt):
+def template_batch(processor, messages, add_generation_prompt, family="qwen3.5"):
+    if family == "llama":
+        return processor.apply_chat_template(
+            messages, add_generation_prompt=add_generation_prompt, tokenize=True,
+            return_dict=True, return_tensors="pt",
+        )
     return processor.apply_chat_template(
         messages, add_generation_prompt=add_generation_prompt, tokenize=True,
         return_dict=True, return_tensors="pt", processor_kwargs={"truncation": False},
@@ -24,10 +31,26 @@ def template_batch(processor, messages, add_generation_prompt):
     )
 
 
-def load_base_model(torch):
-    from transformers import AutoModelForMultimodalLM
-    return AutoModelForMultimodalLM.from_pretrained(
-        MODEL_REPO, revision=MODEL_REVISION, device_map="auto", low_cpu_mem_usage=True,
+def load_processor(key):
+    spec = model_spec(key)
+    if spec["family"] == "llama":
+        from transformers import AutoTokenizer
+        tokenizer = AutoTokenizer.from_pretrained(spec["repo"], revision=spec["revision"])
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        return tokenizer
+    from transformers import AutoProcessor
+    return AutoProcessor.from_pretrained(spec["repo"], revision=spec["revision"])
+
+
+def load_base_model(torch, key):
+    spec = model_spec(key)
+    if spec["family"] == "llama":
+        from transformers import AutoModelForCausalLM as Auto
+    else:
+        from transformers import AutoModelForMultimodalLM as Auto
+    return Auto.from_pretrained(
+        spec["repo"], revision=spec["revision"], device_map="auto", low_cpu_mem_usage=True,
         dtype=torch.float16, max_memory=MAX_MEMORY,
     )
 

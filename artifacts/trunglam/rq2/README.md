@@ -5,7 +5,7 @@
 **Trạng thái:** chưa có kết quả Base hoặc Fine-tuned. Dữ liệu đang được duyệt; xem [DATA_METHOD.md](DATA_METHOD.md).
 
 - **Dữ liệu:** 231 mẫu train, 46 mẫu validation, công khai trên [Kaggle](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq2-data-20261209). Cách tạo, chống rò rỉ, duyệt và giới hạn: [DATA_METHOD.md](DATA_METHOD.md).
-- **Model:** Qwen3.5-2B (chạy nhanh hơn), LoRA trên train; Qwen3.5-4B được ghim sẵn trong [config.py](config.py) cho lượt chạy đầy đủ. Mọi tham số nằm trong [config.py](config.py). Lô thử judge dùng câu trả lời của Base 4B, không trộn với lượt 2B.
+- **Model:** Qwen3.5-2B (chạy nhanh hơn), LoRA trên train; Qwen3.5-4B được ghim sẵn trong [config.py](config.py) cho lượt chạy đầy đủ. Model thứ hai là Llama-3.2-3B-Instruct (`--model-key llama-3.2-3b`, cùng siêu tham số; cần `HF_TOKEN` của tài khoản đã được Meta duyệt). Llama-3.2-3B cùng họ với judge phụ Llama SEA-LION, judge này chỉ xem lại các ca bị gắn cờ. Mọi tham số nằm trong [config.py](config.py). Lô thử judge dùng câu trả lời của Base 4B, không trộn với lượt 2B.
 - **Đầu vào model:** câu hỏi và ngữ cảnh vàng, một user message theo prompt production. **Đầu ra:** câu trả lời có `[S#]`. `[S#]` được cắt trước khi chấm. Đáp án mẫu dùng khi train và khi chấm, không đưa cho model lúc sinh.
 - **Bốn tiêu chí:** độ đúng so với đáp án chuẩn, liên quan, đủ ý, rõ ràng; mỗi tiêu chí 0/1/2 theo [rubric](evaluation/judge_validation/rubric.md). Judge chỉ thấy câu hỏi, đáp án chuẩn và câu cần chấm, không thấy đoạn nguồn.
 - **Không chấm:** có trích dẫn hay không, trích đúng nguồn hay không, mức bám nguồn.
@@ -32,14 +32,14 @@ Judge và người chấm không thấy đoạn nguồn, nên điểm chỉ đo 
 Từ thư mục `rq2`, trên máy có GPU. Dữ liệu và đầu ra do người chạy cấp; không ghi adapter hoặc dự đoán vào repo.
 
 ```sh
-python run.py train --data-dir DIR --out-dir DIR
-python run.py generate --model base --data-dir DIR --out base.jsonl
-python run.py generate --model finetuned --adapter-dir DIR --data-dir DIR --out finetuned.jsonl
+python run.py --model-key qwen3.5-2b train --data-dir DIR --out-dir DIR --seed 42
+python run.py --model-key qwen3.5-2b generate --model base --data-dir DIR --out base.jsonl
+python run.py --model-key qwen3.5-2b generate --model finetuned --adapter-dir DIR --data-dir DIR --out finetuned.jsonl
 python run.py score --predictions base.jsonl --gold validation.metadata.jsonl
 python -m unittest discover -s tests -t .
 ```
 
-`score` chỉ tính điều kiện citation của production và tổng hợp điểm judge nhập từ ngoài. Test dùng mẫu giả trong bộ nhớ.
+`--model-key` (mặc định `qwen3.5-2b`; `qwen3.5-4b`, `llama-3.2-3b`) đứng trước lệnh con; `--seed` (mặc định 42) chỉ dùng cho `train`. Notebook Kaggle: [rq2-generate-base.ipynb](notebook/rq2-generate-base.ipynb) và [rq2-sft.ipynb](notebook/rq2-sft.ipynb). `score` chỉ tính điều kiện citation của production và tổng hợp điểm judge nhập từ ngoài. Test dùng mẫu giả trong bộ nhớ.
 
 ## Đọc code
 

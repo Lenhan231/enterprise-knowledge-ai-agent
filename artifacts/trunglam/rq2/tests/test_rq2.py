@@ -1,9 +1,13 @@
 import unittest
 import hashlib
 
-from config import PRODUCT_PROMPT_SHA256, SYSTEM_PROMPT
+import sys
+from unittest import mock
+
+from config import MODELS, MODEL_KEY, PRODUCT_PROMPT_SHA256, SYSTEM_PROMPT, model_spec
 from evaluation.scores import aggregate_judge, length_report, score
-from methods.common import chat_messages, judge_text
+from methods.common import chat_messages, judge_text, template_batch
+import run
 from evaluation.stats import bootstrap_ci, compare, sign_test
 from evaluation.tiered import CRITERIA, HUMAN, decide, pick_sample, pilot_report, route
 from tools.data import apply_edits
@@ -101,3 +105,41 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(result[("clarity", "boundary")]["mean_diff"], 1.0)
         self.assertEqual(result[("clarity", "1 evidence chunk")]["wins"], 1)
 
+
+
+class ModelTests(unittest.TestCase):
+    def test_model_spec(self):
+        self.assertEqual(MODEL_KEY, "qwen3.5-2b")
+        self.assertEqual(model_spec("qwen3.5-2b")["family"], "qwen3.5")
+        self.assertEqual(model_spec("llama-3.2-3b"), {
+            "repo": "meta-llama/Llama-3.2-3B-Instruct",
+            "revision": "0cb88a4f764b7a12671c53f0838cd831a0843b95", "family": "llama"})
+        for spec in MODELS.values():
+            self.assertEqual(set(spec), {"repo", "revision", "family"})
+
+    def test_cli_accepts_model_key_and_seed(self):
+        calls = []
+        argv = ["run.py", "--model-key", "llama-3.2-3b", "train", "--data-dir", "d", "--out-dir", "o", "--seed", "7"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.dict(sys.modules, {"methods.sft": mock.Mock(train=lambda *a: calls.append(a))}):
+            run.main()
+        self.assertEqual([c[2:] for c in calls], [("llama-3.2-3b", 7)])
+        with mock.patch.object(sys, "argv", ["run.py", "train", "--data-dir", "d", "--out-dir", "o"]), \
+                mock.patch.dict(sys.modules, {"methods.sft": mock.Mock(train=lambda *a: calls.append(a))}):
+            run.main()
+        self.assertEqual(calls[-1][2:], ("qwen3.5-2b", 42))
+
+    def test_chat_format_per_family(self):
+        system = "Nguồn:\n{context}\n\nCâu hỏi:\n{question}\n\nTrả lời bằng tiếng Việt:\n"
+        user = "Nguồn:\n[S1]\nA\n\nCâu hỏi:\nHỏi?\n\nTrả lời bằng tiếng Việt:"
+        qwen = chat_messages(system, user, "qwen3.5")
+        llama = chat_messages(system, user, "llama")
+        self.assertEqual(llama[0]["content"], qwen[0]["content"][0]["text"])
+        self.assertIsInstance(llama[0]["content"], str)
+        self.assertEqual(qwen[0]["content"][0]["type"], "text")
+
+        class Fake:
+            def apply_chat_template(self, messages, **kwargs):
+                return kwargs
+        self.assertNotIn("enable_thinking", template_batch(Fake(), llama, True, "llama"))
+        self.assertNotIn("processor_kwargs", template_batch(Fake(), llama, True, "llama"))
+        self.assertFalse(template_batch(Fake(), qwen, True, "qwen3.5")["enable_thinking"])

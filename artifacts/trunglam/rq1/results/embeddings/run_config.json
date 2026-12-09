@@ -1,0 +1,45 @@
+{
+ "run_id": "rq1-extra-embeddings-20261209T193048Z-1a90a03d",
+ "purpose": "exploratory add-on, not part of the frozen RQ1 methods",
+ "runtime": {
+  "requested_device": "cpu",
+  "device": "cpu",
+  "device_name": null,
+  "torch_version": "2.11.0+cpu",
+  "cuda_version": null,
+  "dtype": "float32",
+  "autocast": false,
+  "tf32": false,
+  "seed": 42,
+  "deterministic_warn_only": true,
+  "cublas_workspace_config": ":4096:8"
+ },
+ "models": [
+  {
+   "name": "BAAI/bge-m3",
+   "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+   "query_prefix": "",
+   "passage_prefix": ""
+  },
+  {
+   "name": "intfloat/multilingual-e5-base",
+   "revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
+   "query_prefix": "query: ",
+   "passage_prefix": "passage: "
+  }
+ ],
+ "reranker": {
+  "model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "revision": "1427fd652930e4ba29e8149678df786c240d8825"
+ },
+ "rq1_config_sha256": "de3c4343071b77e210362f4e09e761fbad5d76f98ca8c04c50ec2969d7cbf9f8",
+ "dataset_file_sha256": {
+  "corpus.jsonl": "4cd701051ea2c51d41aee9b5f4387ce7f98660f7c1e552ea0b9c3fde9f8aafa4",
+  "queries.jsonl": "f675a63af03837fc2ce2ee9dcc1cf4a385c775ecdf9da7c6ccaa0f4b34709287",
+  "qrels.tsv": "3e104494fd5b652714b86fe643807114684520530434c9e91aa890af0052a849",
+  "evidence_bundles.jsonl": "46de6999d482374b993c013f667335e821308aedf36d7f889c0235e59ba32525"
+ },
+ "top_k": 5,
+ "seed": 42,
+ "smoke_test_limit_queries": null
+}

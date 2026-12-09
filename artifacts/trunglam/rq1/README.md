@@ -78,7 +78,7 @@ Lý do chọn bộ này, ba dự đoán ghi trước và giới hạn khi so: [D
 
 - **Phương pháp được chọn ở Trung Lâm cũng đứng nhất ở Zalo.** Ở Zalo nó hơn BM25 có ý nghĩa thống kê (McNemar–Holm p = 0,007), hơn TF-IDF + rerank (p < 0,001), khác với Trung Lâm nơi chỉ hơn 1 câu.
 - **Thứ hạng ở giữa không giữ nguyên.** TF-IDF tụt từ hạng 3 (Trung Lâm) xuống hạng 4, cách xa BM25; TF-IDF + rerank đứng sau BM25.
-- **Trộn thêm dense bằng RRF làm kém đi** so với BM25 đứng riêng, ở cả hai bộ.
+- **Trộn thêm dense bằng RRF làm kém đi** so với BM25 đứng riêng, ở cả hai bộ, **khi dùng encoder MiniLM**. Với encoder lớn hơn điều này không còn đúng ở Trung Lâm (xem [encoder lớn hơn](#thay-encoder-lớn-hơn-thăm-dò)).
 - **Vì sao TF-IDF + rerank trượt:** chủ yếu do ứng viên đầu vào thiếu đáp án (92 câu; chỉ 75,76% câu có đáp án trong 20 ứng viên), không phải rerank xếp sai.
 - **Chậm:** phương pháp tốt nhất tốn khoảng 17 giây mỗi câu trên CPU, BM25 dưới 1 giây.
 
@@ -174,6 +174,24 @@ Ba nhóm câu đáng ngờ: 22 câu từng bị một bộ rà tự động từ
 - **Khoảng cách giữa các phương pháp đầu vẫn không có ý nghĩa thống kê** (p chưa hiệu chỉnh từ 0,07 đến 0,21, cột cuối; README ở trên báo giá trị đã hiệu chỉnh Holm). Bỏ câu nghi ngờ không làm hình ảnh tốt lên hay xấu đi.
 - **Kết luận dùng được cho hội đồng:** các câu nhãn đáng ngờ đã biết không giải thích được thứ hạng. Điểm của phương pháp được chọn dao động 84,5% đến 86,0%, và không có kịch bản nào làm nó mất hạng 1. Đếm đoạn trùng y hệt là đúng chỉ thêm 1 câu cho TF-IDF và 1 câu cho BM25 + TF-IDF + dense.
 - Cách này vẫn dùng chính 399 câu, nên không thay thế được một tập kiểm do người khác soạn. Bộ Zalo mới đóng vai trò đó.
+
+### Thay encoder lớn hơn (thăm dò)
+
+Câu hỏi: nếu thay MiniLM bằng encoder lớn hơn thì kết luận đổi không? Chạy ngày 2026-12-10, notebook Kaggle `rq1-extra-embeddings` (commit code `582caac2`, CPU FP32, cùng 399 câu v8, cùng reranker, cùng cách chấm). Đây là **phần thăm dò ngoài bảy phương pháp đóng băng**; bảng đóng băng vẫn dùng MiniLM. Chưa chạy trên Zalo vì 61.425 điều luật quá nặng cho CPU. Kết quả: [`results/embeddings/`](results/embeddings/).
+
+| Encoder | Dense | BM25 + dense RRF | BM25 + dense RRF top-30 + rerank |
+|---|---:|---:|---:|
+| MiniLM (đóng băng) | 171 (42,86%) | 272 (68,17%) | 343 (85,96%) |
+| multilingual-e5-base | 302 (75,69%) | 334 (83,71%) | 339 (84,96%) |
+| bge-m3 | 308 (77,19%) | 341 (85,46%) | 340 (85,21%) |
+
+(Đủ bằng chứng trên 399 câu. CI 95% khoảng ±4 điểm phần trăm; chi tiết trong `metrics.json`.)
+
+- **Dense yếu là do MiniLM.** Cùng cách chấm, dense riêng lẻ tăng từ 171 lên 302 và 308 câu (p < 0,001 so với MiniLM).
+- **Trộn dense bằng RRF không còn làm kém đi:** BM25 + bge-m3 đạt 341, hơn BM25 đứng riêng (330) và ngang phương pháp được chọn (343). Chênh 11 câu so với BM25 chưa hiệu chỉnh nhiều so sánh, không dùng để kết luận mạnh.
+- **Rerank không còn thêm giá trị rõ khi encoder tốt:** với bge-m3, trước và sau rerank là 341 và 340. Với MiniLM rerank cứu từ 272 lên 343 vì nó bù cho encoder yếu.
+- **Đầu bảng vẫn quanh 340–343 (85–86%).** Phương pháp đầy đủ với encoder lớn hơn không hơn MiniLM có ý nghĩa (4 câu hơn, 7 câu kém với bge-m3, p = 0,55). Có vẻ có một trần quanh 85–86% do nhãn và câu hỏi, không phải do encoder.
+- **Cách nói trong báo cáo:** phương pháp được chọn không phải duy nhất tốt; hệ thống ít phụ thuộc vào encoder khi đã có rerank, và kết luận "dense kém hơn BM25" chỉ đúng với encoder nhỏ. Cái giá: encoder lớn chậm hơn (bge-m3 khoảng 1,6 giây/câu chỉ riêng dense, so với MiniLM vài chục mili giây).
 
 ## Đóng băng RQ1 (2026-12-09)
 

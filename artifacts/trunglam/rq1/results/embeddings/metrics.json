@@ -1,0 +1,95 @@
+{
+ "run_id": "rq1-extra-embeddings-20261209T193048Z-1a90a03d",
+ "results": [
+  {
+   "model": "BAAI/bge-m3",
+   "method": "dense",
+   "n": 399,
+   "full_evidence_questions": 308,
+   "full_evidence@5": 0.7719298245614035,
+   "ci95": [
+    0.7293233082706767,
+    0.8120300751879699
+   ],
+   "recall@5": 0.8139217090344909,
+   "mrr@5": 0.7104348172017345,
+   "ndcg@5": 0.7090361573836274,
+   "seconds_per_query": 1.5772
+  },
+  {
+   "model": "BAAI/bge-m3",
+   "method": "hybrid_bm25_dense_rrf",
+   "n": 399,
+   "full_evidence_questions": 341,
+   "full_evidence@5": 0.8546365914786967,
+   "ci95": [
+    0.8195488721804511,
+    0.8872180451127819
+   ],
+   "recall@5": 0.8869554839479651,
+   "mrr@5": 0.792624418188328,
+   "ndcg@5": 0.7923622870413749,
+   "seconds_per_query": 1.5772
+  },
+  {
+   "model": "BAAI/bge-m3",
+   "method": "hybrid_bm25_dense_rrf30_mminilm_rerank_top5",
+   "n": 399,
+   "full_evidence_questions": 340,
+   "full_evidence@5": 0.8521303258145363,
+   "ci95": [
+    0.8170426065162907,
+    0.8847117794486216
+   ],
+   "recall@5": 0.8932629192027689,
+   "mrr@5": 0.8138878943390222,
+   "ndcg@5": 0.8088029758505502,
+   "seconds_per_query": 4.331
+  },
+  {
+   "model": "intfloat/multilingual-e5-base",
+   "method": "dense",
+   "n": 399,
+   "full_evidence_questions": 302,
+   "full_evidence@5": 0.7568922305764411,
+   "ci95": [
+    0.7117794486215538,
+    0.7969924812030075
+   ],
+   "recall@5": 0.7895035207065284,
+   "mrr@5": 0.6830886740661177,
+   "ndcg@5": 0.680322523294132,
+   "seconds_per_query": 0.483
+  },
+  {
+   "model": "intfloat/multilingual-e5-base",
+   "method": "hybrid_bm25_dense_rrf",
+   "n": 399,
+   "full_evidence_questions": 334,
+   "full_evidence@5": 0.8370927318295739,
+   "ci95": [
+    0.8020050125313283,
+    0.87468671679198
+   ],
+   "recall@5": 0.8692863110156342,
+   "mrr@5": 0.7856725146198831,
+   "ndcg@5": 0.7819599686620452,
+   "seconds_per_query": 0.483
+  },
+  {
+   "model": "intfloat/multilingual-e5-base",
+   "method": "hybrid_bm25_dense_rrf30_mminilm_rerank_top5",
+   "n": 399,
+   "full_evidence_questions": 339,
+   "full_evidence@5": 0.849624060150376,
+   "ci95": [
+    0.8145363408521303,
+    0.8822055137844611
+   ],
+   "recall@5": 0.8903389425945817,
+   "mrr@5": 0.8133448701117874,
+   "ndcg@5": 0.8077353903724023,
+   "seconds_per_query": 3.2614
+  }
+ ]
+}

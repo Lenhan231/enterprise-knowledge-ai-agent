@@ -153,6 +153,28 @@ Tất cả nằm trong [`config.py`](config.py). Không có tập dev riêng đ�
 
 Mỗi lượt chạy ghi lại toàn bộ tham số này vào `run_config.json` cùng SHA-256 của `config.py`.
 
+## Phân tích bổ sung ngoài phần đóng băng
+
+Mục này **không đổi** kết quả đã đóng băng. Nó trả lời hai câu hỏi hội đồng có thể hỏi. Code ở [`../rq1-extra/`](../rq1-extra/), chạy từ file `results/trunglam-v8/predictions.jsonl`.
+
+### Bỏ các câu đáng ngờ thì thứ hạng có đổi không
+
+Ba nhóm câu đáng ngờ: 22 câu từng bị một bộ rà tự động từ chối (2026-12-04, nay có thể đã sửa), 13 câu có ít nhất một trong ba người chấm đánh dấu sửa hoặc bỏ, và 16 câu có đoạn đáp án trùng y hệt một đoạn khác không được gán nhãn.
+
+| Kịch bản | Số câu | BM25 + dense + rerank (được chọn) | TF-IDF + rerank | TF-IDF | BM25 | Thứ tự 3 đầu | p so với BM25 (chưa hiệu chỉnh) |
+|---|---:|---:|---:|---:|---:|---|---:|
+| Kết quả đóng băng (399 câu) | 399 | 343 (86,0%) | 342 | 332 | 330 | được chọn > TF-IDF+rerank > TF-IDF | 0,07 |
+| Coi đoạn trùng y hệt là đúng (399 câu) | 399 | 343 (86,0%) | 342 | 333 | 330 | được chọn > TF-IDF+rerank > TF-IDF | 0,07 |
+| Bỏ 22 câu từng bị bộ rà tự động từ chối | 377 | 322 (85,4%) | 321 | 312 | 310 | được chọn > TF-IDF+rerank > TF-IDF | 0,10 |
+| Bỏ 13 câu có ít nhất 1 người chấm đánh dấu sửa/bỏ | 386 | 330 (85,5%) | 329 | 320 | 318 | được chọn > TF-IDF+rerank > TF-IDF | 0,10 |
+| Bỏ 16 câu có đoạn đáp án trùng y hệt đoạn khác | 383 | 328 (85,6%) | 327 | 320 | 317 | được chọn > TF-IDF+rerank > TF-IDF | 0,13 |
+| Bỏ tất cả các nhóm trên | 348 | 294 (84,5%) | 293 | 288 | 285 | được chọn > TF-IDF+rerank > TF-IDF | 0,21 |
+
+- **Thứ hạng không đổi ở cả sáu kịch bản.** Phương pháp được chọn vẫn hạng 1, TF-IDF + rerank hạng 2, TF-IDF hạng 3. Bốn phương pháp còn lại cũng giữ thứ tự.
+- **Khoảng cách giữa các phương pháp đầu vẫn không có ý nghĩa thống kê** (p chưa hiệu chỉnh từ 0,07 đến 0,21, cột cuối; README ở trên báo giá trị đã hiệu chỉnh Holm). Bỏ câu nghi ngờ không làm hình ảnh tốt lên hay xấu đi.
+- **Kết luận dùng được cho hội đồng:** các câu nhãn đáng ngờ đã biết không giải thích được thứ hạng. Điểm của phương pháp được chọn dao động 84,5% đến 86,0%, và không có kịch bản nào làm nó mất hạng 1. Đếm đoạn trùng y hệt là đúng chỉ thêm 1 câu cho TF-IDF và 1 câu cho BM25 + TF-IDF + dense.
+- Cách này vẫn dùng chính 399 câu, nên không thay thế được một tập kiểm do người khác soạn. Bộ Zalo mới đóng vai trò đó.
+
 ## Đóng băng RQ1 (2026-12-09)
 
 Từ ngày này **không đổi dữ liệu, tham số hay code truy hồi của RQ1**. Muốn đổi phải tạo phiên bản mới và ghi lý do, không ghi đè.

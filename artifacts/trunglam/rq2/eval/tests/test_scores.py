@@ -35,3 +35,11 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual([m["role"] for m in messages], ["user"])
         self.assertEqual(messages[0]["content"][0]["text"],
                          "Nguồn:\n[S1]\n{a}\n\nCâu hỏi:\nHỏi?\n\nTrả lời bằng tiếng Việt:\n")
+
+    def test_edit_keeps_citation_markers(self):
+        from artifacts.trunglam.rq2.data.clean_schema import apply_edits
+        row = {"question": "Cũ?", "answer": "Cũ. [S4] [S3]"}
+        apply_edits(row, {"question": "", "answer": "Mới."})
+        self.assertEqual(row, {"question": "Cũ?", "answer": "Mới. [S4] [S3]"})
+        apply_edits(row, {"question": "Mới?", "answer": ""})
+        self.assertEqual(row, {"question": "Mới?", "answer": "Mới. [S4] [S3]"})

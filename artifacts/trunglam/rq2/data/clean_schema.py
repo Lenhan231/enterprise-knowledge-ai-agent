@@ -1,10 +1,13 @@
 """Build and load the clean RQ2 package: id, question, context, answer. The prompt lives here, not in the data."""
 import argparse
+import csv
 import hashlib
 import json
+import re
 from pathlib import Path
 
-MANIFEST_SHA256 = "0dc62e1a98a95b8fe0d11e2b2b57a06e591b29865e3d1d1e4c19bc62958b2ded"
+MANIFEST_SHA256 = "f37f6bad7b72e9b6e0d311bdaa9c63b11688566d88b2d5e1b386f67b68062fef"
+EDITS_SHA256 = "4fafb11b04978c7a5f057364078b6eb72af6889182fc496b0490227db402aed5"  # private edit TSV, 10 ids synced to RQ1 v8
 SOURCE_SHA256 = {
     "train.jsonl": "277a16726dc1f6679291a636979da20bbb51482dc7d42ccc75c62b8cab5f963f",
     "validation.jsonl": "774f8f519b9ae83a56eac40b34d84260629a3df83d45dcdbce6c86c0bbc4d543",
@@ -45,18 +48,44 @@ def split_row(old):
     return row, {key: old[key] for key in ("split", "answerable", "gold_evidence_ids")} | {"id": row["id"]}
 
 
-def build(source, out):
+def read_edits(path, digest):
+    """Private TSV (id, question, answer); an empty cell keeps the original. Pinned by hash, never committed."""
+    data = path.read_bytes()
+    if sha(data) != digest:
+        raise ValueError("SHA-256 mismatch: " + path.name)
+    return {r["id"]: r for r in csv.DictReader(data.decode().splitlines(), delimiter="\t")}
+
+
+def apply_edits(row, edit):
+    """New question or answer text; a new answer keeps the original trailing [S#] markers."""
+    if edit["question"]:
+        row["question"] = edit["question"]
+    if edit["answer"]:
+        markers = re.search(r"(?:\s*\[S\d+\])+\s*$", row["answer"])
+        row["answer"] = edit["answer"] + (markers.group(0).rstrip() if markers else "")
+
+
+def build(source, out, edits=None):
+    """edits: optional (path, sha256) of the private edit TSV; every id in it must exist in the source."""
     out.mkdir(parents=True, exist_ok=False)
     files, counts = {}, {}
+    todo = read_edits(*edits) if edits else {}
     for name, digest in SOURCE_SHA256.items():
         pairs = [split_row(old) for old in read(source / name, digest)]
+        for row, _ in pairs:
+            if row["id"] in todo:
+                apply_edits(row, todo.pop(row["id"]))
         counts[name] = len(pairs)
         for filename, rows in ((name, [r for r, _ in pairs]),
                                (name.replace(".jsonl", ".metadata.jsonl"), [m for _, m in pairs])):
             data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode()
             (out / filename).write_bytes(data)
             files[filename] = sha(data)
+    if todo:
+        raise ValueError("Edit ids not in source: " + ", ".join(todo))
     manifest = {"schema": "rq2-clean-v2", "split_counts": counts, "files": files}
+    if edits:
+        manifest["edits_sha256"] = edits[1]
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return sha((out / "manifest.json").read_bytes())
 
@@ -82,5 +111,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("source_package", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--edits", type=Path, help="private edit TSV")
+    parser.add_argument("--edits-sha256")
     args = parser.parse_args()
-    print(build(args.source_package, args.out))
+    print(build(args.source_package, args.out, (args.edits, args.edits_sha256) if args.edits else None))

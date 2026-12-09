@@ -7,11 +7,10 @@ from collections import Counter
 from itertools import combinations
 
 from config import (
-    METHODS, SEED, TOP_K,
+    BOOTSTRAP_RESAMPLES, METHODS, SEED, TOP_K,
 )
 
 
-BOOTSTRAP_RESAMPLES = 2000
 MERGED_METRICS = ("full_evidence@5", "recall@5", "mrr@5", "ndcg@5", *(f"hit@{k}" for k in range(1, TOP_K + 1)))
 
 

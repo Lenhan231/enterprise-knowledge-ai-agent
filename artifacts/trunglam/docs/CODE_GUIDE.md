@@ -14,11 +14,11 @@
 | Đường dẫn | Vai trò |
 |---|---|
 | [README.md](../README.md), `.gitignore` | Điểm vào RQ1–RQ3 và quy tắc bỏ qua gói local, lock local, output RQ1 và cache Python. |
-| [rq1/README.md](../rq1/README.md), [run_expanded.py](../rq1/runner/run_expanded.py), [config.py](../rq1/runner/config.py) | Giao thức, CLI điều phối benchmark và cấu hình đã ghim. |
+| [rq1/README.md](../rq1/README.md), [run.py](../rq1/runner/run.py) | Giao thức và điểm vào điều phối benchmark. Bản đồ code và tham số nằm trong README RQ1. |
+| [config.py](../rq1/runner/config.py) | Toàn bộ tham số và danh sách bảy phương pháp. |
 | [data.py](../rq1/runner/data.py), [zalo.py](../rq1/runner/zalo.py) | Nạp và kiểm bốn file dữ liệu; chuyển bộ Zalo sang cùng định dạng. |
 | [retrieval.py](../rq1/runner/retrieval.py), [lexical.py](../../../src/core/retrieval/lexical.py) | BM25, TF-IDF, dense, RRF, rerank. `lexical_tsquery()` chuẩn hóa từ khóa truy vấn BM25. |
 | [scoring.py](../rq1/runner/scoring.py), [report.py](../rq1/runner/report.py) | Metric theo câu, phân tầng, bootstrap, McNemar–Holm, chẩn đoán rerank và ghi kết quả. |
-| [expanded_method_matrix.json](../rq1/runner/expanded_method_matrix.json) | Thứ tự bảy phương pháp, tham số và revision model. |
 | [Notebook RQ1](../rq1/notebook/trunglam-rq1-expanded-eval-20261205.ipynb) | Tải code tại commit đã ghim, tìm dữ liệu theo SHA-256, chạy benchmark và hiện bảng. |
 | `rq1/.python-version`, `pyproject.toml`, `uv.lock` | Pin môi trường chạy local. |
 | [rq2/README.md](../rq2/README.md), [rq3/README.md](../rq3/README.md) | Hai giao thức sinh câu trả lời với gold context và ngữ cảnh truy hồi đã đóng băng. |
@@ -46,7 +46,7 @@ flowchart LR
 
 ## Bảy phương pháp
 
-Thứ tự trong `METHODS` và ma trận là thứ tự ưu tiên khi chọn. Mỗi cấu hình trả năm chunk gốc.
+Thứ tự trong `METHODS` (`config.py`) là thứ tự ưu tiên khi chọn. Mỗi cấu hình trả năm chunk gốc.
 
 | Thứ tự và ID | Cấu hình thực thi |
 |---|---|
@@ -116,7 +116,7 @@ Một dòng `predictions.jsonl` rút gọn với ID giả lập.
 **Local:** tải bốn file dữ liệu vào một thư mục rồi chạy từ gốc repo. Thêm `--check-only` để chỉ kiểm dữ liệu.
 
 ```bash
-uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/runner/run_expanded.py \
+uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/runner/run.py \
   --dataset-root path/to/data --device cpu --output-root artifacts/trunglam/rq1/runs
 ```
 

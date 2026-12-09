@@ -9,17 +9,16 @@ from statistics import mean
 from typing import Any
 
 from config import (
-    ADDITIONAL_METHOD, HYBRID_RERANK_CANDIDATE_K, HYBRID_RERANK_METHOD, METHODS, RERANKER_CANDIDATE_K,
-    RERANKER_METHOD, SEED, TOP_K,
+    ADDITIONAL_METHOD, BOOTSTRAP_RESAMPLES, HYBRID_RERANK_CANDIDATE_K, HYBRID_RERANK_METHOD, METHODS, RERANKER_CANDIDATE_K,
+    RERANKER_METHOD, SEED, SHORT_CHUNK_CHARS, TOP_K,
 )
 from data import sha256
 from scoring import (
-    BOOTSTRAP_RESAMPLES, evidence_size_group, mcnemar_holm, merged_groups, query_strata, score_merged,
+    evidence_size_group, mcnemar_holm, merged_groups, query_strata, score_merged,
     select_by_full_evidence, summarize_merged,
 )
 
 
-SHORT_CHUNK_CHARS = 100
 RERANK_INPUTS = {RERANKER_METHOD: ("tfidf", RERANKER_CANDIDATE_K),
                  HYBRID_RERANK_METHOD: ("hybrid_bm25_dense_rrf", HYBRID_RERANK_CANDIDATE_K)}
 FAILURE_CAUSES = ("pool_miss", "gold_demoted_by_reranker", "short_chunk", "other")
@@ -164,7 +163,7 @@ def write_results(output_dir, config, started, data, rankings, scores, stage_sec
             },
             "by_source_set_and_size": causes,
         },
-        "configuration": {"top_k": TOP_K, "method_matrix_sha256": config["method_matrix_sha256"],
+        "configuration": {"top_k": TOP_K, "config_sha256": config["config_sha256"],
                           "fixed_configurations": config["predeclared_method_configs"],
                           "method_latency": "benchmark stage wall time per question, excluding model load",
                           "reranker_model_load_seconds_excluded": model_load_seconds,
@@ -179,7 +178,7 @@ def write_results(output_dir, config, started, data, rankings, scores, stage_sec
     write_json(output_dir / "run_manifest.json", {
         "run_id": run_id, "status": "completed", "started_at_utc": started,
         "completed_at_utc": metrics["completed_at_utc"], "integrity": metrics["integrity"],
-        "method_matrix_sha256": config["method_matrix_sha256"], "selected_method": selected,
+        "config_sha256": config["config_sha256"], "selected_method": selected,
         "output_sha256": {name: sha256(output_dir / name) for name in names},
     })
     emit_stage("write_metrics")

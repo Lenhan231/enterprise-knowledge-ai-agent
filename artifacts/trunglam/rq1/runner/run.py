@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import gc
 import json
 import os
@@ -13,8 +14,8 @@ from pathlib import Path
 from time import perf_counter
 
 from config import (
-    ADDITIONAL_METHOD, HYBRID_RERANK_METHOD, MATRIX_PATH, MAX_SEQ_LENGTH, METHODS, MODEL_NAME, MODEL_REVISION,
-    RERANKER_METHOD, TOP_K,
+    ADDITIONAL_METHOD, HYBRID_RERANK_METHOD, MAX_SEQ_LENGTH, METHOD_CONFIGS, MODEL_NAME, MODEL_REVISION,
+    RERANKER_METHOD, SELECTION, TOP_K,
 )
 from data import load, sha256
 from report import emit_stage, now, write_json, write_results
@@ -26,10 +27,7 @@ def run_benchmark(data: dict, output_root: Path, requested_device: str) -> None:
 
     runtime = retrieval.setup_inference(requested_device)
     device = runtime["device"]
-    matrix = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
-    configs = matrix["methods"]
-    if METHODS != [row["id"] for row in configs]:
-        raise ValueError("method matrix and implementation order differ")
+    configs = copy.deepcopy(METHOD_CONFIGS)
     for row in configs:
         if "device" in row["config"]:
             row["config"]["device"] = device
@@ -37,9 +35,9 @@ def run_benchmark(data: dict, output_root: Path, requested_device: str) -> None:
     run_id = "trunglam-rq1-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     output_dir = output_root.expanduser().resolve() / run_id
     output_dir.mkdir(parents=True, exist_ok=False)
-    config = {"run_id": run_id, "runtime": runtime, "method_matrix_sha256": sha256(MATRIX_PATH),
+    config = {"run_id": run_id, "runtime": runtime, "config_sha256": sha256(Path(__file__).with_name("config.py")),
               "predeclared_method_configs": configs, "top_k": TOP_K, "dataset_file_sha256": data["file_hashes"],
-              "selection": matrix["shared"]["selection"]}
+              "selection": SELECTION}
     write_json(output_dir / "run_config.json", config)
     started = now()
 
@@ -49,6 +47,7 @@ def run_benchmark(data: dict, output_root: Path, requested_device: str) -> None:
     model.max_seq_length = MAX_SEQ_LENGTH
     retrieval.probe_encoder(model)
 
+    # Steps 1-5: the five methods that need no reranker (retrieval.py).
     docs, queries, evidence = data["docs"], data["queries"], data["evidence"]
     qids = [row["query_id"] for row in queries]
     seconds: dict[str, float] = {}
@@ -60,13 +59,13 @@ def run_benchmark(data: dict, output_root: Path, requested_device: str) -> None:
         return result
 
     bm25, bm25_scores, bm25_positive = timed("bm25", lambda: retrieval.bm25_rank(docs, queries, deterministic_terms=True))
-    tfidf, tfidf_scores, tfidf_positive, _ = timed("tfidf", lambda: retrieval.tfidf_rank(docs, queries))
-    dense, dense_scores, _, _ = timed("dense", lambda: retrieval.encode_dense(model, docs, queries))
+    tfidf, tfidf_scores, tfidf_positive = timed("tfidf", lambda: retrieval.tfidf_rank(docs, queries))
+    dense, dense_scores, _ = timed("dense", lambda: retrieval.encode_dense(model, docs, queries))
     hybrid, hybrid_scores = timed("hybrid_fusion", lambda: retrieval.rrf_rank(bm25, bm25_positive, dense, qids))
     three_way, three_way_scores = timed("three_way_fusion", lambda: retrieval.three_way_rrf(
         bm25, bm25_positive, tfidf, tfidf_positive, dense, qids))
 
-    # Free the encoder before the CrossEncoder is loaded.
+    # Steps 6-7: rerank two candidate lists with the cross-encoder. Free the encoder first.
     model = None
     gc.collect()
     reranker, reranker_load_seconds = retrieval.load_reranker(device)

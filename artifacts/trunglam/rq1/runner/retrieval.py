@@ -19,9 +19,9 @@ from sentence_transformers import CrossEncoder, SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from config import (
-    BM25_B, BM25_K1, MODEL_NAME, MODEL_REVISION, RERANKER_BATCH_SIZE, RERANKER_CANDIDATE_K,
+    BM25_B, BM25_K1, DENSE_BATCH_SIZE, RERANKER_BATCH_SIZE, RERANKER_CANDIDATE_K,
     RERANKER_MAX_LENGTH, RERANKER_MODEL, RERANKER_REVISION, HYBRID_RERANK_CANDIDATE_K,
-    RRF_K, SEED, TOP_K,
+    RRF_K, SEED, TFIDF_PARAMS, TOP_K,
 )
 from report import emit_stage
 
@@ -72,11 +72,8 @@ def bm25_rank(docs: list[dict[str, Any]], queries: list[dict[str, Any]], *,
     return rankings, top_scores, positive_counts
 
 
-def tfidf_rank(docs: list[dict[str, Any]], queries: list[dict[str, Any]]) -> tuple[dict[str, list[str]], dict[str, dict[str, float]], dict[str, int], dict[str, Any]]:
-    vectorizer = TfidfVectorizer(
-        analyzer="word", token_pattern=r"(?u)\b\w+\b", ngram_range=(1, 2), lowercase=True,
-        strip_accents=None, use_idf=True, smooth_idf=True, sublinear_tf=True, norm="l2",
-    )
+def tfidf_rank(docs: list[dict[str, Any]], queries: list[dict[str, Any]]) -> tuple[dict[str, list[str]], dict[str, dict[str, float]], dict[str, int]]:
+    vectorizer = TfidfVectorizer(**TFIDF_PARAMS)
     doc_ids = [doc["_id"] for doc in docs]
     matrix = vectorizer.fit_transform([doc["text"] for doc in docs])
     rankings, top_scores, positive_counts = {}, {}, {}
@@ -85,26 +82,21 @@ def tfidf_rank(docs: list[dict[str, Any]], queries: list[dict[str, Any]]) -> tup
         qid = query["query_id"]
         rankings[qid] = score_ordered(doc_ids, scores, top_scores.setdefault(qid, {}))
         positive_counts[qid] = int(np.count_nonzero(scores > 0))
-    config = {"fit_on": "corpus chunks only", "ngram_range": [1, 2], "lowercase": True,
-              "strip_accents": None, "sublinear_tf": True, "norm": "l2",
-              "zero_score_tie_break": "chunk ID ascending"}
-    return rankings, top_scores, positive_counts, config
+    return rankings, top_scores, positive_counts
 
 
-def encode_dense(model: SentenceTransformer, docs: list[dict[str, Any]], queries: list[dict[str, Any]]) -> tuple[dict[str, list[str]], dict[str, dict[str, float]], np.ndarray, dict[str, Any]]:
+def encode_dense(model: SentenceTransformer, docs: list[dict[str, Any]], queries: list[dict[str, Any]]) -> tuple[dict[str, list[str]], dict[str, dict[str, float]], np.ndarray]:
     doc_ids = [doc["_id"] for doc in docs]
-    doc_vectors = model.encode([doc["text"] for doc in docs], batch_size=8, normalize_embeddings=True,
+    doc_vectors = model.encode([doc["text"] for doc in docs], batch_size=DENSE_BATCH_SIZE, normalize_embeddings=True,
                                convert_to_numpy=True, show_progress_bar=False)
-    query_vectors = model.encode([query["text"] for query in queries], batch_size=8, normalize_embeddings=True,
+    query_vectors = model.encode([query["text"] for query in queries], batch_size=DENSE_BATCH_SIZE, normalize_embeddings=True,
                                  convert_to_numpy=True, show_progress_bar=False)
     rankings, top_scores = {}, {}
     for i, query in enumerate(queries):
         scores = doc_vectors @ query_vectors[i]
         qid = query["query_id"]
         rankings[qid] = score_ordered(doc_ids, scores, top_scores.setdefault(qid, {}))
-    return rankings, top_scores, doc_vectors, {"model": MODEL_NAME, "revision": MODEL_REVISION, "device": str(model.device),
-        "max_seq_length": model.max_seq_length, "normalize_embeddings": True, "batch_size": 8,
-        "similarity": "dot product on L2-normalized embeddings", "local_files_only": True}
+    return rankings, top_scores, doc_vectors
 
 
 def rrf_rank(bm25: dict[str, list[str]], bm25_positive: dict[str, int],

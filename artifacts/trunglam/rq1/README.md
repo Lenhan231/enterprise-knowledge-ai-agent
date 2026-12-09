@@ -65,11 +65,38 @@ v8 chỉ viết lại 8 câu hỏi theo ghi chú rà của người; đoạn vă
 
 Điểm của các phương pháp dùng model neural có thể xê dịch nhỏ giữa các lượt CPU, nên khi trích dẫn dùng đúng một lượt. Top 5 đã đóng băng cho RQ3 giữ nguyên, không lấy lại từ lượt này.
 
-## Mã nguồn
+## Bản đồ code
 
-| File | Vai trò |
+```
+dữ liệu (4 file) ──► data.py ──► run.py ──► retrieval.py ──► scoring.py ──► report.py ──► kết quả
+  Kaggle              kiểm      điều phối   7 phương pháp     chấm điểm     ghi file       metrics.json
+                      khớp nhau  từng bước   (engine)          + kiểm định                  predictions.jsonl
+                                    ▲
+                               config.py = mọi tham số
+```
+
+| File | Việc nó làm | Khi nào mở |
+|---|---|---|
+| [`config.py`](runner/config.py) | **Toàn bộ tham số** và danh sách bảy phương pháp, có chú thích từng cái. | Muốn biết hoặc đổi một con số. |
+| [`retrieval.py`](runner/retrieval.py) | **Engine**: BM25, TF-IDF, dense, RRF, rerank. Mỗi phương pháp là một hàm. | Muốn biết một phương pháp chạy thế nào. |
+| [`run.py`](runner/run.py) | Điểm vào. Gọi lần lượt các phương pháp rồi chấm. Không chứa thuật toán. | Muốn biết thứ tự chạy. |
+| [`scoring.py`](runner/scoring.py) | Chấm điểm từng câu, bootstrap, McNemar–Holm, chọn phương pháp. | Muốn biết metric tính ra sao. |
+| [`report.py`](runner/report.py) | Ghi kết quả và chẩn đoán vì sao rerank trượt. | Muốn đổi định dạng kết quả. |
+| [`data.py`](runner/data.py) | Đọc bốn file dữ liệu và kiểm chúng khớp nhau. | Dữ liệu báo lỗi. |
+| [`zalo.py`](runner/zalo.py) | Chuyển bộ Zalo sang đúng bốn file trên. | Chỉ khi chạy Zalo. |
+
+## Các tham số chính
+
+Tất cả nằm trong [`config.py`](runner/config.py). Không phương pháp nào được chỉnh theo kết quả.
+
+| Phương pháp | Tham số |
 |---|---|
-| [run_expanded.py](runner/run_expanded.py), [config.py](runner/config.py), [ma trận](runner/expanded_method_matrix.json) | CLI, điều phối bảy phương pháp và tham số. |
-| [data.py](runner/data.py), [zalo.py](runner/zalo.py) | Nạp và kiểm bốn file dữ liệu; chuyển bộ Zalo sang cùng định dạng. |
-| [retrieval.py](runner/retrieval.py) | BM25, TF-IDF, dense, RRF, rerank. |
-| [scoring.py](runner/scoring.py), [report.py](runner/report.py) | Metric, bootstrap, McNemar–Holm và ghi kết quả. |
+| Chung | Trả top 5, seed 42, chạy CPU FP32 |
+| BM25 | k1 = 1,2; b = 0,75 |
+| TF-IDF | Cụm 1–2 từ, sublinear tf, chuẩn L2, chỉ fit trên kho văn bản |
+| Dense | `paraphrase-multilingual-MiniLM-L12-v2` (revision cố định), đầu vào tối đa 512 token, batch 8 |
+| Trộn RRF | Điểm mỗi danh sách = 1 / (60 + hạng), các danh sách trọng số bằng nhau |
+| Rerank | `mmarco-mMiniLMv2-L12-H384-v1` (revision cố định); phương pháp 6 xếp lại 20 ứng viên đầu của TF-IDF, phương pháp 7 xếp lại 30 ứng viên đầu của phương pháp 4 |
+| Chấm điểm | Bootstrap 2.000 lần theo câu, CI 95% |
+
+Mỗi lượt chạy ghi lại toàn bộ tham số này vào `run_config.json` cùng SHA-256 của `config.py`.

@@ -43,13 +43,13 @@ def aggregate_judge(rows):
     return {key: sum(values) / len(values) for key, values in grouped.items()}
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--predictions", type=Path, required=True)
     parser.add_argument("--gold", type=Path, required=True)
     parser.add_argument("--split", default="validation")
     parser.add_argument("--judge", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     gold = [row for row in read_jsonl(args.gold) if row["split"] == args.split]
     scores = score(read_jsonl(args.predictions), gold)
     print("model\tcitation_accuracy\trefusal_rate_insufficient\tfalse_refusal_rate_answerable")

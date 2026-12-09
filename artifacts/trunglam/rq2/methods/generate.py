@@ -1,32 +1,17 @@
-"""Generate pinned RQ2 validation predictions for one model."""
-import argparse
+"""Generate validation answers for Base or Fine-tuned with the same prompt and greedy decoding."""
 import json
 import re
-import unicodedata
-from pathlib import Path
-from .sft import (INSUFFICIENT_ANSWER, MAX_NEW_TOKENS, MAX_SEQUENCE_TOKENS,
-                  MODEL_REPO, MODEL_REVISION, chat_messages, load_base_model,
-                  load_rows, template_batch, to_model_device)
 
-# Copy of CITATION_PATTERN in production core/agents/knowledge/rag_service.py.
-CITATION = re.compile(r"\[\s*(?:(?:source|nguồn)\s*:\s*)?([A-Z]\d+)\s*\]"
-                      r"|【\s*(?:(?:source|nguồn)\s*:\s*)?([A-Z]\d+)\s*】", re.IGNORECASE)
+from config import INSUFFICIENT_ANSWER, MAX_NEW_TOKENS, MAX_SEQUENCE_TOKENS, MODEL_REPO, MODEL_REVISION
+from methods.common import (chat_messages, judge_text, load_base_model, normalize_citations,
+                            template_batch, to_model_device)
+from tools.data import load
 
 
-def normalize_citations(answer):
-    visible = "".join(char for char in answer if unicodedata.category(char) != "Cf")
-    return CITATION.sub(lambda m: f"[{(m[1] or m[2]).upper()}]", visible)
-
-
-def judge_text(answer):
-    """The answer as the judge sees it: content only, no source markers."""
-    return re.sub(r"[ \t]*\[[A-Z]\d+\]", "", normalize_citations(answer)).strip()
-
-
-def run(model_name, data_dir, adapter_dir, out):
+def generate(model_name, data_dir, adapter_dir, out):
     import torch
     from transformers import AutoProcessor
-    rows = load_rows(data_dir)["validation.jsonl"]
+    rows = load(data_dir)["validation.jsonl"]
     if not torch.cuda.is_available():
         raise RuntimeError("A CUDA GPU is required")
     processor = AutoProcessor.from_pretrained(MODEL_REPO, revision=MODEL_REVISION)
@@ -54,19 +39,3 @@ def run(model_name, data_dir, adapter_dir, out):
             result = {"id": row["sample_id"], "model": model_name, "answer": answer, "judge_answer": judge_text(answer),
                       "cited_ids": cited_ids, "refused": answer == INSUFFICIENT_ANSWER}
             stream.write(json.dumps(result, ensure_ascii=False) + "\n")
-
-
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--model", choices=("base", "finetuned"), required=True)
-    parser.add_argument("--split", choices=("validation",), required=True)
-    parser.add_argument("--adapter-dir", type=Path)
-    parser.add_argument("--data-dir", type=Path, required=True)
-    parser.add_argument("--out", type=Path, required=True)
-    args = parser.parse_args()
-    if args.model == "finetuned" and args.adapter_dir is None:
-        parser.error("--adapter-dir is required for finetuned")
-    run(args.model, args.data_dir, args.adapter_dir, args.out)
-
-if __name__ == "__main__":
-    main()

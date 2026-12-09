@@ -1,0 +1,47 @@
+"""Helpers shared by training and generation: prompt rendering, model loading and citation handling."""
+import re
+import unicodedata
+
+from config import MAX_MEMORY, MODEL_REPO, MODEL_REVISION
+
+# Copy of CITATION_PATTERN in production core/agents/knowledge/rag_service.py.
+CITATION = re.compile(r"\[\s*(?:(?:source|nguồn)\s*:\s*)?([A-Z]\d+)\s*\]"
+                      r"|【\s*(?:(?:source|nguồn)\s*:\s*)?([A-Z]\d+)\s*】", re.IGNORECASE)
+
+
+def chat_messages(system, user):
+    # Same input as production: one user message holding the filled prompt template.
+    context, question = user.removeprefix("Nguồn:\n").rsplit("\n\nCâu hỏi:\n", 1)
+    prompt = system.format(context=context, question=question.removesuffix("\n\nTrả lời bằng tiếng Việt:"))
+    return [{"role": "user", "content": [{"type": "text", "text": prompt}]}]
+
+
+def template_batch(processor, messages, add_generation_prompt):
+    return processor.apply_chat_template(
+        messages, add_generation_prompt=add_generation_prompt, tokenize=True,
+        return_dict=True, return_tensors="pt", processor_kwargs={"truncation": False},
+        enable_thinking=False,
+    )
+
+
+def load_base_model(torch):
+    from transformers import AutoModelForMultimodalLM
+    return AutoModelForMultimodalLM.from_pretrained(
+        MODEL_REPO, revision=MODEL_REVISION, device_map="auto", low_cpu_mem_usage=True,
+        dtype=torch.float16, max_memory=MAX_MEMORY,
+    )
+
+
+def to_model_device(torch, model, batch):
+    device = model.get_input_embeddings().weight.device
+    return {key: value.to(device) for key, value in batch.items() if torch.is_tensor(value)}
+
+
+def normalize_citations(answer):
+    visible = "".join(char for char in answer if unicodedata.category(char) != "Cf")
+    return CITATION.sub(lambda m: f"[{(m[1] or m[2]).upper()}]", visible)
+
+
+def judge_text(answer):
+    """The answer as the judge sees it: content only, no source markers."""
+    return re.sub(r"[ \t]*\[[A-Z]\d+\]", "", normalize_citations(answer)).strip()

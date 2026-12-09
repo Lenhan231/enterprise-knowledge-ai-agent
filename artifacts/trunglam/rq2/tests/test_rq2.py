@@ -1,7 +1,10 @@
 import unittest
-from artifacts.trunglam.rq2.eval.scores import aggregate_judge, score
-from artifacts.trunglam.rq2.runner.generate import judge_text
-from artifacts.trunglam.rq2.runner.sft import EXPECTED_FILES, chat_messages, manifest_files_ok
+import hashlib
+
+from config import PRODUCT_PROMPT_SHA256, SYSTEM_PROMPT
+from evaluation.scores import aggregate_judge, score
+from methods.common import chat_messages, judge_text
+from tools.data import apply_edits
 
 class ScoreTests(unittest.TestCase):
     def test_fake_records(self):
@@ -19,11 +22,8 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(aggregate_judge([{"id": "example-001", "model": "base", "criterion": "fake", "score": 2}]),
                          {("base", "fake"): 2.0})
 
-    def test_manifest_files(self):
-        files = {**EXPECTED_FILES, "extra.txt": "fake-extra"}
-        self.assertTrue(manifest_files_ok({"files": files}))
-        files["train.jsonl"] = "wrong-hash"
-        self.assertFalse(manifest_files_ok({"files": files}))
+    def test_prompt_matches_production_hash(self):
+        self.assertEqual(hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(), PRODUCT_PROMPT_SHA256)
 
     def test_judge_text_drops_markers(self):
         self.assertEqual(judge_text("Bảo hành 12 tháng [S1].\n- Miễn phí 【nguồn: s2】"),
@@ -37,7 +37,6 @@ class ScoreTests(unittest.TestCase):
                          "Nguồn:\n[S1]\n{a}\n\nCâu hỏi:\nHỏi?\n\nTrả lời bằng tiếng Việt:\n")
 
     def test_edit_keeps_citation_markers(self):
-        from artifacts.trunglam.rq2.data.clean_schema import apply_edits
         row = {"question": "Cũ?", "answer": "Cũ. [S4] [S3]"}
         apply_edits(row, {"question": "", "answer": "Mới."})
         self.assertEqual(row, {"question": "Cũ?", "answer": "Mới. [S4] [S3]"})

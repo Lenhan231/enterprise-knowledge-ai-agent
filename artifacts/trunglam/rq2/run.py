@@ -1,0 +1,34 @@
+"""RQ2 entry point. Run from this folder: python run.py train|generate|score ..."""
+import argparse
+from pathlib import Path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    train = sub.add_parser("train", help="LoRA fine-tune on train.jsonl")
+    train.add_argument("--data-dir", type=Path, required=True)
+    train.add_argument("--out-dir", type=Path, required=True)
+    gen = sub.add_parser("generate", help="answer validation with Base or Fine-tuned")
+    gen.add_argument("--model", choices=("base", "finetuned"), required=True)
+    gen.add_argument("--adapter-dir", type=Path)
+    gen.add_argument("--data-dir", type=Path, required=True)
+    gen.add_argument("--out", type=Path, required=True)
+    sub.add_parser("score", help="production citation gate and judge aggregation; see evaluation/scores.py", add_help=False)
+    args, rest = parser.parse_known_args()
+    if args.command == "score":
+        from evaluation.scores import main as score
+        return score(rest)
+    if rest:
+        parser.error("unknown arguments: " + " ".join(rest))
+    if args.command == "train":
+        from methods.sft import train
+        return train(args.data_dir, args.out_dir)
+    if args.model == "finetuned" and args.adapter_dir is None:
+        parser.error("--adapter-dir is required for finetuned")
+    from methods.generate import generate
+    return generate(args.model, args.data_dir, args.adapter_dir, args.out)
+
+
+if __name__ == "__main__":
+    main()

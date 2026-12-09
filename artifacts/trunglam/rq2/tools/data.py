@@ -90,8 +90,8 @@ def build(source, out, edits=None):
     return sha((out / "manifest.json").read_bytes())
 
 
-def load(root):
-    if sha((root / "manifest.json").read_bytes()) != MANIFEST_SHA256:
+def load(root, pin=MANIFEST_SHA256):
+    if sha((root / "manifest.json").read_bytes()) != pin:
         raise ValueError("Not the pinned clean package")
     manifest = json.loads((root / "manifest.json").read_bytes())
     result = {}

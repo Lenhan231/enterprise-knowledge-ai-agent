@@ -18,6 +18,8 @@ def main():
     gen.add_argument("--adapter-dir", type=Path)
     gen.add_argument("--data-dir", type=Path, help="clean package (also supplies train examples for fewshot)")
     gen.add_argument("--rows", type=Path, help="viquad-rows.jsonl: public side check, replaces the package validation set")
+    gen.add_argument("--test-dir", type=Path, help="frozen test package (test.jsonl); generated instead of validation. Needs --test-manifest-sha256")
+    gen.add_argument("--test-manifest-sha256", help="pin for the test package manifest")
     gen.add_argument("--out", type=Path, required=True)
     sub.add_parser("score", help="production citation gate and judge aggregation; see evaluation/scores.py", add_help=False)
     args, rest = parser.parse_known_args()
@@ -33,8 +35,11 @@ def main():
         parser.error("--adapter-dir is required for finetuned")
     if args.data_dir is None and (args.rows is None or args.model == "fewshot"):
         parser.error("--data-dir is required (except base/finetuned with --rows)")
+    if bool(args.test_dir) != bool(args.test_manifest_sha256) or (args.test_dir and args.rows):
+        parser.error("--test-dir needs --test-manifest-sha256 and cannot be combined with --rows")
     from methods.generate import generate
-    return generate(args.model, args.data_dir, args.adapter_dir, args.out, args.model_key, args.rows)
+    return generate(args.model, args.data_dir, args.adapter_dir, args.out, args.model_key, args.rows,
+                    (args.test_dir, args.test_manifest_sha256) if args.test_dir else None)
 
 
 if __name__ == "__main__":

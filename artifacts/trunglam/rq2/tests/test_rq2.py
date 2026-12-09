@@ -10,7 +10,7 @@ from methods.common import chat_messages, fewshot_examples, fewshot_messages, ju
 import run
 from evaluation.stats import bootstrap_ci, compare, sign_test
 from evaluation.tiered import CRITERIA, HUMAN, decide, pick_sample, pilot_report, route
-from tools.data import apply_edits
+from tools.data import apply_edits, load, sha
 
 class ScoreTests(unittest.TestCase):
     def test_fake_records(self):
@@ -179,3 +179,27 @@ class FewshotTests(unittest.TestCase):
         with mock.patch.object(sys, "argv", argv), mock.patch.dict(sys.modules, {"methods.generate": mock.Mock(generate=lambda *a: calls.append(a))}):
             run.main()
         self.assertEqual(calls[0][0], "fewshot")
+
+
+class TestPackageTests(unittest.TestCase):
+    def test_load_uses_given_pin(self):
+        import json, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            row = {"id": "t1", "question": "q", "context": [{"chunk_id": "c1", "text": "x"}], "answer": "a"}
+            meta = {"id": "t1", "split": "test", "answerable": True, "gold_evidence_ids": ["c1"]}
+            files = {}
+            for name, item in (("test.jsonl", row), ("test.metadata.jsonl", meta)):
+                data = (json.dumps(item) + "\n").encode()
+                (root / name).write_bytes(data)
+                files[name] = sha(data)
+            (root / "manifest.json").write_text(json.dumps({"split_counts": {"test.jsonl": 1}, "files": files}))
+            pin = sha((root / "manifest.json").read_bytes())
+            self.assertEqual(load(root, pin)["test.jsonl"][0]["sample_id"], "t1")
+            with self.assertRaises(ValueError):
+                load(root)  # default pin is the validation package
+
+
+if __name__ == "__main__":
+    unittest.main()

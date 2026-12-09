@@ -9,7 +9,7 @@ from methods.common import (chat_messages, fewshot_examples, fewshot_messages, j
 from tools.data import load
 
 
-def generate(model_name, data_dir, adapter_dir, out, model_key, rows_file=None):
+def generate(model_name, data_dir, adapter_dir, out, model_key, rows_file=None, test=None):
     import os
     os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")  # long few-shot prefill fragments memory
     import torch
@@ -17,6 +17,8 @@ def generate(model_name, data_dir, adapter_dir, out, model_key, rows_file=None):
     if rows_file:  # public side check: no package manifest involved
         from tools.viquad import load_rows
         rows = load_rows(rows_file)
+    elif test:  # frozen test package: its own pinned manifest; data_dir still supplies fewshot train rows
+        rows = load(test[0], test[1])["test.jsonl"]
     else:
         rows = data["validation.jsonl"]
     examples = fewshot_examples(data["train.jsonl"]) if model_name == "fewshot" else None  # train rows only

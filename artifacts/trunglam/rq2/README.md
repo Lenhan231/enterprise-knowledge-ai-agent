@@ -10,6 +10,13 @@
 - **Bốn tiêu chí:** độ đúng so với đáp án chuẩn, liên quan, đủ ý, rõ ràng; mỗi tiêu chí 0/1/2 theo [rubric](evaluation/judge_validation/rubric.md). Judge chỉ thấy câu hỏi, đáp án chuẩn và câu cần chấm, không thấy đoạn nguồn.
 - **Không chấm:** có trích dẫn hay không, trích đúng nguồn hay không, mức bám nguồn.
 
+## Giới hạn của điểm RQ2
+
+Judge và người chấm không thấy đoạn nguồn, nên điểm chỉ đo **mức khớp với đáp án chuẩn**, không đo mức bám nguồn hay độ đầy đủ thật.
+- Ý thêm ngoài đáp án chuẩn không bị trừ điểm và cũng không được thưởng, kể cả khi đúng nguồn. Ý bịa thật cũng không bị phát hiện bằng điểm này.
+- Fine-tuned học đúng văn phong ngắn của đáp án chuẩn. Base thường trả lời dài và thêm ý, nên Fine-tuned có thể có điểm cao hơn chỉ vì viết giống đáp án chuẩn. Vì vậy mọi kết luận "Fine-tuned tốt hơn" chỉ được hiểu là "khớp đáp án chuẩn hơn với cùng ngữ cảnh".
+- Để lộ hiệu ứng văn phong, báo kèm độ dài câu trả lời (`python run.py score` in `mean_answer_chars`) và làm kiểm tra phụ ở bước 6.
+
 ## Quy trình
 
 1. **Khóa dữ liệu và prompt.** Train 231 mẫu; validation không dùng để huấn luyện; giữ nguyên đoạn nguồn và thứ tự giữa hai lượt.
@@ -17,6 +24,8 @@
 3. **Kiểm judge trước khi chấm đầu ra thật** theo [JUDGE_SELECTION](evaluation/judge_validation/JUDGE_SELECTION.md). Quy trình theo tầng này chưa chạy trên lô mới; độ khớp trên 50 ca không phải chất lượng của Qwen.
 4. **Chấm.** Judge và người nhận câu hỏi, đáp án chuẩn và `judge_answer` đã cắt `[S#]`, ẩn danh, giống nhau cho Base và Fine-tuned. Điểm cuối theo [quy trình theo tầng](evaluation/judge_validation/JUDGE_SELECTION.md#quy-trình-chấm-theo-tầng), không lấy trung bình ba judge. Báo từng tiêu chí, số đầu ra không hợp lệ, số ca chuyển người và chênh lệch Fine-tuned so với Base.
 5. **Điều kiện đưa lên production (ngoài điểm RQ2).** Trên validation, đếm tỷ lệ câu trả lời có ít nhất một `[S#]` và không dẫn mã không được cấp, cho Base và Fine-tuned.
+
+6. **Kiểm tra phụ có nguồn (không đổi điểm chính).** Chọn khoảng 10 câu mà model nêu ý ngoài đáp án chuẩn; người chấm xem đoạn nguồn và phân loại ý thừa là đúng nguồn hay bịa. Báo kết quả như mô tả giới hạn ở trên, không trộn vào điểm bốn tiêu chí.
 
 ## Chạy
 

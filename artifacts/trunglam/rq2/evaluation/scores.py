@@ -36,6 +36,14 @@ def score(predictions, gold):
     return result
 
 
+def length_report(predictions):
+    """Mean visible answer length per model, reported next to content scores to expose a style effect."""
+    sizes = defaultdict(list)
+    for row in predictions:
+        sizes[row["model"]].append(len(row.get("judge_answer", row["answer"])))
+    return {model: sum(values) / len(values) for model, values in sizes.items()}
+
+
 def aggregate_judge(rows):
     grouped = defaultdict(list)
     for row in rows:
@@ -55,6 +63,9 @@ def main(argv=None):
     print("model\tcitation_accuracy\trefusal_rate_insufficient\tfalse_refusal_rate_answerable")
     for model, values in sorted(scores.items()):
         print(f"{model}\t{values['citation_accuracy']}\t{values['refusal_rate_insufficient']}\t{values['false_refusal_rate_answerable']}")
+    print("model\tmean_answer_chars")
+    for model, value in sorted(length_report(read_jsonl(args.predictions)).items()):
+        print(f"{model}\t{value:.0f}")
     if args.judge:
         print("model\tcriterion\tmean_score")
         for (model, criterion), value in sorted(aggregate_judge(read_jsonl(args.judge)).items()):

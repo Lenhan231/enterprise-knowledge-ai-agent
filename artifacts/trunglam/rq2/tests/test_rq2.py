@@ -2,7 +2,7 @@ import unittest
 import hashlib
 
 from config import PRODUCT_PROMPT_SHA256, SYSTEM_PROMPT
-from evaluation.scores import aggregate_judge, score
+from evaluation.scores import aggregate_judge, length_report, score
 from methods.common import chat_messages, judge_text
 from evaluation.tiered import CRITERIA, HUMAN, decide, pick_sample, pilot_report, route
 from tools.data import apply_edits
@@ -76,4 +76,8 @@ class ScoreTests(unittest.TestCase):
         report = pilot_report(routed, {"a": 0, "b": 2, "c": 0})
         self.assertEqual((report["human_zero"], report["tiered_leaked"], report["gemma_only_leaked"]), (2, 1, 2))
         self.assertEqual((report["referred"], report["judge_calls"], report["gemma_only_calls"]), (1, 5, 3))
+
+    def test_length_report_uses_text_without_markers(self):
+        rows = [{"model": "base", "answer": "abcd [S1]", "judge_answer": "abcd"}, {"model": "base", "answer": "ab"}]
+        self.assertEqual(length_report(rows), {"base": 3.0})
 

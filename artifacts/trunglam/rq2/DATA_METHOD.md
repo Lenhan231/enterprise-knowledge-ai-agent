@@ -64,3 +64,4 @@ Chưa kiểm: câu hỏi trùng ý nhưng khác chữ, và trùng với 72 câu 
 - Đáp án mẫu viết một lần, chưa có hai người độc lập duyệt toàn bộ.
 - Đoạn gây nhiễu dùng chung giữa hai tập có thể làm validation dễ hơn thực tế.
 - Thông tin chỉ có trong ảnh hoặc tệp đính kèm không nằm trong đoạn nguồn.
+- Đáp án mẫu là một cách trả lời ngắn, không phải mọi ý đúng nguồn. Vì người chấm không thấy nguồn, một câu đúng nguồn nhưng có thêm ý sẽ không được tính thêm điểm, xem [giới hạn của điểm RQ2](README.md#giới-hạn-của-điểm-rq2).

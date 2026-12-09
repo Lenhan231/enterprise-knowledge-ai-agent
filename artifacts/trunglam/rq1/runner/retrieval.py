@@ -107,19 +107,6 @@ def encode_dense(model: SentenceTransformer, docs: list[dict[str, Any]], queries
         "similarity": "dot product on L2-normalized embeddings", "local_files_only": True}
 
 
-def encode_dense_queries(model: SentenceTransformer, docs: list[dict[str, Any]], doc_vectors: np.ndarray,
-                         queries: list[dict[str, Any]]) -> tuple[dict[str, list[str]], dict[str, dict[str, float]]]:
-    doc_ids = [doc["_id"] for doc in docs]
-    query_vectors = model.encode([query["text"] for query in queries], batch_size=8, normalize_embeddings=True,
-                                 convert_to_numpy=True, show_progress_bar=False)
-    rankings, top_scores = {}, {}
-    for i, query in enumerate(queries):
-        scores = doc_vectors @ query_vectors[i]
-        qid = query["query_id"]
-        rankings[qid] = score_ordered(doc_ids, scores, top_scores.setdefault(qid, {}))
-    return rankings, top_scores
-
-
 def rrf_rank(bm25: dict[str, list[str]], bm25_positive: dict[str, int],
              dense: dict[str, list[str]], qids: list[str]) -> tuple[dict[str, list[str]], dict[str, dict[str, float]]]:
     rankings, top_scores = {}, {}

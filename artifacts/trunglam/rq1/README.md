@@ -188,10 +188,10 @@ Câu hỏi: nếu thay MiniLM bằng encoder lớn hơn thì kết luận đổi
 (Đủ bằng chứng trên 399 câu. CI 95% khoảng ±4 điểm phần trăm; chi tiết trong `metrics.json`.)
 
 - **Dense yếu là do MiniLM.** Cùng cách chấm, dense riêng lẻ tăng từ 171 lên 302 và 308 câu (p < 0,001 so với MiniLM).
-- **Trộn dense bằng RRF không còn làm kém đi:** BM25 + bge-m3 đạt 341, hơn BM25 đứng riêng (330) và ngang phương pháp được chọn (343). Chênh 11 câu so với BM25 chưa hiệu chỉnh nhiều so sánh, không dùng để kết luận mạnh.
+- **Trộn dense bằng RRF không còn làm kém đi:** BM25 + bge-m3 đạt 341, cao hơn BM25 đứng riêng (330) về số câu và ngang phương pháp được chọn (343). Hơn BM25 25 câu và kém 14 câu (McNemar chưa hiệu chỉnh p = 0,11), nên đọc là ngang, không phải hơn có ý nghĩa.
 - **Rerank không còn thêm giá trị rõ khi encoder tốt:** với bge-m3, trước và sau rerank là 341 và 340. Với MiniLM rerank cứu từ 272 lên 343 vì nó bù cho encoder yếu.
 - **Đầu bảng vẫn quanh 340–343 (85–86%).** Phương pháp đầy đủ với encoder lớn hơn không hơn MiniLM có ý nghĩa (4 câu hơn, 7 câu kém với bge-m3, p = 0,55). Có vẻ có một trần quanh 85–86% do nhãn và câu hỏi, không phải do encoder.
-- **Cách nói trong báo cáo:** phương pháp được chọn không phải duy nhất tốt; hệ thống ít phụ thuộc vào encoder khi đã có rerank, và kết luận "dense kém hơn BM25" chỉ đúng với encoder nhỏ. Cái giá: encoder lớn chậm hơn (bge-m3 khoảng 1,6 giây/câu chỉ riêng dense, so với MiniLM vài chục mili giây).
+- **Cách nói trong báo cáo:** phương pháp được chọn không phải duy nhất tốt; hệ thống ít phụ thuộc vào encoder khi đã có rerank, và kết luận "dense kém hơn BM25" chỉ đúng với encoder nhỏ. Cái giá: encoder lớn chậm hơn (bge-m3 khoảng 1,6 giây/câu chỉ riêng dense, so với MiniLM khoảng 0,16 giây/câu trong lượt đóng băng).
 
 ## Đóng băng RQ1 (2026-12-09)
 

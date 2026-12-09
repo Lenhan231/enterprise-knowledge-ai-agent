@@ -5,7 +5,8 @@
 MODELS = {
     "qwen3.5-2b": {"repo": "Qwen/Qwen3.5-2B", "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc", "family": "qwen3.5"},
     "qwen3.5-4b": {"repo": "Qwen/Qwen3.5-4B", "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a", "family": "qwen3.5"},
-    "llama-3.2-3b": {"repo": "meta-llama/Llama-3.2-3B-Instruct", "revision": "0cb88a4f764b7a12671c53f0838cd831a0843b95", "family": "llama"},
+    # Ungated mirror of meta-llama/Llama-3.2-3B-Instruct; weights not verified identical (Meta hides file hashes).
+    "llama-3.2-3b": {"repo": "unsloth/Llama-3.2-3B-Instruct", "revision": "006f5dcd1393c3add266de40994ba96225e9689d", "family": "llama"},
 }
 MODEL_KEY = "qwen3.5-2b"
 

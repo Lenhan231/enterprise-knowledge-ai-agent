@@ -112,8 +112,8 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(MODEL_KEY, "qwen3.5-2b")
         self.assertEqual(model_spec("qwen3.5-2b")["family"], "qwen3.5")
         self.assertEqual(model_spec("llama-3.2-3b"), {
-            "repo": "meta-llama/Llama-3.2-3B-Instruct",
-            "revision": "0cb88a4f764b7a12671c53f0838cd831a0843b95", "family": "llama"})
+            "repo": "unsloth/Llama-3.2-3B-Instruct",
+            "revision": "006f5dcd1393c3add266de40994ba96225e9689d", "family": "llama"})
         for spec in MODELS.values():
             self.assertEqual(set(spec), {"repo", "revision", "family"})
 

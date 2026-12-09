@@ -40,7 +40,7 @@ def manifest_files_ok(manifest):
 
 
 def load_rows(root):
-    if json.loads((root / "manifest.json").read_bytes()).get("schema") == "rq2-clean-v1":
+    if json.loads((root / "manifest.json").read_bytes()).get("schema") == "rq2-clean-v2":
         from ..data.clean_schema import load_clean_rows
         return load_clean_rows(root)
     manifest = json.loads(read_pinned(root / "manifest.json", EXPECTED_MANIFEST_SHA256))
@@ -106,8 +106,10 @@ def load_rows(root):
 
 
 def chat_messages(system, user):
-    text = lambda value: [{"type": "text", "text": value}]
-    return [{"role": "system", "content": text(system)}, {"role": "user", "content": text(user)}]
+    # Same input as production: one user message holding the filled prompt template.
+    context, question = user.removeprefix("Nguồn:\n").rsplit("\n\nCâu hỏi:\n", 1)
+    prompt = system.format(context=context, question=question.removesuffix("\n\nTrả lời bằng tiếng Việt:"))
+    return [{"role": "user", "content": [{"type": "text", "text": prompt}]}]
 
 
 def template_batch(processor, messages, add_generation_prompt):
@@ -150,7 +152,7 @@ def run(data_dir, out_dir):
     from transformers import AutoProcessor
 
     rows = load_rows(data_dir)
-    train = rows["train.jsonl"] + rows["train-typo-candidates.jsonl"]
+    train = rows["train.jsonl"]  # typo variants change one word only; not trained on
     if not torch.cuda.is_available():
         raise RuntimeError("A CUDA GPU is required")
     random.seed(SEED)

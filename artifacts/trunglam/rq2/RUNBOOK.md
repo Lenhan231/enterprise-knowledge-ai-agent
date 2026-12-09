@@ -1,15 +1,16 @@
 # Quy trình RQ2: trả lời theo ngữ cảnh vàng
 
-Xem [phạm vi RQ2](README.md) trước. Không dùng nhãn citation để tạo đáp án train, không yêu cầu trích nguồn trong prompt, không báo điểm citation trong benchmark.
+Xem [phạm vi RQ2](README.md) trước. Train và sinh câu trả lời giữ citation `[S#]` như production (production chặn câu không có `[S#]`). Không báo điểm citation trong benchmark.
 
-1. **Khóa dữ liệu và prompt.** Mỗi mẫu có mã, câu hỏi, đoạn nguồn và đáp án mẫu. Prompt chung nằm trong code. Giữ nguyên các đoạn nguồn và thứ tự giữa hai lượt; validation không dùng để huấn luyện.
-2. **Sinh Base và Fine-tuned.** So sánh hai bản của cùng model, trên cùng câu hỏi, cùng ngữ cảnh, cùng prompt và cấu hình sinh. Chỉ bản Fine-tuned có adapter. Lưu đầu ra theo ID; không trộn kết quả dùng prompt yêu cầu citation với lượt không yêu cầu citation.
-3. **Kiểm judge trước khi chấm đầu ra thật.** Dùng [bộ 50 ca mô phỏng và phiếu gộp](eval/judge_validation/README.md). Kết quả ở đây là độ khớp của judge với người chấm, không phải chất lượng của Qwen. Lượt kiểm 50 ca đã hoàn tất nhưng bộ ba hiện chưa đủ tin cậy để dùng chấm Base/Fine-tuned.
-4. **Chấm chất lượng câu trả lời.** Judge nhận câu hỏi, đáp án chuẩn và câu model sinh ở dạng ẩn danh. Báo từng tiêu chí, số trường hợp đầu ra không hợp lệ, và chênh lệch Fine-tuned so với Base. Mỗi điểm liên tục là trung bình của ba judge chia 2, chỉ khi đủ ba điểm hợp lệ; báo riêng số ca đủ điểm. Không dùng chỉ số citation để kết luận.
+1. **Khóa dữ liệu và prompt.** Mỗi mẫu có mã, câu hỏi, đoạn nguồn và đáp án mẫu có `[S#]`. Prompt chung nằm trong code; điền nguồn và câu hỏi vào mẫu rồi gửi thành một user message, như production. Train trên 232 mẫu gốc, không dùng 145 biến thể lỗi gõ. Giữ nguyên các đoạn nguồn và thứ tự giữa hai lượt; validation không dùng để huấn luyện.
+2. **Sinh Base và Fine-tuned.** So sánh hai bản của cùng model, trên cùng câu hỏi, cùng ngữ cảnh, cùng prompt và cấu hình sinh. Chỉ bản Fine-tuned có adapter. Lưu đầu ra theo ID; không trộn với kết quả của lượt dựng prompt kiểu cũ (system + user).
+3. **Kiểm judge trước khi chấm đầu ra thật.** Bộ judge và quy trình theo tầng ở [JUDGE_SELECTION](eval/judge_validation/JUDGE_SELECTION.md). Quy trình này chưa chạy trên lô mới: thử trước trên một lô nhỏ chưa dùng để chọn judge, có nhãn người chấm mù. Độ khớp trên 50 ca không phải chất lượng của Qwen.
+4. **Chấm chất lượng câu trả lời.** Judge và người chấm nhận câu hỏi, đáp án chuẩn đã cắt `[S#]` và `judge_answer` (câu model sinh đã cắt `[S#]`) ở dạng ẩn danh, cắt giống nhau cho Base và Fine-tuned. Điểm cuối theo [quy trình chấm theo tầng](eval/judge_validation/JUDGE_SELECTION.md#quy-trình-chấm-theo-tầng), không lấy trung bình ba judge. Báo từng tiêu chí, số đầu ra không hợp lệ, số ca chuyển người và chênh lệch Fine-tuned so với Base. Không dùng chỉ số citation để kết luận RQ2.
+5. **Điều kiện đưa lên production (ngoài điểm RQ2).** Trên validation, đếm tỷ lệ câu trả lời được có ít nhất một `[S#]` và không dẫn mã không được cấp, cho Base và Fine-tuned.
 
-## Tham chiếu: pipeline cũ có citation
+## Lệnh và điểm tự động
 
-Các lệnh dưới đây chỉ để tái lập code cũ. Không dùng bước citation của nó cho RQ2 hiện tại.
+Điểm citation trong `eval/scores.py` chỉ dùng cho điều kiện production ở bước 5.
 
 
 - [Runner](runner/): SFT và tạo dự đoán.
@@ -69,4 +70,4 @@ Không ghi adapter hoặc dự đoán vào thư mục source của repo.
 
 ### Baseline Qwen3.5-2B cũ dùng prompt có citation
 
-[Runner baseline](runner/rq2_baseline_qwen2b.py): chỉ sinh câu trả lời gốc trên 47 mẫu validation, không fine-tune. Bản chạy đặt cùng [dataset Kaggle Private v2](https://www.kaggle.com/datasets/ltrngnhn/trung-lam-rq2-clean-schema-review) để giữ code và dữ liệu cùng phiên bản. Repo chỉ lưu code, không lưu dữ liệu hoặc kết quả riêng tư.
+[Runner baseline](runner/rq2_baseline_qwen2b.py): chỉ sinh câu trả lời gốc trên 47 mẫu validation, không fine-tune. Bản chạy đặt cùng version 2 của [dataset Kaggle](https://www.kaggle.com/datasets/ltrngnhn/trung-lam-rq2-clean-schema-review); không chạy được với bản clean mới. Repo chỉ lưu code, không lưu dữ liệu hoặc kết quả riêng tư.

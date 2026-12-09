@@ -104,11 +104,10 @@ def evaluation_cases(validation):
     ]
 
 def chat_messages(system, user):
-    text = lambda value: [{"type": "text", "text": value}]
-    return [
-        {"role": "system", "content": text(system)},
-        {"role": "user", "content": text(user)},
-    ]
+    # Same input as production: one user message holding the filled prompt template.
+    context, question = user.removeprefix("Nguồn:\n").rsplit("\n\nCâu hỏi:\n", 1)
+    prompt = system.format(context=context, question=question.removesuffix("\n\nTrả lời bằng tiếng Việt:"))
+    return [{"role": "user", "content": [{"type": "text", "text": prompt}]}]
 
 def template_batch(processor, messages, add_generation_prompt):
     kwargs = {"enable_thinking": False} if MODEL_KEY == "qwen" else {}
@@ -153,7 +152,7 @@ def evaluate_stage(torch, model, processor, eval_batches, stage):
             citation_correct = bool(numbers) and valid_numbers and all(chunk_id in gold for chunk_id in cited_ids)
             citation_recall = len(set(cited_ids) & gold) / len(gold) if gold else 0.0
         refusal = visible == INSUFFICIENT_ANSWER
-        prompt_hash = json.dumps({"system": case["system"], "user": case["user"]}, ensure_ascii=False)
+        prompt_hash = json.dumps(chat_messages(case["system"], case["user"]), ensure_ascii=False)
         row = {
             **{key: value for key, value in case.items() if key not in ("system", "user")},
             "model": MODEL_KEY,

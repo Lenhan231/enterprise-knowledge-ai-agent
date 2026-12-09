@@ -1,6 +1,7 @@
 import unittest
 from artifacts.trunglam.rq2.eval.scores import aggregate_judge, score
-from artifacts.trunglam.rq2.runner.sft import EXPECTED_FILES, manifest_files_ok
+from artifacts.trunglam.rq2.runner.generate import judge_text
+from artifacts.trunglam.rq2.runner.sft import EXPECTED_FILES, chat_messages, manifest_files_ok
 
 class ScoreTests(unittest.TestCase):
     def test_fake_records(self):
@@ -23,3 +24,14 @@ class ScoreTests(unittest.TestCase):
         self.assertTrue(manifest_files_ok({"files": files}))
         files["train.jsonl"] = "wrong-hash"
         self.assertFalse(manifest_files_ok({"files": files}))
+
+    def test_judge_text_drops_markers(self):
+        self.assertEqual(judge_text("Bảo hành 12 tháng [S1].\n- Miễn phí 【nguồn: s2】"),
+                         "Bảo hành 12 tháng.\n- Miễn phí")
+
+    def test_prompt_is_filled_like_production(self):
+        messages = chat_messages("Nguồn:\n{context}\n\nCâu hỏi:\n{question}\n\nTrả lời bằng tiếng Việt:\n",
+                                 "Nguồn:\n[S1]\n{a}\n\nCâu hỏi:\nHỏi?\n\nTrả lời bằng tiếng Việt:")
+        self.assertEqual([m["role"] for m in messages], ["user"])
+        self.assertEqual(messages[0]["content"][0]["text"],
+                         "Nguồn:\n[S1]\n{a}\n\nCâu hỏi:\nHỏi?\n\nTrả lời bằng tiếng Việt:\n")

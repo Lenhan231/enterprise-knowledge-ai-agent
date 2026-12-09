@@ -2,7 +2,7 @@
 import re
 import unicodedata
 
-from config import MAX_MEMORY, model_spec
+from config import LLAMA_DATE_STRING, MAX_MEMORY, model_spec
 
 # Copy of CITATION_PATTERN in production core/agents/knowledge/rag_service.py.
 CITATION = re.compile(r"\[\s*(?:(?:source|nguồn)\s*:\s*)?([A-Z]\d+)\s*\]"
@@ -20,9 +20,10 @@ def chat_messages(system, user, family="qwen3.5"):
 
 def template_batch(processor, messages, add_generation_prompt, family="qwen3.5"):
     if family == "llama":
+        # Llama 3.2's template writes today's date into the system header; pin it so inputs do not change by run day.
         return processor.apply_chat_template(
             messages, add_generation_prompt=add_generation_prompt, tokenize=True,
-            return_dict=True, return_tensors="pt",
+            return_dict=True, return_tensors="pt", date_string=LLAMA_DATE_STRING,
         )
     return processor.apply_chat_template(
         messages, add_generation_prompt=add_generation_prompt, tokenize=True,

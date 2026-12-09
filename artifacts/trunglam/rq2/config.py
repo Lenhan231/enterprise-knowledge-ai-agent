@@ -14,6 +14,7 @@ def model_spec(key):
     return MODELS[key]
 
 
+LLAMA_DATE_STRING = "26 Jul 2024"  # default of the Llama 3.2 template when no clock is available
 MAX_MEMORY = {0: "12GiB", "cpu": "24GiB"}
 
 # LoRA training (train.jsonl only)

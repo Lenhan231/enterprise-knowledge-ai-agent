@@ -2,7 +2,7 @@
 
 **Câu hỏi nghiên cứu:** cùng câu hỏi, đoạn nguồn đúng và prompt, bản fine-tuned có trả lời tốt hơn model gốc không? RQ2 không đo retrieval và không chấm điểm citation.
 
-**Trạng thái:** chưa có kết quả Base hoặc Fine-tuned. Dữ liệu đang được duyệt; xem [DATA_METHOD.md](DATA_METHOD.md).
+**Trạng thái:** đã chạy lô thử judge, Base và Fine-tuned Qwen3.5-2B seed 42; chưa có điểm bốn tiêu chí. Mọi lượt chạy, số đo và quyết định ghi trong [REPORT_NOTES.md](REPORT_NOTES.md); dữ liệu xem [DATA_METHOD.md](DATA_METHOD.md).
 
 - **Dữ liệu:** 231 mẫu train, 46 mẫu validation, công khai trên [Kaggle](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq2-data-20261209). Cách tạo, chống rò rỉ, duyệt và giới hạn: [DATA_METHOD.md](DATA_METHOD.md).
 - **Model:** Qwen3.5-2B (chạy nhanh hơn), LoRA trên train; Qwen3.5-4B được ghim sẵn trong [config.py](config.py) cho lượt chạy đầy đủ. Model thứ hai là Llama-3.2-3B-Instruct (`--model-key llama-3.2-3b`, cùng siêu tham số). Trọng số lấy từ bản sao không khóa `unsloth/Llama-3.2-3B-Instruct` (revision `006f5dcd…`) thay cho bản gốc của Meta; chưa xác minh được trùng trọng số gốc vì Meta ẩn hash file, nên kết quả Llama phải ghi rõ là bản sao này. Llama-3.2-3B cùng họ với judge phụ Llama SEA-LION, judge này chỉ xem lại các ca bị gắn cờ. Mọi tham số nằm trong [config.py](config.py). Lô thử judge dùng câu trả lời của Base 4B, không trộn với lượt 2B.

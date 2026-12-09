@@ -10,14 +10,16 @@ File này ghi những gì **đã chạy và đã đo được**, kèm bằng ch�
 | Base trả lời validation | Qwen3.5-2B | — | `6348b418` | `rq2-qwen2b-base-vs-sft` (bước Base) | Xong |
 | LoRA + Fine-tuned trả lời validation | Qwen3.5-2B | 42 | `2f7767ae` | `rq2-sft-qwen2b-seed42` (tác giả chạy tương tác) | Xong |
 | Judge lô thử, 24 ca | 3 judge | — | `65165877`→`6324a2ca` | `rq2-judge-pilot` | Xong |
-| Judge Base 2B + Fine-tuned 2B, 92 ca | 3 judge | — | `1afce8d1` | `rq2-judge-qwen2b-seed42` | Đang chờ |
-| LoRA + Fine-tuned | Llama-3.2-3B (bản sao `unsloth`) | 42 | `295ced55` | `rq2-sft-llama3b-seed42` | Đang chờ |
-| LoRA + Fine-tuned | Qwen3.5-2B | 43, 44 | `295ced55` | `rq2-sft-qwen2b-seed43`, `-seed44` | Chưa đẩy (Kaggle giới hạn 2 phiên GPU) |
-| Base + few-shot | Qwen3.5-2B, Llama-3.2-3B | — | `4697597f` | `rq2-fewshot-*` | Chưa đẩy |
-| Base trả lời validation | Llama-3.2-3B | — | `4697597f` | `rq2-base-llama3b` | Chưa đẩy |
-| Kiểm tra công khai UIT-ViQuAD 2.0 | Qwen3.5-2B Base và seed 43 | — | `21a87c7e` | `rq2-public-viquad` | Chưa chạy |
+| Judge Base 2B + Fine-tuned 2B, 92 ca | 3 judge | — | `1afce8d1` | `rq2-judge-qwen2b-seed42` (tác giả chạy tương tác) | Xong; 23 ca chờ người chấm |
+| LoRA + Fine-tuned | Llama-3.2-3B (bản sao `unsloth`) | 42 | `295ced55` | `rq2-sft-llama3b-seed42` (tác giả chạy tương tác) | Đang chạy |
+| LoRA + Fine-tuned | Qwen3.5-2B | 43 | `295ced55` | `rq2-sft-qwen2b-seed43` (tác giả chạy tương tác; adapter không lưu) | Xong |
+| LoRA + Fine-tuned | Qwen3.5-2B | 44 | `295ced55` | `rq2-sft-qwen2b-seed44` (chạy nền; adapter lưu ở output kernel) | Xong |
+| Base + few-shot | Qwen3.5-2B | — | `4697597f` | `rq2-fewshot-qwen2b` | Xong |
+| Base + few-shot | Llama-3.2-3B | — | `4697597f` | `rq2-fewshot-llama3b` | Đang chờ |
+| Base trả lời validation | Llama-3.2-3B | — | `4697597f` | `rq2-base-llama3b` | Đang chờ |
+| Kiểm tra công khai UIT-ViQuAD 2.0 | Qwen3.5-2B Base và Fine-tuned seed 44 | — | `21a87c7e` | `rq2-viquad-qwen2b` | Xong |
 
-Code train của seed 43 và 44 trùng với seed 42 (commit `295ced55` chỉ thêm log). Chỉ seed khác nhau.
+Code train của seed 43 và 44 trùng với seed 42 (commit `295ced55` chỉ thêm log). Chỉ seed khác nhau. Phiên chạy tương tác trên Kaggle không giữ file đầu ra; file được tải tay ngay sau khi chạy. Kiểm tra ViQuAD dùng adapter seed 44 vì chỉ lượt chạy nền giữ lại adapter.
 
 ## 2. Lô thử chấm theo tầng (24 ca, câu trả lời của Base 4B)
 
@@ -77,6 +79,49 @@ Cả 3 × 24 đầu ra đều là JSON hợp lệ.
 - Cờ `refused` trong đầu ra chỉ bằng true khi câu trả lời **trùng y hệt** câu từ chối, nên đếm thiếu các câu Base từ chối rồi giải thích thêm. Các số ở bảng trên dùng cách tìm chuỗi từ chối trong câu trả lời.
 - **Chưa có:** điểm bốn tiêu chí. Lượt judge 92 ca đang chờ.
 
+### 3b. Ổn định qua ba seed (Fine-tuned Qwen3.5-2B)
+
+| | Seed 42 | Seed 43 | Seed 44 |
+|---|---|---|---|
+| Loss trung bình epoch 1 / 2 / 3 | chưa ghi (lượt chạy trước khi có log) | 0,693 / 0,469 / 0,385 | 0,666 / 0,470 / 0,378 |
+| Thời gian train | — | 28,1 phút | 27,6 phút |
+| Độ dài trung bình (ký tự) | 86 | 80 | 80 |
+| Từ chối sai câu trả lời được | 2 | 1 (`tlr1_q04`) | 0 |
+| Câu cần từ chối nhưng vẫn trả lời | 1 | 1 | 1 |
+| Có `[S#]` trên các câu không từ chối | 40/40 | 41/41 | 42/42 |
+| Trích đúng đoạn nguồn chuẩn | 37 | 37 | 37 |
+
+Cả ba seed đều trả lời câu `tl3k-v2-boundary-092` thay vì từ chối. Câu trả lời của seed 42 và seed 43 trùng nguyên văn 19/46 câu: câu chữ khác nhau, hành vi giữ nguyên.
+
+### 3c. Đối chứng Base + few-shot (Qwen3.5-2B, 46 câu)
+
+| | Base | Base + few-shot | Fine-tuned seed 42 |
+|---|---|---|---|
+| Độ dài trung bình (ký tự) | 468 | 228 | 86 |
+| Từ chối sai câu trả lời được | 2 | 3 (`tl3k-q088`, `tl3k-q137`, `tls_q062`) | 2 |
+| Câu cần từ chối nhưng vẫn trả lời | 2 | 0 | 1 |
+| Có `[S#]` trên các câu không từ chối | 40/41 | 38/38 | 40/40 |
+| Trích đúng đoạn nguồn chuẩn | 36 | 38 | 37 |
+
+Ba ví dụ few-shot đã giúp Base ngắn đi một nửa và từ chối đúng cả 5 câu cần từ chối, nhưng lại từ chối nhầm nhiều câu trả lời được hơn. Fine-tuned vẫn ngắn hơn few-shot khoảng 2,7 lần. Chưa có điểm judge cho few-shot.
+
+### 3d. Kiểm tra công khai UIT-ViQuAD 2.0 (300 câu: 260 trả lời được, 40 không; mã câu ở `evaluation/viquad/viquad-ids.txt`)
+
+| | Base | Fine-tuned seed 44 | Chênh lệch (CI 95%) | Thắng / thua | Sign test p |
+|---|---|---|---|---|---|
+| EM | 0,000 | 0,408 | +0,408 (0,350..0,465) | 106 / 0 | < 0,001 |
+| F1 token | 0,191 | 0,738 | +0,546 (0,504..0,588) | 231 / 25 | < 0,001 |
+| Token recall | 0,916 | 0,802 | −0,114 (−0,154..−0,076) | 16 / 88 | < 0,001 |
+| Từ chối sai (câu trả lời được) | 2,7% | 3,1% | +0,004 (−0,023..0,031) | 6 / 5 | 1,0 |
+| Từ chối đúng (40 câu không trả lời được) | 30,0% | 25,0% | −0,050 (−0,200..0,100) | 4 / 6 | 0,75 |
+| Có trích dẫn | 98,7% | 94,0% | | | |
+| Độ dài trung bình (ký tự) | 438 | 53 | −386 | | |
+
+- EM và F1 tăng mạnh chủ yếu vì Fine-tuned trả lời ngắn, sát dạng đoạn trích của đáp án. Base dài 438 ký tự nên EM = 0 dù vẫn chứa đáp án.
+- Token recall (tỉ lệ token của đáp án có mặt trong câu trả lời) **giảm** 0,11: khi viết ngắn, Fine-tuned đôi khi bỏ mất một phần đáp án.
+- Khả năng từ chối **không đổi**: cả hai model chỉ từ chối đúng 25–30% câu không trả lời được của ViQuAD. Fine-tune trên dữ liệu công ty không làm model biết từ chối tốt hơn ở miền khác.
+- Không so trực tiếp được với các model trích đoạn (mBERT EM 53,55 / F1 63,03), vì mình sinh câu trả lời chứ không trích đoạn.
+
 ## 4. Tokenizer và context window (đo bằng tokenizer thật của từng model)
 
 - **Đầu vào không bị cắt ở đâu cả.** Code gọi chat template với `truncation=False`. Train dừng và báo lỗi nếu một chuỗi vượt 2.176 token, còn khi sinh câu trả lời thì giới hạn đầu vào là 2.176 − 288 = 1.888 token.
@@ -97,7 +142,7 @@ Cả 3 × 24 đầu ra đều là JSON hợp lệ.
 ## 6. Việc còn lại
 
 - Điểm judge cho Base và Fine-tuned 2B seed 42, sau đó người chấm các ca bị chuyển, rồi so sánh có khoảng tin cậy bootstrap và sign test.
-- Seed 43 và 44, Llama (Base, Fine-tuned, few-shot), few-shot Qwen, ViQuAD.
+- Điểm người chấm đợt 1 (23 ca). Judge cho few-shot Qwen và các lượt Llama (Base, Fine-tuned, few-shot).
 - Kiểm tra có nguồn trên khoảng 10 câu (bước 7 của README).
 - Chạy cuối trên 72 câu test đóng băng, có kiểm trùng lặp với train. Chỉ chạy khi tác giả cho phép.
 - Chạy lại trên tài khoản `ltrngnhn` để kiểm tái lập.

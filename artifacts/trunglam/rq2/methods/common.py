@@ -67,15 +67,20 @@ def load_processor(key):
     return AutoProcessor.from_pretrained(spec["repo"], revision=spec["revision"])
 
 
-def load_base_model(torch, key):
+def load_base_model(torch, key, all_gpus=False):
+    """all_gpus spreads layers over every visible GPU (same fp16 weights and kernels); used for long few-shot
+    prompts, whose full-attention prefill does not fit beside the weights on one 15 GB T4."""
     spec = model_spec(key)
+    memory = dict(MAX_MEMORY)
+    if all_gpus:
+        memory.update({index: MAX_MEMORY[0] for index in range(torch.cuda.device_count())})
     if spec["family"] == "llama":
         from transformers import AutoModelForCausalLM as Auto
     else:
         from transformers import AutoModelForMultimodalLM as Auto
     return Auto.from_pretrained(
         spec["repo"], revision=spec["revision"], device_map="auto", low_cpu_mem_usage=True,
-        dtype=torch.float16, max_memory=MAX_MEMORY,
+        dtype=torch.float16, max_memory=memory,
     )
 
 

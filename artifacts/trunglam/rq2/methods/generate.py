@@ -10,6 +10,8 @@ from tools.data import load
 
 
 def generate(model_name, data_dir, adapter_dir, out, model_key, rows_file=None):
+    import os
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")  # long few-shot prefill fragments memory
     import torch
     data = load(data_dir) if data_dir else None
     if rows_file:  # public side check: no package manifest involved
@@ -28,7 +30,7 @@ def generate(model_name, data_dir, adapter_dir, out, model_key, rows_file=None):
     for row, batch in batches:
         if batch["input_ids"].shape[-1] > limit:
             raise ValueError(f"Input length limit exceeded: {row['sample_id']}")
-    model = load_base_model(torch, model_key)
+    model = load_base_model(torch, model_key, all_gpus=bool(examples))
     if model_name == "finetuned":
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, adapter_dir)

@@ -1,20 +1,78 @@
 # RQ1: dữ liệu được tạo và kiểm tra như thế nào?
 
-RQ1 đo khả năng tìm **đủ bằng chứng trong top 5 đoạn**, không đo câu trả lời do LLM sinh ra. Bộ v7 là benchmark chẩn đoán trên một corpus cố định, không phải tập test độc lập hoặc dữ liệu đại diện cho mọi doanh nghiệp.
+RQ1 đo khả năng tìm **đủ bằng chứng trong top 5 đoạn**, không đo câu trả lời do LLM sinh ra. Đây là benchmark chẩn đoán trên một kho văn bản cố định, không phải tập test độc lập hay dữ liệu đại diện cho mọi doanh nghiệp.
 
-| Bước | Đã ghi nhận | Giới hạn khi trình bày |
-| --- | --- | --- |
-| Thu thập và lọc | Thu thập trang HTML và liên kết nội bộ của website Trung Lâm. Không OCR PDF liên kết, không nhập media hay biểu mẫu. Lọc theo phạm vi nội dung doanh nghiệp, rà trùng dựa trên URL, văn bản chuẩn hóa và ghi chú duyệt. | Không phải bản sao đầy đủ của website. Ngày crawl chưa được xác minh từ metadata lưu lại. |
-| Chia đoạn | 119 trang giữ lại → 619 chunk theo biên câu, tối đa 600 ký tự, không chồng lấn. | Nếu một thông tin nằm qua hai đoạn thì nhãn có thể cần cả hai. Không trộn qrels của một cách chia đoạn khác. |
-| Câu hỏi và nhãn | v7 hợp nhất 346 câu v5 và 53 câu multi-chunk v6r5, tổng 399 câu và 589 cặp câu hỏi–đoạn liên quan. Một câu có thể có nhiều bộ bằng chứng thay thế; tìm đủ mọi đoạn trong ít nhất một bộ thì tính đạt. | Tài liệu public chưa đủ để xác nhận ai đã duyệt từng câu, cách giải quyết bất đồng hoặc quy trình kiểm rò rỉ theo nội dung của toàn bộ 399 câu. Không khẳng định các bước đó đã được kiểm độc lập. |
-| Kiểm đúng dữ liệu | Notebook ghim dataset v7 và SHA-256 của manifest. Runner kiểm checksum từng file, số lượng, ID và quan hệ giữa corpus, câu hỏi, qrels, bộ bằng chứng trước khi chấm. | Checksum xác nhận đúng snapshot, không xác nhận câu hỏi hay nhãn đúng về nghĩa. |
+Dữ liệu nằm ở dataset Kaggle [`ltrngnhn/trunglam-rq1-eval-20261205`](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq1-eval-20261205) (v8, bốn file). Repo này chỉ chứa code và tài liệu.
 
-Ví dụ giả lập: hỏi **bảo hành bao lâu và bắt đầu tính từ khi nào**. Nếu S1 nêu “12 tháng” còn S2 nêu “từ ngày bàn giao”, top 5 phải chứa **cả S1 lẫn S2** để đạt `full_evidence@5`. Nếu S3 tự chứa đủ cả hai ý và được gán làm bộ bằng chứng thay thế, chỉ cần có S3 cũng đạt.
+## Kho văn bản
 
-## Cách tái lập
+1. **Thu thập:** bắt đầu từ `sitemap.xml` của website trunglam.vn và các liên kết HTML cùng máy chủ. Hồ sơ không giữ thời điểm crawl; crawl dừng khi thu hẹp phạm vi sang nội dung doanh nghiệp nên không phải bản lưu đầy đủ của website.
+2. **Chọn trang:** trong 5.495 URL ghi nhận, giữ 119 trang.
+3. **Trích văn bản:** lấy thân bài từ HTML đã lưu, bỏ phần lặp của giao diện. Không xử lý PDF, ảnh, biểu mẫu, không OCR.
+4. **Cắt đoạn:** theo câu, tối đa 600 ký tự, không chồng lấn, được 619 đoạn.
 
-1. Xin quyền truy cập đúng gói dataset v7 riêng tư từ người quản lý đồ án. Repo public không phát hành văn bản gốc, câu hỏi thật, nhãn hay dự đoán.
-2. Làm theo [hướng dẫn tái lập](../docs/CODE_GUIDE.md#tai-lap) và [notebook đã ghim mã nguồn](notebook/trunglam-rq1-expanded-eval-20261205.ipynb). Preflight phải khớp manifest, 399 câu, 619 chunk và 589 qrels trước khi chạy.
-3. Giữ `run_manifest.json` và `metrics.json` cùng mã lượt chạy và phiên bản Kaggle. Đối chiếu trên đúng snapshot và cấu hình trước khi thay số trong [bảng kết quả](README.md#kết-quả-đã-kiểm-kaggle-cpu-v25-fp32).
+| Nhóm nội dung | company | contact | processes | projects | recruitment | services |
+|---|---:|---:|---:|---:|---:|---:|
+| Số trang | 15 | 1 | 11 | 61 | 10 | 21 |
+| Số đoạn | 89 | 1 | 123 | 199 | 43 | 164 |
 
-Nguồn: [Data Card](../shared/dataset-package/DATA_CARD.md), [mô tả gói dữ liệu](../shared/dataset-package/README.md) và [giao thức RQ1](README.md).
+Mục tiêu là kho tri thức **về chính doanh nghiệp**, nên chỉ giữ trang có nội dung riêng của Trung Lâm thuộc sáu nhóm trên. Phần lớn website là bài viết chung về ngành thép.
+
+| Lý do loại | Số URL |
+|---|---:|
+| Bài về vật liệu hoặc tin chung, không có thông tin riêng về công ty | 1.688 |
+| Tin thị trường và ngành thép | 1.481 |
+| Không còn nội dung sau khi trích xuất | 1.356 |
+| Trang danh mục, điều hướng | 556 |
+| Lỗi HTTP hoặc chuyển hướng bị loại | 201 |
+| Loại ở bước rà nội dung | 67 |
+| Trùng nội dung với trang đã giữ | 27 |
+| **Tổng loại** | **5.376** |
+
+## Câu hỏi và nhãn
+
+- **Bộ v5 (346 câu).** Từ 447 câu, duyệt giữ 444 và loại 3 (2026-12-05). 350 câu thuộc nhánh truy hồi, 94 câu kiểm khả năng trả lời được tách riêng. Bốn câu truy hồi bị loại khỏi chấm vì bằng chứng chưa rõ hoặc ngoài phạm vi.
+- **Bộ multi-chunk v6r5 (53 câu).** Claude (LLM) soạn 103 câu ứng viên từ các đoạn nguồn; qua các vòng rà có model hỗ trợ, số câu còn 90, 71, 67, 54 rồi 53.
+- **Nhãn.** Mỗi câu có một hoặc nhiều bộ bằng chứng đủ: các đoạn trong cùng bộ là AND, các bộ thay thế nhau là OR. Qrels là hợp các đoạn trong những bộ đó.
+
+Ví dụ giả lập: hỏi **bảo hành bao lâu và tính từ khi nào**. Nếu S1 nêu “12 tháng” còn S2 nêu “từ ngày bàn giao”, top 5 phải chứa **cả S1 lẫn S2**. Nếu S3 tự chứa đủ cả hai ý và được gán làm bộ thay thế, chỉ cần S3.
+
+## Kiểm lại nhãn (2026-12-08)
+
+Hai người chấm độc lập cùng 60 câu ngoài tập test (20 multi-chunk, 40 v5), mỗi câu chọn giữ, sửa hoặc bỏ.
+
+| Chỉ số | Giá trị |
+|---|---:|
+| Đồng ý (giữ / cần sửa) | 81,7% |
+| Cohen's kappa, 2 lớp | 0,175 |
+| Cohen's kappa, 3 lớp | 0,185 |
+
+Kappa thấp: hai người chưa thống nhất câu nào cần sửa. Một phần do đa số câu được giữ nên đồng ý ngẫu nhiên vốn cao, nhưng không được trình bày 81,7% như bằng chứng nhãn đã tin cậy. Người chấm thứ hai là người thực hiện đề tài và đã thấy ghi chú rà trước đó ở 5 trong 60 câu.
+
+Sau kiểm, v8 viết lại 8 câu hỏi cho rõ; đoạn văn, nhãn và tập test giữ nguyên.
+
+## Giới hạn
+
+- Hồ sơ không đủ để xác nhận ai đã duyệt từng câu trong cả 399 câu, cách giải quyết bất đồng, hay đã kiểm rò rỉ theo nội dung.
+- Phương pháp truy hồi chỉ đọc nội dung đoạn, không đọc tiêu đề trang. Câu nhắc thông tin chỉ có trong tiêu đề sẽ khó hơn.
+- Đoạn không có nhãn là chưa đánh giá, không phải chắc chắn không liên quan.
+- Thông tin chỉ có trong ảnh hoặc tệp đính kèm không nằm trong kho. Kho còn một số nội dung lặp hoặc gần lặp.
+- Văn bản công khai trên website không tự cấp quyền phân phối lại.
+
+## Vì sao đo thêm trên bộ public Zalo Legal
+
+Ghi ngày 2026-12-09, **trước khi có kết quả Zalo**. Việc chọn thêm bộ này diễn ra sau khi đã biết kết quả Trung Lâm.
+
+**Câu hỏi cần trả lời:** thứ hạng bảy phương pháp thấy trên Trung Lâm có giữ nguyên trên dữ liệu không do đề tài tạo ra không? Bộ Trung Lâm chỉ có một công ty, câu hỏi do đề tài soạn (một phần bằng LLM) và độ đồng thuận khi rà nhãn thấp.
+
+**Vì sao là [Zalo Legal](https://huggingface.co/datasets/GreenNode/zalo-ai-legal-text-retrieval-vn):** tiếng Việt, public, nhãn do người gán (theo trang dataset), có sẵn câu hỏi và nhãn truy hồi, đề tài không tham gia soạn. Đây là văn bản luật, khác miền với website doanh nghiệp, và không phải kết quả của một cuộc khảo sát đầy đủ các bộ public.
+
+**Dự đoán rút từ Trung Lâm, có thể sai:**
+
+1. BM25 và TF-IDF đạt cao hơn dense.
+2. Hai cấu hình có rerank nằm trong nhóm đầu.
+3. Trộn thêm dense bằng RRF (không rerank) không vượt được phương pháp từ vựng tốt nhất.
+
+**Cách dùng kết quả:** cùng code, cùng tham số, cùng metric `full_evidence@5` và McNemar–Holm. Báo cáo bảng riêng, không gộp điểm với Trung Lâm. Không chỉnh tham số theo kết quả Zalo và không đổi phương pháp đã chọn cho RQ3. Dự đoán nào sai thì báo cáo là kết luận Trung Lâm không giữ được trên miền khác.
+
+**Giới hạn khi so:** tiêu đề điều luật được ghép vào nội dung, còn Trung Lâm không đọc tiêu đề. Gần như mỗi câu chỉ có một điều luật đúng nên không kiểm được multi-chunk. Khoảng 1/4 điều luật dài hơn giới hạn đầu vào của model neural, trong khi BM25 và TF-IDF đọc cả bài, nên có lợi cho phương pháp từ vựng; điều này ảnh hưởng đến cách hiểu dự đoán 1.

@@ -4,7 +4,7 @@ Thư mục này chứa code và giao thức đánh giá của luận văn trên 
 
 | Đường dẫn | Nội dung |
 |---|---|
-| [RQ1](rq1/README.md) | So sánh bảy phương pháp truy hồi trên benchmark hợp nhất v7. |
+| [RQ1](rq1/README.md) | So sánh bảy phương pháp truy hồi trên một benchmark 399 câu. |
 | [RQ2](rq2/README.md) | So sánh Base và fine-tuned trên cùng ngữ cảnh vàng; chấm bốn tiêu chí nội dung, không benchmark citation. |
 | [RQ3](rq3/README.md) | So sánh model gốc và model SFT với ngữ cảnh RRF30 + rerank top-5 đã đóng băng. Chưa chạy, đang chờ gói ngữ cảnh. |
 | [Hướng dẫn đọc code](docs/CODE_GUIDE.md) | Sơ đồ pipeline, cấu hình, metric, định dạng output và cách tái lập RQ1–RQ3. |
@@ -12,7 +12,7 @@ Thư mục này chứa code và giao thức đánh giá của luận văn trên 
 
 ## RQ1
 
-Benchmark v7 có 399 câu (346 câu v5 và 53 câu multi-chunk v6r5), 619 chunk và 589 qrels. Theo kích thước bộ bằng chứng đủ nhỏ nhất, có 307 câu cần 1 chunk, 76 câu cần 2, 13 câu cần 3 và 3 câu thuộc nhóm 5+.
+Benchmark (dataset v8) có 399 câu (346 câu v5 và 53 câu multi-chunk v6r5), 619 chunk và 589 qrels. Theo kích thước bộ bằng chứng đủ nhỏ nhất, có 307 câu cần 1 chunk, 76 câu cần 2, 13 câu cần 3 và 3 câu thuộc nhóm 5+.
 
 Bảy phương pháp theo thứ tự đã định gồm BM25, TF-IDF, dense, BM25 + dense RRF, BM25 + TF-IDF + dense RRF, TF-IDF top-20 + rerank, và BM25 + dense RRF top-30 + rerank. Mỗi phương pháp trả top-5. Chỉ số chính là `full_evidence@5`. Chọn phương pháp có nhiều câu đủ bằng chứng nhất trên cả 399 câu và dùng thứ tự trên để phá hòa. McNemar chính xác hai phía với hiệu chỉnh Holm so sánh 21 cặp phương pháp trên toàn bộ 399 câu và riêng 53 câu multi-chunk.
 
@@ -22,4 +22,4 @@ Lượt Kaggle CPU FP32 v25 (`trunglam-rq1-kaggle-expanded-20261208T002423Z-7095
 
 ## Dữ liệu và quyền riêng tư
 
-GitHub chứa code, tài liệu, schema và [ví dụ giả lập](shared/dataset-package/examples/). Corpus, câu hỏi, đáp án tham chiếu, dữ liệu huấn luyện, qrels và nhãn đánh giá, dự đoán và output chạy thật nằm trong gói riêng tư. Git bỏ qua gói local và `dataset.lock.json`.
+GitHub chứa code, tài liệu, schema và [ví dụ giả lập](shared/dataset-package/examples/). Dữ liệu RQ1 (corpus, câu hỏi, qrels, bộ bằng chứng) nằm ở [dataset Kaggle](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq1-eval-20261205). Corpus, câu hỏi, đáp án tham chiếu, dữ liệu huấn luyện, qrels và nhãn đánh giá, dự đoán và output chạy thật nằm trong gói riêng tư. Git bỏ qua gói local và `dataset.lock.json`.

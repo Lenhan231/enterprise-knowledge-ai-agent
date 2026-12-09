@@ -9,15 +9,13 @@ from statistics import mean
 from typing import Any
 
 from config import (
-    ADDITIONAL_METHOD, BASELINE_METHODS, BM25_B, BM25_K1, HYBRID_RERANK_CANDIDATE_K,
-    HYBRID_RERANK_METHOD, MATRIX_PATH, MAX_SEQ_LENGTH, METHODS, MODEL_NAME,
-    MODEL_REVISION, RERANKER_BATCH_SIZE, RERANKER_CANDIDATE_K, RERANKER_MAX_LENGTH,
-    RERANKER_METHOD, RERANKER_MODEL, RERANKER_REVISION, RRF_K, SEED, TOP_K,
+    ADDITIONAL_METHOD, HYBRID_RERANK_CANDIDATE_K, HYBRID_RERANK_METHOD, METHODS, RERANKER_CANDIDATE_K,
+    RERANKER_METHOD, SEED, TOP_K,
 )
-from package import MULTICHUNK, sha256
+from data import sha256
 from scoring import (
     BOOTSTRAP_RESAMPLES, evidence_size_group, mcnemar_holm, merged_groups, query_strata, score_merged,
-    score_single_benchmark, select_by_full_evidence, shared_tie_metrics, summarize_merged,
+    select_by_full_evidence, summarize_merged,
 )
 
 
@@ -118,46 +116,7 @@ def diagnose_merged(data, predictions, rankings, scores):
     return diagnostics, summary
 
 
-def compare_cpu_reference(predictions, reference, provenance):
-    counts = {method: {"compared": 0, "top5_order_changed": 0, "top5_membership_changed": 0,
-                      "full_evidence_lost": 0, "full_evidence_gained": 0} for method in METHODS}
-    changes = []
-    for row in predictions:
-        if row["source_set"] != "v5":
-            continue
-        method, qid = row["method"], row["query_id"]
-        before = reference[qid, method]
-        cpu_top, current_top = before["top5_chunk_ids"], row["top5_chunk_ids"]
-        cpu_full, current_full = before["full_evidence@5"], row["metrics"]["full_evidence@5"]
-        counts[method]["compared"] += 1
-        counts[method]["top5_order_changed"] += int(cpu_top != current_top)
-        counts[method]["top5_membership_changed"] += int(set(cpu_top) != set(current_top))
-        counts[method]["full_evidence_lost"] += int(cpu_full > current_full)
-        counts[method]["full_evidence_gained"] += int(cpu_full < current_full)
-        if cpu_top != current_top or cpu_full != current_full:
-            changes.append({"query_id": qid, "method": method, "cpu_top5": cpu_top, "current_top5": current_top,
-                            "cpu_full_evidence@5": cpu_full, "current_full_evidence@5": current_full,
-                            "full_evidence_flipped": cpu_full != current_full})
-    return {"reference": provenance, "by_method": counts, "changes": changes}
-
-
-def render_v2_report(rows: list[dict[str, Any]], selected: str, run_id: str, protocol_text: str | None = None) -> list[str]:
-    benchmark_n = rows[0].get("benchmark_n") if rows else 0
-    if len(rows) != len(METHODS) or not isinstance(benchmark_n, int) or benchmark_n < 1 or any(row.get("benchmark_n") != benchmark_n for row in rows):
-        raise ValueError("primary report must contain one row per fixed method with one verified benchmark denominator")
-    lines = ["# Trung Lâm RQ1 retrieval benchmark", "", f"Run ID: `{run_id}`", "",
-             protocol_text or f"All {benchmark_n} verified scored question IDs were evaluated together as one benchmark. Historical split fields are retained only as provenance and were not used for selection, scheduling, stratification, or reporting. No independent test claim is made.", "",
-             f"Selected method by full-evidence@5: `{selected}`. Methods with the same integer full-evidence pass count share a rank; fixed method order breaks a selection tie.", "",
-             f"| Method | Benchmark n | Full-evidence@5 (k / {benchmark_n}, %) | Recall@5 | MRR@5 | nDCG@5 | Latency ms/query | Rank |",
-             "|---|---:|---:|---:|---:|---:|---:|---:|"]
-    for row in rows:
-        lines.append(f"| {row['method']} | {benchmark_n} | {row['full_evidence@5_display']} | {row['recall@5']:.4f} | {row['mrr@5']:.4f} | {row['ndcg@5']:.4f} | {row['latency_ms_per_query']:.3f} | {row['rank']} |")
-    if len([line for line in lines if line.startswith("| ")]) != len(METHODS) + 1:
-        raise ValueError("primary markdown report must contain a header plus one row per fixed method")
-    return lines
-
-
-def write_merged_results(output_dir, config, started, data, rankings, scores, stage_seconds, warnings, model_load_seconds):
+def write_results(output_dir, config, started, data, rankings, scores, stage_seconds, warnings, model_load_seconds):
     run_id = config["run_id"]
     predictions = score_merged(data, rankings, scores, run_id)
     queries = data["queries"]
@@ -174,7 +133,6 @@ def write_merged_results(output_dir, config, started, data, rankings, scores, st
         row["latency_ms_per_query"] = latency[row["method"]]
     selected = select_by_full_evidence(headline)
     diagnostics, causes = diagnose_merged(data, predictions, rankings, scores)
-    drift = compare_cpu_reference(predictions, data["cpu_reference"], data["manifest"]["cpu_reference"])
     candidate_sufficiency = {
         method: {source: mean(row["candidate_contains_sufficient_bundle"] for row in diagnostics
                               if row["method"] == method and (source == "all" or row["source_set"] == source))
@@ -192,7 +150,7 @@ def write_merged_results(output_dir, config, started, data, rankings, scores, st
                       "confidence_level": 0.95},
         "mcnemar": {"endpoint": "full_evidence@5", "method": "two-sided exact with Holm per stratum",
                     "all": mcnemar_holm(predictions, groups["all"]),
-                    MULTICHUNK: mcnemar_holm(predictions, groups[MULTICHUNK])},
+                    **{source: mcnemar_holm(predictions, groups[source]) for source in sources if source != "v5"}},
         "candidate_pool_full_evidence": candidate_sufficiency,
         "reranker_failure_causes": {
             "scope": "reranker fails full_evidence@5 and at least one of BM25 or TF-IDF succeeds",
@@ -206,28 +164,18 @@ def write_merged_results(output_dir, config, started, data, rankings, scores, st
             },
             "by_source_set_and_size": causes,
         },
-        "cpu_drift": {"reference": drift["reference"], "by_method": drift["by_method"], "details_file": "drift_report.json"},
         "configuration": {"top_k": TOP_K, "method_matrix_sha256": config["method_matrix_sha256"],
                           "fixed_configurations": config["predeclared_method_configs"],
                           "method_latency": "benchmark stage wall time per question, excluding model load",
                           "reranker_model_load_seconds_excluded": model_load_seconds,
                           "exact_score_tie_policy": "deterministic top-5 membership; MRR and nDCG use average shared rank"},
-        "integrity": {"dataset_ref": config["dataset_ref"], "dataset_version": config["dataset_version"],
-                      "dataset_manifest_sha256": config["dataset_manifest_sha256"], "file_sha256": data["file_hashes"],
-                      **data["validation_counts"]},
+        "integrity": {"file_sha256": data["file_hashes"], **data["validation_counts"]},
     }
     for name, rows in (("predictions.jsonl", predictions), ("diagnostics.jsonl", diagnostics)):
         write_jsonl(output_dir / name, rows)
-    write_json(output_dir / "drift_report.json", drift)
     write_json(output_dir / "warnings.json", warnings)
     write_json(output_dir / "metrics.json", metrics)
-    lines = render_v2_report(headline, selected, run_id,
-                             "The merged population is evaluated as one diagnostic benchmark with no independent holdout.")
-    lines.extend(["", "Source-set and evidence-size strata, bootstrap intervals and paired exact tests are in "
-                  "`metrics.json`. Per-query evidence diagnostics and CPU drift are in `diagnostics.jsonl` and `drift_report.json`."])
-    (output_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    names = ("run_config.json", "run_started.json", "predictions.jsonl", "diagnostics.jsonl", "drift_report.json",
-             "warnings.json", "metrics.json", "report.md")
+    names = ("run_config.json", "predictions.jsonl", "diagnostics.jsonl", "warnings.json", "metrics.json")
     write_json(output_dir / "run_manifest.json", {
         "run_id": run_id, "status": "completed", "started_at_utc": started,
         "completed_at_utc": metrics["completed_at_utc"], "integrity": metrics["integrity"],
@@ -237,205 +185,3 @@ def write_merged_results(output_dir, config, started, data, rankings, scores, st
     emit_stage("write_metrics")
     print("RUN_COMPLETED " + json.dumps({"run_id": run_id, "status": "completed", "selected_method": selected,
                                         "run_manifest_sha256": sha256(output_dir / "run_manifest.json")}), flush=True)
-
-
-def run_v2_benchmark_report(args: Any, package: dict[str, Any], data: dict[str, Any],
-                           output_dir: Path, run_id: str, started: str, raw_metrics: dict[str, Any],
-                           predictions: list[dict[str, Any]], rankings: dict[str, dict[str, list[str]]],
-                           score_maps: dict[str, dict[str, dict[str, float]]], reranker_scores: dict[str, dict[str, float]],
-                           stage_seconds: dict[str, float], warnings: list[dict[str, Any]],
-                           model_load_seconds: float, method_config: dict[str, Any], runtime: dict[str, Any],
-                           multichunk_results: dict[str, Any] | None = None) -> None:
-    queries = data["split_queries"]["benchmark"]
-    benchmark_n, rows = score_single_benchmark(
-        queries, rankings, score_maps, reranker_scores, data, predictions,
-        method_latency_ms_per_query(stage_seconds, len(queries)),
-    )
-    selected = select_by_full_evidence(rows)
-    for row in predictions:
-        row.pop("split", None)
-        if package["manifest"].get("package_id") == "trunglam-rq1-kaggle-private-v3":
-            row.pop("group_id", None)
-            row.pop("evidence_pattern", None)
-        row["metrics"] = shared_tie_metrics(
-            rankings[row["method"]][row["query_id"]],
-            reranker_scores[row["query_id"]] if row["method"] == RERANKER_METHOD else score_maps[row["method"]][row["query_id"]],
-            data["qrels"][row["query_id"]], data["evidence"][row["query_id"]],
-        )
-    for row in predictions: row["run_id"] = run_id
-    (output_dir / "predictions.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in predictions), encoding="utf-8")
-    write_json(output_dir / "warnings.json", warnings)
-    metrics = {
-        "run_id": run_id, "status": "completed", "started_at_utc": started, "completed_at_utc": now(),
-        "benchmark_n": benchmark_n, "methods": METHODS, "method_ranks_shared_on_equal_full_evidence_question_count": True,
-        "runtime": runtime,
-        "selected_method": selected, "selection_metric": "macro full_evidence@5 on all verified scored IDs",
-        "method_selection_tie_break": "fixed predeclared method order", "primary_results": rows,
-        "configuration": {
-            "predeclared_method_matrix_sha256": sha256(MATRIX_PATH),
-            "fixed_configurations": method_config["control_methods"] + method_config["additional_methods"],
-            "top_k": TOP_K,
-            "exact_score_tie_policy": "deterministic chunk-ID/candidate-order top-5 membership; MRR and nDCG use average shared rank for exact equal scores",
-            "latency_definition": "per-method total benchmark stage wall time divided by the verified scored-question count; model loading excluded",
-        },
-        "integrity": {"dataset_ref": args.expected_dataset_ref, "dataset_version": args.expected_dataset_version,
-                      "dataset_manifest_sha256": package["manifest_sha256"], "file_sha256": data["file_hashes"],
-                      "scored_ids": benchmark_n, "corpus_chunks_indexed": len(data["docs"]), "qrel_pairs": len(data["qrel_rows"])},
-        "warnings": {"lexical_zero_score_warnings": len(warnings), "runtime_errors": 0},
-        "reranker_model_load_seconds_excluded": round(model_load_seconds, 3),
-        "candidate_pool_full_evidence": {
-            RERANKER_METHOD: {"candidate_k": RERANKER_CANDIDATE_K,
-                              "rate": raw_metrics[RERANKER_METHOD]["all"]["candidate_full_evidence@20"]},
-            HYBRID_RERANK_METHOD: {"candidate_k": HYBRID_RERANK_CANDIDATE_K,
-                                   "rate": raw_metrics[HYBRID_RERANK_METHOD]["all"][f"candidate_full_evidence@{HYBRID_RERANK_CANDIDATE_K}"]},
-            "definition": "macro rate of questions whose pre-rerank candidate pool contains at least one complete OR evidence bundle (all AND chunks present)",
-        },
-    }
-    if multichunk_results is not None:
-        metrics[MULTICHUNK] = multichunk_results
-    write_json(output_dir / "metrics.json", metrics)
-    report_protocol = ("The clean v3/v4 input contains one scored question set and no split or hold fields; all verified scored IDs were evaluated together. No independent test claim is made."
-                       if package["manifest"].get("package_id") in {"trunglam-rq1-kaggle-private-v3", "trunglam-rq1-kaggle-private-v4", "trunglam-rq1-kaggle-private-v5"}
-                       else f"All {benchmark_n} verified scored question IDs were evaluated together as one benchmark. Historical split fields are retained only as provenance and were not used for selection, scheduling, stratification, or reporting. No independent test claim is made.")
-    lines = render_v2_report(rows, selected, run_id, report_protocol)
-    (output_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    names = ["run_config.json", "run_started.json", "predictions.jsonl", "warnings.json", "metrics.json", "report.md"]
-    manifest = {"run_id": run_id, "status": "completed", "started_at_utc": started,
-                "completed_at_utc": metrics["completed_at_utc"], "dataset_ref": args.expected_dataset_ref,
-                "dataset_version": args.expected_dataset_version, "dataset_manifest_sha256": package["manifest_sha256"],
-                "method_matrix_sha256": sha256(MATRIX_PATH), "input_sha256": data["file_hashes"],
-                "output_sha256": {name: sha256(output_dir / name) for name in names},
-                "counts": data["validation_counts"], "selected_method": selected,
-                "protocol": "single benchmark over all verified scored IDs", "model_loaded_local_or_downloaded_by_name_revision": True}
-    if multichunk_results is not None:
-        manifest[MULTICHUNK] = multichunk_results["integrity"]
-    write_json(output_dir / "run_manifest.json", manifest)
-    emit_stage("write_metrics")
-    print("RUN_COMPLETED " + json.dumps({"run_id": run_id, "status": "completed",
-          "selected_method": selected, "run_manifest_sha256": sha256(output_dir / "run_manifest.json")}), flush=True)
-
-
-def write_report(path: Path, metrics: dict[str, Any]) -> None:
-    lines = [
-        "# Trung Lâm RQ1 expanded retrieval run",
-        "",
-        f"Run ID: `{metrics['run_id']}`",
-        "",
-        "Test72 is a previously viewed test set and is reported as a seen-test diagnostic. It was not used to select a configuration.",
-        "",
-        "| Split | Method | n | Recall@5 | MRR@5 | nDCG@5 | Full-evidence@5 | Candidate full evidence (@20 TF-IDF / @30 RRF) | Latency ms/query |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
-    ]
-    for split in ("dev", "test"):
-        for method in METHODS:
-            row = metrics["splits"][split][method]["all"]
-            candidate_rate = row.get("candidate_full_evidence@20", row.get(f"candidate_full_evidence@{HYBRID_RERANK_CANDIDATE_K}"))
-            candidate_cell = f"{candidate_rate:.4f}" if candidate_rate is not None else "—"
-            latency = metrics["latency_ms_per_query"][split][method]
-            lines.append(f"| {split} | {method} | {row['n']} | {row['recall@5']:.4f} | {row['mrr@5']:.4f} | {row['ndcg@5']:.4f} | {row['full_evidence@5']:.4f} | {candidate_cell} | {latency:.3f} |")
-    lines.extend(["", f"Selected on dev only: `{metrics['selected_on_dev']}`.", "", "Candidate full evidence is the rate whose TF-IDF top-20 (or BM25+dense RRF top-30) candidate pool contains at least one complete OR evidence bundle (all AND chunks present). Latency is split-stage wall time/query, amortizes shared index/encoding work, and excludes model loading.", "", "Test multi-chunk rows: 7; reported descriptively, not used for selection.", ""])
-    path.write_text("\n".join(lines), encoding="utf-8")
-
-
-def write_split_results(args, package, data, method_config, output_dir, run_id, started, runtime,
-                        selected, dev_metrics, test_metrics, predictions, timings_by_split,
-                        warnings, reranker_model_load_seconds):
-    device = runtime["device"]
-    (output_dir / "predictions.jsonl").write_text(
-        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in predictions), encoding="utf-8")
-    write_json(output_dir / "warnings.json", warnings)
-
-    comparison = None
-    if "baseline_metrics" in data:
-        baseline_metrics = data["baseline_metrics"]["splits"]
-        comparison = {split: {method: {
-            metric: round(results[method]["all"][metric] - baseline_metrics[split][method]["all"][metric], 12)
-            for metric in ("recall@5", "mrr@5", "ndcg@5", "full_evidence@5")
-        } for method in BASELINE_METHODS} for split, results in (("dev", dev_metrics), ("test", test_metrics))}
-
-    multi_test_ids = sorted(row["query_id"] for row in data["split_queries"]["test"]
-                            if any(len(bundle) > 1 for bundle in data["evidence"][row["query_id"]]))
-    metrics = {
-        "run_id": run_id,
-        "status": "completed",
-        "started_at_utc": started,
-        "completed_at_utc": now(),
-        "methods": METHODS,
-        "runtime": runtime,
-        "selected_on_dev": selected,
-        "selection_metric": "macro full_evidence@5; tie-break macro nDCG@5 then MRR@5 then fixed method order",
-        "split_counts": {"dev": 274, "test": 72},
-        "test_status": "seen_test_diagnostic",
-        "test_used_for_selection": False,
-        "test_multi_chunk_ids": multi_test_ids,
-        "splits": {"dev": dev_metrics, "test": test_metrics},
-        "latency_ms_per_query": {
-            split: method_latency_ms_per_query(timings_by_split[split], len(data["split_queries"][split]))
-            for split in ("dev", "test")
-        },
-        "timings_seconds_by_split": timings_by_split,
-        "reranker_model_load_seconds_excluded_from_retrieval_latency": round(reranker_model_load_seconds, 3),
-        "latency_definition": "Per-method split-stage wall time divided by query count; shared index/encode work is amortized; model loading excluded. TF-IDF reranker includes the TF-IDF stage plus candidate assembly and CrossEncoder scoring; the hybrid reranker includes BM25, dense, RRF fusion, candidate assembly and CrossEncoder scoring.",
-        "run01_control_deltas": comparison,
-        "configuration": {
-            "chunker": method_config["shared"]["chunker"],
-            "top_k": TOP_K,
-            "bm25": {"k1": BM25_K1, "b": BM25_B},
-            "tfidf": {"ngram_range": [1, 2], "sublinear_tf": True, "norm": "l2", "fit_on": "corpus chunks only"},
-            "dense": {"model": MODEL_NAME, "revision": MODEL_REVISION, "device": device,
-                      "max_sequence_length": MAX_SEQ_LENGTH, "normalize_embeddings": True, "batch_size": 8,
-                      "similarity": "dot product on normalized embeddings"},
-            "hybrid_bm25_dense_rrf": {"rrf_k": RRF_K, "inputs": "positive BM25 plus full dense", "weights": [1, 1]},
-            ADDITIONAL_METHOD: {"rrf_k": RRF_K, "inputs": "positive BM25, positive TF-IDF, full dense", "weights": [1, 1, 1]},
-            RERANKER_METHOD: {"candidate_retriever": "TF-IDF", "candidate_k": RERANKER_CANDIDATE_K,
-                              "model": RERANKER_MODEL, "revision": RERANKER_REVISION,
-                              "max_pair_tokens": RERANKER_MAX_LENGTH, "device": device,
-                              "batch_size": RERANKER_BATCH_SIZE, "tie_break": "preserve TF-IDF candidate order",
-                              "latency_excludes_model_load": True},
-            HYBRID_RERANK_METHOD: {"candidate_retriever": "hybrid_bm25_dense_rrf (equal-weight RRF, positive BM25 plus full dense)",
-                                   "rrf_k": RRF_K, "candidate_k": HYBRID_RERANK_CANDIDATE_K,
-                                   "model": RERANKER_MODEL, "revision": RERANKER_REVISION,
-                                   "max_pair_tokens": RERANKER_MAX_LENGTH, "device": device,
-                                   "batch_size": RERANKER_BATCH_SIZE, "tie_break": "preserve RRF candidate order",
-                                   "latency_excludes_model_load": True},
-        },
-        "warnings": {"lexical_zero_score_warnings": len(warnings), "runtime_errors": 0},
-        "integrity": {"dataset_ref": args.expected_dataset_ref, "dataset_version": args.expected_dataset_version,
-                      "dataset_manifest_sha256": package["manifest_sha256"], "file_sha256": data["file_hashes"]},
-    }
-    if len(multi_test_ids) != 7:
-        raise ValueError("test multi-chunk count changed; refusing to report results")
-    emit_stage("write_metrics")
-    write_json(output_dir / "metrics.json", metrics)
-    write_report(output_dir / "report.md", metrics)
-    output_names = ["run_config.json", "run_started.json", "dev_selection.json", "predictions.jsonl",
-                    "warnings.json", "metrics.json", "report.md"]
-    run_manifest = {
-        "run_id": run_id,
-        "status": "completed",
-        "started_at_utc": started,
-        "completed_at_utc": metrics["completed_at_utc"],
-        "dataset_ref": args.expected_dataset_ref,
-        "dataset_version": args.expected_dataset_version,
-        "dataset_manifest_sha256": package["manifest_sha256"],
-        "method_matrix_sha256": sha256(MATRIX_PATH),
-        "input_sha256": data["file_hashes"],
-        "output_sha256": {name: sha256(output_dir / name) for name in output_names},
-        "counts": data["validation_counts"],
-        "selected_on_dev": selected,
-        "test_status": "seen_test_diagnostic",
-        "test_used_for_selection": False,
-        "model_loaded_local_or_downloaded_by_name_revision": True,
-    }
-    write_json(output_dir / "run_manifest.json", run_manifest)
-    print("RUN_COMPLETED " + json.dumps({
-        "run_id": run_id,
-        "status": "completed",
-        "selected_on_dev": selected,
-        "test_status": "seen_test_diagnostic",
-        "dev": {m: dev_metrics[m]["all"] for m in METHODS},
-        "test": {m: test_metrics[m]["all"] for m in METHODS},
-        "test_multi_chunk_count": len(multi_test_ids),
-        "warnings": len(warnings),
-        "run_manifest_sha256": sha256(output_dir / "run_manifest.json"),
-    }, ensure_ascii=False), flush=True)

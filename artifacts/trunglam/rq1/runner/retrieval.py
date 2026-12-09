@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import gc
 import math
 import os
 import random
@@ -20,9 +19,9 @@ from sentence_transformers import CrossEncoder, SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from config import (
-    BM25_B, BM25_K1, MAX_SEQ_LENGTH, MODEL_NAME, MODEL_REVISION, RERANKER_BATCH_SIZE,
-    RERANKER_CANDIDATE_K, RERANKER_MAX_LENGTH, RERANKER_MODEL, RERANKER_REVISION,
-    HYBRID_RERANK_CANDIDATE_K, RRF_K, SEED, TOP_K,
+    BM25_B, BM25_K1, MODEL_NAME, MODEL_REVISION, RERANKER_BATCH_SIZE, RERANKER_CANDIDATE_K,
+    RERANKER_MAX_LENGTH, RERANKER_MODEL, RERANKER_REVISION, HYBRID_RERANK_CANDIDATE_K,
+    RRF_K, SEED, TOP_K,
 )
 from report import emit_stage
 
@@ -286,17 +285,3 @@ def load_reranker(device: str) -> tuple[Any, float]:
     emit_stage("reranker_loaded", RERANKER_REVISION)
     probe_reranker(loaded)
     return loaded, load_seconds
-
-
-def probe_models(requested_device: str) -> None:
-    device = setup_inference(requested_device)["device"]
-    model = SentenceTransformer(MODEL_NAME, revision=MODEL_REVISION,
-                               device=device, local_files_only=False).float().eval()
-    model.max_seq_length = MAX_SEQ_LENGTH
-    probe_encoder(model)
-    del model
-    gc.collect()
-    reranker = CrossEncoder(RERANKER_MODEL, revision=RERANKER_REVISION,
-                            max_length=RERANKER_MAX_LENGTH, device=device, local_files_only=False)
-    reranker.model.float().eval()
-    probe_reranker(reranker)

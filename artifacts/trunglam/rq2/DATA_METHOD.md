@@ -1,6 +1,6 @@
 # Dữ liệu RQ2
 
-Dữ liệu fine-tune và kiểm định câu trả lời tiếng Việt khi đã cấp sẵn đoạn nguồn, trên tài liệu Nhà Thép Trung Lâm. Dữ liệu là bản **Private** trên Kaggle; repo này chỉ chứa code, tài liệu và checksum.
+Dữ liệu fine-tune và kiểm định câu trả lời tiếng Việt khi đã cấp sẵn đoạn nguồn, trên tài liệu Nhà Thép Trung Lâm. Dữ liệu công khai ở [dataset Kaggle `ltrngnhn/trunglam-rq2-data-20261209`](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq2-data-20261209) để hội đồng kiểm lại; repo này chứa code, tài liệu và checksum. Bản tải về nạp được bằng `tools/data.py::load` (kiểm `MANIFEST_SHA256`). Không chứa tập test 72 câu.
 
 ## Số câu
 
@@ -57,7 +57,7 @@ Chưa kiểm: câu hỏi trùng ý nhưng khác chữ, và trùng với 72 câu 
 
 ## Dựng lại và ghim
 
-`python -m tools.data GOI_GOC THU_MUC_MOI --edits edits.tsv`, chạy từ thư mục này, in checksum manifest; phải khớp `MANIFEST_SHA256` trong `config.py`. `GOI_GOC` là gói nguồn có `train.jsonl` và `validation.jsonl` đúng `SOURCE_SHA256`. `edits.tsv` (cột `id`, `question`, `answer`; ô trống là giữ nguyên) là file riêng, không đưa lên repo vì chứa chữ của dữ liệu; repo chỉ ghim `EDITS_SHA256`. Câu trả lời mới tự giữ các mã `[S#]` cuối câu cũ. `tools/data.py::load` kiểm checksum và trả mẫu theo đúng định dạng train.
+`python -m tools.data GOI_GOC THU_MUC_MOI --edits edits.tsv`, chạy từ thư mục này, in checksum manifest; phải khớp `MANIFEST_SHA256` trong `config.py`. `GOI_GOC` là gói nguồn có `train.jsonl` và `validation.jsonl` đúng `SOURCE_SHA256`. `edits.tsv` (cột `id`, `question`, `answer`, `drop`; ô trống là giữ nguyên, `drop=1` là bỏ mẫu) là file sửa riêng; repo chỉ ghim `EDITS_SHA256`, còn kết quả cuối đã nằm trong dataset công khai. Gói nguồn trước khi sửa không công khai, nên người ngoài kiểm lại bằng `load` và checksum, không dựng lại từ đầu. Câu trả lời mới tự giữ các mã `[S#]` cuối câu cũ. `tools/data.py::load` kiểm checksum và trả mẫu theo đúng định dạng train.
 
 ## Giới hạn
 

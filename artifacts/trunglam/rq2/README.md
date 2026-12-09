@@ -4,7 +4,7 @@
 
 **Trạng thái:** chưa có kết quả Base hoặc Fine-tuned. Dữ liệu đang được duyệt; xem [DATA_METHOD.md](DATA_METHOD.md).
 
-- **Dữ liệu:** 231 mẫu train, 46 mẫu validation, Private trên Kaggle. Cách tạo, chống rò rỉ, duyệt và giới hạn: [DATA_METHOD.md](DATA_METHOD.md).
+- **Dữ liệu:** 231 mẫu train, 46 mẫu validation, công khai trên [Kaggle](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq2-data-20261209). Cách tạo, chống rò rỉ, duyệt và giới hạn: [DATA_METHOD.md](DATA_METHOD.md).
 - **Model:** Qwen3.5-4B, LoRA trên train. Mọi tham số nằm trong [config.py](config.py).
 - **Đầu vào model:** câu hỏi và ngữ cảnh vàng, một user message theo prompt production. **Đầu ra:** câu trả lời có `[S#]`. `[S#]` được cắt trước khi chấm. Đáp án mẫu dùng khi train và khi chấm, không đưa cho model lúc sinh.
 - **Bốn tiêu chí:** độ đúng so với đáp án chuẩn, liên quan, đủ ý, rõ ràng; mỗi tiêu chí 0/1/2 theo [rubric](evaluation/judge_validation/rubric.md). Judge chỉ thấy câu hỏi, đáp án chuẩn và câu cần chấm, không thấy đoạn nguồn.

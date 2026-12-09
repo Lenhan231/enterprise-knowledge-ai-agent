@@ -19,4 +19,4 @@ Bảy phương pháp theo thứ tự đã định gồm BM25, TF-IDF, dense, BM2
 
 ## Dữ liệu và code
 
-GitHub chỉ chứa code và tài liệu. Dữ liệu RQ1 nằm ở [dataset Kaggle](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq1-eval-20261205). Đáp án tham chiếu, dữ liệu huấn luyện và tập test giữ riêng, không đưa lên repo.
+GitHub chỉ chứa code và tài liệu. Dữ liệu RQ1 nằm ở [dataset Kaggle](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq1-eval-20261205). Dữ liệu RQ2 (train, validation) nằm ở [dataset Kaggle công khai](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq2-data-20261209). Tập test 72 câu giữ riêng, không đưa lên repo.

@@ -1,11 +1,14 @@
 """RQ2 LoRA training on train.jsonl; data stays outside this repository."""
 import json
 import random
+import time
 
 from config import (EPOCHS, GRAD_CLIP, LEARNING_RATE, LORA_ALPHA, LORA_DROPOUT, LORA_R, MAX_SEQUENCE_TOKENS,
                     PROJECTIONS, WEIGHT_DECAY, model_spec)
 from methods.common import chat_messages, load_base_model, load_processor, template_batch, to_model_device
 from tools.data import load
+
+LOG_EVERY = 25  # print progress every N optimizer steps
 
 
 def training_sequence(torch, processor, row, family="qwen3.5"):
@@ -51,9 +54,12 @@ def train(data_dir, out_dir, model_key, seed):
     parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
     optimizer = torch.optim.AdamW(parameters, lr=LEARNING_RATE, weight_decay=WEIGHT_DECAY)
     model.train()
+    total, done, start, history = EPOCHS * len(batches), 0, time.time(), []
+    print(f"train: {model_key} seed={seed} samples={len(batches)} epochs={EPOCHS} steps={total}", flush=True)
     for epoch in range(EPOCHS):
         order = list(range(len(batches)))
         random.Random(seed + epoch).shuffle(order)
+        losses = []
         for idx in order:
             sample_id, cpu_batch = batches[idx]
             batch = to_model_device(torch, model, cpu_batch)
@@ -71,10 +77,20 @@ def train(data_dir, out_dir, model_key, seed):
             loss.backward()
             torch.nn.utils.clip_grad_norm_(parameters, GRAD_CLIP)
             optimizer.step()
+            losses.append(loss.item())
+            done += 1
+            if done % LOG_EVERY == 0 or done == total:
+                elapsed = time.time() - start
+                print(f"epoch {epoch + 1}/{EPOCHS} step {done}/{total} loss(last {LOG_EVERY})="
+                      f"{sum(losses[-LOG_EVERY:]) / len(losses[-LOG_EVERY:]):.4f} "
+                      f"elapsed {elapsed / 60:.1f}m eta {elapsed / done * (total - done) / 60:.1f}m", flush=True)
+        history.append({"epoch": epoch + 1, "mean_loss": sum(losses) / len(losses), "minutes": (time.time() - start) / 60})
+        print(f"epoch {epoch + 1} done: mean loss {history[-1]['mean_loss']:.4f}", flush=True)
         torch.cuda.empty_cache()
     model.config.use_cache = True
     out_dir.mkdir(parents=True, exist_ok=False)
     model.save_pretrained(out_dir)
     processor.save_pretrained(out_dir)
-    info = {"model_key": model_key, "repo": spec["repo"], "revision": spec["revision"], "seed": seed}
+    info = {"model_key": model_key, "repo": spec["repo"], "revision": spec["revision"], "seed": seed,
+            "epochs": history}
     (out_dir / "run_info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")

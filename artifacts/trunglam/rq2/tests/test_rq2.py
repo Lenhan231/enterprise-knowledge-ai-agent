@@ -4,6 +4,7 @@ import hashlib
 from config import PRODUCT_PROMPT_SHA256, SYSTEM_PROMPT
 from evaluation.scores import aggregate_judge, length_report, score
 from methods.common import chat_messages, judge_text
+from evaluation.stats import bootstrap_ci, compare, sign_test
 from evaluation.tiered import CRITERIA, HUMAN, decide, pick_sample, pilot_report, route
 from tools.data import apply_edits
 
@@ -80,4 +81,23 @@ class ScoreTests(unittest.TestCase):
     def test_length_report_uses_text_without_markers(self):
         rows = [{"model": "base", "answer": "abcd [S1]", "judge_answer": "abcd"}, {"model": "base", "answer": "ab"}]
         self.assertEqual(length_report(rows), {"base": 3.0})
+
+    def test_sign_test_and_ci(self):
+        self.assertEqual(sign_test([1, 1, 1, 1, 1]), (5, 0, 0.0625))
+        self.assertEqual(sign_test([0, 0]), (0, 0, 1.0))
+        low, high = bootstrap_ci([1, 1, 1, 1, 1, 1])
+        self.assertEqual((low, high), (1.0, 1.0))
+        self.assertIsNone(bootstrap_ci([1]))
+
+    def test_compare_slices(self):
+        gold = {"q1": {"answerable": True, "gold_evidence_ids": ["a"]},
+                "q2": {"answerable": False, "gold_evidence_ids": []},
+                "tl3k-v2-boundary-001": {"answerable": False, "gold_evidence_ids": []}}
+        rows = [{"id": i, "model": m, "criterion": c, "score": 2 if m == "finetuned" else 1}
+                for i in gold for m in ("base", "finetuned") for c in ("factual_accuracy", "relevance", "completeness", "clarity")]
+        result = {(r["criterion"], r["slice"]): r for r in compare(rows, gold)}
+        self.assertEqual(result[("clarity", "all")]["n"], 3)
+        self.assertEqual(result[("clarity", "refusal")]["n"], 2)
+        self.assertEqual(result[("clarity", "boundary")]["mean_diff"], 1.0)
+        self.assertEqual(result[("clarity", "1 evidence chunk")]["wins"], 1)
 

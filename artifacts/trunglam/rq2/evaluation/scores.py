@@ -57,6 +57,7 @@ def main(argv=None):
     parser.add_argument("--gold", type=Path, required=True)
     parser.add_argument("--split", default="validation")
     parser.add_argument("--judge", type=Path)
+    parser.add_argument("--compare", nargs=2, metavar=("BASE", "OTHER"), help="model names for the paired comparison of judge scores")
     args = parser.parse_args(argv)
     gold = [row for row in read_jsonl(args.gold) if row["split"] == args.split]
     scores = score(read_jsonl(args.predictions), gold)
@@ -70,6 +71,14 @@ def main(argv=None):
         print("model\tcriterion\tmean_score")
         for (model, criterion), value in sorted(aggregate_judge(read_jsonl(args.judge)).items()):
             print(f"{model}\t{criterion}\t{value}")
+        if args.compare:
+            from evaluation.stats import compare
+            by_id = {row.get("id", row.get("sample_id")): row for row in gold}
+            print("criterion\tslice\tn\tmean_diff\tci95\twins\tlosses\tsign_test_p")
+            for r in compare(read_jsonl(args.judge), by_id, *args.compare):
+                ci = "-" if r["ci95"] is None else f"{r['ci95'][0]:.2f}..{r['ci95'][1]:.2f}"
+                diff = "-" if r["mean_diff"] is None else f"{r['mean_diff']:.2f}"
+                print(f"{r['criterion']}\t{r['slice']}\t{r['n']}\t{diff}\t{ci}\t{r['wins']}\t{r['losses']}\t{r['sign_test_p']:.3f}")
 
 if __name__ == "__main__":
     main()

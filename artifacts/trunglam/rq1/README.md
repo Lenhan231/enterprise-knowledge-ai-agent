@@ -1,16 +1,23 @@
 # RQ1 — So sánh phương pháp truy hồi
 
-RQ1 so sánh bảy phương pháp truy hồi trên benchmark chẩn đoán v7 gồm 399 câu đã biết (346 câu v5 và 53 câu multi-chunk v6r5), 619 chunk và 589 qrels. `full_evidence@5` đo tỷ lệ câu có ít nhất một bộ bằng chứng đủ trong năm chunk truy hồi. Khi đồng điểm, chọn phương pháp đứng trước trong [ma trận phương pháp](runner/expanded_method_matrix.json). Chi tiết cấu hình, metric và kiểm định nằm trong [hướng dẫn code](../docs/CODE_GUIDE.md).
+## Mục lục
 
-Xem [phương pháp thu thập, gán nhãn và kiểm tra dữ liệu RQ1](DATA_METHOD.md), cùng giới hạn của bộ v7 và điều kiện tái lập.
+- [Tóm tắt](#tom-tat)
+- [Tài liệu](#tai-lieu)
+- [Bản đồ thư mục](#ban-do-thu-muc)
+- [Kết quả đã kiểm (Kaggle CPU v25, FP32)](#ket-qua-da-kiem-kaggle-cpu-v25-fp32)
+- [Tái lập](#tai-lap)
 
-## Bản đồ thư mục
+## Tóm tắt
 
-- [`notebook/`](notebook/) chứa notebook Kaggle đã ghim mã nguồn.
-- [`runner/`](runner/) chứa benchmark bảy phương pháp, engine, chẩn đoán và ma trận cấu hình.
-- [`smoke/`](smoke/) chứa runner và cấu hình run01 với bốn phương pháp, có chế độ smoke dùng dữ liệu giả lập.
-- [`tools/`](tools/) chứa script dựng gói chuyển riêng tư.
-- `pyproject.toml`, `uv.lock`, `.python-version` và `requirements-kaggle.txt` nằm ở gốc `rq1/`.
+RQ1 so sánh bảy phương pháp truy hồi trên benchmark chẩn đoán v7 gồm 399 câu đã biết (346 câu v5 và 53 câu multi-chunk v6r5), 619 chunk và 589 qrels. Kết quả hiện tại là Kaggle CPU v25, FP32; đây là đánh giá trên câu đã biết, không phải tập test độc lập.
+
+## Tài liệu
+
+- [Phương pháp và metric](METHODS_AND_METRICS.md)
+- [Tái lập](REPRODUCE.md)
+- [Kết quả và giới hạn](RESULTS_AND_LIMITS.md)
+- [Phương pháp dữ liệu](DATA_METHOD.md)
 
 ## Kết quả đã kiểm (Kaggle CPU v25, FP32)
 

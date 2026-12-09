@@ -33,127 +33,13 @@
 
 <a id="pipeline"></a>
 
-## Pipeline RQ1
+## Tài liệu RQ1
 
-```mermaid
-flowchart LR
-    A["Gói v7 riêng tư<br/>corpus, câu hỏi, qrels, bộ bằng chứng"] --> B["Runner pin và preflight<br/>manifest, checksum, đối chiếu bộ dữ liệu"]
-    B --> C["Corpus 619 chunk<br/>399 câu dùng chung"]
-    C --> D["Bảy phương pháp<br/>mỗi phương pháp trả top-5"]
-    D --> E["Metric, bootstrap, McNemar–Holm"]
-    D --> F["Chẩn đoán rerank và drift CPU<br/>đối chiếu tham chiếu v5"]
-    E --> G["Báo cáo và manifest output"]
-    F --> G
-```
-
-`verify_package()` trong `package.py` và `load_and_validate_v3()` trong `data.py` kiểm package ref/version, manifest SHA-256, checksum từng file, provenance, 619 chunk duy nhất từ 119 trang, số lượng câu/qrels/bộ bằng chứng và xác nhận loại các câu hold. Runner đọc chunk có sẵn theo snapshot tách theo câu (tối đa 600 ký tự, overlap 0). Với mỗi câu, hợp các bộ bằng chứng phải bằng tập qrels dương và mọi chunk tham chiếu phải có trong corpus. `load_cpu_reference()` kiểm độ phủ của tham chiếu CPU trên nguồn v5 và tính lại cờ đủ bằng chứng để xác minh.
-
-<a id="bay-phuong-phap"></a>
-
-## Bảy phương pháp
-
-Thứ tự trong `METHODS` và ma trận là thứ tự ưu tiên khi chọn. Mỗi cấu hình trả năm chunk gốc.
-
-| Thứ tự và ID | Cấu hình thực thi |
-|---|---|
-| 1. `bm25` | `bm25_rank()` dùng `k1=1.2`, `b=0.75`, Unicode word token và `casefold()`. Câu hỏi qua `lexical_tsquery()` để bỏ stop words, bỏ từ lặp và sắp từ trước khi cộng điểm trên v7. IDF là `ln(1 + (N − df + 0.5)/(df + 0.5))`. |
-| 2. `tfidf` | `tfidf_rank()` fit trên corpus. Word unigram/bigram, `(?u)\b\w+\b`, chữ thường, giữ dấu, `use_idf=True`, `smooth_idf=True`, `sublinear_tf=True` và chuẩn L2. Điểm là tích vô hướng với vector câu hỏi. |
-| 3. `dense` | `encode_dense()` dùng `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` revision `e8f8c211226b894fcb81acc59f3b34ba3efd5f42`, tối đa 512 token, batch 8, embedding chuẩn hóa L2 và tích vô hướng. |
-| 4. `hybrid_bm25_dense_rrf` | `rrf_rank()` hợp nhất BM25 và dense. |
-| 5. `hybrid_bm25_tfidf_dense_rrf` | `three_way_rrf()` hợp nhất BM25, TF-IDF và dense. |
-| 6. `tfidf_top20_mminilm_rerank_top5` | `rerank_tfidf_top20()` lấy 20 chunk đầu của danh sách TF-IDF, kể cả điểm 0 nếu cần, rồi xếp lại bằng CrossEncoder. |
-| 7. `hybrid_bm25_dense_rrf30_mminilm_rerank_top5` | `rerank_hybrid_top30()` lấy 30 chunk đầu từ RRF BM25 + dense của phương pháp 4, rồi xếp lại bằng cùng CrossEncoder. |
-
-RRF tính điểm bằng tổng `1 / (60 + rank)` qua các danh sách có chunk đó, rank bắt đầu từ 1 và mỗi nguồn có trọng số 1. BM25 và TF-IDF chỉ đóng góp chunk có điểm dương vào RRF. Dense đóng góp toàn bộ bảng xếp hạng. BM25, TF-IDF, dense và RRF sắp theo điểm giảm dần rồi theo chunk ID tăng dần khi bằng điểm.
-
-Hai reranker dùng `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` revision `1427fd652930e4ba29e8149678df786c240d8825`, tối đa 512 token mỗi cặp truy vấn–chunk, batch 8. `rerank_candidates()` giữ thứ tự pool khi điểm CrossEncoder bằng nhau, nối lại phần ngoài pool để chẩn đoán thứ hạng, rồi runner lấy top-5 để chấm. Encoder được giải phóng sau khi xong dense ranking và trước khi nạp reranker.
-
-<a id="metric"></a>
-
-## Metric và chẩn đoán
-
-`query_metrics()`, `shared_tie_metrics()` và `score_merged()` trong `scoring.py` tính điểm theo câu.
-
-| Metric | Cách tính |
-|---|---|
-| `full_evidence@5` | 1 nếu ít nhất một bộ bằng chứng đủ là tập con của top-5. Các chunk trong cùng bộ là điều kiện AND, các bộ thay thế là OR. |
-| `recall@5` | Số chunk thuộc qrels dương trong top-5 chia cho tổng số chunk có qrel dương của câu. |
-| `mrr@5` | Nghịch đảo hạng của chunk có qrel dương đầu tiên trong top-5, hoặc 0 nếu không có. |
-| `ndcg@5` | Tổng `1 / log2(rank + 1)` cho chunk có qrel dương trong top-5, chia cho tổng lý tưởng khi có tối đa năm chunk liên quan ở đầu. |
-| `hit@k` | 1 nếu có ít nhất một chunk có qrel dương trong k kết quả đầu, với k từ 1 đến 5. |
-| `evidence_complete@budget` | Cờ trong từng prediction cho biết có bộ đủ nằm trong top-b hay không, với b bằng kích thước bộ đủ nhỏ nhất. |
-
-MRR và nDCG dùng hạng trung bình của các mục có điểm bằng nhau trong top-5. Các metric còn lại dùng top-k theo đúng thứ tự trả về. `summarize_merged()` lấy trung bình theo câu và tính CI percentile 95% (phân vị 2,5 và 97,5) từ 2.000 lần lấy mẫu lại có hoàn lại, NumPy seed 42. Các phương pháp dùng chung chỉ số mẫu trong từng nhóm. Phân tầng theo nguồn (346 v5, 53 v6r5) và kích thước bộ đủ nhỏ nhất (1, 2, 3, 5+ tương ứng 307, 76, 13, 3 câu).
-
-`select_by_full_evidence()` chọn phương pháp có nhiều câu đạt `full_evidence@5` nhất trên cả 399 câu. Hạng bằng 1 cộng số phương pháp có nhiều câu đạt hơn. Các phương pháp đồng hạng được phân xử khi chọn bằng thứ tự cố định trong bảng phương pháp. `mcnemar_holm()` so sánh cờ đủ bằng chứng theo cặp trên cùng câu, dùng kiểm định nhị thức chính xác hai phía dựa vào hai ô bất đồng. Holm hiệu chỉnh 21 p-value riêng trong mỗi nhóm 399 câu và 53 câu. Đây là benchmark chẩn đoán trên tập đã biết.
-
-`diagnose_merged()` đo độ phủ bộ đủ trong pool của từng reranker, rồi phân loại câu reranker thất bại khi ít nhất một trong BM25 và TF-IDF thành công. Thứ tự ưu tiên như sau.
-
-1. `pool_miss` khi pool không có đủ chunk cho bất kỳ bộ bằng chứng đủ nào.
-2. `gold_demoted_by_reranker` khi top-5 của tầng đầu có bộ đủ và top-5 sau rerank mất bộ đủ.
-3. `short_chunk` khi mỗi bộ đủ có thể lấy từ pool còn thiếu ít nhất một chunk dưới 100 ký tự. Đây là dấu hiệu mô tả.
-4. `other` cho trường hợp còn lại.
-
-`compare_cpu_reference()` đối chiếu top-5 theo thứ tự, tập chunk trong top-5 và trạng thái đủ bằng chứng trên 346 câu v5 với tham chiếu đã ghim. `setup_inference()` hỗ trợ `--device cpu|cuda|auto`, ghi môi trường thực tế, đặt seed 42 cho Python, NumPy và PyTorch, giới hạn PyTorch tối đa bốn luồng, dùng FP32, tắt autocast và TF32, bật thuật toán deterministic ở mức cảnh báo. Đối chiếu hai lượt Kaggle CPU đã quan sát thấy thay đổi thứ tự và thành phần top-5, còn cờ đủ bằng chứng giữ nguyên trên phần v5 được đối chiếu.
-
-## Output RQ1 v7
-
-`write_merged_results()` ghi vào thư mục riêng theo `run_id`. Các file chi tiết chứa ID hoặc nhãn của benchmark và được lưu riêng tư.
-
-| File | Nội dung |
-|---|---|
-| `metrics.json` | Trạng thái, `methods`, `selected_method`, `selection`, `primary_results`, `by_source_set`, `by_evidence_size`, `bootstrap`, `mcnemar`, `candidate_pool_full_evidence`, `reranker_failure_causes`, `cpu_drift`, `configuration`, `runtime` và `integrity`. Dòng bảng chính có số câu đạt, điểm trung bình, CI, hạng và latency mỗi câu. Latency tính thời gian các bước truy hồi/rerank, tách thời gian nạp model. |
-| `predictions.jsonl` | Mỗi cặp câu–phương pháp có `run_id`, `method`, `query_id`, `source_set`, `evidence_size`, `top5_chunk_ids` theo thứ tự và `metrics` theo câu. |
-| `diagnostics.jsonl` | ID truy vết, qrels, bộ bằng chứng, method và cờ đủ của tầng đầu, kích thước/độ phủ pool. `gold_chunks` chứa hạng tầng đầu, hạng cuối, điểm/hạng rerank và độ dài từng chunk. Có hạng tốt nhất của gold chunk nằm ngoài top-5, các lexical method đạt và `failure_cause`. |
-| `drift_report.json` | `reference` là provenance tham chiếu CPU, `by_method` đếm thay đổi và `changes` ghi chi tiết top-5 cùng cờ đủ bằng chứng trước và sau. |
-| `run_config.json` (output) | ID và profile lượt chạy, pin dataset/ma trận, snapshot, cấu hình bảy phương pháp, runtime, chunker, top-k, giao thức và luật chọn. File cùng tên trong source thuộc run01. |
-| `run_manifest.json` | ID, trạng thái, thời gian, `integrity`, SHA-256 ma trận, phương pháp được chọn và `output_sha256`. |
-| `run_started.json`, `warnings.json`, `report.md` | Trạng thái lúc khởi động, cảnh báo lexical khi thiếu kết quả điểm dương và bảng Markdown. |
-
-Một dòng `predictions.jsonl` rút gọn với toàn bộ ID giả lập và một trường metric minh họa.
-
-```json
-{"run_id":"example-run","method":"bm25","query_id":"example-query","source_set":"v5","evidence_size":1,"top5_chunk_ids":["example-a","example-b","example-c","example-d","example-e"],"metrics":{"full_evidence@5":1.0}}
-```
-
-<a id="tai-lap"></a>
-
-## Tái lập RQ1
-
-### Local
-
-Chạy [smoke local](../rq1/README.md#smoke-local) từ gốc repo bằng môi trường `uv` đã khóa. Smoke dùng dữ liệu giả lập và không nạp checkpoint model.
-
-Các lệnh bên dưới dùng runner trong checkout hiện tại. Notebook Kaggle v25 chạy CPU với mã nguồn đã ghim. Đặt `TRUNGLAM_RQ1_DATASET_ROOT` tới mount v7 riêng tư và `TRUNGLAM_RQ1_DATASET_REF` bằng hằng `DATASET` trong notebook. Dùng `--preflight-only` để chỉ kiểm pin và cấu trúc. Bỏ cờ này để chạy một lượt CPU đầy đủ. Lượt đầy đủ cần quyền lấy hai revision model hoặc cache tương ứng.
-
-```bash
-uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/runner/run_expanded.py \
-  --dataset-root "$TRUNGLAM_RQ1_DATASET_ROOT" --expected-dataset-ref "$TRUNGLAM_RQ1_DATASET_REF" \
-  --expected-dataset-version 7 --expected-manifest-sha256 93f49f03f40a8f7f0609fb418f920fd1eb3d390e3cc8285ddc4f2575c4312c50 \
-  --device cpu --output-root artifacts/trunglam/rq1/runs --preflight-only
-```
-
-Nếu cần dựng lại mount, dùng gói cha đã xác minh và chỉ định file overlay cùng dự đoán CPU v5 đã ghim.
-
-```bash
-python3.11 artifacts/trunglam/rq1/tools/stage_kaggle_package.py \
-  --merge-v7-from "$COMBINED_MOUNT" --hold-overlay "$HOLD_OVERLAY" \
-  --v5-cpu-predictions "$V5_CPU_PREDICTIONS" --destination "$TRUNGLAM_RQ1_DATASET_ROOT"
-```
-
-| Pin SHA-256 | Giá trị |
-|---|---|
-| Manifest v7 | `93f49f03f40a8f7f0609fb418f920fd1eb3d390e3cc8285ddc4f2575c4312c50` |
-| Manifest v5 | `a5387bf32ceaac81bf30df89629c22a1c06d5b835049e125f3595ff52412f732` |
-| Manifest multi-chunk v6r5 | `8a01e7e557193eff2cd2fd8fb69a50e3325bbf1e0497089c337f6db658c10d32` |
-| Corpus | `4cd701051ea2c51d41aee9b5f4387ce7f98660f7c1e552ea0b9c3fde9f8aafa4` |
-| Predictions CPU v5 gốc | `1d4d24f4385d070d13231cdc18c598e76af472e457995b7eb0bdf4f29b95426b` |
-
-### Kaggle
-
-Mount đúng dataset v7. Notebook tìm đúng một manifest theo SHA-256 dưới `/kaggle/input`, hoặc dùng `TRUNGLAM_RQ1_DATASET_ROOT`. Cell 3 xác minh commit và lấy `runner/run_expanded.py`, các module trong `runner/`, ma trận và helper lexical. Môi trường stock được ghi phiên bản, rồi `guarded()` chạy preflight và `--probe-only` để thử model bằng input giả lập. `run_benchmark()` thực thi đúng một benchmark khi `RUN_BENCHMARK=True`. `verify_metrics()` kiểm runtime, kích thước dataset, SHA-256 output và độ phủ đối chiếu CPU trước khi hiển thị bảng.
-
-Bản notebook Kaggle v25 trong repo ghim commit `af05ee5a7772fdb0db77dc62395b0b9e314e6b36`, dùng `DEVICE="cpu"` và kiểm CPU FP32 trong `verify_metrics()`. Chạy trên Kaggle với Accelerator tắt.
+- [Giao thức dữ liệu](../rq1/DATA_METHOD.md)
+- [Phương pháp và metric](../rq1/METHODS_AND_METRICS.md)
+- [Tái lập và các pin](../rq1/REPRODUCE.md)
+- [Kết quả và giới hạn](../rq1/RESULTS_AND_LIMITS.md)
+- [Notebook Kaggle](../rq1/notebook/trunglam-rq1-expanded-eval-20261205.ipynb)
 
 <a id="notebook-sft"></a>
 

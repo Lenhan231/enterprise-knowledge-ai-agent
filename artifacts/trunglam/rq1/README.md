@@ -64,23 +64,23 @@ Tính trên các câu cấu hình rerank thiếu bằng chứng trong khi BM25 h
 
 Lý do chọn bộ này, ba dự đoán ghi trước và giới hạn khi so: [DATA_METHOD.md](DATA_METHOD.md#vì-sao-đo-thêm-trên-bộ-public-zalo-legal). Cùng bảy phương pháp, cùng tham số, cùng code chấm; 61.425 điều luật, 788 câu hỏi (tập test), notebook Kaggle `rq1-zalo-public-eval`.
 
-**Trạng thái:** số dưới đây là **lượt chạy đầu** (`trunglam-rq1-20261209T024214Z-bc4ffecd`, commit code `5e142c86`, CPU FP32). Lượt chạy lại bằng cấu trúc code hiện tại đang chạy; nếu số lệch sẽ cập nhật tại đây.
+**Lượt chạy chính thức:** `trunglam-rq1-20261209T071214Z-a963afca` (notebook Kaggle `rq1-zalo-public-eval` phiên bản 2, commit code `b9b073d0`, CPU FP32). Lượt chạy đầu (commit `5e142c86`, cấu trúc code cũ) cho kết quả giống hệt ở mọi chỉ số.
 
 | Phương pháp | full_evidence@5 | CI 95% | Recall@5 | MRR@5 | nDCG@5 | Giây mỗi câu |
 |---|---:|---:|---:|---:|---:|---:|
-| BM25 + dense RRF top-30 + rerank | 631/788 (80,08%) | 77,16%–82,61% | 0,8008 | 0,6306 | 0,6731 | 16,4 |
+| BM25 + dense RRF top-30 + rerank | 631/788 (80,08%) | 77,16%–82,61% | 0,8008 | 0,6306 | 0,6731 | 17,0 |
 | BM25 | 596/788 (75,63%) | 72,59%–78,43% | 0,7570 | 0,5673 | 0,6147 | 0,6 |
 | TF-IDF top-20 + rerank | 574/788 (72,84%) | 69,67%–76,02% | 0,7297 | 0,6041 | 0,6352 | 3,1 |
 | TF-IDF | 442/788 (56,09%) | 52,66%–59,52% | 0,5622 | 0,4124 | 0,4494 | 0,6 |
-| BM25 + TF-IDF + dense RRF | 418/788 (53,05%) | 49,49%–56,48% | 0,5317 | 0,3345 | 0,3831 | 12,7 |
-| BM25 + dense RRF | 284/788 (36,04%) | 32,74%–39,34% | 0,3610 | 0,2438 | 0,2724 | 12,0 |
-| Dense | 153/788 (19,42%) | 16,75%–21,95% | 0,1948 | 0,1453 | 0,1574 | 11,2 |
+| BM25 + TF-IDF + dense RRF | 418/788 (53,05%) | 49,49%–56,48% | 0,5317 | 0,3345 | 0,3831 | 13,1 |
+| BM25 + dense RRF | 284/788 (36,04%) | 32,74%–39,34% | 0,3610 | 0,2438 | 0,2724 | 12,5 |
+| Dense | 153/788 (19,42%) | 16,75%–21,95% | 0,1948 | 0,1453 | 0,1574 | 11,8 |
 
 - **Phương pháp được chọn ở Trung Lâm cũng đứng nhất ở Zalo.** Ở Zalo nó hơn BM25 có ý nghĩa thống kê (McNemar–Holm p = 0,007), hơn TF-IDF + rerank (p < 0,001), khác với Trung Lâm nơi chỉ hơn 1 câu.
 - **Thứ hạng ở giữa không giữ nguyên.** TF-IDF tụt từ hạng 3 (Trung Lâm) xuống hạng 4, cách xa BM25; TF-IDF + rerank đứng sau BM25.
 - **Trộn thêm dense bằng RRF làm kém đi** so với BM25 đứng riêng, ở cả hai bộ.
 - **Vì sao TF-IDF + rerank trượt:** chủ yếu do ứng viên đầu vào thiếu đáp án (92 câu; chỉ 75,76% câu có đáp án trong 20 ứng viên), không phải rerank xếp sai.
-- **Chậm:** phương pháp tốt nhất tốn khoảng 16 giây mỗi câu trên CPU, BM25 dưới 1 giây.
+- **Chậm:** phương pháp tốt nhất tốn khoảng 17 giây mỗi câu trên CPU, BM25 dưới 1 giây.
 
 ### Đặt cạnh các model embedding đã công bố
 
@@ -134,3 +134,21 @@ Tất cả nằm trong [`config.py`](config.py). Không phương pháp nào đư
 | Chấm điểm | Bootstrap 2.000 lần theo câu, CI 95% |
 
 Mỗi lượt chạy ghi lại toàn bộ tham số này vào `run_config.json` cùng SHA-256 của `config.py`.
+
+## Đóng băng RQ1 (2026-12-09)
+
+Từ ngày này **không đổi dữ liệu, tham số hay code truy hồi của RQ1**. Muốn đổi phải tạo phiên bản mới và ghi lý do, không ghi đè.
+
+| Thành phần | Giá trị |
+|---|---|
+| Dữ liệu Trung Lâm | Dataset Kaggle `ltrngnhn/trunglam-rq1-eval-20261205` phiên bản 8 |
+| SHA-256 `corpus.jsonl` | `4cd701051ea2c51d41aee9b5f4387ce7f98660f7c1e552ea0b9c3fde9f8aafa4` |
+| SHA-256 `queries.jsonl` | `f675a63af03837fc2ce2ee9dcc1cf4a385c775ecdf9da7c6ccaa0f4b34709287` |
+| SHA-256 `qrels.tsv` | `3e104494fd5b652714b86fe643807114684520530434c9e91aa890af0052a849` |
+| SHA-256 `evidence_bundles.jsonl` | `46de6999d482374b993c013f667335e821308aedf36d7f889c0235e59ba32525` |
+| Lượt chạy Trung Lâm | `trunglam-rq1-20261209T051707Z-5f2e031e`, notebook Kaggle phiên bản 28, commit code `d2dd1789` |
+| Dữ liệu Zalo | Hugging Face `GreenNode/zalo-ai-legal-text-retrieval-vn`, revision `12d76d4d04b94ceada970fcfbe7fec20bfa97389`; SHA-256 sau chuyển đổi: corpus `2f5b1898c06d…`, queries `55c70a05ad00…`, qrels `9d41bcfe3475…`, bộ bằng chứng `6d961b169af0…` |
+| Lượt chạy Zalo | `trunglam-rq1-20261209T071214Z-a963afca`, notebook phiên bản 2, commit code `b9b073d0` |
+| Phương pháp chọn cho RQ3 | `hybrid_bm25_dense_rrf30_mminilm_rerank_top5`, top 5 đã đóng băng lấy từ lượt v20/v21 (dataset trước v8), không tính lại |
+
+Kết quả Trung Lâm giống hệt qua ba lượt chạy trên cùng dữ liệu v8 (phiên bản 26, 27 và 28, tổng 2.793 dòng top 5 không lệch dòng nào). Zalo giống hệt qua hai lượt chạy.

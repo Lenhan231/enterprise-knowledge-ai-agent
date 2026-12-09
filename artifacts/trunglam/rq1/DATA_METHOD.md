@@ -82,7 +82,7 @@ Ghi ngày 2026-12-09, **trước khi có kết quả Zalo**. Việc chọn thêm
 
 **Giới hạn khi so:** tiêu đề điều luật được ghép vào nội dung, còn Trung Lâm không đọc tiêu đề. Gần như mỗi câu chỉ có một điều luật đúng nên không kiểm được multi-chunk. Khoảng 1/4 điều luật dài hơn giới hạn đầu vào của model neural, trong khi BM25 và TF-IDF đọc cả bài, nên có lợi cho phương pháp từ vựng; điều này ảnh hưởng đến cách hiểu dự đoán 1.
 
-**Kết quả đối chiếu với dự đoán** (lượt chạy đầu, 2026-12-09; bảng đầy đủ trong [README](README.md#kiểm-chéo-trên-bộ-public-zalo-legal)):
+**Kết quả đối chiếu với dự đoán** (2026-12-09, lượt chạy đầu và lượt chạy lại cho kết quả giống hệt; bảng đầy đủ trong [README](README.md#kiểm-chéo-trên-bộ-public-zalo-legal)):
 
 1. BM25 và TF-IDF cao hơn dense: **đúng** (75,6% và 56,1% so với 19,4%).
 2. Hai cấu hình rerank nằm trong nhóm đầu: **đúng một nửa.** Cấu hình hybrid đứng nhất, TF-IDF + rerank đứng thứ ba và thua BM25.

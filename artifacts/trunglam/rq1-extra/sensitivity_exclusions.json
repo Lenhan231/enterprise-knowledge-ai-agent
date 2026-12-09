@@ -1,0 +1,48 @@
+{
+ "note": "Question IDs only. flagged_by_any = at least one of three raters chose edit or drop in the 60-question label check; flagged_by_two = at least two raters; gemini_rejected = rejected by an automated reviewer on 2026-12-04 (the text may have been rewritten since). Duplicate-affected questions are computed from the corpus by sensitivity.py.",
+ "flagged_by_any": [
+  "tl-audit-q021",
+  "tl-audit-q030",
+  "tl-audit-q079",
+  "tl-manual-q002",
+  "tl-manual-q015",
+  "tl-manual-q061",
+  "tl-manual-q071",
+  "tl-manual-q078",
+  "tl-manual-q119",
+  "tl-mev-071",
+  "tl3k-q099",
+  "tls_q110",
+  "tls_q129"
+ ],
+ "flagged_by_two": [
+  "tl-audit-q030",
+  "tl-manual-q015",
+  "tl-manual-q061",
+  "tls_q110"
+ ],
+ "gemini_rejected": [
+  "tl1000-q012",
+  "tl1000-q015",
+  "tl1000-q017",
+  "tl1000-q019",
+  "tl1000-q020",
+  "tl1000-q021",
+  "tl1000-q064",
+  "tl1000-q069",
+  "tl1000-q073",
+  "tl1000-q075",
+  "tl1000-q078",
+  "tl1000-q079",
+  "tl1000-q080",
+  "tl_q01",
+  "tl_q02",
+  "tl_q03",
+  "tl_q04",
+  "tls_q058",
+  "tls_q061",
+  "tls_q125",
+  "tlx_h07",
+  "tlx_h09"
+ ]
+}

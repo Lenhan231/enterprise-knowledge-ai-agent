@@ -14,7 +14,7 @@ Bảy phương pháp truy hồi chạy trên cùng một kho 619 đoạn và 399
 
 ## Kết quả (Kaggle CPU, FP32)
 
-Lượt chạy `trunglam-rq1-20261209T025311Z-2f347e22` (notebook Kaggle phiên bản 27), dataset v8.
+Lượt chạy `trunglam-rq1-20261209T051707Z-5f2e031e` (notebook Kaggle phiên bản 28), dataset v8.
 
 | Phương pháp | full_evidence@5 | CI 95% | Recall@5 | MRR@5 | nDCG@5 | Hit@1 | Hit@5 |
 |---|---:|---:|---:|---:|---:|---:|---:|

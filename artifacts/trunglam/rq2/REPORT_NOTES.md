@@ -19,6 +19,9 @@ File này ghi những gì **đã chạy và đã đo được**, kèm bằng ch�
 | Base trả lời validation | Llama-3.2-3B | — | `4697597f` | `rq2-base-llama3b` | Xong |
 | Judge few-shot Qwen + Base, Fine-tuned, few-shot Llama, 184 ca | 3 judge | — | `1afce8d1` | `rq2-judge-dot2` (tác giả chạy tương tác) | Xong; 33 ca chờ người chấm |
 | Kiểm tra công khai UIT-ViQuAD 2.0 | Qwen3.5-2B Base và Fine-tuned seed 44 | — | `21a87c7e` | `rq2-viquad-qwen2b` | Xong |
+| LoRA + Fine-tuned | Llama-3.2-3B | 43 | `295ced55` | `rq2-sft-llama3b-seed43` (chạy nền) | Đang chạy |
+| LoRA + Fine-tuned | Llama-3.2-3B | 44 | `295ced55` | `rq2-sft-llama3b-seed44` (chạy nền; adapter dùng cho ViQuAD) | Đang chạy |
+| Kiểm tra công khai UIT-ViQuAD 2.0 | Llama-3.2-3B Base và Fine-tuned seed 44 | — | `21a87c7e` | `rq2-viquad-llama3b` | Chờ seed 44 xong |
 
 Code train của seed 43 và 44 trùng với seed 42 (commit `295ced55` chỉ thêm log). Chỉ seed khác nhau. Phiên chạy tương tác trên Kaggle không giữ file đầu ra; file được tải tay ngay sau khi chạy. Kiểm tra ViQuAD dùng adapter seed 44 vì chỉ lượt chạy nền giữ lại adapter. Few-shot Llama bản 1 hết bộ nhớ trên một GPU T4 khi đọc prompt dài khoảng 5.000 token. Commit `17946add` chỉ đổi cách nạp model ở chế độ few-shot sang chia lớp ra cả hai GPU, không đổi prompt hay cách sinh.
 

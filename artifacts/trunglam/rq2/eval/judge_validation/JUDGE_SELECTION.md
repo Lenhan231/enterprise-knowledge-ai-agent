@@ -8,13 +8,29 @@
 | **Ministral 3 8B Instruct: rà lỗi nghiêm trọng** | JSON 50/50; 147/200 ô khớp; đánh dấu đủ 18/18 ca độ đúng 0 theo phiếu gộp, hơn 13/18 của Mistral 7B. | Gắn nhầm 0 cho 10/32 ca (Mistral 7B: 7/32); dùng để đưa ca vào danh sách xem lại, không làm quyền phủ quyết. |
 | **Llama SEA-LION v3 8B IT: rà độ liên quan** | JSON 50/50; liên quan khớp 45/50, so với Ministral 34/50 và Mistral 7B 36/50. Nhãn độ đúng 0 chỉ báo nhầm 1/32. | Chỉ bắt 7/18 ca độ đúng 0, nên không làm judge chính hay thay người rà lỗi. |
 
-## Cách dùng
+## Quy trình chấm theo tầng
 
-1. **Cho ba judge xem cùng đầu vào:** câu hỏi, đáp án tham chiếu và câu cần chấm. Khi so Base với Fine-tuned, không cho judge biết câu nào đến từ model nào.
-2. **Báo riêng bốn điểm của Gemma:** độ đúng, liên quan, đủ ý và rõ ràng.
-3. **Đưa ca bất đồng cho người xem lại:** ưu tiên ca Ministral khác Gemma về **độ đúng**, hoặc Llama khác Gemma về **độ liên quan**. Giữ điểm từng judge để đối chiếu.
+| Tầng | Khi nào chạy? | Làm gì? |
+|---|---|---|
+| **1. Gemma** | Mọi ca | Chấm đủ bốn tiêu chí. Nếu cả bốn điểm là 2 và JSON hợp lệ, tạm nhận kết quả; lấy ngẫu nhiên một phần ca ở nhóm này để kiểm tra lỗi lọt. |
+| **2. Ministral + Llama** | Gemma có ít nhất một điểm 0–1 hoặc lỗi định dạng | Cả hai chấm độc lập trên cùng đầu vào. Ưu tiên dùng Ministral để rà **độ đúng** và Llama để rà **độ liên quan**. |
+| **3. Người chấm** | Điểm độ đúng có cả 0 và 2, một tiêu chí nhận ba điểm khác nhau, không đủ phiếu hợp lệ sau kiểm chéo, hoặc ca được lấy mẫu ngẫu nhiên | Chấm mù trước: chỉ xem câu hỏi, đáp án tham chiếu và câu cần chấm. Điểm người chấm thay điểm tạm ở tiêu chí được rà; giữ lại điểm từng judge để đối chiếu. |
+
+**Cách gộp ở tầng 2:** gộp theo từng tiêu chí. Hai phiếu hợp lệ trùng nhau thì lấy làm điểm tạm (ví dụ `2–2–1 → 2`). Với độ đúng, `2–2–0` vẫn phải chuyển người xem. Nếu một đầu ra lỗi nhưng hai phiếu hợp lệ trùng nhau ở mọi tiêu chí, có thể tạm nhận và ghi lại lỗi. Khi so Base với Fine-tuned, không cho judge hoặc người chấm biết câu trả lời đến từ model nào.
+
+### Vì sao cách này dễ tự động hóa?
+
+Hệ thống dùng điểm và trạng thái JSON để tự quyết định ca nào gọi thêm model, ca nào chuyển người chấm. Không phải chạy cả ba model cho toàn bộ dữ liệu. Lấy mẫu cả nhóm điểm tối đa để kiểm tra giả định rằng Gemma không bỏ sót quá nhiều lỗi trong nhóm này.
 
 > **Không tự động lấy trung vị.** Với bộ ba cũ (Gemma + Mistral 7B + Llama), trung vị khớp **149/200** ô điểm, thấp hơn **162/200** của Gemma chấm riêng. Chưa đo trung vị của bộ ba mới.
+
+### Kiểm trước khi mở rộng
+
+Quy trình trên là **thiết kế đã chốt, chưa chạy trên lô mới**. Thử trước trên một lô nhỏ chưa dùng để chọn judge, có nhãn người chấm mù. So với Gemma đơn trên **cùng lô**:
+
+- **Tỷ lệ lỗi nghiêm trọng bị lọt:** số ca người chấm cho độ đúng 0 nhưng quy trình chấp nhận với độ đúng 1–2, chia cho tổng số ca người chấm cho độ đúng 0.
+- **Tỷ lệ ca chuyển người:** số ca được gửi người chấm, gồm cả mẫu kiểm ngẫu nhiên, chia cho tổng số ca.
+- **Số lượt gọi judge:** ghi thêm để kiểm chi phí thực tế; các ca chấm máy nhiều hơn phải mang lại lợi ích đo được.
 
 ## Vì sao không chọn các model còn lại?
 

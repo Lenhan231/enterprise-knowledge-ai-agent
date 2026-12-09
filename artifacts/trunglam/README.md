@@ -15,7 +15,7 @@ Benchmark (dataset v8) có 399 câu (346 câu v5 và 53 câu multi-chunk v6r5), 
 
 Bảy phương pháp theo thứ tự đã định gồm BM25, TF-IDF, dense, BM25 + dense RRF, BM25 + TF-IDF + dense RRF, TF-IDF top-20 + rerank, và BM25 + dense RRF top-30 + rerank. Mỗi phương pháp trả top-5. Chỉ số chính là `full_evidence@5`. Chọn phương pháp có nhiều câu đủ bằng chứng nhất trên cả 399 câu và dùng thứ tự trên để phá hòa. McNemar chính xác hai phía với hiệu chỉnh Holm so sánh 21 cặp phương pháp trên toàn bộ 399 câu và riêng 53 câu multi-chunk.
 
-**Kết quả (dataset v8):** hybrid BM25 + dense RRF top-30 + rerank đạt 343/399 (85,96%) theo Full-evidence@5, TF-IDF top-20 + rerank đạt 342/399; chênh lệch không có ý nghĩa thống kê. [Bảng đầy đủ và kết luận](rq1/README.md).
+**Kết quả (dataset v8):** hybrid BM25 + dense RRF top-30 + rerank đạt 343/399 (85,96%) theo Full-evidence@5, TF-IDF top-20 + rerank đạt 342/399; chênh lệch không có ý nghĩa thống kê. Phương pháp này cũng đứng nhất khi kiểm chéo trên bộ public Zalo Legal (631/788). [Bảng đầy đủ và kết luận](rq1/README.md).
 
 ## Dữ liệu và code
 

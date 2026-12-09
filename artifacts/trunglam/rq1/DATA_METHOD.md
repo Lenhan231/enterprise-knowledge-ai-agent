@@ -76,3 +76,11 @@ Ghi ngày 2026-12-09, **trước khi có kết quả Zalo**. Việc chọn thêm
 **Cách dùng kết quả:** cùng code, cùng tham số, cùng metric `full_evidence@5` và McNemar–Holm. Báo cáo bảng riêng, không gộp điểm với Trung Lâm. Không chỉnh tham số theo kết quả Zalo và không đổi phương pháp đã chọn cho RQ3. Dự đoán nào sai thì báo cáo là kết luận Trung Lâm không giữ được trên miền khác.
 
 **Giới hạn khi so:** tiêu đề điều luật được ghép vào nội dung, còn Trung Lâm không đọc tiêu đề. Gần như mỗi câu chỉ có một điều luật đúng nên không kiểm được multi-chunk. Khoảng 1/4 điều luật dài hơn giới hạn đầu vào của model neural, trong khi BM25 và TF-IDF đọc cả bài, nên có lợi cho phương pháp từ vựng; điều này ảnh hưởng đến cách hiểu dự đoán 1.
+
+**Kết quả đối chiếu với dự đoán** (lượt chạy đầu, 2026-12-09; bảng đầy đủ trong [README](README.md#kiểm-chéo-trên-bộ-public-zalo-legal)):
+
+1. BM25 và TF-IDF cao hơn dense: **đúng** (75,6% và 56,1% so với 19,4%).
+2. Hai cấu hình rerank nằm trong nhóm đầu: **đúng một nửa.** Cấu hình hybrid đứng nhất, TF-IDF + rerank đứng thứ ba và thua BM25.
+3. Trộn thêm dense bằng RRF không vượt phương pháp từ vựng tốt nhất: **đúng** (36,0% và 53,0% so với 75,6%).
+
+Dòng dense thấp hơn nhiều so với các model embedding đã công bố trên cùng bộ dữ liệu, nên kết luận về dense chỉ áp dụng cho model nhỏ đã chọn.

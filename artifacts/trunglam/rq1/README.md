@@ -11,6 +11,7 @@ Bảy phương pháp truy hồi chạy trên cùng một kho 619 đoạn và 399
 - Chênh lệch với ba phương pháp kế tiếp **không có ý nghĩa thống kê** (McNemar, hiệu chỉnh Holm): TF-IDF + rerank p = 1,000, TF-IDF p = 0,643, BM25 p = 0,435.
 - Trên 53 câu multi-chunk, TF-IDF đạt 28 câu còn phương pháp được chọn đạt 19; chênh lệch này cũng không có ý nghĩa (p = 0,375).
 - Cần càng nhiều đoạn thì điểm càng giảm mạnh.
+- **Kiểm chéo trên bộ public Zalo Legal:** phương pháp này cũng đứng nhất, và ở đó hơn BM25 có ý nghĩa thống kê. Thứ hạng các phương pháp còn lại không giữ nguyên. [Chi tiết](#kiểm-chéo-trên-bộ-public-zalo-legal)
 
 ## Kết quả (Kaggle CPU, FP32)
 
@@ -58,6 +59,34 @@ Tính trên các câu cấu hình rerank thiếu bằng chứng trong khi BM25 h
 |---|---:|---:|---:|---:|
 | TF-IDF top-20 + rerank | 0 | 17 | 0 | 4 |
 | BM25 + dense RRF top-30 + rerank | 4 | 7 | 0 | 12 |
+
+## Kiểm chéo trên bộ public Zalo Legal
+
+Lý do chọn bộ này, ba dự đoán ghi trước và giới hạn khi so: [DATA_METHOD.md](DATA_METHOD.md#vì-sao-đo-thêm-trên-bộ-public-zalo-legal). Cùng bảy phương pháp, cùng tham số, cùng code chấm; 61.425 điều luật, 788 câu hỏi (tập test), notebook Kaggle `rq1-zalo-public-eval`.
+
+**Trạng thái:** số dưới đây là **lượt chạy đầu** (`trunglam-rq1-20261209T024214Z-bc4ffecd`, commit code `5e142c86`, CPU FP32). Lượt chạy lại bằng cấu trúc code hiện tại đang chạy; nếu số lệch sẽ cập nhật tại đây.
+
+| Phương pháp | full_evidence@5 | CI 95% | Recall@5 | MRR@5 | nDCG@5 | Giây mỗi câu |
+|---|---:|---:|---:|---:|---:|---:|
+| BM25 + dense RRF top-30 + rerank | 631/788 (80,08%) | 77,16%–82,61% | 0,8008 | 0,6306 | 0,6731 | 16,4 |
+| BM25 | 596/788 (75,63%) | 72,59%–78,43% | 0,7570 | 0,5673 | 0,6147 | 0,6 |
+| TF-IDF top-20 + rerank | 574/788 (72,84%) | 69,67%–76,02% | 0,7297 | 0,6041 | 0,6352 | 3,1 |
+| TF-IDF | 442/788 (56,09%) | 52,66%–59,52% | 0,5622 | 0,4124 | 0,4494 | 0,6 |
+| BM25 + TF-IDF + dense RRF | 418/788 (53,05%) | 49,49%–56,48% | 0,5317 | 0,3345 | 0,3831 | 12,7 |
+| BM25 + dense RRF | 284/788 (36,04%) | 32,74%–39,34% | 0,3610 | 0,2438 | 0,2724 | 12,0 |
+| Dense | 153/788 (19,42%) | 16,75%–21,95% | 0,1948 | 0,1453 | 0,1574 | 11,2 |
+
+- **Phương pháp được chọn ở Trung Lâm cũng đứng nhất ở Zalo.** Ở Zalo nó hơn BM25 có ý nghĩa thống kê (McNemar–Holm p = 0,007), hơn TF-IDF + rerank (p < 0,001), khác với Trung Lâm nơi chỉ hơn 1 câu.
+- **Thứ hạng ở giữa không giữ nguyên.** TF-IDF tụt từ hạng 3 (Trung Lâm) xuống hạng 4, cách xa BM25; TF-IDF + rerank đứng sau BM25.
+- **Trộn thêm dense bằng RRF làm kém đi** so với BM25 đứng riêng, ở cả hai bộ.
+- **Vì sao TF-IDF + rerank trượt:** chủ yếu do ứng viên đầu vào thiếu đáp án (92 câu; chỉ 75,76% câu có đáp án trong 20 ứng viên), không phải rerank xếp sai.
+- **Chậm:** phương pháp tốt nhất tốn khoảng 16 giây mỗi câu trên CPU, BM25 dưới 1 giây.
+
+### Đặt cạnh các model embedding đã công bố
+
+[GreenNode](https://huggingface.co/GreenNode/GreenNode-Embedding-Large-VN-Mixed-V1) tự công bố nDCG@5 trên cùng bản dữ liệu: M3-Embedding 73,70; multilingual-e5-large 64,17; vietnamese-bi-encoder 59,10; multilingual-e5-small 58,32. Họ so các model embedding với nhau, còn RQ1 so các cách truy hồi, nên chỉ dòng **Dense** của đề tài tương ứng với bảng đó. Hai bên không chạy cùng môi trường và trang của họ không nêu cách đo, nên chỉ dùng làm mốc tham khảo.
+
+Dòng Dense của đề tài (nDCG@5 0,1574) thấp hơn hẳn các model đó. Vì vậy kết luận "BM25 hơn dense" của RQ1 chỉ đúng với model embedding nhỏ đã chọn (`paraphrase-multilingual-MiniLM-L12-v2`), không phải với dense nói chung. Các model chuyên luật fine-tune trên chính bộ Zalo không so được.
 
 ## So với dataset v7
 

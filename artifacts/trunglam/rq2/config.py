@@ -35,3 +35,7 @@ SCHEMA = "rq2-clean-v2"
 
 # Output
 RUN_PREFIX = "trunglam-rq2"
+
+# Tiered judge pilot: share of full-mark Gemma cases that a person re-checks (proposal, fixed before the pilot)
+JUDGE_SAMPLE_RATE = 0.2
+JUDGE_SAMPLE_SEED = 42

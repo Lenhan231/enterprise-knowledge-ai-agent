@@ -4,6 +4,7 @@ import hashlib
 from config import PRODUCT_PROMPT_SHA256, SYSTEM_PROMPT
 from evaluation.scores import aggregate_judge, score
 from methods.common import chat_messages, judge_text
+from evaluation.tiered import CRITERIA, HUMAN, decide, pick_sample, pilot_report, route
 from tools.data import apply_edits
 
 class ScoreTests(unittest.TestCase):
@@ -42,3 +43,37 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(row, {"question": "Cũ?", "answer": "Mới. [S4] [S3]"})
         apply_edits(row, {"question": "Mới?", "answer": ""})
         self.assertEqual(row, {"question": "Mới?", "answer": "Mới. [S4] [S3]"})
+
+    def test_tiered_table_from_judge_selection(self):
+        # rows of the table in JUDGE_SELECTION.md, one criterion at a time
+        self.assertEqual(decide("relevance", [2, 1, 2]), 2)
+        self.assertEqual(decide("factual_accuracy", [2, 0, 2]), HUMAN)
+        self.assertEqual(decide("completeness", [0, 1, 2]), HUMAN)
+        self.assertEqual(decide("clarity", [None, 1, 1]), 1)
+        self.assertEqual(decide("clarity", [None, 1, 2]), HUMAN)
+
+    def test_tiered_routing(self):
+        top = {c: 2 for c in CRITERIA}
+        self.assertEqual(route(top)["calls"], 1)
+        self.assertFalse(route(top)["referred"])
+        self.assertTrue(route(top, sampled=True)["referred"])
+        weak = {**top, "factual_accuracy": 0}
+        result = route(weak, {**top, "factual_accuracy": 0}, {**top, "factual_accuracy": 1})
+        self.assertEqual(result["scores"]["factual_accuracy"], 0)
+        self.assertFalse(result["referred"])
+        self.assertTrue(route(weak, weak, top)["referred"])  # 0 against 2 on accuracy always goes to a person
+        self.assertTrue(route(top | {"clarity": 1}, top | {"clarity": 2}, top | {"clarity": 0})["referred"])
+        self.assertTrue(route(None, top, top)["gemma_invalid"])
+
+    def test_sample_is_reproducible(self):
+        ids = [f"x{i}" for i in range(10)]
+        self.assertEqual(pick_sample(ids, 0.2, 42), pick_sample(reversed(ids), 0.2, 42))
+        self.assertEqual(len(pick_sample(ids, 0.2, 42)), 2)
+
+    def test_pilot_report_counts_leaked_serious_errors(self):
+        top = {c: 2 for c in CRITERIA}
+        routed = {"a": route(top), "b": route(top | {"factual_accuracy": 1}, top, top), "c": route(top, sampled=True)}
+        report = pilot_report(routed, {"a": 0, "b": 2, "c": 0})
+        self.assertEqual((report["human_zero"], report["tiered_leaked"], report["gemma_only_leaked"]), (2, 1, 2))
+        self.assertEqual((report["referred"], report["judge_calls"], report["gemma_only_calls"]), (1, 5, 3))
+

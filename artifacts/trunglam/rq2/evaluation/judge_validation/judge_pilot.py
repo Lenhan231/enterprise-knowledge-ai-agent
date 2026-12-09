@@ -9,12 +9,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from judge_eval50 import KEYS, parse  # noqa: E402  (stdlib-only module; same parser as the 50-case run)
 
-# key -> (repo id, pinned revision or None, loader). Only Ministral's revision is recorded (results/summary.csv).
-# Gemma/Llama repo ids are not recorded in the repo; they are the public AI Singapore ids. Revisions: None = unpinned.
+# key -> (repo id, pinned revision, loader). Ministral from results/summary.csv; SEA-LION revisions pinned 2026-12-09 for the pilot (v5 revisions were not recorded).
+# Gemma/Llama repo ids are the public AI Singapore ids (checked on Hugging Face 2026-12-09, ungated).
 JUDGES = {
-    "gemma": ("aisingapore/Gemma-SEA-LION-v3-9B-IT", None, "causal"),
+    "gemma": ("aisingapore/Gemma-SEA-LION-v3-9B-IT", "c519e6d7bdb03cb530e76690600bae4327fc63fb", "causal"),
     "ministral": ("mistralai/Ministral-3-8B-Instruct-2512-BF16", "fb3313d27dd71163eb24636a1845883489b542f2", "mistral3"),
-    "llama": ("aisingapore/Llama-SEA-LION-v3-8B-IT", None, "causal"),
+    "llama": ("aisingapore/Llama-SEA-LION-v3-8B-IT", "8c47429ff91723eb72dc2845e6d6f47ef6d49e18", "causal"),
 }
 MAX_NEW_TOKENS = 384
 MAX_TIME_S = 65

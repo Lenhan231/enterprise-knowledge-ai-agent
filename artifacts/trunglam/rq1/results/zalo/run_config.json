@@ -1,0 +1,114 @@
+{
+  "run_id": "trunglam-rq1-20261209T071214Z-a963afca",
+  "runtime": {
+    "requested_device": "cpu",
+    "device": "cpu",
+    "device_name": null,
+    "torch_version": "2.11.0+cpu",
+    "cuda_version": null,
+    "dtype": "float32",
+    "autocast": false,
+    "tf32": false,
+    "seed": 42,
+    "deterministic_warn_only": true,
+    "cublas_workspace_config": ":4096:8"
+  },
+  "config_sha256": "de3c4343071b77e210362f4e09e761fbad5d76f98ca8c04c50ec2969d7cbf9f8",
+  "predeclared_method_configs": [
+    {
+      "id": "bm25",
+      "config": {
+        "k1": 1.2,
+        "b": 0.75,
+        "tokenization": "Unicode word tokens; casefold; project lexical_tsquery cleanup"
+      }
+    },
+    {
+      "id": "tfidf",
+      "config": {
+        "analyzer": "word",
+        "token_pattern": "(?u)\\b\\w+\\b",
+        "ngram_range": [
+          1,
+          2
+        ],
+        "lowercase": true,
+        "strip_accents": null,
+        "use_idf": true,
+        "smooth_idf": true,
+        "sublinear_tf": true,
+        "norm": "l2"
+      }
+    },
+    {
+      "id": "dense",
+      "config": {
+        "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+        "device": "cpu",
+        "max_sequence_length": 512,
+        "normalize_embeddings": true,
+        "batch_size": 8
+      }
+    },
+    {
+      "id": "hybrid_bm25_dense_rrf",
+      "config": {
+        "inputs": [
+          "positive-score BM25 ranking",
+          "full dense ranking"
+        ],
+        "rrf_k": 60
+      }
+    },
+    {
+      "id": "hybrid_bm25_tfidf_dense_rrf",
+      "config": {
+        "inputs": [
+          "positive-score BM25 ranking",
+          "positive-score TF-IDF ranking",
+          "full dense ranking"
+        ],
+        "rrf_k": 60
+      }
+    },
+    {
+      "id": "tfidf_top20_mminilm_rerank_top5",
+      "config": {
+        "candidate_retriever": "tfidf",
+        "candidate_k": 20,
+        "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+        "max_pair_tokens": 512,
+        "batch_size": 8,
+        "device": "cpu",
+        "top_k": 5
+      }
+    },
+    {
+      "id": "hybrid_bm25_dense_rrf30_mminilm_rerank_top5",
+      "config": {
+        "candidate_retriever": "hybrid_bm25_dense_rrf",
+        "candidate_k": 30,
+        "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+        "max_pair_tokens": 512,
+        "batch_size": 8,
+        "device": "cpu",
+        "top_k": 5
+      }
+    }
+  ],
+  "top_k": 5,
+  "dataset_file_sha256": {
+    "corpus.jsonl": "2f5b1898c06dfdbd227432e18b0f13c21183943ce12b122f6a8aec8c20622ca0",
+    "queries.jsonl": "55c70a05ad0076a34516dd2da8a2a6ca6dbe87fe3524f5a30955d1709b6b8ec9",
+    "qrels.tsv": "9d41bcfe3475dd5af84084c46b02fdd2d6df028891ae3c4f65ab7585c654706e",
+    "evidence_bundles.jsonl": "6d961b169af07a9d2ba7b60aae1e1f96f4a49512bea56b4904643a72c3bfe206"
+  },
+  "selection": {
+    "questions": "all scored questions",
+    "primary": "full_evidence@5",
+    "tie_break": "fixed method order"
+  }
+}

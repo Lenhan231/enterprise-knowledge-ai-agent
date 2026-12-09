@@ -1,6 +1,6 @@
 # RQ1 — So sánh phương pháp truy hồi
 
-Bảy phương pháp truy hồi chạy trên cùng một kho 619 đoạn và 399 câu hỏi đã biết. Chỉ số chính `full_evidence@5`: top 5 chứa đủ mọi đoạn của ít nhất một bộ bằng chứng. Đây là đánh giá chẩn đoán, không có tập test độc lập.
+Bảy phương pháp truy hồi chạy trên cùng một kho 619 đoạn và 399 câu hỏi đã biết. Chỉ số chính `full_evidence@5`: top 5 chứa đủ mọi đoạn của ít nhất một bộ bằng chứng. Đây là đánh giá chẩn đoán, không có tập dev/test riêng cho RQ1: mọi số đo trên cùng 399 câu. "Tập test 72 câu" nhắc trong tài liệu là tập giữ lại của RQ2/RQ3; cả 72 câu đều thuộc bộ v5 và nằm trong 399 câu này (xem [Giới hạn](DATA_METHOD.md#giới-hạn)).
 
 - Dữ liệu: [dataset Kaggle](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq1-eval-20261205) v8. Cách tạo, kiểm nhãn và giới hạn: [DATA_METHOD.md](DATA_METHOD.md).
 - Chạy lại: [notebook Kaggle](https://www.kaggle.com/code/ltrngnhn/trunglam-rq1-expanded-eval-20261205) hoặc [hướng dẫn](../docs/CODE_GUIDE.md#tai-lap).
@@ -119,9 +119,27 @@ rq1/
 
 Muốn xem một phương pháp chạy thế nào thì mở đúng file trong `methods/`. Muốn đổi một con số thì chỉ mở `config.py`. `run.py` chỉ gọi từng bước, không chứa thuật toán.
 
+## Chạy lại trên máy
+
+Cần tài khoản Kaggle (tải dataset cần đăng nhập) và Internet (tải model theo revision ghim). Chạy từ **gốc repo**, khoảng 15 phút trên CPU; lock kéo bản PyTorch có CUDA (vài GB) kể cả khi chỉ có CPU.
+
+```bash
+kaggle datasets download ltrngnhn/trunglam-rq1-eval-20261205 -p data-rq1 --unzip
+uv sync --project artifacts/trunglam/rq1 --locked --python 3.11
+uv run --project artifacts/trunglam/rq1 --locked --python 3.11 python artifacts/trunglam/rq1/run.py \
+  --dataset-root data-rq1 --device cpu --output-root artifacts/trunglam/rq1/runs
+```
+
+`--check-only` chỉ kiểm dữ liệu. Phương pháp BM25/TF-IDF dùng thêm `src/core/retrieval/lexical.py` của repo, nên không copy riêng thư mục `rq1/`. Bản kiểm độc lập trên máy sạch (2026-12-10) chạy lại cho đúng từng chữ số mọi bảng của README này. Số GPU chưa kiểm, số công bố là CPU FP32. Kết quả chính thức của hai lượt chạy nằm ở [`results/`](results/) (`metrics.json`, `run_config.json`).
+
 ## Các tham số chính
 
-Tất cả nằm trong [`config.py`](config.py). Không phương pháp nào được chỉnh theo kết quả.
+Tất cả nằm trong [`config.py`](config.py). Không có tập dev riêng để chọn các tham số này, và việc chọn phương pháp cho RQ3 diễn ra như sau:
+
+- Sáu phương pháp đầu có kết quả ngày 05/12. **Phương pháp thứ 7 (BM25 + dense RRF top-30 + rerank) được thêm ngày 06/12, sau khi đã thấy kết quả sáu phương pháp đó**, vì nó khớp sơ đồ hệ thống của đề tài. Commit thêm nó (`a44a8ac4`) tự gọi là "pre-registered"; cách gọi đó không đúng và tài liệu không dùng lại.
+- Con số 20 và 30 ứng viên không chọn trên tập dev nào.
+- Nó hơn phương pháp hạng hai 1 câu (343 so với 342, p = 1,0), nên đọc là **ngang nhóm đầu**, được chọn vì khớp kiến trúc, không phải vì thắng có ý nghĩa. Bộ Zalo (đo sau, với dự đoán ghi trước) cho nó đứng nhất rõ hơn.
+- Phương pháp được chọn trên cả 399 câu, trong đó có các câu RQ3 dùng làm validation.
 
 | Phương pháp | Tham số |
 |---|---|

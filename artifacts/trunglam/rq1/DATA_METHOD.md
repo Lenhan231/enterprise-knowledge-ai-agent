@@ -58,12 +58,18 @@ Sau kiểm, v8 viết lại 8 câu hỏi cho rõ; đoạn văn, nhãn và tập 
 
 ## Giới hạn
 
+- **Tập test 72 câu của RQ2/RQ3 nằm trong 399 câu RQ1** (cả 72 thuộc bộ v5), nên câu hỏi và nhãn bằng chứng của chúng đã công khai cùng dataset RQ1. Phần giữ riêng chỉ là đáp án tham chiếu và danh sách ID. RQ1 không huấn luyện nên không bị ảnh hưởng, nhưng không được gọi 72 câu này là "chưa ai thấy".
 - Tập test 72 câu đã được người phụ trách chấm đủ (2026-12-09): 67 giữ, 4 sửa, 1 bỏ. Các câu sửa và bỏ vẫn nằm trong tập test vì chúng đã được dùng ở các lượt chạy đã đóng băng.
 - Hồ sơ không đủ để xác nhận ai đã duyệt từng câu trong cả 399 câu, cách giải quyết bất đồng, hay đã kiểm rò rỉ theo nội dung.
 - Phương pháp truy hồi chỉ đọc nội dung đoạn, không đọc tiêu đề trang. Câu nhắc thông tin chỉ có trong tiêu đề sẽ khó hơn.
 - Đoạn không có nhãn là chưa đánh giá, không phải chắc chắn không liên quan.
 - Thông tin chỉ có trong ảnh hoặc tệp đính kèm không nằm trong kho. Kho còn một số nội dung lặp hoặc gần lặp.
-- Văn bản công khai trên website không tự cấp quyền phân phối lại.
+- **Quyền sử dụng dữ liệu:** văn bản công khai trên website không tự cấp quyền phân phối lại. Dataset Kaggle để giấy phép `other` không kèm điều khoản, và hồ sơ đề tài không ghi đã xin phép Trung Lâm. Kho được crawl từ `trunglam.vn`; hồ sơ không giữ ngày crawl. Kiểm ngày 2026-12-10: site không có `robots.txt` (trả về 404) và thẻ meta `robots` là `index, follow`, nên không có lệnh cấm crawl.
+- **Thông tin cá nhân trong kho:** các đoạn có thông tin liên hệ do chính công ty đăng: email ở 17 đoạn (8 địa chỉ, 7 là `@trunglam.vn`, 1 là Gmail), số điện thoại ở ít nhất 18 đoạn, tên kèm chức danh ở khoảng 10 đoạn (ví dụ tin tuyển dụng). Không có mã số thuế hay CCCD. Câu hỏi không chứa email, số điện thoại hay tên người.
+- **Câu hỏi trùng chữ với đoạn đáp án:** trung bình 66% từ trong câu hỏi có mặt trong bộ bằng chứng đúng (65% bộ v5, 70% bộ multichunk), so với 19% nếu ghép với một đoạn ngẫu nhiên; 17% câu có từ 80% từ trở lên nằm trong bằng chứng. Điều này có lợi cho BM25 và TF-IDF, nên bộ Zalo (nhãn do người khác làm) mới là phép kiểm chéo cho hạn chế này.
+- **Đoạn trùng y hệt:** 33 nhóm, tổng 71 đoạn có cùng nội dung. Ở 16 câu, đoạn đáp án có bản sao y hệt không được gán nhãn, nên truy hồi trúng bản sao vẫn bị tính trượt; điểm bị kéo xuống nhẹ cho mọi phương pháp.
+- **Ai soạn bộ v5 (346 câu):** hồ sơ không ghi người hay công cụ soạn từng câu. Bộ multichunk (53 câu) do Claude soạn 103 câu rồi rà còn 53.
+- **Recall@5 và nDCG@5** coi mọi đoạn của mọi bộ bằng chứng thay thế là liên quan, nên câu có bộ thay thế không thể đạt 1,0; chỉ số chính `full_evidence@5` không bị ảnh hưởng.
 
 ## Vì sao đo thêm trên bộ public Zalo Legal
 

@@ -58,6 +58,7 @@ Sau kiểm, v8 viết lại 8 câu hỏi cho rõ; đoạn văn, nhãn và tập 
 
 ## Giới hạn
 
+- Tập test 72 câu đã được người phụ trách chấm đủ (2026-12-09): 67 giữ, 4 sửa, 1 bỏ. Các câu sửa và bỏ vẫn nằm trong tập test vì chúng đã được dùng ở các lượt chạy đã đóng băng.
 - Hồ sơ không đủ để xác nhận ai đã duyệt từng câu trong cả 399 câu, cách giải quyết bất đồng, hay đã kiểm rò rỉ theo nội dung.
 - Phương pháp truy hồi chỉ đọc nội dung đoạn, không đọc tiêu đề trang. Câu nhắc thông tin chỉ có trong tiêu đề sẽ khó hơn.
 - Đoạn không có nhãn là chưa đánh giá, không phải chắc chắn không liên quan.

@@ -122,7 +122,7 @@ Ba ví dụ few-shot đã giúp Base ngắn đi một nửa và từ chối đú
 
 - **Không có khác biệt có ý nghĩa** ở tiêu chí nào: mọi khoảng tin cậy đều chứa 0.
 - **Bản bỏ 2 câu Base chạm trần 288 token** (`tlr1_q04`, `tl-mev-030`, còn 44 câu) cho kết luận không đổi. Độ đúng +0,05 (−0,21..0,27), đủ ý +0,07 (−0,16..0,30).
-- Ở nhóm 5 câu cần từ chối, Fine-tuned chỉ thua đúng một câu là `tl3k-v2-boundary-092`. Mọi model và mọi seed đều trả lời câu này, nên cần kiểm lại đáp án chuẩn của nó.
+- Ở nhóm 5 câu cần từ chối, Fine-tuned chỉ thua đúng một câu là `tl3k-v2-boundary-092`. Mọi model và mọi seed đều trả lời câu này. Đã đối chiếu đoạn nguồn: không đoạn nào nêu mác thép của xà gồ, nên đáp án chuẩn "không đủ thông tin" là đúng, và các model đều sai.
 - **Người chấm:** cả ba cùng điểm ở 19 / 15 / 15 / 13 trên 23 ca (độ đúng / liên quan / đủ ý / rõ ràng).
 - **Kiểm judge ở các ca được 2/2/2/2:** trong 14 ca rà ngẫu nhiên, người chấm đồng ý với judge 13 / 14 / 13 / 14 ca. Ca duy nhất lệch là `tl1000-q021` của Base, người cho độ đúng 1 và đủ ý 1.
 - **Kết luận cho Qwen3.5-2B:** fine-tune không làm câu trả lời đúng hơn hay đủ ý hơn khi đã có sẵn ngữ cảnh chuẩn. Thay đổi thấy được là câu trả lời ngắn hơn khoảng 5 lần (mục 3).
@@ -146,6 +146,29 @@ Llama có câu còn cụt hơn, ví dụ `tls_q070` chỉ ghi "22-11-2016." và 
 - **Judge so với đáp án chuẩn, mà đáp án chuẩn cũng ngắn.** Câu cộc lốc nhưng đúng ý vẫn được 2.
 - **Thang 0/1/2 (đúng, liên quan, đủ ý, rõ ràng) không có tiêu chí cho độ tự nhiên hay giọng văn.** Câu ngắn còn dễ được điểm "rõ ràng" cao.
 - **Phiếu chấm đợt 1 của tác giả** (23 ca chuyển người, Base 12 / Fine-tuned 11): rõ ràng Base 1,42, Fine-tuned 1,91; đủ ý Base 1,50, Fine-tuned 1,36. Câu ngắn dễ đọc hơn nhưng thiếu ý hơn.
+
+**Đo văn phong bằng chỉ số tự động** (`evaluation/style_metrics.py`).
+- Chỉ tính các câu có trả lời, bỏ câu từ chối và bỏ `[S#]`.
+- "Chép nguyên văn" là tỉ lệ cụm 4 từ liền nhau của câu trả lời có mặt y nguyên trong đoạn nguồn chuẩn.
+
+| | Số câu | Số từ trung bình | Tỉ lệ chép nguyên văn (cụm 4 từ) | Câu ≤ 6 từ |
+|---|---|---|---|---|
+| Đáp án chuẩn | 41 | 20,1 | 0,40 | 3 |
+| Qwen Base | 41 | 98,8 | 0,35 | 0 |
+| Qwen few-shot | 38 | 44,1 | 0,35 | 0 |
+| **Qwen Fine-tuned** | 40 | 19,1 | **0,71** | 4 |
+| Llama Base | 35 | 94,3 | 0,32 | 0 |
+| Llama few-shot | 28 | 27,5 | 0,52 | 1 |
+| **Llama Fine-tuned** | 40 | 17,9 | **0,61** | **8** |
+
+- Fine-tuned dài ngang đáp án chuẩn, nhưng chép nguyên văn nguồn gần gấp đôi (0,71 và 0,61 so với 0,40). Điều này giải thích vì sao nó chép cả lỗi chính tả của trang web: model học "độ ngắn" của đáp án, nhưng thay vì diễn đạt lại thì nó cắt nguyên cụm từ nguồn.
+- Llama Fine-tuned có 8/40 câu cộc lốc, chỉ 6 từ trở xuống.
+- Đây là số đo bổ sung cho thang bốn tiêu chí. Nó không thay cho việc người đọc đánh giá độ tự nhiên.
+
+**Quyết định về thang chấm (2026-12-10):** giữ thang bốn tiêu chí cho đến hết RQ2.
+- Lúc đó đợt 1 đã có đủ phiếu của 3 người và đợt 2 đã có phiếu của tác giả. Đổi thang giữa chừng thì phải chấm lại toàn bộ.
+- Văn phong được báo cáo bằng chỉ số tự động ở trên và bằng bảng phân tích lỗi.
+- Nếu còn thời gian: làm bài so sánh theo cặp. 3 người chấm mù khoảng 20 cặp câu trả lời Base và Fine-tuned, chọn câu mình thích hơn nếu là người dùng.
 
 **Quyết định:** không fine-tune lại (2026-12-10).
 - Sửa dựa trên những gì đã thấy ở validation rồi đo lại trên chính validation là tự khớp vào validation.
@@ -218,7 +241,7 @@ Loss trung bình epoch 1 / 2 / 3 là 0,700 / 0,455 / 0,320. Train mất 44,7 ph�
 ## 6. Việc còn lại
 
 - Điểm người chấm đợt 2 (33 ca), rồi tính khoảng tin cậy và sign test cho Llama (Base, few-shot so với Fine-tuned) và few-shot Qwen.
-- Kiểm lại đáp án chuẩn của `tl3k-v2-boundary-092`: mọi model đều trả lời thay vì từ chối.
+- (Nếu còn thời gian) bài so sánh theo cặp về độ tự nhiên, khoảng 20 cặp Base và Fine-tuned, 3 người chấm.
 - Kiểm tra có nguồn trên khoảng 10 câu (bước 7 của README).
 - Chạy cuối trên 72 câu test đóng băng, có kiểm trùng lặp với train. Chỉ chạy khi tác giả cho phép.
 - Chạy lại trên tài khoản `ltrngnhn` để kiểm tái lập.

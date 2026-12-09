@@ -127,6 +127,34 @@ Ba ví dụ few-shot đã giúp Base ngắn đi một nửa và từ chối đú
 - **Kiểm judge ở các ca được 2/2/2/2:** trong 14 ca rà ngẫu nhiên, người chấm đồng ý với judge 13 / 14 / 13 / 14 ca. Ca duy nhất lệch là `tl1000-q021` của Base, người cho độ đúng 1 và đủ ý 1.
 - **Kết luận cho Qwen3.5-2B:** fine-tune không làm câu trả lời đúng hơn hay đủ ý hơn khi đã có sẵn ngữ cảnh chuẩn. Thay đổi thấy được là câu trả lời ngắn hơn khoảng 5 lần (mục 3).
 
+### 3e2. Phân tích lỗi định tính của Fine-tuned (46 câu validation)
+
+Bot RAG tự đọc từng câu trả lời của Fine-tuned Qwen seed 42 và Fine-tuned Llama seed 42, so với đáp án chuẩn. Đây là phân tích định tính để giải thích con số, **không** phải nhãn người chấm và không đưa vào điểm. Tác giả luận văn khi chấm mù cũng nhận ra câu trả lời của Fine-tuned "cụt và ngơ".
+
+**Ba kiểu vấn đề (Qwen; Llama tương tự):**
+
+| Kiểu | Ví dụ |
+|---|---|
+| Trả lời cộc lốc, không thành câu, không có chủ ngữ | `tl-mev-003`: "Phó Giám Đốc. Bản ghi nhớ hợp tác về kế hoạch dài hạn."; `tl3k-q087`: "Điện và nước." |
+| Chép nguyên văn nguồn, chép cả lỗi chính tả của trang web | `tls_q062`: "Thì công móng…"; `tl3k-q136`: "khoảng cách giữ các cột"; `tl-mev-025`: "chi tiết cầu tạo" |
+| Sai hoặc thiếu ý (khoảng 10/46 câu) | Từ chối sai: `tlr1_q04`, `tl3k-q137`. Sai bản vẽ: `tl3k-v2-q162`. Trả lời rỗng: `tls_q129` "Bài viết nêu chi tiết cửa thoát hiểm…". Lạc đề: `tls_q069`, `tls_q063`. Bỏ qua chữ "ngoài" trong câu hỏi: `tls_q068`. Thiếu một nửa: `tlr1_q05`, `tls_q130` |
+
+Llama có câu còn cụt hơn, ví dụ `tls_q070` chỉ ghi "22-11-2016." và thiếu ngày cấp ISO.
+
+**Vì sao điểm bốn tiêu chí không phản ánh điều này:**
+- **Model học đúng văn phong của dữ liệu.** Đáp án chuẩn ở train dài trung bình 91 ký tự (49/231 câu dưới 40 ký tự). Fine-tuned Qwen dài trung bình 86 ký tự.
+- **Judge so với đáp án chuẩn, mà đáp án chuẩn cũng ngắn.** Câu cộc lốc nhưng đúng ý vẫn được 2.
+- **Thang 0/1/2 (đúng, liên quan, đủ ý, rõ ràng) không có tiêu chí cho độ tự nhiên hay giọng văn.** Câu ngắn còn dễ được điểm "rõ ràng" cao.
+- **Phiếu chấm đợt 1 của tác giả** (23 ca chuyển người, Base 12 / Fine-tuned 11): rõ ràng Base 1,42, Fine-tuned 1,91; đủ ý Base 1,50, Fine-tuned 1,36. Câu ngắn dễ đọc hơn nhưng thiếu ý hơn.
+
+**Quyết định:** không fine-tune lại (2026-12-10).
+- Sửa dựa trên những gì đã thấy ở validation rồi đo lại trên chính validation là tự khớp vào validation.
+- Nguyên nhân gốc là văn phong của đáp án trong dữ liệu train, không phải siêu tham số. Muốn sửa phải viết lại 231 đáp án train và chạy lại toàn bộ.
+- Báo cáo nêu đây là phát hiện và là giới hạn:
+  - Fine-tune bắt chước cả ưu lẫn nhược điểm của dữ liệu: gọn, nhưng cộc lốc và chép lỗi nguồn.
+  - Thang chấm hiện tại không đo được độ tự nhiên của câu trả lời.
+- Hướng làm tiếp đề xuất: viết lại đáp án train thành câu đầy đủ theo quy tắc rõ ràng, train bản v2, chỉ so trên test.
+
 ### 3f. Llama-3.2-3B: Base, few-shot và Fine-tuned seed 42 (46 câu)
 
 Loss trung bình epoch 1 / 2 / 3 là 0,700 / 0,455 / 0,320. Train mất 44,7 phút.

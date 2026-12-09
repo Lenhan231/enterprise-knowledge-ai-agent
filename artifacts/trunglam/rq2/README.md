@@ -43,6 +43,18 @@ python -m unittest discover -s tests -t .
 
 `--model-key` (mặc định `qwen3.5-2b`; `qwen3.5-4b`, `llama-3.2-3b`) đứng trước lệnh con; `--seed` (mặc định 42) chỉ dùng cho `train`. Notebook Kaggle: [rq2-generate-base.ipynb](notebook/rq2-generate-base.ipynb) và [rq2-sft.ipynb](notebook/rq2-sft.ipynb). `score` chỉ tính điều kiện citation của production và tổng hợp điểm judge nhập từ ngoài. Test dùng mẫu giả trong bộ nhớ.
 
+## Kiểm tra trên benchmark công khai (UIT-ViQuAD 2.0)
+
+**Mục đích.** Trả lời một câu hỏi phụ: LoRA fine-tune trên dữ liệu Trung Lâm (riêng tư) có làm đổi khả năng hỏi đáp theo ngữ cảnh tiếng Việt nói chung và hành vi từ chối hay không. Base và fine-tuned dùng cùng prompt production, greedy, cùng `MAX_NEW_TOKENS`. Không dùng judge LLM hay chấm tay.
+
+**Mẫu.** Tập validation của [UIT-ViQuAD 2.0](https://huggingface.co/datasets/tuanquocbd/UIT-ViQuAD2.0) (revision ghim trong `config.py`, 3.814 câu), lấy 260 câu có đáp án và 40 câu không có đáp án bằng seed 20261209 ([tools/viquad.py](tools/viquad.py)). Mỗi đoạn văn thành một chunk theo đúng định dạng production (`Tài liệu`, `Mã tài liệu: không rõ`, `Đoạn`, `Độ tương đồng` cố định, `Nội dung`). Sinh bằng `python run.py generate --model base|finetuned --rows viquad-rows.jsonl --out ...`; chạy trên Kaggle bằng [rq2-public-viquad.ipynb](notebook/rq2-public-viquad.ipynb).
+
+**Chỉ số** ([evaluation/viquad_score.py](evaluation/viquad_score.py)): trên câu có đáp án, EM và F1 theo token (tốt nhất trong các đáp án vàng; chuẩn hoá kiểu SQuAD cho tiếng Việt: NFC, chữ thường, bỏ dấu câu, gộp khoảng trắng, không bỏ mạo từ), token recall (tỉ lệ token vàng có trong câu trả lời, công bằng hơn với câu trả lời dài) và tỉ lệ từ chối nhầm; trên câu không có đáp án, tỉ lệ từ chối đúng; chung: độ dài trung bình và tỉ lệ có trích dẫn. Câu có đáp án mà bị từ chối tính EM = F1 = recall = 0. `--compare` in hiệu cặp, khoảng tin cậy bootstrap và kiểm định dấu.
+
+**Dữ liệu không được phân phối lại.** Repo chỉ giữ danh sách id và điểm; dữ liệu tải lại từ Hugging Face lúc chạy. Thẻ dataset trên HF không ghi giấy phép; chủ đề tài xem việc dùng cho nghiên cứu theo điều khoản VLSP là được phép.
+
+**Diễn giải.** Số liệu không so trực tiếp được với baseline trích xuất (mBERT EM 53,55 / F1 63,03) vì ở đây mô hình sinh tự do và có trích dẫn. Model fine-tuned có văn phong ngắn nên có lợi cho EM; vì vậy báo thêm token recall và độ dài câu trả lời.
+
 ## Đọc code
 
 | Đường dẫn | Vai trò |

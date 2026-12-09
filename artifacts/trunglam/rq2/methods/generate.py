@@ -9,10 +9,14 @@ from methods.common import (chat_messages, fewshot_examples, fewshot_messages, j
 from tools.data import load
 
 
-def generate(model_name, data_dir, adapter_dir, out, model_key):
+def generate(model_name, data_dir, adapter_dir, out, model_key, rows_file=None):
     import torch
-    data = load(data_dir)
-    rows = data["validation.jsonl"]
+    data = load(data_dir) if data_dir else None
+    if rows_file:  # public side check: no package manifest involved
+        from tools.viquad import load_rows
+        rows = load_rows(rows_file)
+    else:
+        rows = data["validation.jsonl"]
     examples = fewshot_examples(data["train.jsonl"]) if model_name == "fewshot" else None  # train rows only
     if not torch.cuda.is_available():
         raise RuntimeError("A CUDA GPU is required")

@@ -56,3 +56,11 @@ RUN_PREFIX = "trunglam-rq2"
 # Tiered judge pilot: share of full-mark Gemma cases that a person re-checks (proposal, fixed before the pilot)
 JUDGE_SAMPLE_RATE = 0.2
 JUDGE_SAMPLE_SEED = 42
+
+# Public side check: UIT-ViQuAD 2.0 validation (data is downloaded at run time, never committed; only ids and scores are)
+VIQUAD_REPO = "tuanquocbd/UIT-ViQuAD2.0"
+VIQUAD_REVISION = "ca4d47fc9d246e64013290727379b52c1fe6c3ee"
+VIQUAD_FILE = "data/validation-00000-of-00001.parquet"
+VIQUAD_N_ANSWERABLE = 260
+VIQUAD_N_UNANSWERABLE = 40
+VIQUAD_SEED = 20261209

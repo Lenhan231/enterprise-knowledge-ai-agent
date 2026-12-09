@@ -16,7 +16,8 @@ def main():
     gen = sub.add_parser("generate", help="answer validation with Base or Fine-tuned")
     gen.add_argument("--model", choices=("base", "finetuned", "fewshot"), required=True)
     gen.add_argument("--adapter-dir", type=Path)
-    gen.add_argument("--data-dir", type=Path, required=True)
+    gen.add_argument("--data-dir", type=Path, help="clean package (also supplies train examples for fewshot)")
+    gen.add_argument("--rows", type=Path, help="viquad-rows.jsonl: public side check, replaces the package validation set")
     gen.add_argument("--out", type=Path, required=True)
     sub.add_parser("score", help="production citation gate and judge aggregation; see evaluation/scores.py", add_help=False)
     args, rest = parser.parse_known_args()
@@ -30,8 +31,10 @@ def main():
         return train(args.data_dir, args.out_dir, args.model_key, args.seed)
     if args.model == "finetuned" and args.adapter_dir is None:
         parser.error("--adapter-dir is required for finetuned")
+    if args.data_dir is None and (args.rows is None or args.model == "fewshot"):
+        parser.error("--data-dir is required (except base/finetuned with --rows)")
     from methods.generate import generate
-    return generate(args.model, args.data_dir, args.adapter_dir, args.out, args.model_key)
+    return generate(args.model, args.data_dir, args.adapter_dir, args.out, args.model_key, args.rows)
 
 
 if __name__ == "__main__":

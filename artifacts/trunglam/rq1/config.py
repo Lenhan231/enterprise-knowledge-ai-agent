@@ -10,7 +10,7 @@ The seven methods, in the fixed order used to break ties:
   6 tfidf_top20_..._rerank_top5   TF-IDF top 20, re-ordered by a cross-encoder, keep 5
   7 hybrid_..._rrf30_..._rerank   method 4's top 30, re-ordered by the same cross-encoder, keep 5
 
-retrieval.py implements them, scoring.py grades them, report.py writes the results.
+methods/ implements them, evaluation/ grades them and writes the results, run.py runs them in order.
 """
 
 from __future__ import annotations

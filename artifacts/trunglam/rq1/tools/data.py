@@ -8,7 +8,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from scoring import query_strata
+from evaluation.metrics import query_strata
 
 DATA_FILES = ("corpus.jsonl", "queries.jsonl", "qrels.tsv", "evidence_bundles.jsonl")
 

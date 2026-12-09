@@ -17,15 +17,18 @@ from config import (
     ADDITIONAL_METHOD, HYBRID_RERANK_METHOD, MAX_SEQ_LENGTH, METHOD_CONFIGS, MODEL_NAME, MODEL_REVISION,
     RERANKER_METHOD, SELECTION, TOP_K,
 )
-from data import load, sha256
-from report import emit_stage, now, write_json, write_results
+from evaluation.report import write_results
+from tools.data import load, sha256
+from tools.output import emit_stage, now, write_json
 
 
 def run_benchmark(data: dict, output_root: Path, requested_device: str) -> None:
-    import retrieval
     from sentence_transformers import SentenceTransformer
 
-    runtime = retrieval.setup_inference(requested_device)
+    from methods import dense as dense_method, fusion, lexical, rerank  # imported here so --check-only needs no torch
+    from tools.runtime import setup_inference
+
+    runtime = setup_inference(requested_device)
     device = runtime["device"]
     configs = copy.deepcopy(METHOD_CONFIGS)
     for row in configs:
@@ -45,9 +48,9 @@ def run_benchmark(data: dict, output_root: Path, requested_device: str) -> None:
     model = SentenceTransformer(MODEL_NAME, revision=MODEL_REVISION,
                                 device=device, local_files_only=False).float().eval()
     model.max_seq_length = MAX_SEQ_LENGTH
-    retrieval.probe_encoder(model)
+    dense_method.probe_encoder(model)
 
-    # Steps 1-5: the five methods that need no reranker (retrieval.py).
+    # Steps 1-5: the five methods that need no reranker (methods/).
     docs, queries, evidence = data["docs"], data["queries"], data["evidence"]
     qids = [row["query_id"] for row in queries]
     seconds: dict[str, float] = {}
@@ -58,20 +61,20 @@ def run_benchmark(data: dict, output_root: Path, requested_device: str) -> None:
         seconds[name] = perf_counter() - start
         return result
 
-    bm25, bm25_scores, bm25_positive = timed("bm25", lambda: retrieval.bm25_rank(docs, queries, deterministic_terms=True))
-    tfidf, tfidf_scores, tfidf_positive = timed("tfidf", lambda: retrieval.tfidf_rank(docs, queries))
-    dense, dense_scores, _ = timed("dense", lambda: retrieval.encode_dense(model, docs, queries))
-    hybrid, hybrid_scores = timed("hybrid_fusion", lambda: retrieval.rrf_rank(bm25, bm25_positive, dense, qids))
-    three_way, three_way_scores = timed("three_way_fusion", lambda: retrieval.three_way_rrf(
+    bm25, bm25_scores, bm25_positive = timed("bm25", lambda: lexical.bm25_rank(docs, queries, deterministic_terms=True))
+    tfidf, tfidf_scores, tfidf_positive = timed("tfidf", lambda: lexical.tfidf_rank(docs, queries))
+    dense, dense_scores, _ = timed("dense", lambda: dense_method.encode_dense(model, docs, queries))
+    hybrid, hybrid_scores = timed("hybrid_fusion", lambda: fusion.rrf_rank(bm25, bm25_positive, dense, qids))
+    three_way, three_way_scores = timed("three_way_fusion", lambda: fusion.three_way_rrf(
         bm25, bm25_positive, tfidf, tfidf_positive, dense, qids))
 
     # Steps 6-7: rerank two candidate lists with the cross-encoder. Free the encoder first.
     model = None
     gc.collect()
-    reranker, reranker_load_seconds = retrieval.load_reranker(device)
-    reranked, _, _, seconds["cross_encoder_rerank"], reranked_scores = retrieval.rerank_tfidf_top20(
+    reranker, reranker_load_seconds = rerank.load_reranker(device)
+    reranked, _, _, seconds["cross_encoder_rerank"], reranked_scores = rerank.rerank_tfidf_top20(
         tfidf, docs, queries, evidence, reranker, include_scores=True)
-    hybrid_reranked, _, _, seconds["hybrid_cross_encoder_rerank"], hybrid_reranked_scores = retrieval.rerank_hybrid_top30(
+    hybrid_reranked, _, _, seconds["hybrid_cross_encoder_rerank"], hybrid_reranked_scores = rerank.rerank_hybrid_top30(
         hybrid, docs, queries, evidence, reranker, include_scores=True)
 
     rankings = {"bm25": bm25, "tfidf": tfidf, "dense": dense, "hybrid_bm25_dense_rrf": hybrid,

@@ -68,26 +68,31 @@ v8 chỉ viết lại 8 câu hỏi theo ghi chú rà của người; đoạn vă
 ## Bản đồ code
 
 ```
-dữ liệu (4 file) ──► data.py ──► run.py ──► retrieval.py ──► scoring.py ──► report.py ──► kết quả
-  Kaggle              kiểm      điều phối   7 phương pháp     chấm điểm     ghi file       metrics.json
-                      khớp nhau  từng bước   (engine)          + kiểm định                  predictions.jsonl
-                                    ▲
-                               config.py = mọi tham số
+rq1/
+├── config.py        mọi tham số và danh sách bảy phương pháp
+├── run.py           điểm vào: nạp dữ liệu → chạy 7 phương pháp → chấm → ghi kết quả
+├── methods/         bảy phương pháp truy hồi (engine)
+│   ├── lexical.py     1 BM25, 2 TF-IDF
+│   ├── dense.py       3 dense (MiniLM)
+│   ├── fusion.py      4-5 trộn bằng RRF
+│   └── rerank.py      6-7 xếp lại bằng cross-encoder
+├── evaluation/      chấm điểm
+│   ├── metrics.py     metric từng câu, bootstrap, McNemar–Holm, chọn phương pháp
+│   ├── diagnose.py    vì sao rerank trượt
+│   └── report.py      ghi metrics.json, predictions.jsonl…
+├── tools/           phần phụ trợ
+│   ├── data.py        đọc bốn file dữ liệu và kiểm chúng khớp nhau
+│   ├── zalo.py        chuyển bộ Zalo sang đúng bốn file đó
+│   ├── runtime.py     chọn thiết bị, đặt seed
+│   └── output.py      ghi file, in tiến độ
+└── notebook/        notebook Kaggle
 ```
 
-| File | Việc nó làm | Khi nào mở |
-|---|---|---|
-| [`config.py`](runner/config.py) | **Toàn bộ tham số** và danh sách bảy phương pháp, có chú thích từng cái. | Muốn biết hoặc đổi một con số. |
-| [`retrieval.py`](runner/retrieval.py) | **Engine**: BM25, TF-IDF, dense, RRF, rerank. Mỗi phương pháp là một hàm. | Muốn biết một phương pháp chạy thế nào. |
-| [`run.py`](runner/run.py) | Điểm vào. Gọi lần lượt các phương pháp rồi chấm. Không chứa thuật toán. | Muốn biết thứ tự chạy. |
-| [`scoring.py`](runner/scoring.py) | Chấm điểm từng câu, bootstrap, McNemar–Holm, chọn phương pháp. | Muốn biết metric tính ra sao. |
-| [`report.py`](runner/report.py) | Ghi kết quả và chẩn đoán vì sao rerank trượt. | Muốn đổi định dạng kết quả. |
-| [`data.py`](runner/data.py) | Đọc bốn file dữ liệu và kiểm chúng khớp nhau. | Dữ liệu báo lỗi. |
-| [`zalo.py`](runner/zalo.py) | Chuyển bộ Zalo sang đúng bốn file trên. | Chỉ khi chạy Zalo. |
+Muốn xem một phương pháp chạy thế nào thì mở đúng file trong `methods/`. Muốn đổi một con số thì chỉ mở `config.py`. `run.py` chỉ gọi từng bước, không chứa thuật toán.
 
 ## Các tham số chính
 
-Tất cả nằm trong [`config.py`](runner/config.py). Không phương pháp nào được chỉnh theo kết quả.
+Tất cả nằm trong [`config.py`](config.py). Không phương pháp nào được chỉnh theo kết quả.
 
 | Phương pháp | Tham số |
 |---|---|

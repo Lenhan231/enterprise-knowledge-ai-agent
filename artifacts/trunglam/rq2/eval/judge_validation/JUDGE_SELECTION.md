@@ -10,19 +10,29 @@
 
 ## Quy trình chấm theo tầng
 
-| Tầng | Khi nào chạy? | Làm gì? |
+**Gemma chấm mọi ca. Chỉ gọi thêm Ministral và Llama khi Gemma không cho 2/2 ở cả bốn tiêu chí hoặc trả sai định dạng. Người chấm xem các ca máy chưa xử lý được và một mẫu ngẫu nhiên từ nhóm Gemma cho điểm tối đa.**
+
+### Bước 1: Đọc kết quả từ Gemma
+
+- **Đủ bốn điểm 2 và JSON hợp lệ:** nhận điểm Gemma. Nếu ca được chọn kiểm ngẫu nhiên, chuyển người chấm.
+- **Có điểm 0, điểm 1 hoặc JSON lỗi:** gọi Ministral và Llama. Cả hai chấm độc lập cùng bốn tiêu chí, không xem điểm Gemma. Khi kiểm chéo, chú ý độ đúng của Ministral và độ liên quan của Llama; không con nào có quyền tự đổi điểm.
+
+### Bước 2: Quyết định máy chốt hay người chốt
+
+Xét **từng tiêu chí**, không lấy trung bình cả câu. `—` là phiếu lỗi, không phải điểm 0.
+
+| Tiêu chí | Gemma / Ministral / Llama | Xử lý |
 |---|---|---|
-| **1. Gemma** | Mọi ca | Chấm đủ bốn tiêu chí. Nếu cả bốn điểm là 2 và JSON hợp lệ, tạm nhận kết quả; lấy ngẫu nhiên một phần ca ở nhóm này để kiểm tra lỗi lọt. |
-| **2. Ministral + Llama** | Gemma có ít nhất một điểm 0–1 hoặc lỗi định dạng | Cả hai chấm độc lập trên cùng đầu vào. Ưu tiên dùng Ministral để rà **độ đúng** và Llama để rà **độ liên quan**. |
-| **3. Người chấm** | Điểm độ đúng có cả 0 và 2, có tiêu chí không tìm được hai phiếu hợp lệ trùng điểm sau kiểm chéo, hoặc ca được lấy mẫu ngẫu nhiên | Chấm mù trước: chỉ xem câu hỏi, đáp án tham chiếu và câu cần chấm. Điểm người chấm thay điểm tạm ở tiêu chí được rà; giữ lại điểm từng judge để đối chiếu. |
+| Độ liên quan | `2 / 1 / 2` | Máy chốt **2** vì có hai phiếu trùng điểm. |
+| Độ đúng | `2 / 0 / 2` | **Chuyển người**, dù hai phiếu chọn 2: chấm 0 và 2 là bất đồng nghiêm trọng ở độ đúng. |
+| Bất kỳ | `0 / 1 / 2` | **Chuyển người**, vì không có hai phiếu trùng điểm. |
+| Bất kỳ | `— / 1 / 1` | Máy chốt **1** và ghi lại lỗi JSON. Nếu hai phiếu còn lại không trùng, **chuyển người**. |
 
-**Cách gộp ở tầng 2:** gộp theo từng tiêu chí. Hai phiếu hợp lệ trùng nhau thì lấy làm điểm tạm (ví dụ `2–2–1 → 2`). Với độ đúng, `2–2–0` vẫn phải chuyển người xem. Nếu một đầu ra lỗi nhưng hai phiếu hợp lệ trùng nhau ở mọi tiêu chí, có thể tạm nhận và ghi lại lỗi. Khi so Base với Fine-tuned, không cho judge hoặc người chấm biết câu trả lời đến từ model nào.
+### Bước 3: Người chỉ chấm phần bị gắn cờ
 
-### Vì sao cách này dễ tự động hóa?
+Người chấm xem câu hỏi, đáp án tham chiếu và câu cần chấm **trước khi thấy điểm máy**. Điểm người thay điểm máy ở tiêu chí bị gắn cờ; với ca kiểm ngẫu nhiên, rà cả bốn tiêu chí. Lưu riêng **điểm từng judge, lý do chuyển người và điểm cuối** để đối chiếu. Khi so Base với Fine-tuned, ẩn tên model đã sinh câu trả lời.
 
-Hệ thống dùng điểm và trạng thái JSON để tự quyết định ca nào gọi thêm model, ca nào chuyển người chấm. Không phải chạy cả ba model cho toàn bộ dữ liệu. Lấy mẫu cả nhóm điểm tối đa để kiểm tra giả định rằng Gemma không bỏ sót quá nhiều lỗi trong nhóm này.
-
-> **Không tự động lấy trung vị.** Với bộ ba cũ (Gemma + Mistral 7B + Llama), trung vị khớp **149/200** ô điểm, thấp hơn **162/200** của Gemma chấm riêng. Chưa đo trung vị của bộ ba mới.
+> **Không dùng trung vị mặc định.** Với bộ ba cũ (Gemma + Mistral 7B + Llama), trung vị khớp **149/200** ô điểm, thấp hơn **162/200** của Gemma chấm riêng. Chưa đo trung vị của bộ ba mới.
 
 ### Kiểm trước khi mở rộng
 

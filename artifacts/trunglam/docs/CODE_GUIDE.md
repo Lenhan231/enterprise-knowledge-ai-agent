@@ -21,7 +21,10 @@
 | [evaluation/](../rq1/evaluation/) | Metric theo câu, bootstrap, McNemar–Holm (`metrics.py`), chẩn đoán rerank (`diagnose.py`) và ghi kết quả (`report.py`). |
 | [Notebook RQ1](../rq1/notebook/trunglam-rq1-expanded-eval-20261205.ipynb) | Tải code tại commit đã ghim, tìm dữ liệu theo SHA-256, chạy benchmark và hiện bảng. |
 | `rq1/.python-version`, `pyproject.toml`, `uv.lock` | Pin môi trường chạy local. |
-| [rq2/README.md](../rq2/README.md), [rq3/README.md](../rq3/README.md) | Hai giao thức sinh câu trả lời với gold context và ngữ cảnh truy hồi đã đóng băng. |
+| [rq2/README.md](../rq2/README.md), [DATA_METHOD.md](../rq2/DATA_METHOD.md) | Giao thức RQ2 và mô tả dữ liệu: cách tạo, chống rò rỉ, duyệt, giới hạn. |
+| [rq2/config.py](../rq2/config.py), [run.py](../rq2/run.py) | Toàn bộ tham số, prompt và checksum dữ liệu RQ2; điểm vào `train`, `generate`, `score`. |
+| [rq2/tools/](../rq2/tools/), [methods/](../rq2/methods/), [evaluation/](../rq2/evaluation/) | `tools/data.py` dựng và nạp dữ liệu; `methods/` huấn luyện LoRA và sinh câu trả lời; `evaluation/` điểm citation cho production và kiểm định judge. Cùng bố cục với RQ1. |
+| [rq3/README.md](../rq3/README.md) | Giao thức sinh câu trả lời với ngữ cảnh truy hồi đã đóng băng. |
 | [shared/AGENT_GUIDE.md](../shared/AGENT_GUIDE.md) | Quy tắc chung khi làm việc trên ba câu hỏi nghiên cứu. |
 | `shared/private-package/`, `rq1/runs/` | Dữ liệu local và output benchmark do Git bỏ qua. |
 
@@ -124,7 +127,7 @@ uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/r
 
 ## Notebook SFT cho RQ2 và RQ3 (pipeline cũ)
 
-**RQ2 hiện tại không dùng chỉ số citation ở phần dưới.** Xem [quy trình trả lời và chấm nội dung hiện tại](../rq2/RUNBOOK.md). Bảng dưới mô tả notebook lịch sử để tái lập, không đặt phạm vi cho RQ2 mới.
+**RQ2 hiện tại không dùng chỉ số citation ở phần dưới.** Xem [quy trình trả lời và chấm nội dung hiện tại](../rq2/README.md#quy-trình). Bảng dưới mô tả notebook lịch sử để tái lập, không đặt phạm vi cho RQ2 mới.
 
 Hai notebook dùng cùng cell chạy. `generate_model_notebooks.py --check` kiểm tra bản Gemma sinh từ Qwen bằng cách thay tiêu đề và bốn hằng số model. Hai notebook đã được dọn khỏi nhánh hiện tại; nếu cần tái lập, mở [bản preflight đã lưu trong lịch sử Git](https://github.com/Lenhan231/enterprise-knowledge-ai-agent/blob/de8812a91a26b4190d88db50e8ddf1ee4956cc91/artifacts/trunglam/rq2/sft-preflight/README.md).
 

@@ -1,15 +1,46 @@
 # RQ2 — Chất lượng câu trả lời khi có ngữ cảnh vàng
 
-**Câu hỏi nghiên cứu:** Khi nhận cùng câu hỏi, đoạn nguồn đúng và prompt, bản fine-tuned có trả lời tốt hơn model gốc không? RQ2 không đo retrieval, và không chấm điểm citation.
+**Câu hỏi nghiên cứu:** cùng câu hỏi, đoạn nguồn đúng và prompt, bản fine-tuned có trả lời tốt hơn model gốc không? RQ2 không đo retrieval và không chấm điểm citation.
 
-- **Đầu vào model:** câu hỏi và ngữ cảnh vàng. **Đầu ra:** câu trả lời có `[S#]` như production; `[S#]` được cắt trước khi chấm. Đáp án mẫu dùng khi train và khi chấm, không đưa cho model lúc sinh câu trả lời validation.
-- **Bốn tiêu chí:** độ đúng so với đáp án chuẩn, liên quan, đủ ý và rõ ràng. Mỗi tiêu chí chấm 0/1/2 theo [rubric](eval/judge_validation/rubric.md).
-- **Không chấm:** có trích dẫn hay không, trích đúng nguồn hay không, hoặc mức bám nguồn. Judge chỉ thấy câu hỏi, đáp án chuẩn và câu cần chấm; không được xem các đoạn nguồn.
+**Trạng thái:** chưa có kết quả Base hoặc Fine-tuned. Dữ liệu đang được duyệt; xem [DATA_METHOD.md](DATA_METHOD.md).
 
-## Mở đúng phần cần dùng
+- **Dữ liệu:** 232 mẫu train, 47 mẫu validation, Private trên Kaggle. Cách tạo, chống rò rỉ, duyệt và giới hạn: [DATA_METHOD.md](DATA_METHOD.md).
+- **Model:** Qwen3.5-4B, LoRA trên train. Mọi tham số nằm trong [config.py](config.py).
+- **Đầu vào model:** câu hỏi và ngữ cảnh vàng, một user message theo prompt production. **Đầu ra:** câu trả lời có `[S#]`. `[S#]` được cắt trước khi chấm. Đáp án mẫu dùng khi train và khi chấm, không đưa cho model lúc sinh.
+- **Bốn tiêu chí:** độ đúng so với đáp án chuẩn, liên quan, đủ ý, rõ ràng; mỗi tiêu chí 0/1/2 theo [rubric](evaluation/judge_validation/rubric.md). Judge chỉ thấy câu hỏi, đáp án chuẩn và câu cần chấm, không thấy đoạn nguồn.
+- **Không chấm:** có trích dẫn hay không, trích đúng nguồn hay không, mức bám nguồn.
 
-1. [Quy trình thực nghiệm](RUNBOOK.md): khóa dữ liệu và prompt, sinh Base/Fine-tuned, rồi mới chấm.
-2. [Chọn judge và quy trình chấm](eval/judge_validation/JUDGE_SELECTION.md) · [nhật ký kiểm định](eval/judge_validation/README.md) trên 50 ca mô phỏng. Đây không phải điểm RQ2.
-3. [Notebook Kaggle để kiểm judge](eval/judge_validation/rq2-judge-eval50.ipynb) · [50 ca](eval/judge_validation/holdout50.jsonl) · [phiếu người và phiếu gộp](eval/judge_validation/human_labels/).
+## Quy trình
 
-[Notebook preflight cũ](https://github.com/Lenhan231/enterprise-knowledge-ai-agent/blob/de8812a91a26b4190d88db50e8ddf1ee4956cc91/artifacts/trunglam/rq2/sft-preflight/README.md) chỉ lưu trong lịch sử Git để tái lập. Không lấy bảng citation hoặc điểm từ lượt đó làm kết quả RQ2 hiện tại.
+1. **Khóa dữ liệu và prompt.** Train 232 mẫu; validation không dùng để huấn luyện; giữ nguyên đoạn nguồn và thứ tự giữa hai lượt.
+2. **Sinh Base và Fine-tuned.** Cùng model gốc, cùng câu hỏi, ngữ cảnh, prompt và cấu hình sinh (greedy). Chỉ bản Fine-tuned có adapter. Lưu theo ID, mỗi model một file.
+3. **Kiểm judge trước khi chấm đầu ra thật** theo [JUDGE_SELECTION](evaluation/judge_validation/JUDGE_SELECTION.md). Quy trình theo tầng này chưa chạy trên lô mới; độ khớp trên 50 ca không phải chất lượng của Qwen.
+4. **Chấm.** Judge và người nhận câu hỏi, đáp án chuẩn và `judge_answer` đã cắt `[S#]`, ẩn danh, giống nhau cho Base và Fine-tuned. Điểm cuối theo [quy trình theo tầng](evaluation/judge_validation/JUDGE_SELECTION.md#quy-trình-chấm-theo-tầng), không lấy trung bình ba judge. Báo từng tiêu chí, số đầu ra không hợp lệ, số ca chuyển người và chênh lệch Fine-tuned so với Base.
+5. **Điều kiện đưa lên production (ngoài điểm RQ2).** Trên validation, đếm tỷ lệ câu trả lời có ít nhất một `[S#]` và không dẫn mã không được cấp, cho Base và Fine-tuned.
+
+## Chạy
+
+Từ thư mục `rq2`, trên máy có GPU. Dữ liệu và đầu ra do người chạy cấp; không ghi adapter hoặc dự đoán vào repo.
+
+```sh
+python run.py train --data-dir DIR --out-dir DIR
+python run.py generate --model base --data-dir DIR --out base.jsonl
+python run.py generate --model finetuned --adapter-dir DIR --data-dir DIR --out finetuned.jsonl
+python run.py score --predictions base.jsonl --gold validation.metadata.jsonl
+python -m unittest discover -s tests -t .
+```
+
+`score` chỉ tính điều kiện citation của production và tổng hợp điểm judge nhập từ ngoài. Test dùng mẫu giả trong bộ nhớ.
+
+## Đọc code
+
+| Đường dẫn | Vai trò |
+|---|---|
+| [config.py](config.py) | Toàn bộ tham số, prompt và checksum dữ liệu. |
+| [run.py](run.py) | Điểm vào: `train`, `generate`, `score`. |
+| [tools/data.py](tools/data.py) | Dựng và nạp gói dữ liệu, kiểm checksum. |
+| [methods/](methods/) | `sft.py` (huấn luyện), `generate.py` (sinh), `common.py` (prompt, model, citation). |
+| [evaluation/](evaluation/) | `scores.py` và [kiểm định judge](evaluation/judge_validation/README.md): [chọn judge](evaluation/judge_validation/JUDGE_SELECTION.md), [notebook](evaluation/judge_validation/rq2-judge-eval50.ipynb), [50 ca](evaluation/judge_validation/holdout50.jsonl), [phiếu người](evaluation/judge_validation/human_labels/). Đây không phải điểm RQ2. |
+| [tests/](tests/) | Unit test. |
+
+Runner 2B cũ và loader dữ liệu schema v4 (có biến thể lỗi gõ) đã bỏ khỏi code hiện tại; chúng còn trong lịch sử Git để tái lập, và không lấy bảng citation hay điểm từ lượt đó làm kết quả RQ2.

@@ -54,6 +54,15 @@ Bảng đầy đủ có CI và sign test ở REPORT_NOTES mục 4.
 - **Test chỉ chạy một seed.** Llama dao động mạnh giữa các seed: số câu từ chối sai trên 41 câu validation lần lượt là 2, 0 và 12. Seed 44 là seed yếu nhất.
 - **Người chấm là nhóm làm đề tài, trong đó có tác giả.** Đồng thuận về độ "tự nhiên" thấp (κ = 0,17). Bản phiếu đầu của An ở đợt 2 và đợt 3 có AI hỗ trợ nên bị loại; kết quả dùng bản An chấm lại.
 - **Fine-tuned chép nguyên văn nguồn, kể cả lỗi chính tả,** và đôi khi trả lời cụt, không thành câu.
+- **Người ngoài không kiểm lại được con số cuối chỉ từ repo.** Repo và dataset công khai cho phép chạy lại toàn bộ pipeline trên train và validation. Các file sau là riêng tư, được cấp theo yêu cầu cho hội đồng:
+  - gói test `rq2-test-v1-20261211`;
+  - câu trả lời của 6 cấu hình trên validation và test;
+  - adapter LoRA;
+  - đầu ra 3 judge (`judge-pilot-{gemma,ministral,llama}.jsonl` và `judge_cases.json` mỗi đợt);
+  - phiếu chấm của 3 người, key giải mã ca mù;
+  - phiếu so sánh cặp và kiểm tra có nguồn.
+
+  Các kernel Kaggle cũng để riêng tư. Có đủ các file trên thì `python -m evaluation.final_scores` cho lại đúng điểm cuối (đã kiểm: khớp 486/486 ca trên test).
 
 ## Chạy
 
@@ -78,7 +87,16 @@ python -m unittest discover -s tests -t .
 
 ### Notebook Kaggle
 
-Mỗi notebook lấy code từ GitHub tại một commit cố định và kiểm SHA-256 của dữ liệu.
+Mỗi notebook lấy code từ GitHub tại một commit cố định (`COMMIT`) và kiểm SHA-256 của dữ liệu. **Commit ghim trong notebook trên repo không phải lúc nào cũng là commit của lượt chạy thật.** Muốn chạy lại đúng một lượt, đặt `COMMIT` theo bảng các lượt chạy (REPORT_NOTES mục 1):
+
+- Các lượt chấm thật (đợt 1, đợt 2 và bộ test) dùng `rq2-judge-pilot.ipynb` với `COMMIT = 1afce8d1…` và `CASES_FILE = "judge_cases.json"`. Bản trên repo vẫn ghim `6324a2ca` và `pilot_cases.json` của lô thử 24 ca.
+- Bản trên repo của `rq2-sft.ipynb` và `rq2-generate-base.ipynb` ghim `17946add`. Các lượt thật dùng:
+  - SFT Qwen seed 42: `2f7767ae`.
+  - SFT seed 43/44 và Llama seed 42: `295ced55`.
+  - Base Qwen 2B: `6348b418`.
+  - Few-shot Qwen và Base Llama: `4697597f`.
+  - Few-shot Llama: `17946add`.
+- Lượt trên bộ test dùng đúng commit ghim trong `rq2-test.ipynb` (`03ff1970`).
 
 | Notebook | Dùng cho |
 |---|---|

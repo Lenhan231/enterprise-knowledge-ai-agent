@@ -36,7 +36,7 @@ Người chấm xem câu hỏi, đáp án tham chiếu và câu cần chấm **t
 
 ### Kiểm trước khi mở rộng
 
-Quy trình trên là **thiết kế đã chốt, chưa chạy trên lô mới**. Thử trước trên một lô nhỏ chưa dùng để chọn judge, có nhãn người chấm mù. So với Gemma đơn trên **cùng lô**:
+Quy trình trên đã chạy trên lô thử 24 ca ([REPORT_NOTES mục 2](../../REPORT_NOTES.md)) và trên ba đợt chấm thật. Độ khớp giữa người và judge gộp cả ba đợt nằm ở REPORT_NOTES mục 5.1. Phần dưới đây là tiêu chí đã dùng ở lô thử: một lô nhỏ chưa dùng để chọn judge, có nhãn người chấm mù. So với Gemma đơn trên **cùng lô**:
 
 - **Tỷ lệ lỗi nghiêm trọng bị lọt:** số ca người chấm cho độ đúng 0 nhưng hệ thống tự chấp nhận với độ đúng 1–2, không chuyển người, chia cho tổng số ca người chấm cho độ đúng 0.
 - **Tỷ lệ ca chuyển người:** số ca được gửi người chấm, gồm cả mẫu kiểm ngẫu nhiên, chia cho tổng số ca.

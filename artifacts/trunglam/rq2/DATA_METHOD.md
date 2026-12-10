@@ -16,7 +16,7 @@ Cột đoạn là số đoạn bằng chứng của câu.
 - **Thành phần:** 81 câu, gồm 72 câu test Run01 có đáp án và 9 câu cần từ chối. Bỏ 3 câu loại "hỏi lại cho rõ" vì RQ2 không có nhãn cho hành vi này.
 - **Văn bản:** giữ nguyên chữ cũ, không áp các chỉnh sửa của RQ1 v8.
 - **Cách dựng:** bằng cùng logic với train và validation (`tools/data.py::split_row`). Gói `rq2-test-v1-20261211` riêng tư, manifest SHA-256 `51d15be1cf5e54ac7c16e326db038740314cbc9755f81d5d416189433ceb5c74`. Lượt sinh trên test bắt buộc ghim manifest này (`--test-manifest-sha256`).
-- **Không dùng để chọn gì cả.** Seed 44 và mọi cấu hình đã chốt trên validation trước khi chạy test. Câu hỏi test nằm trong bộ 399 câu công khai của RQ1 (đã nêu ở tài liệu RQ1). Gói test RQ2 không công khai.
+- **Không dùng để chọn gì cả.** Seed 44 và mọi cấu hình đã chốt trên validation trước khi chạy test. 72 câu trả lời được nằm trong bộ 399 câu công khai của RQ1 (đã nêu ở tài liệu RQ1). 9 câu cần từ chối (`tl3k-v2-boundary-…`) không nằm trong bộ 399 đó. Gói test RQ2 không công khai.
 - **Trùng lặp với train:** trigram Jaccard lớn nhất giữa câu hỏi test và câu hỏi train là 0,443. Prompt dài nhất 1.685 token, dưới giới hạn đầu vào 1.888 token.
 
 ## Mỗi mẫu có gì

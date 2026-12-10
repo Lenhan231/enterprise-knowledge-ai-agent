@@ -132,7 +132,15 @@ uv run --project artifacts/trunglam/rq1 --locked --python 3.11 python artifacts/
   --dataset-root data-rq1 --device cpu --output-root artifacts/trunglam/rq1/runs
 ```
 
-`--check-only` chỉ kiểm dữ liệu. Phương pháp BM25/TF-IDF dùng thêm `src/core/retrieval/lexical.py` của repo, nên không copy riêng thư mục `rq1/`. Bản kiểm độc lập trên máy sạch (2026-12-10) chạy lại cho đúng từng chữ số mọi bảng của README này. Số GPU chưa kiểm, số công bố là CPU FP32. Kết quả chính thức của hai lượt chạy nằm ở [`results/`](results/) (`metrics.json`, `run_config.json`).
+Bộ Zalo: chuyển dữ liệu public sang đúng bốn file rồi chạy cùng lệnh (khoảng vài giờ trên CPU, 61.425 điều luật; đã kiểm bốn file ra khớp SHA-256 của lượt chính thức):
+
+```bash
+uv run --project artifacts/trunglam/rq1 --locked --python 3.11 python artifacts/trunglam/rq1/tools/zalo.py data-zalo
+uv run --project artifacts/trunglam/rq1 --locked --python 3.11 python artifacts/trunglam/rq1/run.py \
+  --dataset-root data-zalo --device cpu --output-root artifacts/trunglam/rq1/runs
+```
+
+`--check-only` chỉ kiểm dữ liệu. Phương pháp BM25/TF-IDF dùng thêm `src/core/retrieval/lexical.py` của repo, nên không copy riêng thư mục `rq1/`. Bản kiểm độc lập trên máy sạch (2026-12-10) chạy lại cho đúng từng chữ số mọi bảng của README này. Số GPU chưa kiểm, số công bố là CPU FP32. Kết quả chính thức của các lượt chạy nằm ở [`results/`](results/) (`metrics.json`, `run_config.json`, `predictions.jsonl`). Lưu ý môi trường: các lượt Trung Lâm và Zalo trên Kaggle chạy trong image Kaggle (torch 2.11 CPU), còn `uv.lock` ghim torch 2.14; bản kiểm độc lập trên `uv.lock` cho kết quả Trung Lâm trùng từng chữ số, Zalo chưa ai chạy lại ngoài Kaggle. Tham số `--output-root` mặc định là `/kaggle/working/runs`; ngoài Kaggle luôn truyền `--output-root` như trên.
 
 ## Các tham số chính
 

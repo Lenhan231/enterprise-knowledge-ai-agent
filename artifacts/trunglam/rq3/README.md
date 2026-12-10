@@ -52,13 +52,13 @@ Cột gold context của FT là điểm seed 44 trên validation. Seed 44 đư�
 ## Dữ liệu và lượt chạy
 
 **Toàn bộ bằng chứng công khai** ở [dataset Kaggle `letrongnhan/trunglam-rq3-evidence`](https://www.kaggle.com/datasets/letrongnhan/trunglam-rq3-evidence). Dataset gồm:
-- top-5 và đầu vào sinh câu trả lời;
+- top-5, đầu vào sinh câu trả lời và `predictions.jsonl` của lượt RQ1 v24 để dựng lại top-5;
 - câu trả lời của 6 cấu hình, cùng câu trả lời FT seed 44 trên gold context;
 - ca chấm và đầu ra của 3 judge, kết quả chia ca;
 - phiếu của 3 người chấm và key mã mù;
 - điểm cuối và bảng so sánh.
 
-`MANIFEST.json` trong dataset có SHA-256 của từng file, manifest này có SHA-256 `11648520…`. Điểm cuối tính lại từ dataset bằng `python -m evaluation.final_scores` khớp từng byte.
+`MANIFEST.json` trong dataset có SHA-256 của từng file, manifest này (version 2) có SHA-256 `83927e23…`. Điểm cuối tính lại từ dataset bằng `python -m evaluation.final_scores` khớp từng byte.
 
 Các dataset và kernel dùng khi chạy đều riêng tư, thuộc tài khoản `letrongnhan`. Dữ liệu riêng tư được cấp theo yêu cầu cho hội đồng. Nội dung các dataset đã nằm trong dataset bằng chứng ở trên:
 - Gói ngữ cảnh: `trunglam-rq3-context-v1`, file `rq3-context.jsonl` có SHA-256 `020823a6…`.
@@ -99,7 +99,7 @@ Chỉ có code ở đây; dữ liệu ở Kaggle. RQ3 import lại code [RQ2](..
 
 Chạy trong thư mục `rq3`, chỉ cần Python chuẩn (trừ hai notebook cần GPU Kaggle). Đầu vào:
 
-- `PRED`: `predictions.jsonl` của lượt RQ1 v24 (riêng tư);
+- `PRED`: `context/rq1-v24-predictions.jsonl` trong dataset bằng chứng (từ version 2; là `predictions.jsonl` của lượt RQ1 v24, SHA-256 `f2db3d77467c…`);
 - `CORPUS`: `corpus.jsonl` của dataset RQ1 v7;
 - `RQ2`: gói dữ liệu sạch RQ2 (`validation.jsonl`, `validation.metadata.jsonl`);
 - `E`: dataset bằng chứng đã tải về; `OUT`: thư mục kết quả, đặt ngoài repo.
@@ -132,4 +132,4 @@ Khớp từng byte với bản đã công bố: `rq3-context.jsonl` (`020823a6�
 
 ## Ghi chú về phiên bản câu hỏi
 
-Top 5 cho RQ3 được ghim vào lượt RQ1 notebook v24, run `trunglam-rq1-kaggle-expanded-20261207T030316Z-d502bf3e` (dataset v7, câu hỏi bản trước v8), file `predictions.jsonl` SHA-256 `f2db3d77467c…` (đầy đủ trong `context/rq3-context.manifest.json` của dataset bằng chứng), corpus SHA-256 `4cd701051ea2c51d41aee9b5f4387ce7f98660f7c1e552ea0b9c3fde9f8aafa4`. Không còn file nào của lượt v20/v21; chủ dự án duyệt ghim v24 ngày 2026-12-10. Chọn v25 sẽ đổi 3/41 dòng, v26–v28 đổi 5/41 dòng. Gói ngữ cảnh gồm 41 dòng validation có đáp án. Dataset v8 (2026-12-09) viết lại 8 câu hỏi và sửa đáp án của 4 câu khác. Trong đó 10 mã nằm trong dữ liệu RQ2: tám mã thuộc train và hai mã thuộc validation (`tl-manual-q061`, `tls_q129`). Với hai mã validation này, top 5 được tính trên **câu hỏi bản cũ** và không được tính lại, còn câu hỏi và đáp án đưa vào model lấy theo RQ2 (đã cập nhật theo v8).
+Top 5 cho RQ3 được ghim vào lượt RQ1 notebook v24, run `trunglam-rq1-kaggle-expanded-20261207T030316Z-d502bf3e` (dataset v7, câu hỏi bản trước v8), file `predictions.jsonl` SHA-256 `f2db3d77467c…` (đầy đủ trong `context/rq3-context.manifest.json`; bản công khai là `context/rq1-v24-predictions.jsonl` của dataset bằng chứng), corpus SHA-256 `4cd701051ea2c51d41aee9b5f4387ce7f98660f7c1e552ea0b9c3fde9f8aafa4`. Không còn file nào của lượt v20/v21; chủ dự án duyệt ghim v24 ngày 2026-12-10. Chọn v25 sẽ đổi 3/41 dòng, v26–v28 đổi 5/41 dòng. Gói ngữ cảnh gồm 41 dòng validation có đáp án. Dataset v8 (2026-12-09) viết lại 8 câu hỏi và sửa đáp án của 4 câu khác. Trong đó 10 mã nằm trong dữ liệu RQ2: tám mã thuộc train và hai mã thuộc validation (`tl-manual-q061`, `tls_q129`). Với hai mã validation này, top 5 được tính trên **câu hỏi bản cũ** và không được tính lại, còn câu hỏi và đáp án đưa vào model lấy theo RQ2 (đã cập nhật theo v8).

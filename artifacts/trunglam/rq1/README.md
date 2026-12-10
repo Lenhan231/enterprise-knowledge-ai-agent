@@ -114,6 +114,8 @@ rq1/
 │   ├── zalo.py        chuyển bộ Zalo sang đúng bốn file đó
 │   ├── runtime.py     chọn thiết bị, đặt seed
 │   └── output.py      ghi file, in tiến độ
+├── extra/           phần thêm ngoài phần đóng băng (độ vững, encoder lớn hơn), xem bên dưới
+├── results/         metrics.json và predictions.jsonl của các lượt chạy chính thức
 └── notebook/        notebook Kaggle
 ```
 
@@ -155,7 +157,7 @@ Mỗi lượt chạy ghi lại toàn bộ tham số này vào `run_config.json` 
 
 ## Phân tích bổ sung ngoài phần đóng băng
 
-Mục này **không đổi** kết quả đã đóng băng. Nó trả lời hai câu hỏi hội đồng có thể hỏi. Code ở [`../rq1-extra/`](../rq1-extra/), chạy từ file `results/trunglam-v8/predictions.jsonl`.
+Mục này **không đổi** kết quả đã đóng băng. Nó trả lời hai câu hỏi hội đồng có thể hỏi. Code ở [`extra/`](extra/), chạy từ file `results/trunglam-v8/predictions.jsonl`.
 
 ### Bỏ các câu đáng ngờ thì thứ hạng có đổi không
 
@@ -177,7 +179,7 @@ Ba nhóm câu đáng ngờ: 22 câu từng bị một bộ rà tự động từ
 
 ### Thay encoder lớn hơn (thăm dò)
 
-Câu hỏi: nếu thay MiniLM bằng encoder lớn hơn thì kết luận đổi không? Chạy ngày 2026-12-10, notebook Kaggle `rq1-extra-embeddings` (commit code `582caac2`, CPU FP32, cùng 399 câu v8, cùng reranker, cùng cách chấm). Đây là **phần thăm dò ngoài bảy phương pháp đóng băng**; bảng đóng băng vẫn dùng MiniLM. Chưa chạy trên Zalo vì 61.425 điều luật quá nặng cho CPU. Kết quả: [`results/embeddings/`](results/embeddings/).
+Câu hỏi: nếu thay MiniLM bằng encoder lớn hơn thì kết luận đổi không? Chạy ngày 2026-12-10, notebook Kaggle `rq1-extra-embeddings` (commit code `582caac2`, lúc đó các file nằm ở `artifacts/trunglam/rq1-extra/` và nay đã chuyển vào `rq1/extra/`, nội dung không đổi; CPU FP32, cùng 399 câu v8, cùng reranker, cùng cách chấm). Đây là **phần thăm dò ngoài bảy phương pháp đóng băng**; bảng đóng băng vẫn dùng MiniLM. Chưa chạy trên Zalo vì 61.425 điều luật quá nặng cho CPU. Kết quả: [`results/embeddings/`](results/embeddings/).
 
 | Encoder | Dense | BM25 + dense RRF | BM25 + dense RRF top-30 + rerank |
 |---|---:|---:|---:|

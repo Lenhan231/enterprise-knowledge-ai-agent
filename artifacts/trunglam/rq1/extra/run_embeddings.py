@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
 
-RQ1 = Path(__file__).resolve().parents[1] / "rq1"
+RQ1 = Path(__file__).resolve().parents[1]  # the rq1/ folder that holds config.py, methods/, evaluation/, tools/
 sys.path.insert(0, str(RQ1))
 
 # Model pins. e5 models are trained with "query: " / "passage: " prefixes; bge-m3 needs none for dense retrieval.

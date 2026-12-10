@@ -371,6 +371,28 @@ Cách chọn: rút theo seed các câu trả lời dài ≥ 3 lần gold, không
 - Rủi ro thật nằm ở 3 chỗ: trích nhầm nguồn, câu "không đủ thông tin" mâu thuẫn với chính câu trả lời, và diễn giải sai quan hệ giữa các bên. Ví dụ: bên giao thầu bị viết thành bên nhận việc.
 - Thang 4 tiêu chí so với gold không bắt được các lỗi này (README, phần giới hạn).
 
+### 3k. Kiểm tra phụ theo sở thích người chấm: Base hay Fine-tuned tự nhiên hơn (20 cặp test)
+
+Không có đáp án chuẩn cho độ tự nhiên, nên dùng so sánh theo cặp: người chấm xem hai câu trả lời cho cùng câu hỏi và chọn câu tự nhiên hơn, hoặc chọn hòa. Kiểm tra này không tính vào điểm 4 tiêu chí.
+
+- **Chọn cặp:** 10 cặp Qwen và 10 cặp Llama, Base với Fine-tuned seed 44, trên bộ test, rút theo seed 42. Chỉ lấy câu mà cả hai câu trả lời đều có điểm cuối độ đúng = 2, để người chấm chỉ so cách viết. Đã ẩn tên model và bỏ `[S#]`. Base nằm ở vị trí A đúng 10/20 cặp.
+- **Định nghĩa đưa cho người chấm:** "Tự nhiên" là giống một đồng nghiệp hiểu việc trả lời: đúng trọng tâm, câu văn trọn vẹn, đọc xong dùng được ngay. Trả lời cụt như ghi chú hoặc dài dòng, lặp ý, kèm lời rào đón thừa đều kém tự nhiên. Không phải chọn câu ngắn hơn hay dài hơn.
+- **Phân tích, định trước khi có kết quả:** mỗi cặp lấy đa số của 3 người (Nhân, An, Huy), sau đó dùng sign test và bỏ các cặp hòa.
+
+| | Fine-tuned thắng | Base thắng | Hòa / không có đa số | Sign test p |
+|---|---|---|---|---|
+| Qwen (10 cặp) | 8 | 1 | 1 | 0,039 |
+| Llama (10 cặp) | 3 | 4 | 3 | 1,0 |
+| Tổng (20 cặp) | 11 | 5 | 4 | 0,21 |
+
+- **Đồng thuận giữa người chấm thấp:** Fleiss κ = 0,17, cả 3 người chọn giống nhau ở 6/20 cặp. Từng người chọn Fine-tuned / Base / hòa như sau: Nhân 13 / 4 / 3, Huy 11 / 6 / 3, An 8 / 8 / 4. "Tự nhiên" là tiêu chí khá chủ quan, nên kết quả chỉ mang tính khám phá. Riêng Qwen 8/1 là tín hiệu, nhưng p = 0,039 trên 10 cặp là mong manh.
+- **Ghi chú của người chấm cho thấy lý do:**
+  - Base thua vì giải thích thừa, nhắc lại nguồn trích dẫn ở cuối, lặp ý, quá dài.
+  - Fine-tuned thua khi viết cụt, không thành câu.
+  - Hai người cùng nhận xét ở một cặp: "một câu quá dài, một câu quá ngắn… cần một mức ở giữa".
+- **Kết luận:** Fine-tuned không kém tự nhiên hơn Base. Hai cách lệch về hai phía: Base dài dòng, Fine-tuned cụt và chép nguyên văn (mục 3e2, 3h). Văn phong mong muốn nằm ở giữa. Điều này ủng hộ hướng viết lại gold theo văn phong vừa phải (phần mở rộng ở mục 6).
+- **Giới hạn:** chỉ 20 cặp, nên chỉ phát hiện được khác biệt lớn. Người chấm là nhóm làm đề tài, không phải nhân viên Trung Lâm. Một người chấm là tác giả.
+
 ## 4. Tokenizer và context window (đo bằng tokenizer thật của từng model)
 
 - **Đầu vào không bị cắt ở đâu cả.** Code gọi chat template với `truncation=False`. Train dừng và báo lỗi nếu một chuỗi vượt 2.176 token, còn khi sinh câu trả lời thì giới hạn đầu vào là 2.176 − 288 = 1.888 token.
@@ -393,7 +415,6 @@ Cách chọn: rút theo seed các câu trả lời dài ≥ 3 lần gold, không
 
 ## 6. Việc còn lại
 
-- (Nếu còn thời gian) bài so sánh theo cặp về độ tự nhiên, khoảng 20 cặp Base và Fine-tuned, 3 người chấm.
 - Chạy lại trên tài khoản `ltrngnhn` để kiểm tái lập.
 
 ### Hướng mở rộng: thêm tiêu chí đánh giá

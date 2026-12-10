@@ -1,6 +1,6 @@
 # Dữ liệu RQ2
 
-Dữ liệu fine-tune và kiểm định câu trả lời tiếng Việt khi đã cấp sẵn đoạn nguồn, trên tài liệu Nhà Thép Trung Lâm. Dữ liệu công khai ở [dataset Kaggle `ltrngnhn/trunglam-rq2-data-20261209`](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq2-data-20261209) để hội đồng kiểm lại; repo này chứa code, tài liệu và checksum. Bản tải về nạp được bằng `tools/data.py::load` (kiểm `MANIFEST_SHA256`). Không chứa tập test 72 câu.
+Dữ liệu fine-tune và kiểm định câu trả lời tiếng Việt khi đã cấp sẵn đoạn nguồn, trên tài liệu Nhà Thép Trung Lâm. Dữ liệu công khai ở [dataset Kaggle `ltrngnhn/trunglam-rq2-data-20261209`](https://www.kaggle.com/datasets/ltrngnhn/trunglam-rq2-data-20261209) để hội đồng kiểm lại; repo này chứa code, tài liệu và checksum. Bản tải về nạp được bằng `tools/data.py::load` (kiểm `MANIFEST_SHA256`). Gói test riêng tư, không nằm trong dataset công khai.
 
 ## Số câu
 
@@ -9,7 +9,15 @@ Dữ liệu fine-tune và kiểm định câu trả lời tiếng Việt khi đ�
 | train | 231 | 24 | 166 | 34 | 7 |
 | validation | 46 | 5 | 28 | 11 | 2 |
 
-Cột đoạn là số đoạn bằng chứng của câu. Tập test là 72 câu Run01 đã đóng băng, không nằm trong repo và không đọc trước bước cuối.
+Cột đoạn là số đoạn bằng chứng của câu.
+
+## Bộ test đóng băng
+
+- **Thành phần:** 81 câu, gồm 72 câu test Run01 có đáp án và 9 câu cần từ chối. Bỏ 3 câu loại "hỏi lại cho rõ" vì RQ2 không có nhãn cho hành vi này.
+- **Văn bản:** giữ nguyên chữ cũ, không áp các chỉnh sửa của RQ1 v8.
+- **Cách dựng:** bằng cùng logic với train và validation (`tools/data.py::split_row`). Gói `rq2-test-v1-20261211` riêng tư, manifest SHA-256 `51d15be1cf5e54ac7c16e326db038740314cbc9755f81d5d416189433ceb5c74`. Lượt sinh trên test bắt buộc ghim manifest này (`--test-manifest-sha256`).
+- **Không dùng để chọn gì cả.** Seed 44 và mọi cấu hình đã chốt trên validation trước khi chạy test. Câu hỏi test nằm trong bộ 399 câu công khai của RQ1 (đã nêu ở tài liệu RQ1). Gói test RQ2 không công khai.
+- **Trùng lặp với train:** trigram Jaccard lớn nhất giữa câu hỏi test và câu hỏi train là 0,443. Prompt dài nhất 1.685 token, dưới giới hạn đầu vào 1.888 token.
 
 ## Mỗi mẫu có gì
 
@@ -44,7 +52,7 @@ Production chặn câu trả lời không có `[S#]` hoặc dẫn mã nguồn kh
 | Cặp câu hỏi giống nhau từ 85% (so ký tự; cao nhất 61,5%) | 0 |
 | Đoạn gây nhiễu dùng chung | **Có:** 74 trong 132 đoạn ngữ cảnh của validation cũng có trong train |
 
-Chưa kiểm: câu hỏi trùng ý nhưng khác chữ, và trùng với 72 câu test.
+Chưa kiểm: câu hỏi trùng ý nhưng khác chữ. Trùng lặp với bộ test: xem mục Bộ test đóng băng.
 
 ## Duyệt và sửa dữ liệu
 

@@ -5,7 +5,7 @@ Thư mục này chứa code và giao thức đánh giá của luận văn trên 
 | Đường dẫn | Nội dung |
 |---|---|
 | [RQ1](rq1/README.md) | So sánh bảy phương pháp truy hồi trên một benchmark 399 câu. |
-| [RQ2](rq2/README.md) | So sánh Base và fine-tuned trên cùng ngữ cảnh vàng; chấm bốn tiêu chí nội dung, không benchmark citation. |
+| [RQ2](rq2/README.md) | So sánh Base, Base + few-shot và fine-tuned (Qwen3.5-2B, Llama-3.2-3B) trên cùng ngữ cảnh vàng; chấm bốn tiêu chí bằng judge theo tầng và 3 người chấm. Xong: kết quả cuối trên bộ test 81 câu. |
 | [RQ3](rq3/README.md) | So sánh model gốc và model SFT với ngữ cảnh RRF30 + rerank top-5 đã đóng băng. Chưa chạy, đang chờ gói ngữ cảnh. |
 | [Hướng dẫn đọc code](docs/CODE_GUIDE.md) | Sơ đồ pipeline, cấu hình, metric, định dạng output và cách tái lập RQ1–RQ3. |
 

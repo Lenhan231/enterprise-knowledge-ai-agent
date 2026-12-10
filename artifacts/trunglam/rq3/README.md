@@ -51,14 +51,31 @@ Cột gold context của FT là điểm seed 44 trên validation. Seed 44 đư�
 
 ## Dữ liệu và lượt chạy
 
-Mọi dữ liệu đều là dataset Kaggle riêng tư của tài khoản `letrongnhan`:
+**Toàn bộ bằng chứng công khai** ở [dataset Kaggle `letrongnhan/trunglam-rq3-evidence`](https://www.kaggle.com/datasets/letrongnhan/trunglam-rq3-evidence). Dataset gồm:
+- top-5 và đầu vào sinh câu trả lời;
+- câu trả lời của 6 cấu hình, cùng câu trả lời FT seed 44 trên gold context;
+- ca chấm và đầu ra của 3 judge, kết quả chia ca;
+- phiếu của 3 người chấm và key mã mù;
+- điểm cuối và bảng so sánh.
+
+`MANIFEST.json` trong dataset có SHA-256 của từng file, manifest này có SHA-256 `11648520…`. Điểm cuối tính lại từ dataset bằng `python -m evaluation.final_scores` khớp từng byte.
+
+Các dataset dùng khi chạy (riêng tư, tài khoản `letrongnhan`); nội dung của chúng đã nằm trong dataset bằng chứng ở trên:
 - Gói ngữ cảnh: `trunglam-rq3-context-v1`, file `rq3-context.jsonl` có SHA-256 `020823a6…`.
 - Đầu vào sinh câu trả lời: `trunglam-rq3-gen-input-v1`, manifest có SHA-256 `17bfb681…`.
 - Sáu kernel sinh câu trả lời: `rq3-gen-{qwen2b,llama3b}-{base,fewshot,ft44}`, dùng notebook `rq2-test.ipynb` ở chế độ `--test-dir`, code commit `03ff197`.
 - Ca chấm: `trunglam-rq3-judge-{qwen,llama}`, mỗi bộ 123 ca. Judge code commit `1afce8d1`.
 - Đợt 4 có 45 phiếu người chấm. Đợt 5 (FT seed 44 trên gold context) có 19 phiếu, ca chấm ở dataset `trunglam-rq2-judge-ft44`.
 
-Điểm cuối tính lại được bằng `python -m evaluation.final_scores` (trong thư mục rq2) với các thư mục judge, ca chấm, phiếu và key. Phiếu, key và câu trả lời thô nằm trong gói riêng tư.
+Cách chạy lại (trong thư mục rq2, `E` là thư mục đã tải dataset bằng chứng):
+
+```bash
+python -m evaluation.final_scores --judges $E/judge/rq3-qwen --judges $E/judge/rq3-llama \
+  --cases $E/judge/rq3-qwen/judge_cases.json --cases $E/judge/rq3-llama/judge_cases.json \
+  --metadata $E/context/rq3-gen-input.metadata.jsonl \
+  --sheets $E/human/rq3-An.tsv $E/human/rq3-Huy.tsv $E/human/rq3-Nhan.tsv \
+  --key $E/human/rq3-key.tsv --out rq3-final-scores.json
+```
 
 ## Ghi chú về phiên bản câu hỏi
 

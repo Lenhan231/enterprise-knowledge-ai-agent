@@ -342,6 +342,30 @@ Gói test `rq2-test-v1-20261211` (riêng tư, manifest `51d15be1…`): 72 câu t
 
 Kết quả giống validation (mục 3e2): Fine-tuned dài gần bằng gold nhưng chép nguyên văn nhiều hơn gold rõ rệt, và có nhiều câu cụt.
 
+**Hiện tượng chạm trần và khác biệt nhỏ nhất phát hiện được.**
+
+| | Base đúng = 2 | Base 2/2/2/2 |
+|---|---|---|
+| Qwen, test | 74/81 (91%) | 66/81 |
+| Llama, test | 60/81 (74%) | 56/81 |
+| Qwen, validation | 38/46 | 35/46 |
+| Llama, validation | 33/46 | 30/46 |
+
+Có context gold thì Qwen Base đã đúng 91% số câu test, nên Fine-tuned gần như không còn chỗ để cải thiện độ đúng. Llama còn nhiều chỗ hơn, và đúng là Llama có chênh lệch lớn hơn.
+
+Khác biệt nhỏ nhất phát hiện được với power 80% và α = 0,05 hai phía, tính bằng 2,8 × SD(chênh lệch theo cặp) / √n trên điểm độ đúng (thang 0–2):
+
+| So sánh | n | SD | Khác biệt nhỏ nhất | Cần bao nhiêu câu để phát hiện 0,10 |
+|---|---|---|---|---|
+| Qwen Fine-tuned − Base, test | 81 | 0,64 | 0,20 | ~320 |
+| Qwen Fine-tuned − few-shot, test | 81 | 0,46 | 0,14 | ~165 |
+| Llama Fine-tuned − Base, test | 81 | 0,90 | 0,28 | ~630 |
+| Llama Fine-tuned − few-shot, test | 81 | 0,93 | 0,29 | ~680 |
+| Qwen Fine-tuned − Base, validation | 46 | 0,80 | 0,33 | ~505 |
+
+- Cách đọc đúng cho các kết quả không có ý nghĩa: "không có khác biệt lớn hơn khoảng 0,2–0,3 điểm độ đúng", chứ không phải "không có khác biệt".
+- Llama Fine-tuned − Base trên test (+0,15) nhỏ hơn mức phát hiện được (0,28). Thiết kế này không đủ mạnh để khẳng định hay bác bỏ khác biệt đó.
+
 ### 3i. Judge khớp với người đến đâu (gộp 3 đợt chấm)
 
 Điểm người lấy trung vị của 3 người. Số liệu đếm theo ca.

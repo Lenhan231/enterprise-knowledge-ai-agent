@@ -58,6 +58,13 @@ Sau kiểm, v8 viết lại 8 câu hỏi cho rõ; đoạn văn, nhãn và tập 
 
 ## Giới hạn
 
+- **Một website, một công ty.** Đây là benchmark chẩn đoán, không đại diện cho các miền dữ liệu khác. Bộ Zalo là phép kiểm chéo duy nhất ngoài Trung Lâm.
+- **Không có tập dev và test riêng cho RQ1.** Mọi số đo trên cùng 399 câu; các tham số (số ứng viên 20 và 30, RRF k = 60) không được chọn trên tập dev nào.
+- **Phương pháp được chọn cho RQ3 (phương pháp thứ 7) được thêm sau khi đã thấy kết quả sáu phương pháp đầu**, vì khớp sơ đồ hệ thống. Nó hơn hạng hai 1 câu, không có ý nghĩa thống kê, nên đọc là ngang nhóm đầu. Chi tiết ở [README](README.md#các-tham-số-chính).
+- **Chỉ ba người chấm nhãn trên 60 câu, kappa Fleiss 0,35 (thấp đến vừa).** Mẫu 60 câu chưa chứng minh chất lượng của cả 399 câu (xem mục kiểm nhãn ở trên).
+- **Kết luận về dense chỉ đúng với encoder MiniLM đã dùng.** Bảy phương pháp đóng băng chỉ dùng MiniLM. Phần thăm dò ngoài đóng băng với bge-m3 và multilingual-e5-base cho dense mạnh hơn rõ nhưng đầu bảng vẫn quanh 85%; phần đó chỉ chạy trên Trung Lâm, chưa chạy trên Zalo ([kết quả](README.md#thay-encoder-lớn-hơn-thăm-dò)).
+- **Kết quả Zalo do một người chạy hai lần** (giống hệt nhau); chưa có người ngoài chạy lại. Kết quả Trung Lâm đã được một người kiểm độc lập chạy lại trên máy sạch và trùng từng chữ số.
+
 - **Tập test 72 câu của RQ2/RQ3 nằm trong 399 câu RQ1** (cả 72 thuộc bộ v5), nên câu hỏi và nhãn bằng chứng của chúng đã công khai cùng dataset RQ1. Phần giữ riêng chỉ là đáp án tham chiếu và danh sách ID. RQ1 không huấn luyện nên không bị ảnh hưởng, nhưng không được gọi 72 câu này là "chưa ai thấy".
 - Tập test 72 câu đã được người phụ trách chấm đủ (2026-12-09): 67 giữ, 4 sửa, 1 bỏ. Các câu sửa và bỏ vẫn nằm trong tập test vì chúng đã được dùng ở các lượt chạy đã đóng băng.
 - Hồ sơ không đủ để xác nhận ai đã duyệt từng câu trong cả 399 câu, cách giải quyết bất đồng, hay đã kiểm rò rỉ theo nội dung.

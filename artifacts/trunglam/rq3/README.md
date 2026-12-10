@@ -60,10 +60,11 @@ Cột gold context của FT là điểm seed 44 trên validation. Seed 44 đư�
 
 `MANIFEST.json` trong dataset có SHA-256 của từng file, manifest này có SHA-256 `11648520…`. Điểm cuối tính lại từ dataset bằng `python -m evaluation.final_scores` khớp từng byte.
 
-Các dataset dùng khi chạy (riêng tư, tài khoản `letrongnhan`); nội dung của chúng đã nằm trong dataset bằng chứng ở trên:
+Các dataset và kernel dùng khi chạy đều riêng tư, thuộc tài khoản `letrongnhan`. Dữ liệu riêng tư được cấp theo yêu cầu cho hội đồng. Nội dung các dataset đã nằm trong dataset bằng chứng ở trên:
 - Gói ngữ cảnh: `trunglam-rq3-context-v1`, file `rq3-context.jsonl` có SHA-256 `020823a6…`.
 - Đầu vào sinh câu trả lời: `trunglam-rq3-gen-input-v1`, manifest có SHA-256 `17bfb681…`.
-- Sáu kernel sinh câu trả lời: `rq3-gen-{qwen2b,llama3b}-{base,fewshot,ft44}`, dùng notebook `rq2-test.ipynb` ở chế độ `--test-dir`, code commit `03ff197`.
+- Sáu kernel sinh câu trả lời (riêng tư): `rq3-gen-{qwen2b,llama3b}-{base,fewshot,ft44}`. Lúc chạy, các kernel dùng notebook `rq2-test.ipynb` ở chế độ `--test-dir`, code commit `03ff197`. Bản tương ứng trong repo là [`notebook/rq3-test.ipynb`](notebook/rq3-test.ipynb).
+- Adapter FT seed 44 (riêng tư): output của kernel `letrongnhan/rq2-sft-qwen2b-seed44` và `letrongnhan/rq2-sft-llama3b-seed44`. Thiếu adapter thì không sinh lại được câu trả lời FT. Câu trả lời đã sinh có trong dataset bằng chứng.
 - Ca chấm: `trunglam-rq3-judge-{qwen,llama}`, mỗi bộ 123 ca. Judge code commit `1afce8d1`.
 - Đợt 4 có 45 phiếu người chấm. Đợt 5 (FT seed 44 trên gold context) có 19 phiếu, ca chấm ở dataset `trunglam-rq2-judge-ft44`.
 

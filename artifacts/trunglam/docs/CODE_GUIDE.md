@@ -24,7 +24,7 @@
 | [rq2/README.md](../rq2/README.md), [DATA_METHOD.md](../rq2/DATA_METHOD.md) | Giao thức RQ2 và mô tả dữ liệu: cách tạo, chống rò rỉ, duyệt, giới hạn. |
 | [rq2/config.py](../rq2/config.py), [run.py](../rq2/run.py) | Toàn bộ tham số, prompt và checksum dữ liệu RQ2; điểm vào `train`, `generate`, `score`. |
 | [rq2/tools/](../rq2/tools/), [methods/](../rq2/methods/), [evaluation/](../rq2/evaluation/) | `tools/data.py` dựng và nạp dữ liệu; `methods/` huấn luyện LoRA và sinh câu trả lời; `evaluation/` điểm citation cho production và kiểm định judge. Cùng bố cục với RQ1. |
-| [rq3/README.md](../rq3/README.md) | Giao thức sinh câu trả lời với ngữ cảnh truy hồi đã đóng băng. |
+| [rq3/README.md](../rq3/README.md) | RQ3: kết quả, code dựng dữ liệu (`rq3/run.py`, `rq3/tools/`), notebook và lệnh tái lập. |
 | [shared/AGENT_GUIDE.md](../shared/AGENT_GUIDE.md) | Quy tắc chung khi làm việc trên ba câu hỏi nghiên cứu. |
 | `shared/private-package/`, `rq1/runs/` | Dữ liệu local và output benchmark do Git bỏ qua. |
 
@@ -127,6 +127,8 @@ uv run --project artifacts/trunglam/rq1 --locked python artifacts/trunglam/rq1/r
 
 ## Notebook SFT cho RQ2 và RQ3 (pipeline cũ)
 
+> **Pipeline cũ, không dùng cho kết quả cuối.** Phần dưới tả notebook SFT đời đầu (biến `RQ3_CONTEXT_PIN`, 42 mẫu validation). Kết quả RQ2 dùng code trong [rq2/](../rq2/README.md); RQ3 dùng code và notebook trong [rq3/](../rq3/README.md).
+
 **RQ2 hiện tại không dùng chỉ số citation ở phần dưới.** Xem [quy trình trả lời và chấm nội dung hiện tại](../rq2/README.md#quy-trình). Bảng dưới mô tả notebook lịch sử để tái lập, không đặt phạm vi cho RQ2 mới.
 
 Hai notebook dùng cùng cell chạy. `generate_model_notebooks.py --check` kiểm tra bản Gemma sinh từ Qwen bằng cách thay tiêu đề và bốn hằng số model. Hai notebook đã được dọn khỏi nhánh hiện tại; nếu cần tái lập, mở [bản preflight đã lưu trong lịch sử Git](https://github.com/Lenhan231/enterprise-knowledge-ai-agent/blob/de8812a91a26b4190d88db50e8ddf1ee4956cc91/artifacts/trunglam/rq2/sft-preflight/README.md).
@@ -140,7 +142,7 @@ Hai notebook dùng cùng cell chạy. `generate_model_notebooks.py --check` ki�
 | 5. Điều phối và file (cell code 11) | `run_experiment()` từ chối mode lạ, thư mục output đã tồn tại hoặc thiếu CUDA. Probe kiểm độ dài mọi mẫu rồi dùng hai mẫu train dài nhất với một bước/mẫu và hai prompt RQ2 dài nhất trước/sau. Probe ghi mốc 1.200 giây trong `probe-report.json`, bỏ qua chấm tổng hợp và sinh RQ3. Full train 3 epoch và đánh giá toàn bộ validation. Lưu `pre_predictions.jsonl`, `post_predictions.jsonl` và `adapter/` trước bước tính `metrics.json` ở full. `run-metadata.json` ghi trạng thái, lỗi theo bước, SHA-256 code thực thi, pin, số mẫu, độ dài và GPU peak. |
 | 6. Bật thực thi (cell code 13) | Sau khi mount dữ liệu private trong runtime có CUDA, bật `RUN_ON_KAGGLE` trong bản chạy và chạy các cell theo thứ tự. `executed_code_sha256()` lấy lịch sử input từ marker cell 3. Thiếu marker hoặc thư mục Kaggle thì dừng. Output nằm ở `/kaggle/working/rq23-sft-results/<model>/<mode>/`. |
 
-`frozen_rq3()` kiểm SHA-256 file trong `RQ3_CONTEXT_PIN` và tìm đúng một dòng cho mỗi query nguồn của 42 mẫu validation. Loader yêu cầu `split="dev"`, `method="hybrid_bm25_dense_rrf30_mminilm_rerank_top5"` và `top5` là danh sách năm object chứa `chunk_id` khác nhau thuộc corpus. Gói ngữ cảnh riêng tư cần chuyển `top5_chunk_ids` trong prediction RQ1 sang định dạng này, giữ nguyên thứ tự. Tập ngữ cảnh RQ3 đang chờ và mặc định có trạng thái `pin_unset`.
+`frozen_rq3()` kiểm SHA-256 file trong `RQ3_CONTEXT_PIN` và tìm đúng một dòng cho mỗi query nguồn của 42 mẫu validation. Loader yêu cầu `split="dev"`, `method="hybrid_bm25_dense_rrf30_mminilm_rerank_top5"` và `top5` là danh sách năm object chứa `chunk_id` khác nhau thuộc corpus. Gói ngữ cảnh riêng tư cần chuyển `top5_chunk_ids` trong prediction RQ1 sang định dạng này, giữ nguyên thứ tự. Trong pipeline cũ này, ngữ cảnh RQ3 chưa từng được ghim (trạng thái `pin_unset`). Ngữ cảnh RQ3 đã dùng thật được dựng bằng `rq3/run.py context`, xem [rq3/README.md](../rq3/README.md).
 
 | Pin SFT | Giá trị |
 |---|---|

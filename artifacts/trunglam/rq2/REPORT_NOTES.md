@@ -207,7 +207,7 @@ Loss trung bình epoch 1 / 2 / 3 là 0,700 / 0,455 / 0,320. Train mất 44,7 ph�
 - **Few-shot làm Llama từ chối quá mức** (14/41 câu trả lời được). Có lẽ model bắt chước ví dụ từ chối nằm trong ba ví dụ mẫu. Qwen dùng cùng ba ví dụ chỉ từ chối sai 3 câu.
 - **Hướng kết luận chính:** lợi ích của fine-tune phụ thuộc model gốc. Model gốc đã giỏi theo ngữ cảnh (Qwen) chỉ đổi văn phong. Model gốc yếu hơn (Llama) được cải thiện thật về từ chối và trích dẫn.
 
-**Điểm cuối sau khi người chấm đợt 2 (33 ca `S01`–`S33`, 3 người).** Ca chuyển người lấy trung vị của 3 người cho cả 4 tiêu chí, rồi áp luật từ chối sai. Ba người cùng điểm: đúng 27/33, liên quan 27/33, đủ 28/33, rõ 30/33. File: `final-scores.json` của đợt 2 (bản nháp riêng, không đăng).
+**Điểm cuối sau khi người chấm đợt 2 (33 ca `S01`–`S33`, 3 người).** Ca chuyển người lấy trung vị của 3 người cho cả 4 tiêu chí, rồi áp luật từ chối sai. Bản phiếu đầu tiên An nộp có dùng AI hỗ trợ nên bị loại. Kết quả dùng bản An tự chấm lại; điểm 33 ca của An giữa hai bản giống hệt nhau. Ba người cùng điểm: đúng 27/33, liên quan 27/33, đủ 28/33, rõ 30/33. File: `final-scores.json` của đợt 2 (bản nháp riêng, không đăng).
 
 | Độ đúng / liên quan / đủ / rõ (46 câu) | Base | Base + few-shot | Fine-tuned |
 |---|---|---|---|

@@ -17,11 +17,13 @@ File này ghi những gì **đã chạy và đã đo được**, kèm bằng ch�
 | Base + few-shot | Qwen3.5-2B | — | `4697597f` | `rq2-fewshot-qwen2b` | Xong |
 | Base + few-shot | Llama-3.2-3B | — | `17946add` | `rq2-fewshot-llama3b` (bản 2; bản 1 hết bộ nhớ GPU) | Xong |
 | Base trả lời validation | Llama-3.2-3B | — | `4697597f` | `rq2-base-llama3b` | Xong |
-| Judge few-shot Qwen + Base, Fine-tuned, few-shot Llama, 184 ca | 3 judge | — | `1afce8d1` | `rq2-judge-dot2` (tác giả chạy tương tác) | Xong; 33 ca chờ người chấm |
+| Judge few-shot Qwen + Base, Fine-tuned, few-shot Llama, 184 ca | 3 judge | — | `1afce8d1` | `rq2-judge-dot2` (tác giả chạy tương tác) | Xong; 3 người đã chấm 33 ca |
 | Kiểm tra công khai UIT-ViQuAD 2.0 | Qwen3.5-2B Base và Fine-tuned seed 44 | — | `21a87c7e` | `rq2-viquad-qwen2b` | Xong |
-| LoRA + Fine-tuned | Llama-3.2-3B | 43 | `295ced55` | `rq2-sft-llama3b-seed43` (chạy nền) | Đang chạy |
-| LoRA + Fine-tuned | Llama-3.2-3B | 44 | `295ced55` | `rq2-sft-llama3b-seed44` (chạy nền; adapter dùng cho ViQuAD) | Đang chạy |
-| Kiểm tra công khai UIT-ViQuAD 2.0 | Llama-3.2-3B Base và Fine-tuned seed 44 | — | `21a87c7e` | `rq2-viquad-llama3b` | Chờ seed 44 xong |
+| LoRA + Fine-tuned | Llama-3.2-3B | 43 | `295ced55` | `rq2-sft-llama3b-seed43` (chạy nền) | Xong |
+| LoRA + Fine-tuned | Llama-3.2-3B | 44 | `295ced55` | `rq2-sft-llama3b-seed44` (chạy nền; adapter dùng cho ViQuAD và test) | Xong |
+| Kiểm tra công khai UIT-ViQuAD 2.0 | Llama-3.2-3B Base và Fine-tuned seed 44 | — | `21a87c7e` | `rq2-viquad-llama3b` | Xong |
+| Trả lời bộ test đóng băng (81 câu) | Qwen3.5-2B và Llama-3.2-3B: Base, few-shot, Fine-tuned seed 44 | 44 | `03ff1970` | `rq2-test-{qwen2b,llama3b}-{base,fewshot,ft44}` (6 kernel chạy nền) | Xong |
+| Judge test, 2 × 243 ca | 3 judge | — | `1afce8d1` | `rq2-judge-test-qwen`, `rq2-judge-test-llama` (chạy nền) | Xong; 97 ca chờ người chấm (đợt 3, đã có 2/3 phiếu) |
 
 Code train của seed 43 và 44 trùng với seed 42 (commit `295ced55` chỉ thêm log). Chỉ seed khác nhau. Phiên chạy tương tác trên Kaggle không giữ file đầu ra; file được tải tay ngay sau khi chạy. Kiểm tra ViQuAD dùng adapter seed 44 vì chỉ lượt chạy nền giữ lại adapter. Few-shot Llama bản 1 hết bộ nhớ trên một GPU T4 khi đọc prompt dài khoảng 5.000 token. Commit `17946add` chỉ đổi cách nạp model ở chế độ few-shot sang chia lớp ra cả hai GPU, không đổi prompt hay cách sinh.
 
@@ -204,7 +206,43 @@ Loss trung bình epoch 1 / 2 / 3 là 0,700 / 0,455 / 0,320. Train mất 44,7 ph�
 - **Với Llama, fine-tune hơn rõ cả Base lẫn few-shot:** ít từ chối sai, trích dẫn đầy đủ, trích đúng nguồn nhiều nhất. Với Qwen, ba cách gần ngang nhau.
 - **Few-shot làm Llama từ chối quá mức** (14/41 câu trả lời được). Có lẽ model bắt chước ví dụ từ chối nằm trong ba ví dụ mẫu. Qwen dùng cùng ba ví dụ chỉ từ chối sai 3 câu.
 - **Hướng kết luận chính:** lợi ích của fine-tune phụ thuộc model gốc. Model gốc đã giỏi theo ngữ cảnh (Qwen) chỉ đổi văn phong. Model gốc yếu hơn (Llama) được cải thiện thật về từ chối và trích dẫn.
-- **Chờ:** điểm người cho 33 ca đợt 2 (`S01`–`S33`), sau đó mới tính khoảng tin cậy và sign test cho Llama.
+
+**Điểm cuối sau khi người chấm đợt 2 (33 ca `S01`–`S33`, 3 người).** Ca chuyển người lấy trung vị của 3 người cho cả 4 tiêu chí, rồi áp luật từ chối sai. Ba người cùng điểm: đúng 27/33, liên quan 27/33, đủ 28/33, rõ 30/33. File: `final-scores.json` của đợt 2 (bản nháp riêng, không đăng).
+
+| Độ đúng / liên quan / đủ / rõ (46 câu) | Base | Base + few-shot | Fine-tuned |
+|---|---|---|---|
+| Qwen3.5-2B | 1,74 / 1,93 / 1,70 / 1,89 | 1,78 / 2,00 / 1,80 / 2,00 | 1,76 / 1,89 / 1,74 / 1,96 |
+| Llama-3.2-3B | 1,50 / 1,93 / 1,46 / 1,93 | 1,33 / 2,00 / 1,30 / 2,00 | 1,80 / 1,93 / 1,72 / 2,00 |
+
+| So sánh theo cặp (46 câu) | Tiêu chí | Chênh lệch (CI 95%) | Thắng / thua | Sign test p |
+|---|---|---|---|---|
+| Llama Fine-tuned − Base | độ đúng | +0,30 (+0,09..+0,54) | 10 / 2 | 0,039 |
+| | đủ ý | +0,26 (+0,04..+0,50) | 12 / 4 | 0,077 |
+| | rõ ràng | +0,07 (0,00..+0,15) | 3 / 0 | 0,25 |
+| Llama Fine-tuned − few-shot | độ đúng | +0,48 (+0,24..+0,74) | 12 / 1 | 0,003 |
+| | đủ ý | +0,41 (+0,20..+0,65) | 13 / 2 | 0,007 |
+| Qwen few-shot − Base | độ đúng | +0,04 (−0,11..+0,22) | 4 / 3 | 1,0 |
+| | đủ ý | +0,11 (−0,07..+0,28) | 6 / 2 | 0,29 |
+| | rõ ràng | +0,11 (+0,02..+0,22) | 4 / 0 | 0,13 |
+| Qwen Fine-tuned − few-shot | độ đúng | −0,02 (−0,24..+0,20) | 5 / 5 | 1,0 |
+| | đủ ý | −0,07 (−0,26..+0,13) | 3 / 5 | 0,73 |
+
+- **Llama: fine-tune hơn rõ cả Base lẫn few-shot về độ đúng và đủ ý.** Phần lớn mức tăng đến từ việc bớt từ chối sai.
+- **Qwen: ba cách không khác nhau** (Fine-tuned − Base ở mục 3e cũng không có ý nghĩa).
+- **Khi đọc p cần thận trọng:** có 4 so sánh chính trên độ đúng. Hiệu chỉnh Holm thì Llama Fine-tuned − few-shot vẫn có ý nghĩa (0,003 × 4 = 0,012), còn Llama Fine-tuned − Base (0,039) không còn ở mức 5%, dù CI 95% không chứa 0. Báo cáo nên nêu cả hai cách đọc. Kết luận chính lấy từ bộ test (mục 3h).
+
+### 3g. Llama-3.2-3B: ba seed (validation 46 câu, số đo không cần judge)
+
+| | Seed 42 | Seed 43 | Seed 44 |
+|---|---|---|---|
+| Loss epoch cuối | 0,320 | 0,339 | 0,331 |
+| Từ chối sai (41 câu trả lời được) | 2 | 0 | **12** |
+| Câu cần từ chối nhưng vẫn trả lời | 1 | 2 | 1 |
+| Có `[S#]` trên các câu không từ chối | 40/40 | 43/43 | 30/30 |
+| Trích đúng đoạn nguồn chuẩn | 36 | 39 | 28 |
+
+- **Llama dao động mạnh giữa các seed**, khác với Qwen (mục 3b, ba seed gần như giống nhau). Loss gần như nhau nhưng seed 44 từ chối sai 12/41 câu. Loss train không báo trước được hành vi từ chối.
+- Seed 44 được chọn cho test **trước khi xem test**, vì với Qwen chỉ seed 44 còn giữ adapter (seed 42 và 43 chạy tương tác), và hai model dùng cùng một seed. Seed 44 lại là seed yếu nhất của Llama trên validation, nên kết quả Llama trên test nghiêng về phía bất lợi cho fine-tune.
 
 ### 3d. Kiểm tra công khai UIT-ViQuAD 2.0 (300 câu: 260 trả lời được, 40 không; mã câu ở `evaluation/viquad/viquad-ids.txt`)
 
@@ -223,6 +261,49 @@ Loss trung bình epoch 1 / 2 / 3 là 0,700 / 0,455 / 0,320. Train mất 44,7 ph�
 - Khả năng từ chối **không đổi**: cả hai model chỉ từ chối đúng 25–30% câu không trả lời được của ViQuAD. Fine-tune trên dữ liệu công ty không làm model biết từ chối tốt hơn ở miền khác.
 - Không so trực tiếp được với các model trích đoạn (mBERT EM 53,55 / F1 63,03), vì mình sinh câu trả lời chứ không trích đoạn.
 
+**Llama-3.2-3B trên cùng 300 câu** (mã câu trùng với danh sách đã commit):
+
+| | Base | Fine-tuned seed 44 | Chênh lệch (CI 95%) | Thắng / thua | Sign test p |
+|---|---|---|---|---|---|
+| EM | 0,004 | 0,327 | +0,323 (0,269..0,381) | 85 / 1 | < 0,001 |
+| F1 token | 0,277 | 0,660 | +0,383 (0,336..0,427) | 208 / 46 | < 0,001 |
+| Token recall | 0,898 | 0,746 | −0,152 (−0,199..−0,102) | 23 / 97 | < 0,001 |
+| Từ chối sai (câu trả lời được) | 5,0% | 10,8% | +0,058 (0,019..0,096) | 22 / 7 | 0,008 |
+| Từ chối đúng (40 câu không trả lời được) | 30,0% | 40,0% | +0,100 (0,000..0,225) | 5 / 1 | 0,22 |
+| Có trích dẫn | 73,7% | 85,3% | | | |
+| Độ dài trung bình (ký tự) | 379 | 62 | −317 | | |
+
+- Cùng xu hướng với Qwen: EM/F1 tăng vì câu trả lời ngắn, token recall giảm.
+- Khác Qwen: Llama Fine-tuned seed 44 **từ chối sai nhiều hơn có ý nghĩa** ở miền khác (10,8% so với 5,0%). Điều này khớp với việc seed 44 từ chối sai nhiều trên validation (mục 3g).
+
+### 3h. Bộ test đóng băng (81 câu: 72 trả lời được + 9 cần từ chối)
+
+Gói test `rq2-test-v1-20261211` (riêng tư, manifest `51d15be1…`): 72 câu test Run01 cộng 9 câu cần từ chối. Bỏ 3 câu loại "hỏi lại cho rõ" vì RQ2 không có nhãn cho hành vi này. Giữ nguyên văn bản cũ, không áp các chỉnh sửa của RQ1. Kiểm trùng lặp với train: trigram Jaccard lớn nhất 0,443. Prompt dài nhất 1.685 token (giới hạn 1.888). Fine-tuned dùng adapter seed 44 của cả hai model.
+
+**Số đo không cần judge:**
+
+| | Độ dài (ký tự) | Từ chối sai /72 | Từ chối đúng /9 | Có `[S#]` | Trích đúng nguồn |
+|---|---|---|---|---|---|
+| Qwen Base | 457 | 1 | 6 | 72/74 | 65 |
+| Qwen few-shot | 166 | 0 | 5 | 76/76 | 72 |
+| Qwen Fine-tuned | 79 | 1 | 9 | 70/71 | 69 |
+| Llama Base | 373 | 9 | 6 | 55/66 | 44 |
+| Llama few-shot | 121 | 15 | 9 | 57/57 | 50 |
+| Llama Fine-tuned | 68 | 6 | 9 | 65/66 | 62 |
+
+**Điểm judge máy** (độ đúng / liên quan / đủ / rõ, 81 câu). Điểm này đã áp luật từ chối sai. Tiêu chí nào judge chuyển cho người thì tạm lấy điểm Gemma. **Chưa phải điểm cuối**, còn chờ người chấm đợt 3.
+
+| | Base | Base + few-shot | Fine-tuned seed 44 |
+|---|---|---|---|
+| Qwen3.5-2B | 1,90 / 1,98 / 1,78 / 2,00 | 1,99 / 2,00 / 1,90 / 2,00 | 1,89 / 1,99 / 1,86 / 2,00 |
+| Llama-3.2-3B | 1,62 / 1,99 / 1,59 / 1,99 | 1,38 / 1,91 / 1,32 / 2,00 | 1,73 / 1,99 / 1,65 / 2,00 |
+
+- Xu hướng giống validation: với Qwen, fine-tune không hơn Base, còn few-shot nhỉnh nhất. Với Llama, fine-tune hơn Base và few-shot, chủ yếu nhờ bớt từ chối sai.
+- Fine-tuned của cả hai model từ chối đúng cả 9/9 câu cần từ chối. Base từ chối đúng 6/9.
+- **Đợt 3 cho người chấm:** chuyển 105 ca, gồm 72 ca mẫu kiểm tra ngẫu nhiên 20% và 33 ca judge lệch nhau. Trong đó 8 ca từ chối sai đã được luật chấm, nên phiếu người còn 97 ca (`T01`–`T97`).
+- **Ví dụ lỗi do cách cắt chunk** (ca `tl3k-q176`): địa chỉ "TP. THỦ ĐỨC, TPHCM" bị cắt ngang giữa hai chunk liền nhau (`…-c01` kết thúc bằng "TP.", `…-c02` bắt đầu bằng "THỦ ĐỨC"). Cả hai chunk đều có trong context, nhưng model chỉ trả lời "TP.". Gợi ý cho RQ3: dùng chunk có chồng lấn.
+- Người chấm ghi nhận gold của `tls_q122` trả lời chưa thẳng câu hỏi. Không sửa, vì test đã đóng băng.
+
 ## 4. Tokenizer và context window (đo bằng tokenizer thật của từng model)
 
 - **Đầu vào không bị cắt ở đâu cả.** Code gọi chat template với `truncation=False`. Train dừng và báo lỗi nếu một chuỗi vượt 2.176 token, còn khi sinh câu trả lời thì giới hạn đầu vào là 2.176 − 288 = 1.888 token.
@@ -239,14 +320,15 @@ Loss trung bình epoch 1 / 2 / 3 là 0,700 / 0,455 / 0,320. Train mất 44,7 ph�
 - **Ba seed (42, 43, 44)** để đo độ dao động khi train trên 231 mẫu.
 - **Đối chứng Base + few-shot** để tách lợi ích thật của fine-tune khỏi việc chỉ học văn phong ngắn. Ba ví dụ lấy từ train với seed 42: `tl-mev-018`, `tl-manual-q071`, `tl3k-v2-boundary-060` (ví dụ cuối là câu từ chối nguyên văn).
 - **Luật từ chối sai, áp bằng code, không hỏi judge.** Nếu câu trả lời được mà model trả lời bằng chuỗi từ chối chuẩn, thì độ đúng = 0 và đủ ý = 0. Đây là quyết định đã áp cho P13 ở lô thử. Lý do phải tách thành luật: ở đợt judge 2, cả ba judge cho gần như 2/2/2/2 với các câu từ chối sai (13/14 ca few-shot Llama). Chỉ Gemma trừ đủ ý, và hai judge kia lấn át. Không có luật này, few-shot Llama sẽ có điểm cao nhất dù từ chối sai nhiều nhất. Đây là giới hạn của judge cần nêu trong báo cáo. 6 ca từ chối sai bị chuyển người ở đợt 2 được chấm bằng luật nên không đưa vào phiếu người chấm.
+- **Không chạy Llama seed 43 trên test.** Seed 44 đã chọn trước khi xem test. Chạy thêm seed khác trên test rồi so sánh sẽ thành chọn seed theo kết quả test. Độ dao động giữa các seed đã đo trên validation (mục 3g).
+- **Không mở RQ mới cho việc train lại theo điểm chấm.** Dữ liệu đã chấm chỉ có validation và test, nên không dùng để train được. Hướng này được ghi ở phần mở rộng (cuối mục 6).
 - **Kiểm tra công khai trên UIT-ViQuAD 2.0** (300 câu: 260 trả lời được, 40 không, seed 20261209). Chấm bằng EM/F1, token recall và tỉ lệ từ chối, không dùng judge. Câu hỏi đặt ra: fine-tune có làm giảm khả năng đọc hiểu tiếng Việt chung không, và có thay đổi cách từ chối không. Không đăng lại dữ liệu, repo chỉ giữ mã câu. Nhóm tác giả UIT công bố bộ dữ liệu miễn phí cho nghiên cứu. Số liệu không so trực tiếp được với các model trích đoạn (mBERT EM 53,55 / F1 63,03).
 
 ## 6. Việc còn lại
 
-- Điểm người chấm đợt 2 (33 ca), rồi tính khoảng tin cậy và sign test cho Llama (Base, few-shot so với Fine-tuned) và few-shot Qwen.
+- Phiếu đợt 3 (97 ca test) của Huy. Đã có phiếu của Nhân và An. Sau đó tính điểm cuối, khoảng tin cậy và sign test trên test.
 - (Nếu còn thời gian) bài so sánh theo cặp về độ tự nhiên, khoảng 20 cặp Base và Fine-tuned, 3 người chấm.
 - Kiểm tra có nguồn trên khoảng 10 câu (bước 7 của README).
-- Chạy cuối trên 72 câu test đóng băng, có kiểm trùng lặp với train. Chỉ chạy khi tác giả cho phép.
 - Chạy lại trên tài khoản `ltrngnhn` để kiểm tái lập.
 
 ### Hướng mở rộng: thêm tiêu chí đánh giá

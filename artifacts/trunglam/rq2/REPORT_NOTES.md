@@ -248,3 +248,12 @@ Loss trung bình epoch 1 / 2 / 3 là 0,700 / 0,455 / 0,320. Train mất 44,7 ph�
 - Kiểm tra có nguồn trên khoảng 10 câu (bước 7 của README).
 - Chạy cuối trên 72 câu test đóng băng, có kiểm trùng lặp với train. Chỉ chạy khi tác giả cho phép.
 - Chạy lại trên tài khoản `ltrngnhn` để kiểm tái lập.
+
+### Hướng mở rộng: thêm tiêu chí đánh giá
+
+Đánh giá hiện tại dùng 4 tiêu chí (đúng, liên quan, đủ, rõ). Các chỉ số phong cách ở 3e2 (số từ, tỷ lệ chép nguyên văn, số câu ≤ 6 từ) chỉ để mô tả, không tính vào điểm. Muốn thêm một tiêu chí mới (ví dụ độ tự nhiên) thì cần:
+
+1. Định nghĩa thang điểm, cho người chấm một tập câu và đo độ khớp giữa judge và người trên tiêu chí đó. Chỉ dùng judge khi khớp đủ. Lý do: ở đợt 2, cả 3 judge đều cho câu từ chối sai gần 2/2/2/2.
+2. Chấm lại Base và Fine-tuned bằng tiêu chí mới.
+3. Làm lại dữ liệu train theo hướng mong muốn: viết lại câu trả lời gold, hoặc cho model sinh nhiều câu rồi giữ câu đạt điểm cao. Nếu lọc theo điểm judge, model có thể học theo cả điểm yếu của judge.
+4. Fine-tune lại và so sánh trên cùng bộ test đã khóa. Bộ test không được dùng để chọn mẫu train.

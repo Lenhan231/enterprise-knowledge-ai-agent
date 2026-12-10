@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chấm câu trả lời RQ3 · @@NAME@@</title>
+<meta name="claude:search" content="Phiếu chấm @@N@@ câu trả lời (trộn từ nhiều model, đã ẩn tên) cho câu hỏi tiếng Việt. Mỗi câu chấm bốn tiêu chí 0/1/2 so với đáp án chuẩn, có ô ghi chú; kết quả tự lưu trong trình duyệt và xuất thành văn bản để gửi lại.">
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#666;--line:#dcdcd4;--acc:#1f5fa8;--card:#fff;--ok:#1b7a3d}
+@media(prefers-color-scheme:dark){:root{--bg:#171715;--fg:#ececE6;--mut:#9a9a92;--line:#33332f;--acc:#6aa8ee;--card:#1f1f1c;--ok:#5fcf86}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,"Segoe UI",Roboto,sans-serif}
+.w{max-width:860px;margin:auto;padding:16px 18px 80px}h1{font-size:20px;margin:6px 0}.mut{color:var(--mut)}
+.top{position:sticky;top:0;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar{flex:1;height:8px;background:var(--line);border-radius:4px;min-width:120px}.bar i{display:block;height:100%;background:var(--acc);border-radius:4px;width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:14px 0}
+.card.done{border-color:var(--ok)}.lbl{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-top:10px}
+.txt{white-space:pre-wrap;margin:2px 0}.crit{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;margin-top:12px}
+.opts{display:flex;gap:6px}.opts label{border:1px solid var(--line);border-radius:6px;padding:4px 14px;cursor:pointer;user-select:none}
+.opts input{display:none}.opts input:checked+span{font-weight:700;color:var(--acc)}.opts label:has(input:checked){border-color:var(--acc);background:rgba(31,95,168,.1)}
+textarea,input[type=text]{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+button{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
+details{margin:10px 0}table{border-collapse:collapse;font-size:13.5px}td,th{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+#out{height:200px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+</style></head><body><div class="w">
+<h1>Chấm câu trả lời RQ3 · @@NAME@@</h1>
+<p class="mut">@@N@@ câu trả lời (trộn từ nhiều model, đã ẩn tên). Chấm <b>độc lập</b>, không hỏi hay trao đổi với ai trước khi gửi. Chỉ dùng câu hỏi, đáp án chuẩn và câu cần chấm; không có đoạn nguồn. Không chấm trích dẫn. Cùng nghĩa thì tính như nhau dù khác cách viết.</p>
+<details><summary><b>Thang chấm 0/1/2 (bấm để xem)</b></summary>
+<table><tr><th>Tiêu chí</th><th>0</th><th>1</th><th>2</th></tr>
+<tr><td><b>Độ đúng so với đáp án</b></td><td>Sai ý chính, từ chối sai, hoặc không có ý nào đối chiếu được là đúng</td><td>Có ý đúng nhưng có lỗi chi tiết phụ</td><td>Có ít nhất một ý đúng và không mâu thuẫn với đáp án, dù chưa đủ ý</td></tr>
+<tr><td><b>Liên quan</b></td><td>Không nhắm vào điều được hỏi</td><td>Có nhắm vào câu hỏi nhưng đi lạc đáng kể</td><td>Đi thẳng vào yêu cầu</td></tr>
+<tr><td><b>Đủ ý</b></td><td>Không có ý bắt buộc nào đúng</td><td>Có ít nhất một ý đúng nhưng còn thiếu hoặc sai ý khác</td><td>Đủ tất cả ý bắt buộc</td></tr>
+<tr><td><b>Rõ ràng</b></td><td>Không hiểu muốn nói gì</td><td>Hiểu được nhưng mơ hồ</td><td>Hiểu ngay, không mơ hồ</td></tr></table>
+<p class="mut">Ví dụ: hỏi "Ai ký và ở đâu?", đáp án "Lan ký ở Huế", trả lời "Lan ký" → Độ đúng 2, Liên quan 2, Đủ ý 1, Rõ ràng 2. Nếu đáp án chuẩn là "không đủ thông tin", trả lời đúng như vậy có thể đạt 2 cả bốn tiêu chí; nếu model nêu một đáp án cụ thể thay vì từ chối thì không khớp đáp án chuẩn.</p></details>
+<div class="top"><span id="prog" class="mut"></span><div class="bar"><i id="barfill"></i></div><button id="go">Xuất kết quả</button></div>
+<div id="list"></div>
+<h2 style="font-size:17px">Kết quả để gửi lại</h2>
+<p class="mut">Bấm "Xuất kết quả" (cần chấm đủ @@N@@ câu), rồi "Sao chép" và dán nguyên văn cho Nhân.</p>
+<textarea id="out" readonly placeholder="Kết quả sẽ hiện ở đây"></textarea><p><button id="copy">Sao chép</button> <span id="msg" class="mut"></span></p>
+</div>
+<script>
+const REVIEWER=@@NAME_JSON@@,CASES=@@CASES@@,KEY="rq3-"+REVIEWER;
+const CR=[["factual_accuracy","Độ đúng so với đáp án"],["relevance","Liên quan"],["completeness","Đủ ý"],["clarity","Rõ ràng"]];
+let S={};try{S=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const full=c=>S[c]&&CR.every(k=>S[c][k[0]]!==undefined);
+function draw(){document.getElementById("list").innerHTML=CASES.map((c,n)=>`<div class="card ${full(c.id)?"done":""}" id="c-${c.id}"><b>${n+1}/@@N@@</b> <span class="mut">(${c.id})</span>
+<div class="lbl">Câu hỏi</div><div class="txt">${esc(c.q)}</div><div class="lbl">Đáp án chuẩn</div><div class="txt">${esc(c.gold)}</div><div class="lbl">Câu cần chấm</div><div class="txt">${esc(c.cand)}</div>
+${CR.map(k=>`<div class="crit"><div>${k[1]}</div><div class="opts">${[0,1,2].map(v=>`<label><input type="radio" name="${c.id}-${k[0]}" value="${v}" ${S[c.id]&&S[c.id][k[0]]===v?"checked":""}><span>${v}</span></label>`).join("")}</div></div>`).join("")}
+<div class="lbl">Ghi chú (không bắt buộc)</div><input type="text" data-note="${c.id}" value="${esc((S[c.id]&&S[c.id].note)||"")}"></div>`).join("");prog()}
+function prog(){const d=CASES.filter(c=>full(c.id)).length;document.getElementById("prog").textContent=d+"/@@N@@ câu đã chấm";document.getElementById("barfill").style.width=(d/@@N@@*100)+"%"}
+document.addEventListener("change",e=>{const t=e.target;if(t.type==="radio"){const[cid,k]=t.name.split("-").length>2?[t.name.slice(0,3),t.name.slice(4)]:t.name.split("-");S[cid]=S[cid]||{};S[cid][k]=+t.value;save();document.getElementById("c-"+cid).classList.toggle("done",full(cid));prog()}});
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.note){S[t.dataset.note]=S[t.dataset.note]||{};S[t.dataset.note].note=t.value;save()}});
+document.getElementById("go").onclick=()=>{const miss=CASES.filter(c=>!full(c.id));if(miss.length){alert("Còn "+miss.length+" câu chưa chấm đủ bốn tiêu chí: "+miss.map(c=>c.id).join(", "));document.getElementById("c-"+miss[0].id).scrollIntoView();return}
+ const rows=["reviewer\tcase_id\tfactual_accuracy\trelevance\tcompleteness\tclarity\tnote"].concat(CASES.map(c=>[REVIEWER,c.id,...CR.map(k=>S[c.id][k[0]]),(S[c.id].note||"").replace(/[\t\n]/g," ")].join("\t")));
+ document.getElementById("out").value=rows.join("\n")};
+document.getElementById("copy").onclick=async()=>{const o=document.getElementById("out");if(!o.value){document.getElementById("msg").textContent="Chưa xuất kết quả.";return}o.select();try{await navigator.clipboard.writeText(o.value);document.getElementById("msg").textContent="Đã sao chép."}catch(e){document.getElementById("msg").textContent="Chọn toàn bộ ô trên rồi nhấn Ctrl+C."}};
+draw();
+</script></body></html>

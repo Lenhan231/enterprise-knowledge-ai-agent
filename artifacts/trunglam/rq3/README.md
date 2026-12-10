@@ -77,6 +77,58 @@ python -m evaluation.final_scores --judges $E/judge/rq3-qwen --judges $E/judge/r
   --key $E/human/rq3-key.tsv --out rq3-final-scores.json
 ```
 
+## Code
+
+Chỉ có code ở đây; dữ liệu ở Kaggle. RQ3 import lại code [RQ2](../rq2/) (kiểm checksum, định tuyến judge, bỏ mã `[S#]`, sign test) và không sửa gì trong đó.
+
+| File | Việc làm |
+|---|---|
+| [config.py](config.py) | Cấu hình truy hồi, SHA-256 của dữ liệu vào, thứ tự các bộ ca chấm, cách nạp module RQ2. |
+| [run.py](run.py) | Điểm vào: `context`, `gen-input`, `judge-cases`, `sheets`, `compare`. |
+| [tools/build_context.py](tools/build_context.py) | Predictions RQ1 + validation RQ2 → `rq3-context.jsonl` và manifest. |
+| [tools/build_gen_input.py](tools/build_gen_input.py) | Top-5 + corpus + validation → `test.jsonl`, `test.metadata.jsonl`, `manifest.json`. |
+| [tools/build_judge_cases.py](tools/build_judge_cases.py) | Câu trả lời → `judge_cases.json` cho Qwen, Llama và FT seed 44 trên gold context. |
+| [tools/build_sheets.py](tools/build_sheets.py) | Đầu ra 3 judge → chia ca, key mã mù, phiếu HTML ([template.html](tools/template.html)). |
+| [evaluation/compare_rq2.py](evaluation/compare_rq2.py) | So RQ3 với RQ2 trên cùng 41 câu (bootstrap 5000, seed 42; sign test). |
+| [notebook/rq3-test.ipynb](notebook/rq3-test.ipynb) | Sinh câu trả lời (6 kernel). |
+| [notebook/rq3-judge.ipynb](notebook/rq3-judge.ipynb) | Chạy 3 judge trên một bộ ca. |
+| [tests/](tests/) | Dựng lại các file đã công bố và so từng byte. |
+
+### Tái lập từ đầu đến cuối
+
+Chạy trong thư mục `rq3`, chỉ cần Python chuẩn (trừ hai notebook cần GPU Kaggle). Đầu vào:
+
+- `PRED`: `predictions.jsonl` của lượt RQ1 v24 (riêng tư);
+- `CORPUS`: `corpus.jsonl` của dataset RQ1 v7;
+- `RQ2`: gói dữ liệu sạch RQ2 (`validation.jsonl`, `validation.metadata.jsonl`);
+- `E`: dataset bằng chứng đã tải về; `OUT`: thư mục kết quả, đặt ngoài repo.
+
+```sh
+python run.py context     --predictions $PRED --validation-dir $RQ2 --out $OUT/context
+python run.py gen-input   --context $OUT/context/rq3-context.jsonl --corpus $CORPUS --validation-dir $RQ2 --out $OUT/gen
+# Kaggle: notebook/rq3-test.ipynb, 6 lượt (MODEL_KEY x MODE), gắn $OUT/gen làm dataset. Bản đã chạy: $E/answers
+python run.py judge-cases --answers $E/answers --validation-dir $RQ2 --out $OUT/judge
+# Kaggle: notebook/rq3-judge.ipynb, mỗi CASE_SET một lượt. Bản đã chạy: $E/judge
+python run.py sheets --judges $E/judge/rq3-qwen $E/judge/rq3-llama \
+    --cases $OUT/judge/rq3-qwen/judge_cases.json $OUT/judge/rq3-llama/judge_cases.json \
+    --answers $E/answers/rq3-*.jsonl --out $OUT/sheets
+python run.py sheets --judges $E/judge/rq2-ft44 --cases $OUT/judge/rq2-ft44/judge_cases.json \
+    --metadata $RQ2/validation.metadata.jsonl --prefix V --out $OUT/sheets-ft44
+# Ba người chấm phiếu trong web/ (đã chấm: $E/human). Tính điểm cuối bằng lệnh final_scores ở mục "Dữ liệu và lượt chạy" phía trên.
+python run.py compare --scores $E/scores --context $OUT/context/rq3-context.jsonl --validation-dir $RQ2 --out $OUT/compare
+
+RQ3_PREDICTIONS=$PRED RQ3_CORPUS=$CORPUS RQ3_RQ2_DATA=$RQ2 RQ3_EVIDENCE=$E python -m unittest discover -s tests -t .
+```
+
+Khớp từng byte với bản đã công bố: `rq3-context.jsonl` (`020823a6…`), `test.jsonl` (`5ef31076…`), `test.metadata.jsonl` (`8d0f8690…`), `manifest.json` của đầu vào sinh (`17bfb681…`), ba `judge_cases.json` (`5a62685a…`, `f03d4adf…`, `de8908e8…`), kết quả chia ca, hai key mã mù và hai bảng so sánh. Riêng `rq3-context.manifest.json` dựng lại ít trường hơn bản trong dataset (bản đó có thêm ghi chú viết tay và đường dẫn trên máy dựng).
+
+**Notebook khác bản RQ2 ở đâu.**
+- `rq3-test.ipynb` so với [rq2-test.ipynb](../rq2/notebook/rq2-test.ipynb): `TEST_MANIFEST_SHA256` trỏ đầu vào RQ3; ô mở đầu viết lại; thêm đoạn nâng `MAX_SEQUENCE_TOKENS` từ 2176 lên 2336, chỉ chạy cho Llama Base và FT. Trong các kernel đã chạy, đoạn này nằm sẵn không có `if` ở hai kernel đó và không có ở bốn kernel còn lại. Code vẫn là commit `03ff197`.
+- `rq3-judge.ipynb` so với [rq2-judge-pilot.ipynb](../rq2/notebook/rq2-judge-pilot.ipynb): `CASES_FILE`, `PILOT_SHA256` (chọn theo `CASE_SET`), `COMMIT` = `1afce8d1`; ô mở đầu viết lại.
+- Dataset gắn khi chạy: `ltrngnhn/trunglam-rq2-data-20261209` và đầu vào sinh; FT gắn thêm output kernel `letrongnhan/rq2-sft-{qwen2b,llama3b}-seed44`.
+
+**Công thức bootstrap của bảng so sánh** khác `rq2/evaluation/stats.py`: 5000 lần lấy mẫu, mã câu xếp theo thứ tự chữ cái, rút bằng `random.Random(42).choice`.
+
 ## Ghi chú về phiên bản câu hỏi
 
 Top 5 cho RQ3 được ghim vào lượt RQ1 notebook v24, run `trunglam-rq1-kaggle-expanded-20261207T030316Z-d502bf3e` (dataset v7, câu hỏi bản trước v8), file `predictions.jsonl` SHA-256 `f2db3d77467c…` (đầy đủ trong `context/rq3-context.manifest.json` của dataset bằng chứng), corpus SHA-256 `4cd701051ea2c51d41aee9b5f4387ce7f98660f7c1e552ea0b9c3fde9f8aafa4`. Không còn file nào của lượt v20/v21; chủ dự án duyệt ghim v24 ngày 2026-12-10. Chọn v25 sẽ đổi 3/41 dòng, v26–v28 đổi 5/41 dòng. Gói ngữ cảnh gồm 41 dòng validation có đáp án. Dataset v8 (2026-12-09) viết lại 8 câu hỏi và sửa đáp án của 4 câu khác. Trong đó 10 mã nằm trong dữ liệu RQ2: tám mã thuộc train và hai mã thuộc validation (`tl-manual-q061`, `tls_q129`). Với hai mã validation này, top 5 được tính trên **câu hỏi bản cũ** và không được tính lại, còn câu hỏi và đáp án đưa vào model lấy theo RQ2 (đã cập nhật theo v8).

@@ -9,7 +9,9 @@ Each question is one group (its gold + sampled negatives); a step takes --batch 
 sees the same batches. Losses (ablations, README):
   bce      binary cross-entropy per pair (BinaryCrossEntropyLoss);
   listnet  softmax over the group, target = gold share (ListNet, arXiv 2608.09650);
-  distill  softmax over the group, target = softmax of a teacher reranker's scores on the same pairs (--teacher; arXiv 2507.08336).
+  distill  softmax over the group, target = softmax of a teacher reranker's scores on the same pairs (--teacher; arXiv 2507.08336);
+  lambda   LambdaRank: logistic loss on every (gold, negative) pair of the group, weighted by |delta nDCG| of swapping the
+           two at their current ranks in the group (Burges 2006), so mistakes near the top cost most. Targets nDCG@10.
 """
 import argparse
 import json
@@ -38,6 +40,18 @@ def dev_score(ce, rows, data, cuda):
     per = [query_metrics(ranked[q], {c: scores[q][c] for c in ranked[q][:5]}, data["qrels"][q], data["evidence"][q]) for q in qids]
     return {"full_evidence_questions": int(sum(p["full_evidence@5"] for p in per)), "n": len(qids),
             "full_evidence@5": float(np.mean([p["full_evidence@5"] for p in per])), "ndcg@10": float(np.mean([p["ndcg@10"] for p in per]))}
+
+
+def lambda_loss(scores, labels):
+    """LambdaRank on one group. rank = position by current score (1 = best); swapping gold i and negative j changes
+    nDCG by |1/log2(1+r_i) - 1/log2(1+r_j)| / IDCG; each pair's logistic loss is weighted by that amount."""
+    rank = torch.empty_like(scores).scatter_(0, scores.detach().argsort(descending=True),
+                                              torch.arange(1, len(scores) + 1, device=scores.device, dtype=scores.dtype))
+    disc = 1.0 / torch.log2(1.0 + rank)
+    pos, neg = labels > 0, labels == 0
+    idcg = (1.0 / torch.log2(torch.arange(2, int(pos.sum()) + 2, device=scores.device, dtype=scores.dtype))).sum()
+    w = (disc[pos][:, None] - disc[neg][None, :]).abs() / idcg
+    return (w * torch.nn.functional.softplus(scores[neg][None, :] - scores[pos][:, None])).sum()
 
 
 def teacher_scores(args, tpools, train, qtext, dtext, device):
@@ -74,7 +88,7 @@ def main():
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--max-len", type=int, default=512)
-    ap.add_argument("--loss", choices=["bce", "listnet", "distill"], default="bce")
+    ap.add_argument("--loss", choices=["bce", "listnet", "distill", "lambda"], default="bce")
     ap.add_argument("--teacher", help="--loss distill: teacher = public code in Z.RERANKERS or a fine-tuned folder (scores cached in --pools)")
     ap.add_argument("--grad-ckpt", action="store_true", help="gradient checkpointing, for the 568M bge reranker on a T4")
     ap.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
@@ -142,6 +156,9 @@ def main():
                 for q, docs, ys in b:
                     lg = logits[at : at + len(docs)]
                     at += len(docs)
+                    if args.loss == "lambda":
+                        losses.append(lambda_loss(lg, torch.tensor(ys, device=device)))
+                        continue
                     if args.loss == "listnet":
                         target = torch.tensor(ys, device=device) / sum(ys)
                     else:

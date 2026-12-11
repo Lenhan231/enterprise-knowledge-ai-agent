@@ -37,6 +37,7 @@ Trên Kaggle T4: [`notebook/rq3-zalo.ipynb`](notebook/rq3-zalo.ipynb). Với bge
 | 1 | `BASE` công khai, không train | Mốc |
 | 2 | `BASE` fine-tune, loss BCE | **A1**: fine-tune có hơn bản công khai không? (câu chính của RQ3) |
 | 3 | `BASE` fine-tune, loss ListNet | **A2**: loss listwise có hơn BCE không? ([arXiv 2608.09650](https://arxiv.org/abs/2608.09650)) |
+| 3b | `BASE` fine-tune, loss LambdaRank (`--loss lambda`) | **A2b**: loss tối ưu thẳng nDCG (metric chính) có hơn BCE và ListNet không? Phạt mỗi cặp (đúng, sai) theo mức hại nDCG khi đổi chỗ hai điều ở hạng hiện tại (Burges 2006) |
 | 4 | `mminilm` công khai | Mốc cho model nhỏ |
 | 5 | `mminilm` fine-tune, loss BCE | Model nhỏ tự học từ nhãn |
 | 6 | `mminilm` chưng cất từ dòng 2 (`--loss distill --teacher <thư mục dòng 2>`) | **A3**: thầy lớn dạy trò nhỏ có hơn trò tự học (dòng 5) không, và trò nhỏ đuổi kịp thầy bao nhiêu với độ trễ thấp hơn bao nhiêu? ([arXiv 2507.08336](https://arxiv.org/abs/2507.08336)) |
@@ -57,11 +58,11 @@ Loss (`train.py --loss`): `bce` chấm từng cặp đúng/sai; `listnet` softma
 
 ## Quy trình (chỉ chọn trên dev, test một lần)
 
-1. **So phương pháp, cấu hình mặc định** (lr 2e-5, batch 16, 7 âm, `--skip-top 0`, tối đa 3 epoch, dừng sớm `--patience 1`, seed 42): dòng 2, 3, 5, 6. Chọn loss tốt nhất cho model lớn (2 vs 3) theo nDCG@10 dev.
+1. **So phương pháp, cấu hình mặc định** (lr 2e-5, batch 16, 7 âm, `--skip-top 0`, tối đa 3 epoch, dừng sớm `--patience 1`, seed 42): dòng 2, 3, 3b, 5, 6. Chọn loss tốt nhất cho model lớn (2 vs 3 vs 3b) theo nDCG@10 dev.
 2. **Tune cho phương pháp thắng**: lr ∈ {1e-5, 2e-5, 3e-5} × `--skip-top` ∈ {0, 3} (dòng 7), seed 42; epoch do dừng sớm chọn.
 3. **Khoá cấu hình**, ghi vào mục Dự đoán, commit; rồi chạy test một lần với seed 42, 43, 44.
 
-**Bảng chính (báo cáo):** dòng 1, 2 (hoặc 3 nếu thắng), 4, 6, kèm ms/câu. **Phụ lục:** dòng 3 hoặc 2 còn lại, 5, 7, và mọi điểm dev.
+**Bảng chính (báo cáo):** dòng 1, 2 (hoặc 3 nếu thắng), 4, 6, kèm ms/câu. **Phụ lục:** các loss thua của model lớn, 5, 7, và mọi điểm dev.
 
 Ghi chú: `pools.py` cũng in recall@30 của test (như RQ1 đã có); `train.py` không đọc test.
 

@@ -5,7 +5,8 @@ Input --run: JSONL, one row per question: {"query_id": "...", "ranked": ["corpus
 (30 is enough if you only read the @5/@10/@30 metrics), best first. Optional "scores": {"corpus id": float} for the
 top 5; without it no two documents are treated as tied.
 --dataset-root: the 4 RQ1 files (test: artifacts/trunglam/rq1/tools/zalo.py; dev: eval/dev_data.py).
---reference: optional second ranking file (e.g. the RQ1 baseline) -> exact McNemar on full_evidence@5.
+--reference: optional second ranking file (e.g. the RQ1 baseline) -> exact McNemar on full_evidence@5 and hit@1,
+and the nDCG@10 difference with a paired bootstrap CI95 and a paired sign-flip permutation p (10000, seed 42).
 Writes a JSON summary to stdout (or --out). Metric code is imported from rq1/run.py so the numbers match RQ1;\n"pytrec_eval" repeats the standard metrics (nDCG@10, MAP@10, Recall@10, P@10, MRR@10, Acc@1/3/5/10) with the\nlibrary BEIR and MTEB use, as a cross-check and for comparison with published numbers.
 """
 import argparse
@@ -84,6 +85,16 @@ def main():
         b = {q for q in qids if per["reference"][q]["full_evidence@5"]}
         result["mcnemar_vs_reference"] = {"run_only": len(a - b), "reference_only": len(b - a),
                                           "p_exact": mcnemar_p(len(a - b), len(b - a))}
+        a1 = {q for q in qids if per["run"][q]["hit@1"]}
+        b1 = {q for q in qids if per["reference"][q]["hit@1"]}
+        result["mcnemar_hit1_vs_reference"] = {"run_only": len(a1 - b1), "reference_only": len(b1 - a1),
+                                               "p_exact": mcnemar_p(len(a1 - b1), len(b1 - a1))}
+        # RQ3 primary metric: nDCG@10 difference, paired bootstrap CI (same resamples) + paired sign-flip permutation p
+        d = np.array([per["run"][q]["ndcg@10"] - per["reference"][q]["ndcg@10"] for q in qids])
+        flips = np.random.default_rng(Z.SEED).choice([-1.0, 1.0], size=(10000, n))
+        result["ndcg10_diff_vs_reference"] = {
+            "mean": float(d.mean()), "ci95": [float(x) for x in np.percentile(d[idx].mean(axis=1), [2.5, 97.5])],
+            "p_permutation": float((np.abs((flips * d).mean(axis=1)) >= abs(d.mean()) - 1e-12).mean())}
     text = json.dumps(result, indent=1)
     if args.out:
         args.out.write_text(text + "\n", encoding="utf-8")

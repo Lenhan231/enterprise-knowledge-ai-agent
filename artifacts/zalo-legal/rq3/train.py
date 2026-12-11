@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RQ3 step 2: fine-tune a cross-encoder on train pools, pick the epoch on dev, never read test.
+"""RQ3 step 2: fine-tune a cross-encoder on train pools, pick the epoch on dev by nDCG@10 (tie: full_evidence@5), never read test.
 
   python train.py --pools pools/ --train-root /tmp/zalo-train --dev-root /tmp/zalo-dev --base bgererank --seed 42 --out run42/
 Positives = gold articles of a train question; negatives = its top-30 pool minus gold minus the first --skip-top ranks.
@@ -161,7 +161,7 @@ def main():
         d = dev_score(ce, dpools, dev, cuda)
         log["epochs"].append({"epoch": epoch, "train_loss": total / n_pairs, "n_pairs": n_pairs, "dev": d})
         print("epoch", epoch, log["epochs"][-1], flush=True)
-        if best is None or (d["full_evidence@5"], d["ndcg@10"]) > (best["dev"]["full_evidence@5"], best["dev"]["ndcg@10"]):
+        if best is None or (d["ndcg@10"], d["full_evidence@5"]) > (best["dev"]["ndcg@10"], best["dev"]["full_evidence@5"]):
             best = log["epochs"][-1]
             ce.save_pretrained(str(args.out / "best"))
         elif epoch - best["epoch"] >= args.patience:

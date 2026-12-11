@@ -30,7 +30,7 @@ Trên Kaggle T4: [`notebook/rq3-zalo.ipynb`](notebook/rq3-zalo.ipynb). Với bge
 
 ## Các cấu hình và ablation (định trước, 2026-12-11)
 
-`BASE` = reranker công khai của baseline RQ1 (lớn, khoảng 568M); `mminilm` = reranker nhỏ (118M). Mọi cấu hình xếp lại **cùng** top-30 của baseline. Siêu tham số chung (epoch, `--skip-top`) chốt trên dev bằng dòng 2, rồi dùng nguyên cho các dòng khác.
+`BASE` = reranker công khai của baseline RQ1 (lớn, khoảng 568M); `mminilm` = reranker nhỏ (118M). Mọi cấu hình xếp lại **cùng** top-30 của baseline. Siêu tham số: xem mục Quy trình.
 
 | # | Cấu hình | Trả lời câu hỏi |
 |---|---|---|
@@ -42,17 +42,26 @@ Trên Kaggle T4: [`notebook/rq3-zalo.ipynb`](notebook/rq3-zalo.ipynb). Với bge
 | 6 | `mminilm` chưng cất từ dòng 2 (`--loss distill --teacher <thư mục dòng 2>`) | **A3**: thầy lớn dạy trò nhỏ có hơn trò tự học (dòng 5) không, và trò nhỏ đuổi kịp thầy bao nhiêu với độ trễ thấp hơn bao nhiêu? ([arXiv 2507.08336](https://arxiv.org/abs/2507.08336)) |
 | 7 | dòng 2 với `--skip-top` còn lại (0 hoặc 3) | **A4**: bỏ vài hạng đầu khi lấy âm (tránh dương chưa gán nhãn) có giúp không? |
 
-Bảng 2×2 với embedding RQ2 (**A5**) làm khi có model RQ2. Dòng 2, 3, 5, 6 chạy 3 seed (42, 43, 44); báo trung bình và từng seed. McNemar: 2 vs 1, 3 vs 2, 5 vs 4, 6 vs 5, 6 vs 2, 7 vs 2; Holm trong họ này. Kèm độ trễ ms/câu và bộ nhớ GPU của mỗi model, và kết quả theo nhóm trùng từ của RQ1.
+Bảng 2×2 với embedding RQ2 (**A5**) làm khi có model RQ2. Dòng 2, 3, 5, 6 chạy 3 seed (42, 43, 44); báo trung bình và từng seed. So sánh (metric chính nDCG@10, xem dưới): 2 vs 1, 3 vs 2, 5 vs 4, 6 vs 5, 6 vs 2, 7 vs 2; Holm trong họ này. Kèm độ trễ ms/câu và bộ nhớ GPU của mỗi model, và kết quả theo nhóm trùng từ của RQ1.
 
 Loss (`train.py --loss`): `bce` chấm từng cặp đúng/sai; `listnet` softmax trên nhóm (điều đúng + 7 âm) của một câu, đích là điều đúng; `distill` như listnet nhưng đích là softmax điểm của thầy trên cùng các cặp. Mọi loss dùng chung cách chia batch (một câu một nhóm).
 
-## Quyết định còn mở
+## Baseline và metric chính (chốt 2026-12-12, sau RQ1, trước khi chạy RQ3)
 
-Chờ RQ1: `DENSE` (dense trong hybrid của baseline tốt nhất, không bkai), `BASE` (reranker của baseline đó). Mã lấy từ `Z.DENSE`, `Z.RERANKERS`, không ghim thêm.
+**Baseline (từ RQ1, quy tắc chọn định trước):** `hyb_aiteam+aiteamrr`, nên `DENSE = aiteam`, `BASE = aiteamrr` (AITeamVN/Vietnamese_Reranker, khoảng 568M). Trên test 788 câu: full_evidence@5 731/788 (0,928), nDCG@10 0,863, hit@1 0,758, recall@30 0,984, 1.191 ms/câu. mMiniLM công khai trên cùng hybrid: 616/788.
 
-Chờ dev (chọn bằng dòng 2 rồi ghi vào mục dưới, chỉ trên dev):
-- `--skip-top` 0 hay 3 (3 = không lấy hạng 1–3 làm âm, bớt dương chưa gán nhãn);
-- số epoch: tối đa 5, **dừng sớm** khi điểm dev không tăng sau `--patience 1` epoch; giữ bản dev tốt nhất (log có điểm dev từng epoch), `--lr` 2e-5, `--neg-per-query` 7, `--batch` 16.
+**Đổi metric chính của RQ3 sang nDCG@10.** Lý do: full_evidence@5 của baseline đã 0,928 trong khi recall@30 là 0,984, nên reranker chỉ còn tối đa 44/788 câu để cứu ở metric này; khác biệt nhỏ như vậy McNemar khó thấy. nDCG@10 là metric chính của MTEB trên đúng tập test này, nhạy với vị trí (hit@1 mới 0,758). Quyết định ghi sau khi xem kết quả RQ1 nhưng **trước** mọi lần chạy RQ3 trên dev hay test.
+- Chính: nDCG@10; so với bản công khai bằng hiệu trung bình, CI95 bootstrap ghép cặp và p hoán vị đổi dấu (`eval/score.py --reference`).
+- Phụ: hit@1 (McNemar chính xác), full_evidence@5 (McNemar chính xác, để nối với RQ1 và Trung Lâm), ms/câu.
+- `train.py` chọn epoch theo nDCG@10 trên dev (hoà: full_evidence@5).
+
+## Quy trình (chỉ chọn trên dev, test một lần)
+
+1. **So phương pháp, cấu hình mặc định** (lr 2e-5, batch 16, 7 âm, `--skip-top 0`, tối đa 3 epoch, dừng sớm `--patience 1`, seed 42): dòng 2, 3, 5, 6. Chọn loss tốt nhất cho model lớn (2 vs 3) theo nDCG@10 dev.
+2. **Tune cho phương pháp thắng**: lr ∈ {1e-5, 2e-5, 3e-5} × `--skip-top` ∈ {0, 3} (dòng 7), seed 42; epoch do dừng sớm chọn.
+3. **Khoá cấu hình**, ghi vào mục Dự đoán, commit; rồi chạy test một lần với seed 42, 43, 44.
+
+**Bảng chính (báo cáo):** dòng 1, 2 (hoặc 3 nếu thắng), 4, 6, kèm ms/câu. **Phụ lục:** dòng 3 hoặc 2 còn lại, 5, 7, và mọi điểm dev.
 
 Ghi chú: `pools.py` cũng in recall@30 của test (như RQ1 đã có); `train.py` không đọc test.
 

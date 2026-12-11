@@ -28,11 +28,29 @@ $ENV artifacts/zalo-legal/eval/score.py --dataset-root /tmp/zalo-dev --run dev-f
 
 Trên Kaggle T4: [`notebook/rq3-zalo.ipynb`](notebook/rq3-zalo.ipynb). Với bge-reranker-v2-m3 (568M) thêm `--grad-ckpt` cho khỏi hết bộ nhớ.
 
+## Các cấu hình và ablation (định trước, 2026-12-11)
+
+`BASE` = reranker công khai của baseline RQ1 (lớn, khoảng 568M); `mminilm` = reranker nhỏ (118M). Mọi cấu hình xếp lại **cùng** top-30 của baseline. Siêu tham số chung (epoch, `--skip-top`) chốt trên dev bằng dòng 2, rồi dùng nguyên cho các dòng khác.
+
+| # | Cấu hình | Trả lời câu hỏi |
+|---|---|---|
+| 1 | `BASE` công khai, không train | Mốc |
+| 2 | `BASE` fine-tune, loss BCE | **A1**: fine-tune có hơn bản công khai không? (câu chính của RQ3) |
+| 3 | `BASE` fine-tune, loss ListNet | **A2**: loss listwise có hơn BCE không? ([arXiv 2608.09650](https://arxiv.org/abs/2608.09650)) |
+| 4 | `mminilm` công khai | Mốc cho model nhỏ |
+| 5 | `mminilm` fine-tune, loss BCE | Model nhỏ tự học từ nhãn |
+| 6 | `mminilm` chưng cất từ dòng 2 (`--loss distill --teacher <thư mục dòng 2>`) | **A3**: thầy lớn dạy trò nhỏ có hơn trò tự học (dòng 5) không, và trò nhỏ đuổi kịp thầy bao nhiêu với độ trễ thấp hơn bao nhiêu? ([arXiv 2507.08336](https://arxiv.org/abs/2507.08336)) |
+| 7 | dòng 2 với `--skip-top` còn lại (0 hoặc 3) | **A4**: bỏ vài hạng đầu khi lấy âm (tránh dương chưa gán nhãn) có giúp không? |
+
+Bảng 2×2 với embedding RQ2 (**A5**) làm khi có model RQ2. Dòng 2, 3, 5, 6 chạy 3 seed (42, 43, 44); báo trung bình và từng seed. McNemar: 2 vs 1, 3 vs 2, 5 vs 4, 6 vs 5, 6 vs 2, 7 vs 2; Holm trong họ này. Kèm độ trễ ms/câu và bộ nhớ GPU của mỗi model, và kết quả theo nhóm trùng từ của RQ1.
+
+Loss (`train.py --loss`): `bce` chấm từng cặp đúng/sai; `listnet` softmax trên nhóm (điều đúng + 7 âm) của một câu, đích là điều đúng; `distill` như listnet nhưng đích là softmax điểm của thầy trên cùng các cặp. Mọi loss dùng chung cách chia batch (một câu một nhóm).
+
 ## Quyết định còn mở
 
 Chờ RQ1: `DENSE` (dense trong hybrid của baseline tốt nhất, không bkai), `BASE` (reranker của baseline đó). Mã lấy từ `Z.DENSE`, `Z.RERANKERS`, không ghim thêm.
 
-Chờ dev (chọn rồi ghi vào mục dưới, chỉ trên dev):
+Chờ dev (chọn bằng dòng 2 rồi ghi vào mục dưới, chỉ trên dev):
 - `--skip-top` 0 hay 3 (3 = không lấy hạng 1–3 làm âm, bớt dương chưa gán nhãn);
 - số epoch (mặc định 2; log có điểm dev từng epoch), `--lr` 2e-5, `--neg-per-query` 7, `--batch` 16.
 

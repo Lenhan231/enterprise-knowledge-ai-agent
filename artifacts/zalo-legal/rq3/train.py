@@ -4,7 +4,12 @@
   python train.py --pools pools/ --train-root /tmp/zalo-train --dev-root /tmp/zalo-dev --base bgererank --seed 42 --out run42/
 Positives = gold articles of a train question; negatives = its top-30 pool minus gold minus the first --skip-top ranks.
 Plain loop (not CrossEncoderTrainer): per-epoch negative resampling and per-epoch dev scoring need control of epoch boundaries,
-which the Trainer does not give (it shuffles one fixed dataset). Loss = BCE-with-logits, the same as BinaryCrossEntropyLoss.
+which the Trainer does not give (it shuffles one fixed dataset).
+Each question is one group (its gold + sampled negatives); a step takes --batch // (1 + --neg-per-query) groups, so every loss
+sees the same batches. Losses (ablations, README):
+  bce      binary cross-entropy per pair (BinaryCrossEntropyLoss);
+  listnet  softmax over the group, target = gold share (ListNet, arXiv 2608.09650);
+  distill  softmax over the group, target = softmax of a teacher reranker's scores on the same pairs (--teacher; arXiv 2507.08336).
 """
 import argparse
 import json
@@ -35,6 +40,25 @@ def dev_score(ce, rows, data, cuda):
             "full_evidence@5": float(np.mean([p["full_evidence@5"] for p in per])), "ndcg@10": float(np.mean([p["ndcg@10"] for p in per]))}
 
 
+def teacher_scores(args, tpools, train, qtext, dtext, device):
+    """Teacher reranker scores for every train question's gold + top-30 pool, computed once and cached next to the pools."""
+    cache = args.pools / f"teacher-{Path(args.teacher).name}-train{'-limit' + str(args.limit_queries) if args.limit_queries else ''}.json"
+    if cache.exists():
+        return json.loads(cache.read_text(encoding="utf-8"))
+    from rerank import load_ce
+
+    t = load_ce(args.teacher, device)
+    pairs = [(r["query_id"], d) for r in tpools
+             for d in dict.fromkeys(sorted(train["qrels"][r["query_id"]]) + r["ranked"][: Z.CANDIDATE_K])]
+    raw = t.predict([(qtext[q], dtext[d]) for q, d in pairs], batch_size=Z.RERANK_BATCH_SIZE * 4, show_progress_bar=False)
+    out = {}
+    for (q, d), v in zip(pairs, raw):
+        out.setdefault(q, {})[d] = float(v)
+    cache.write_text(json.dumps(out) + "\n", encoding="utf-8")
+    del t
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pools", type=Path, required=True)
@@ -49,6 +73,8 @@ def main():
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--max-len", type=int, default=512)
+    ap.add_argument("--loss", choices=["bce", "listnet", "distill"], default="bce")
+    ap.add_argument("--teacher", help="--loss distill: teacher = public code in Z.RERANKERS or a fine-tuned folder (scores cached in --pools)")
     ap.add_argument("--grad-ckpt", action="store_true", help="gradient checkpointing, for the 568M bge reranker on a T4")
     ap.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
     ap.add_argument("--limit-queries", type=int, default=0, help="smoke: first N train and dev questions")
@@ -71,37 +97,56 @@ def main():
     model, tok = ce.model, ce.tokenizer
     if args.grad_ckpt:
         model.gradient_checkpointing_enable()
-    n_train = sum(len(train["qrels"][r["query_id"]]) * (1 + args.neg_per_query) for r in tpools)
-    steps = args.epochs * -(-n_train // args.batch)
+    if (args.loss == "distill") != bool(args.teacher):
+        ap.error("--teacher is required with --loss distill and only then")
+    teacher = teacher_scores(args, tpools, train, qtext, dtext, device) if args.teacher else None
+    per_group = 1 + args.neg_per_query
+    groups_per_step = max(1, args.batch // per_group)
+    steps = args.epochs * -(-len(tpools) // groups_per_step)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     sched = transformers.get_linear_schedule_with_warmup(opt, int(0.1 * steps), steps)
     scaler = torch.amp.GradScaler(enabled=cuda)
-    bce = torch.nn.BCEWithLogitsLoss()
 
     log = {"args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "base": m,
+           "teacher": Z.RERANKERS.get(args.teacher, args.teacher), "groups_per_step": groups_per_step,
            "versions": {"sentence_transformers": sentence_transformers.__version__, "transformers": transformers.__version__,
-                        "torch": torch.__version__}, "training_api": "manual loop, BCEWithLogitsLoss, AdamW, linear warmup 10%",
-           "train_pairs_per_epoch": n_train, "epochs": []}
+                        "torch": torch.__version__}, "training_api": f"manual loop, {args.loss}, AdamW, linear warmup 10%",
+           "epochs": []}
     log["dev_before_training"] = dev_score(ce, dpools, dev, cuda)
     print("dev before training", log["dev_before_training"], flush=True)
     best = None
     for epoch in range(1, args.epochs + 1):
         rng = random.Random(args.seed + epoch)
-        ex = []
+        groups = []
         for r in tpools:
             q, gold = r["query_id"], train["qrels"][r["query_id"]]
             cand = [d for i, d in enumerate(r["ranked"][: Z.CANDIDATE_K]) if i >= args.skip_top and d not in gold]
-            ex += [(q, d, 1.0) for d in sorted(gold)] + [(q, d, 0.0) for d in rng.sample(cand, min(args.neg_per_query, len(cand)))]
-        rng.shuffle(ex)
+            docs = sorted(gold) + rng.sample(cand, min(args.neg_per_query, len(cand)))
+            groups.append((q, docs, [1.0] * len(gold) + [0.0] * (len(docs) - len(gold))))
+        rng.shuffle(groups)
         model.train()
-        total = 0.0
-        for i in range(0, len(ex), args.batch):
-            b = ex[i : i + args.batch]
-            enc = tok([qtext[q] for q, _, _ in b], [dtext[d] for _, d, _ in b], padding=True, truncation=True,
+        total, n_pairs = 0.0, 0
+        for i in range(0, len(groups), groups_per_step):
+            b = groups[i : i + groups_per_step]
+            pairs = [(q, d) for q, docs, _ in b for d in docs]
+            enc = tok([qtext[q] for q, _ in pairs], [dtext[d] for _, d in pairs], padding=True, truncation=True,
                       max_length=args.max_len, return_tensors="pt").to(device)
             with torch.autocast("cuda", dtype=torch.float16, enabled=cuda):
-                logits = model(**enc).logits.squeeze(-1)
-            loss = bce(logits.float(), torch.tensor([y for *_, y in b], device=device))
+                logits = model(**enc).logits.squeeze(-1).float()
+            if args.loss == "bce":
+                y = torch.tensor([v for *_, ys in b for v in ys], device=device)
+                loss = torch.nn.functional.binary_cross_entropy_with_logits(logits, y)
+            else:
+                losses, at = [], 0
+                for q, docs, ys in b:
+                    lg = logits[at : at + len(docs)]
+                    at += len(docs)
+                    if args.loss == "listnet":
+                        target = torch.tensor(ys, device=device) / sum(ys)
+                    else:
+                        target = torch.softmax(torch.tensor([teacher[q][d] for d in docs], device=device), 0)
+                    losses.append(-(target * torch.log_softmax(lg, 0)).sum())
+                loss = torch.stack(losses).mean()
             opt.zero_grad()
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
@@ -109,10 +154,11 @@ def main():
             scaler.step(opt)
             scaler.update()
             sched.step()
-            total += loss.item() * len(b)
+            total += loss.item() * len(pairs)
+            n_pairs += len(pairs)
         model.eval()
         d = dev_score(ce, dpools, dev, cuda)
-        log["epochs"].append({"epoch": epoch, "train_loss": total / len(ex), "n_examples": len(ex), "dev": d})
+        log["epochs"].append({"epoch": epoch, "train_loss": total / n_pairs, "n_pairs": n_pairs, "dev": d})
         print("epoch", epoch, log["epochs"][-1], flush=True)
         if best is None or (d["full_evidence@5"], d["ndcg@10"]) > (best["dev"]["full_evidence@5"], best["dev"]["ndcg@10"]):
             best = log["epochs"][-1]

@@ -30,6 +30,21 @@ Thư mục `../trunglam/` giữ nguyên, phần RQ1 ở đó đã đóng băng. 
 python artifacts/zalo-legal/split.py split.json   # chỉ ghi ID câu hỏi
 ```
 
+## Quy ước cho RQ2 (embedding) và RQ3 (reranker)
+
+RQ2 và RQ3 làm song song, hai người. Người làm được tự chọn model nền, cách lấy hard negative, loss, siêu tham số và số epoch. Năm điều dưới đây phải giữ chung, để bảng 2×2 (embedding × reranker) và RQ4 ghép được:
+
+1. **Dữ liệu.** Chỉ train trên 2.153 câu train và chỉ chọn mọi thứ (checkpoint, siêu tham số, cách lấy negative) trên 240 câu dev, theo [`split.py`](split.py). Hard negative chỉ lấy từ câu train. Không đụng 788 câu test cho tới lần chạy cuối, và chỉ mở test **một lần**.
+2. **Model nền.** Phải công khai và không rò rỉ: **không dùng bkai** (đã train trên Zalo, xem mục dưới).
+3. **Chấm.** Dùng [`eval/score.py`](eval/), so với baseline RQ1 bằng `--reference`. Không tự viết code chấm khác.
+4. **Ghi trước khi mở test.** Viết cấu hình cuối và dự đoán kết quả vào README của `rq2/` hoặc `rq3/` (có ngày), commit, rồi mới chạy test. Chạy 3 seed.
+5. **Nộp lại.**
+   - checkpoint model (Kaggle dataset hoặc Hugging Face, private cũng được);
+   - file xếp hạng trên test theo định dạng của `eval/score.py` (top 100 cho embedding, top 30 đã xếp lại cho reranker);
+   - script train chạy lại được từ đầu, vì RQ4 kiểu B phải train lại 5 lần trên Trung Lâm.
+
+Hai việc còn phụ thuộc RQ1: chọn model nền cho đúng (RQ1 cho biết bge-m3 hay AITeamVN tốt hơn trên Zalo), và top-30 của baseline RQ1 làm đầu vào cho reranker. Mọi thứ khác (code train, hard negative bằng BM25, chạy thử trên dev) làm được ngay.
+
 ## Rò rỉ ở model công khai
 
 | Model | Đã train trên Zalo? | Xử lý |

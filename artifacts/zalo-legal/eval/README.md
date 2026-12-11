@@ -33,4 +33,6 @@ python artifacts/zalo-legal/eval/score.py --dataset-root /tmp/zalo-dev --run my_
 
 Ra: full_evidence@5 (số câu và tỉ lệ), hit@1, recall@5, MRR@5/@10, nDCG@5/@10, recall@30/@100, CI 95% bootstrap (2.000 mẫu, seed 42, như RQ1). Có `--reference` thì thêm McNemar chính xác trên full_evidence@5.
 
-Môi trường: như RQ1 (`uv run --project artifacts/trunglam/rq1 --locked --python 3.11 --with huggingface_hub python ...`), hoặc Kaggle có sẵn numpy, torch, sentence-transformers, huggingface_hub.
+Mục `pytrec_eval` trong kết quả tính lại các chỉ số chuẩn bằng [pytrec_eval](https://github.com/terrierteam/pytrec_eval) (thư viện BEIR và MTEB dùng): nDCG@10 (chỉ số chính của VN-MTEB), MAP@10, Recall@10, P@10, MRR@10, Acc@1/3/5/10 (`success_k`). Dùng để đặt cạnh số công bố và để kiểm code của mình: trên dữ liệu thử, nDCG@10, MRR@10 và Acc@1 của hai cách khớp nhau đến 6 chữ số.
+
+Môi trường: như RQ1 (`uv run --project artifacts/trunglam/rq1 --locked --python 3.11 --with huggingface_hub --with pytrec-eval-terrier python ...`), hoặc Kaggle có sẵn numpy, torch, sentence-transformers, huggingface_hub, thêm `pip install pytrec-eval-terrier`.

@@ -6,7 +6,7 @@ Input --run: JSONL, one row per question: {"query_id": "...", "ranked": ["corpus
 top 5; without it no two documents are treated as tied.
 --dataset-root: the 4 RQ1 files (test: artifacts/trunglam/rq1/tools/zalo.py; dev: eval/dev_data.py).
 --reference: optional second ranking file (e.g. the RQ1 baseline) -> exact McNemar on full_evidence@5.
-Writes a JSON summary to stdout (or --out). Metric code is imported from rq1/run.py so the numbers match RQ1.
+Writes a JSON summary to stdout (or --out). Metric code is imported from rq1/run.py so the numbers match RQ1;\n"pytrec_eval" repeats the standard metrics (nDCG@10, MAP@10, Recall@10, P@10, MRR@10, Acc@1/3/5/10) with the\nlibrary BEIR and MTEB use, as a cross-check and for comparison with published numbers.
 """
 import argparse
 import json
@@ -29,6 +29,24 @@ def score(run_rows, data, qids):
     return per_q
 
 
+STANDARD = {"ndcg_cut.10", "map_cut.10", "recall.10", "P.10", "success.1,3,5,10"}
+
+
+def standard(run_rows, data, qids):
+    """The same rankings scored by pytrec_eval (the library BEIR and MTEB use). MRR@10 = recip_rank on the top 10,
+    as MTEB computes it. Means over all questions; nDCG@10 and MRR@10 should equal ours (no ties assumed)."""
+    import pytrec_eval
+
+    qrels = {q: {d: 1 for d in data["qrels"][q]} for q in qids}
+    run = lambda k: {q: {d: float(-i) for i, d in enumerate(run_rows[q]["ranked"][:k])} for q in qids}
+    per = pytrec_eval.RelevanceEvaluator(qrels, STANDARD).evaluate(run(100))
+    mrr = pytrec_eval.RelevanceEvaluator(qrels, {"recip_rank"}).evaluate(run(10))
+    keys = sorted(next(iter(per.values())))
+    out = {k: float(np.mean([per[q][k] for q in qids])) for k in keys}
+    out["mrr_10"] = float(np.mean([mrr[q]["recip_rank"] for q in qids]))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset-root", type=Path, required=True)
@@ -49,6 +67,7 @@ def main():
         if missing:
             raise SystemExit(f"{name}: {len(missing)} questions have no ranking, e.g. {sorted(missing)[:3]}")
     per = {name: score(rows, data, qids) for name, rows in runs.items()}
+    std = {name: standard(rows, data, qids) for name, rows in runs.items()}
 
     idx = np.random.default_rng(Z.SEED).integers(n, size=(Z.BOOTSTRAP_RESAMPLES, n))  # same resamples as RQ1
     result = {"n": n, "dataset_sha256": data["file_hashes"]}
@@ -58,6 +77,7 @@ def main():
             v = np.array([pq[q][k] for q in qids])
             row[k] = float(v.mean())
             row.setdefault("ci95", {})[k] = [float(x) for x in np.percentile(v[idx].mean(axis=1), [2.5, 97.5])]
+        row["pytrec_eval"] = std[name]
         result[name] = row
     if args.reference:
         a = {q for q in qids if per["run"][q]["full_evidence@5"]}

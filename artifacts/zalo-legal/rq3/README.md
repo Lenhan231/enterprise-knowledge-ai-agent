@@ -52,7 +52,7 @@ Chờ RQ1: `DENSE` (dense trong hybrid của baseline tốt nhất, không bkai)
 
 Chờ dev (chọn bằng dòng 2 rồi ghi vào mục dưới, chỉ trên dev):
 - `--skip-top` 0 hay 3 (3 = không lấy hạng 1–3 làm âm, bớt dương chưa gán nhãn);
-- số epoch (mặc định 2; log có điểm dev từng epoch), `--lr` 2e-5, `--neg-per-query` 7, `--batch` 16.
+- số epoch: tối đa 5, **dừng sớm** khi điểm dev không tăng sau `--patience 1` epoch; giữ bản dev tốt nhất (log có điểm dev từng epoch), `--lr` 2e-5, `--neg-per-query` 7, `--batch` 16.
 
 Ghi chú: `pools.py` cũng in recall@30 của test (như RQ1 đã có); `train.py` không đọc test.
 

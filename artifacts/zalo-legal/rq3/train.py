@@ -69,7 +69,8 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--neg-per-query", type=int, default=7)
     ap.add_argument("--skip-top", type=int, default=0, help="pool ranks 1..N are never negatives (unlabeled positives)")
-    ap.add_argument("--epochs", type=int, default=2)
+    ap.add_argument("--epochs", type=int, default=5, help="maximum; early stopping usually ends sooner")
+    ap.add_argument("--patience", type=int, default=1, help="stop after this many epochs without a better dev score")
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--max-len", type=int, default=512)
@@ -163,6 +164,10 @@ def main():
         if best is None or (d["full_evidence@5"], d["ndcg@10"]) > (best["dev"]["full_evidence@5"], best["dev"]["ndcg@10"]):
             best = log["epochs"][-1]
             ce.save_pretrained(str(args.out / "best"))
+        elif epoch - best["epoch"] >= args.patience:
+            log["stopped_early_after_epoch"] = epoch
+            print("early stop: no dev gain for", args.patience, "epoch(s)", flush=True)
+            break
     log["chosen_epoch"] = best["epoch"]
     log["seconds"] = round(perf_counter() - t0, 1)
     log["peak_gpu_mb"] = round(torch.cuda.max_memory_allocated() / 2**20, 1) if cuda else None

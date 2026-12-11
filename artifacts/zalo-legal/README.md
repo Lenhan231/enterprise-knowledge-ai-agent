@@ -7,7 +7,7 @@ Hướng mới của đề tài (2026-12-11). Ba câu đầu chạy trên dữ l
 | RQ1 | Với một GPU T4, các phương pháp truy hồi công khai đánh đổi chất lượng và chi phí ra sao trên văn bản luật tiếng Việt, và hỏng ở loại câu nào? | [`rq1/`](rq1/) |
 | RQ2 | Fine-tune embedding trên tập train Zalo có hơn dense và hybrid công khai tốt nhất của RQ1 không? | `rq2/` (chưa làm) |
 | RQ3 | Fine-tune reranker có hơn reranker công khai không, và gộp với RQ2 có cộng thêm lợi thế không? | `rq3/` (chưa làm) |
-| RQ4 | Pipeline cuối từ RQ1–RQ3 chạy trên 399 câu Trung Lâm cho kết quả ra sao so với pipeline đang dùng? | `rq4/` (chưa làm) |
+| RQ4 | Pipeline cuối từ RQ1–RQ3 trên 399 câu Trung Lâm: (A) train trên Zalo, dùng luôn; (B) train tiếp trên Trung Lâm bằng 5-fold chia theo trang nguồn. So với pipeline đang dùng (343/399) | `rq4/` (chưa làm) |
 
 Thư mục `../trunglam/` giữ nguyên, phần RQ1 ở đó đã đóng băng. Code ở đây chỉ import lại các hàm của `../trunglam/rq1/` (BM25, RRF, rerank, chấm điểm), không sửa chúng.
 

@@ -60,7 +60,7 @@ def lambda_loss(scores, labels):
 
 def teacher_scores(args, tpools, train, qtext, dtext, device):
     """Teacher reranker scores for every train question's gold + top-30 pool, computed once and cached next to the pools."""
-    cache = args.pools / f"teacher-{Path(args.teacher).name}-train{'-limit' + str(args.limit_queries) if args.limit_queries else ''}.json"
+    cache = args.pools / f"teacher-{Path(args.teacher).name}-logit-train{'-limit' + str(args.limit_queries) if args.limit_queries else ''}.json"
     if cache.exists():
         return json.loads(cache.read_text(encoding="utf-8"))
     from rerank import load_ce

@@ -13,16 +13,18 @@ from time import perf_counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rq1"))
+import torch  # noqa: E402
 from sentence_transformers import CrossEncoder  # noqa: E402
 
 from run import Z, load, rerank, setup_inference  # noqa: E402
 
 
 def load_ce(model, device, max_len=None):
-    """Public code from Z.RERANKERS (pinned revision) or a local folder; fp16 on cuda, as in RQ1."""
+    """Public code from Z.RERANKERS (pinned revision) or a local folder; fp16 on cuda, as in RQ1. Scores are raw logits:
+    the default sigmoid of single-label rerankers (aiteamrr, bgererank) saturates in fp16 and ties candidates."""
     pin, max_len = Z.RERANKERS.get(model), max_len or Z.RERANK_MAX_LENGTH
-    ce = CrossEncoder(pin["name"], revision=pin["revision"], max_length=max_len, device=device) if pin \
-        else CrossEncoder(model, max_length=max_len, device=device)
+    kw = dict(max_length=max_len, device=device, activation_fn=torch.nn.Identity())
+    ce = CrossEncoder(pin["name"], revision=pin["revision"], **kw) if pin else CrossEncoder(model, **kw)
     ce.model.eval()
     if device == "cuda":
         ce.model.half()
@@ -73,7 +75,6 @@ def rerank_maxp(ce, pool_rows, data, max_len):
 
 def latency(ce, pool_rows, data, n, device, max_len, maxp=False):
     """Per-question wall time of scoring its top 30 in one predict call, after 3 warm-up questions."""
-    import torch
     text = {d["_id"]: d["text"] for d in data["docs"]}
     qtext = {q["query_id"]: q["text"] for q in data["queries"]}
     ms, npairs = [], []

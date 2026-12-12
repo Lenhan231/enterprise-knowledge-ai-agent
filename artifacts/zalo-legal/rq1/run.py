@@ -140,7 +140,7 @@ def main():
     add("tfidf", r, sc, ms_per_query=(perf_counter() - t) * 1000 / n)
 
     # --- dense, then hybrid
-    hybrid = {}
+    hybrid, dense_top = {}, {}
     for code, m in dense_cfg.items():
         if cuda:
             torch.cuda.reset_peak_memory_stats()
@@ -169,6 +169,7 @@ def main():
         t = perf_counter()
         hr, hs = fusion.rrf_rank(bm25, bm25_pos, ranked, qids)  # full dense ranking in, as in RQ1
         hybrid[code] = ({q: r[:100] for q, r in hr.items()}, hs)
+        dense_top[code] = {q: r[:100] for q, r in ranked.items()}
         del hr, ranked
         free(cuda)
         fuse_ms = (perf_counter() - t) * 1000 / n
@@ -178,17 +179,20 @@ def main():
     for rcode, m in rr_cfg.items():
         if cuda:
             torch.cuda.reset_peak_memory_stats()
-        ce = CrossEncoder(m["name"], revision=m["revision"], max_length=Z.RERANK_MAX_LENGTH, device=runtime["device"])
+        # logits, not the default sigmoid: in fp16 the sigmoid saturates and ties candidates (review 2026-12-12)
+        ce = CrossEncoder(m["name"], revision=m["revision"], max_length=Z.RERANK_MAX_LENGTH, device=runtime["device"],
+                          activation_fn=torch.nn.Identity())
         ce.model.eval()
         if cuda:
             ce.model.half()
         new = []
-        for code in dense_cfg:
-            ranked, _, _, secs, scores = rerank.rerank_candidates(hybrid[code][0], docs, queries, evidence, ce,
+        for code, base in [(c, f"hyb_{c}") for c in dense_cfg] + [(c, c) for c in dense_cfg]:  # hybrid, then dense alone
+            pool = hybrid[code][0] if base.startswith("hyb_") else dense_top[code]
+            ranked, _, _, secs, scores = rerank.rerank_candidates(pool, docs, queries, evidence, ce,
                                                                   Z.CANDIDATE_K, include_scores=True)
             rr_ms = secs * 1000 / n
-            name = f"hyb_{code}+{rcode}"
-            add(name, ranked, scores, ms_per_query=COST[f"hyb_{code}"]["ms_per_query"] + rr_ms, rerank_ms_per_query=rr_ms)
+            name = f"{base}+{rcode}"
+            add(name, ranked, scores, ms_per_query=COST[base]["ms_per_query"] + rr_ms, rerank_ms_per_query=rr_ms)
             new.append(name)
         for name in new:
             COST[name]["peak_gpu_mb"] = mb_peak(cuda)  # peak of the reranker model across its three or six hybrids

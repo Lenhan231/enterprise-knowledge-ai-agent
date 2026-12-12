@@ -205,3 +205,13 @@ Nhỏ so với lớn trên dev (lượt đầu, dense, epoch tốt nhất theo n
 ## Dự đoán (ghi trước khi mở test)
 
 (điền sau grid, khi đã khoá cấu hình)
+
+### Kết quả hai ô grid đầu và luật dừng (ghi 2026-12-12 tối)
+
+| Ô (seed 42, dev 240) | Epoch chọn (dừng sớm sau ep2) | nDCG@10 dense | FE@5 dense | hit@1 dense |
+|---|---|---|---|---|
+| AITeamVN gốc | – | 0,783 | 0,879 | 0,637 |
+| lr 1e-5, skip 0 | ep1 | 0,781 | 0,867 | 0,650 |
+| lr 2e-5, skip 0 | ep1 | 0,777 | 0,858 | 0,637 |
+
+Cả hai ô đều không cao hơn gốc ở nDCG@10 dense, nên **luật dừng kích hoạt**: không chạy bốn ô còn lại. Kết luận cho AITeamVN trên dev: fine-tune không cải thiện dense. Hybrid tăng nhẹ (0,735 → 0,745–0,759) như lượt đầu. Kết quả: `zalo-rq2-out/grid/` (Kaggle `zalo-rq2-aiteam-lr{1e-5,2e-5}-skip0-s42`). Model chính tiếp theo chưa chốt: chờ Nhân chọn lại baseline RQ1 trên dev.

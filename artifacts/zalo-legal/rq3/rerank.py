@@ -3,6 +3,7 @@
 
   python rerank.py --model bgererank|<folder> --pools-file pools/pools-dev.jsonl --dataset-root /tmp/zalo-dev --out run.jsonl
   --latency N: instead, time N questions one at a time (30 pairs per call, as in deployment), write ms to --out (json)
+  --maxp: a passage longer than the pair limit is cut into windows overlapping by half, scored as max over windows
 """
 import argparse
 import json
@@ -36,24 +37,58 @@ def rerank_pools(ce, pool_rows, data):
     return ranked, scores
 
 
-def latency(ce, pool_rows, data, n, device):
+def score_question(ce, q, passages, max_len, maxp):
+    """One predict call for a question's candidates. maxp: MaxP (Dai & Callan 2019), windows of the passage that fit the
+    pair limit, overlapping by half; a candidate's score is its best window."""
+    pairs, owner = [(q, p) for p in passages], list(range(len(passages)))
+    if maxp:
+        tok = ce.tokenizer
+        budget = max_len - len(tok(q, add_special_tokens=False)["input_ids"]) - 4  # 4 = <s> </s></s> </s>
+        pairs, owner, h = [], [], budget // 2
+        for j, p in enumerate(passages):
+            ids = tok(p, add_special_tokens=False)["input_ids"]
+            for s in range(0, len(ids) - budget + h, h) if len(ids) > budget else [0]:
+                pairs.append((q, tok.decode(ids[s:s + budget]) if len(ids) > budget else p))
+                owner.append(j)
+    raw = ce.predict(pairs, batch_size=32, show_progress_bar=False)
+    best = [float("-inf")] * len(passages)
+    for j, v in zip(owner, raw):
+        best[j] = max(best[j], float(v))
+    return best, len(pairs)
+
+
+def rerank_maxp(ce, pool_rows, data, max_len):
+    """Same output as rerank_pools; exact score ties keep pool order."""
+    text = {d["_id"]: d["text"] for d in data["docs"]}
+    qtext = {q["query_id"]: q["text"] for q in data["queries"]}
+    ranked, scores = {}, {}
+    for r in pool_rows:
+        q, cands = r["query_id"], r["ranked"][: Z.CANDIDATE_K]
+        best, _ = score_question(ce, qtext[q], [text[c] for c in cands], max_len, True)
+        order = sorted(range(len(cands)), key=lambda i: (-best[i], i))
+        ranked[q] = [cands[i] for i in order] + [c for c in r["ranked"] if c not in set(cands)]
+        scores[q] = dict(zip(cands, best))
+    return ranked, scores
+
+
+def latency(ce, pool_rows, data, n, device, max_len, maxp=False):
     """Per-question wall time of scoring its top 30 in one predict call, after 3 warm-up questions."""
     import torch
     text = {d["_id"]: d["text"] for d in data["docs"]}
     qtext = {q["query_id"]: q["text"] for q in data["queries"]}
-    ms = []
+    ms, npairs = [], []
     for i, r in enumerate(pool_rows[: n + 3]):
-        pairs = [(qtext[r["query_id"]], text[c]) for c in r["ranked"][: Z.CANDIDATE_K]]
+        passages = [text[c] for c in r["ranked"][: Z.CANDIDATE_K]]
         if device == "cuda":
             torch.cuda.synchronize()
         t = perf_counter()
-        ce.predict(pairs, batch_size=Z.CANDIDATE_K, show_progress_bar=False)
+        npairs.append(score_question(ce, qtext[r["query_id"]], passages, max_len, maxp)[1])
         if device == "cuda":
             torch.cuda.synchronize()
         if i >= 3:
             ms.append((perf_counter() - t) * 1000)
     ms.sort()
-    return {"n": len(ms), "median_ms": statistics.median(ms), "p95_ms": ms[int(0.95 * (len(ms) - 1))], "mean_ms": statistics.fmean(ms),
+    return {"n": len(ms), "maxp": maxp, "pairs_per_question_mean": statistics.fmean(npairs[3:]), "median_ms": statistics.median(ms), "p95_ms": ms[int(0.95 * (len(ms) - 1))], "mean_ms": statistics.fmean(ms),
             "params_m": round(sum(p.numel() for p in ce.model.parameters()) / 1e6, 1), "device": device,
             "dtype": str(next(ce.model.parameters()).dtype), "torch_threads": torch.get_num_threads(),
             "cpu": next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), None),
@@ -68,16 +103,20 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
     ap.add_argument("--max-len", type=int, help="pair token limit (default Z.RERANK_MAX_LENGTH = 512; ablation only)")
+    ap.add_argument("--maxp", action="store_true", help="score long passages as max over half-overlapping windows")
     ap.add_argument("--latency", type=int, default=0, help="time this many questions instead of ranking all")
     args = ap.parse_args()
     device = setup_inference(args.device)["device"]
+    max_len = args.max_len or Z.RERANK_MAX_LENGTH
     rows = [json.loads(l) for l in args.pools_file.read_text(encoding="utf-8").splitlines() if l]
     if args.latency:
-        r = {"model": args.model, "max_len": args.max_len or Z.RERANK_MAX_LENGTH, **latency(load_ce(args.model, device, args.max_len), rows, load(args.dataset_root), args.latency, device)}
+        r = {"model": args.model, "max_len": max_len, **latency(load_ce(args.model, device, max_len), rows, load(args.dataset_root),
+                                                                args.latency, device, max_len, args.maxp)}
         args.out.write_text(json.dumps(r, indent=1))
         print(r)
         return
-    ranked, scores = rerank_pools(load_ce(args.model, device, args.max_len), rows, load(args.dataset_root))
+    ce, data = load_ce(args.model, device, max_len), load(args.dataset_root)
+    ranked, scores = rerank_maxp(ce, rows, data, max_len) if args.maxp else rerank_pools(ce, rows, data)
     with args.out.open("w", encoding="utf-8") as f:
         for r in rows:
             q = r["query_id"]

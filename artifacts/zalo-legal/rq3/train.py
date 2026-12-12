@@ -113,7 +113,8 @@ def main():
     dtext = {d["_id"]: d["text"] for d in train["docs"]}
 
     m = Z.RERANKERS[args.base]
-    ce = CrossEncoder(m["name"], revision=m["revision"], num_labels=1, max_length=args.max_len, device=device)
+    ce = CrossEncoder(m["name"], revision=m["revision"], num_labels=1, max_length=args.max_len, device=device,
+                    activation_fn=torch.nn.Identity())  # logits: fp16 sigmoid ties candidates on dev
     model, tok = ce.model, ce.tokenizer
     if args.grad_ckpt:
         model.gradient_checkpointing_enable()

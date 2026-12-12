@@ -1,0 +1,109 @@
+{
+ "run_id": "zalo-rq1-20261212T124758Z-5297f1ce",
+ "runtime": {
+  "requested_device": "cuda",
+  "device": "cuda",
+  "device_name": "Tesla T4",
+  "torch_version": "2.11.0+cu130",
+  "cuda_version": "13.0",
+  "dtype": "float16 (neural models)",
+  "autocast": false,
+  "tf32": false,
+  "seed": 42,
+  "deterministic_warn_only": true,
+  "cublas_workspace_config": ":4096:8"
+ },
+ "sentence_transformers": "5.7.0",
+ "pyvi": "0.1.1",
+ "dense": {
+  "minilm": {
+   "name": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+   "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+   "qp": "",
+   "dp": "",
+   "max_len": 512,
+   "seg": false,
+   "leaked": false
+  },
+  "e5base": {
+   "name": "intfloat/multilingual-e5-base",
+   "revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
+   "qp": "query: ",
+   "dp": "passage: ",
+   "max_len": 512,
+   "seg": false,
+   "leaked": false
+  },
+  "bgem3": {
+   "name": "BAAI/bge-m3",
+   "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+   "qp": "",
+   "dp": "",
+   "max_len": 512,
+   "seg": false,
+   "leaked": false
+  },
+  "aiteam": {
+   "name": "AITeamVN/Vietnamese_Embedding",
+   "revision": "dea33aa1ab339f38d66ae0a40e6c40e0a9249568",
+   "qp": "",
+   "dp": "",
+   "max_len": 512,
+   "seg": false,
+   "leaked": false
+  },
+  "bkai_seg": {
+   "name": "bkai-foundation-models/vietnamese-bi-encoder",
+   "revision": "84f9d9ada0d1a3c37557398b9ae9fcedcdf40be0",
+   "qp": "",
+   "dp": "",
+   "max_len": 256,
+   "seg": true,
+   "leaked": true
+  },
+  "bkai_raw": {
+   "name": "bkai-foundation-models/vietnamese-bi-encoder",
+   "revision": "84f9d9ada0d1a3c37557398b9ae9fcedcdf40be0",
+   "qp": "",
+   "dp": "",
+   "max_len": 256,
+   "seg": false,
+   "leaked": true
+  }
+ },
+ "rerankers": {
+  "mminilm": {
+   "name": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+   "revision": "1427fd652930e4ba29e8149678df786c240d8825"
+  },
+  "bgererank": {
+   "name": "BAAI/bge-reranker-v2-m3",
+   "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+  },
+  "aiteamrr": {
+   "name": "AITeamVN/Vietnamese_Reranker",
+   "revision": "f536976248403314225d7fdfdbc87f0e9516a54e"
+  }
+ },
+ "candidate_k": 30,
+ "rrf_k": 60,
+ "dense_batch_size": 32,
+ "rerank_batch_size": 8,
+ "bootstrap": 2000,
+ "seed": 42,
+ "dataset_sha256": {
+  "corpus.jsonl": "2f5b1898c06dfdbd227432e18b0f13c21183943ce12b122f6a8aec8c20622ca0",
+  "queries.jsonl": "55c70a05ad0076a34516dd2da8a2a6ca6dbe87fe3524f5a30955d1709b6b8ec9",
+  "qrels.tsv": "9d41bcfe3475dd5af84084c46b02fdd2d6df028891ae3c4f65ab7585c654706e",
+  "evidence_bundles.jsonl": "6d961b169af07a9d2ba7b60aae1e1f96f4a49512bea56b4904643a72c3bfe206"
+ },
+ "counts": {
+  "queries": 788,
+  "docs": 61425
+ },
+ "smoke": {
+  "only": null,
+  "limit_queries": null,
+  "limit_docs": null
+ }
+}

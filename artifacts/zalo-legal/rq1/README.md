@@ -134,7 +134,70 @@ Các cấu hình đầu chỉ cách nhau 3–4 câu, trong mức nhiễu (`aitea
 
 ## Kết quả bản 2 trên test (51 cấu hình, chỉ để báo bảng)
 
-(chờ chạy notebook [`notebook/rq1-zalo.ipynb`](notebook/rq1-zalo.ipynb); không chọn gì trên test)
+Kaggle kernel `anquocc/commit-6e30506` (T4, notebook ghim `6e30506`), chạy 2026-12-12. Số đầy đủ ở [`results/v2-test/`](results/v2-test/) (`metrics.json`, `run_config.json`, `collapsed_duplicates.json`); băm dữ liệu trùng với bản 1. Không chọn gì trên test: baseline vẫn là `aiteam` (chọn trên dev).
+
+Ba cột cuối chấm lại sau khi gộp điều luật trùng chữ (`eval/score.py --collapse-duplicates` trên top 30 đã lưu). Gộp trùng gần như không đổi full_evidence@5 (thêm 0–5 câu), nhưng tăng hit@1 khoảng 0,02–0,03 và nDCG@10 khoảng 0,01 ở các cấu hình có reranker, vì bản trùng không còn chiếm hạng 1. Thứ tự các cấu hình đầu bảng không đổi.
+
+| Hạng | Cấu hình | Rò rỉ | FE@5 | CI95 | nDCG@10 | hit@1 | recall@30 | rerank ms/câu | FE@5 gộp trùng | nDCG@10 gộp | hit@1 gộp |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | `hyb_bkai_seg+aiteamrr` | có | 732/788 | 0,910–0,945 | 0,867 | 0,760 | 0,988 | 500 | 733 | 0,878 | 0,787 |
+| 2 | `bkai_seg+aiteamrr` | có | 731/788 | 0,909–0,944 | 0,869 | 0,772 | 0,968 | 435 | 732 | 0,879 | 0,797 |
+| 2 | `hyb_aiteam+aiteamrr` |  | 731/788 | 0,909–0,944 | 0,862 | 0,754 | 0,984 | 525 | 731 | 0,872 | 0,780 |
+| 4 | `hyb_bkai_raw+aiteamrr` | có | 730/788 | 0,907–0,944 | 0,857 | 0,751 | 0,964 | 490 | 731 | 0,867 | 0,778 |
+| 5 | `hyb_e5base+aiteamrr` |  | 729/788 | 0,905–0,942 | 0,859 | 0,755 | 0,967 | 506 | 729 | 0,869 | 0,782 |
+| 5 | `hyb_bgem3+aiteamrr` |  | 729/788 | 0,905–0,942 | 0,861 | 0,756 | 0,975 | 518 | 729 | 0,871 | 0,782 |
+| 7 | `aiteam+aiteamrr` |  | 726/788 | 0,901–0,939 | 0,852 | 0,746 | 0,962 | 496 | 726 | 0,863 | 0,773 |
+| 8 | `bkai_seg` | có | 721/788 | 0,895–0,933 | 0,843 | 0,720 | 0,968 |  | 721 | 0,851 | 0,740 |
+| 9 | `bgem3+aiteamrr` |  | 717/788 | 0,888–0,929 | 0,847 | 0,744 | 0,942 | 490 | 717 | 0,857 | 0,770 |
+| 10 | `aiteam` |  | 715/788 | 0,887–0,926 | 0,832 | 0,708 | 0,962 |  | 716 | 0,841 | 0,732 |
+| 11 | `hyb_bkai_seg` | có | 711/788 | 0,881–0,923 | 0,822 | 0,676 | 0,988 |  | 712 | 0,832 | 0,701 |
+| 12 | `bkai_seg+bgererank` | có | 710/788 | 0,879–0,920 | 0,796 | 0,638 | 0,968 | 438 | 711 | 0,805 | 0,659 |
+| 13 | `e5base+aiteamrr` |  | 699/788 | 0,864–0,909 | 0,825 | 0,730 | 0,905 | 464 | 699 | 0,835 | 0,758 |
+| 14 | `hyb_aiteam` |  | 685/788 | 0,845–0,892 | 0,774 | 0,614 | 0,984 |  | 687 | 0,784 | 0,637 |
+| 15 | `bkai_seg+mminilm` | có | 683/788 | 0,841–0,890 | 0,749 | 0,561 | 0,968 | 118 | 684 | 0,757 | 0,580 |
+| 16 | `hyb_bkai_seg+bgererank` | có | 681/788 | 0,839–0,886 | 0,770 | 0,609 | 0,988 | 501 | 683 | 0,779 | 0,631 |
+| 17 | `aiteam+bgererank` |  | 678/788 | 0,834–0,883 | 0,766 | 0,605 | 0,962 | 498 | 680 | 0,774 | 0,627 |
+| 18 | `hyb_minilm+aiteamrr` |  | 676/788 | 0,831–0,882 | 0,802 | 0,717 | 0,882 | 353 | 676 | 0,812 | 0,741 |
+| 19 | `bkai_raw+aiteamrr` | có | 674/788 | 0,830–0,881 | 0,799 | 0,714 | 0,870 | 425 | 675 | 0,808 | 0,737 |
+| 19 | `hyb_bkai_raw+bgererank` | có | 674/788 | 0,829–0,879 | 0,761 | 0,604 | 0,964 | 495 | 675 | 0,770 | 0,627 |
+| 21 | `hyb_aiteam+bgererank` |  | 671/788 | 0,826–0,874 | 0,764 | 0,607 | 0,984 | 529 | 673 | 0,773 | 0,628 |
+| 22 | `bgem3+bgererank` |  | 666/788 | 0,819–0,869 | 0,754 | 0,604 | 0,942 | 494 | 667 | 0,762 | 0,626 |
+| 23 | `hyb_bgem3+bgererank` |  | 665/788 | 0,819–0,867 | 0,759 | 0,607 | 0,975 | 521 | 667 | 0,767 | 0,627 |
+| 24 | `hyb_e5base+bgererank` |  | 661/788 | 0,813–0,863 | 0,759 | 0,603 | 0,967 | 511 | 663 | 0,767 | 0,624 |
+| 25 | `hyb_bgem3` |  | 656/788 | 0,805–0,857 | 0,733 | 0,555 | 0,975 |  | 659 | 0,742 | 0,575 |
+| 26 | `e5base+bgererank` |  | 653/788 | 0,803–0,853 | 0,742 | 0,598 | 0,905 | 467 | 654 | 0,751 | 0,619 |
+| 27 | `bkai_raw+bgererank` | có | 645/788 | 0,791–0,845 | 0,727 | 0,590 | 0,870 | 426 | 645 | 0,734 | 0,609 |
+| 28 | `bgem3` |  | 640/788 | 0,784–0,839 | 0,712 | 0,536 | 0,942 |  | 644 | 0,720 | 0,553 |
+| 29 | `hyb_bkai_raw` | có | 638/788 | 0,780–0,835 | 0,702 | 0,522 | 0,964 |  | 638 | 0,711 | 0,538 |
+| 30 | `hyb_bkai_seg+mminilm` | có | 637/788 | 0,779–0,835 | 0,709 | 0,524 | 0,988 | 131 | 641 | 0,717 | 0,543 |
+| 30 | `hyb_minilm+bgererank` |  | 637/788 | 0,780–0,835 | 0,729 | 0,586 | 0,882 | 358 | 638 | 0,737 | 0,605 |
+| 32 | `aiteam+mminilm` |  | 635/788 | 0,777–0,832 | 0,704 | 0,529 | 0,962 | 128 | 637 | 0,713 | 0,548 |
+| 33 | `hyb_minilm+mminilm` |  | 631/788 | 0,772–0,826 | 0,693 | 0,520 | 0,882 | 111 | 633 | 0,701 | 0,538 |
+| 34 | `hyb_bkai_raw+mminilm` | có | 629/788 | 0,768–0,825 | 0,697 | 0,523 | 0,964 | 133 | 634 | 0,706 | 0,542 |
+| 35 | `hyb_aiteam+mminilm` |  | 616/788 | 0,753–0,810 | 0,693 | 0,524 | 0,984 | 134 | 619 | 0,701 | 0,543 |
+| 36 | `bkai_raw+mminilm` | có | 612/788 | 0,745–0,807 | 0,687 | 0,536 | 0,870 | 119 | 612 | 0,696 | 0,556 |
+| 36 | `bgem3+mminilm` |  | 612/788 | 0,746–0,805 | 0,692 | 0,525 | 0,942 | 125 | 615 | 0,700 | 0,546 |
+| 38 | `hyb_e5base+mminilm` |  | 611/788 | 0,746–0,802 | 0,689 | 0,520 | 0,967 | 125 | 614 | 0,698 | 0,539 |
+| 39 | `hyb_bgem3+mminilm` |  | 609/788 | 0,742–0,801 | 0,692 | 0,523 | 0,975 | 126 | 613 | 0,700 | 0,542 |
+| 40 | `bm25_seg` |  | 606/788 | 0,739–0,798 | 0,650 | 0,452 | 0,931 |  | 607 | 0,659 | 0,471 |
+| 40 | `hyb_e5base` |  | 606/788 | 0,740–0,797 | 0,668 | 0,482 | 0,967 |  | 609 | 0,677 | 0,501 |
+| 42 | `e5base+mminilm` |  | 605/788 | 0,739–0,797 | 0,680 | 0,519 | 0,905 | 122 | 608 | 0,689 | 0,541 |
+| 43 | `bm25` |  | 596/788 | 0,726–0,784 | 0,636 | 0,438 | 0,897 |  | 598 | 0,645 | 0,458 |
+| 44 | `bkai_raw` | có | 563/788 | 0,683–0,746 | 0,610 | 0,433 | 0,870 |  | 566 | 0,617 | 0,444 |
+| 45 | `e5base` |  | 542/788 | 0,654–0,718 | 0,597 | 0,431 | 0,905 |  | 545 | 0,604 | 0,448 |
+| 46 | `tfidf` |  | 442/788 | 0,527–0,595 | 0,484 | 0,315 | 0,810 |  | 444 | 0,492 | 0,332 |
+| 47 | `hyb_minilm` |  | 284/788 | 0,327–0,393 | 0,320 | 0,181 | 0,882 |  | 289 | 0,326 | 0,192 |
+| 48 | `minilm+mminilm` |  | 205/788 | 0,230–0,289 | 0,241 | 0,212 | 0,261 | 101 | 205 | 0,246 | 0,225 |
+| 48 | `minilm+aiteamrr` |  | 205/788 | 0,230–0,289 | 0,247 | 0,227 | 0,261 | 230 | 205 | 0,254 | 0,244 |
+| 48 | `minilm+bgererank` |  | 205/788 | 0,230–0,289 | 0,247 | 0,227 | 0,261 | 234 | 205 | 0,253 | 0,241 |
+| 51 | `minilm` |  | 153/788 | 0,168–0,220 | 0,166 | 0,112 | 0,261 |  | 155 | 0,167 | 0,115 |
+
+Những điểm chính:
+- `aiteam` (baseline chọn trên dev) đạt 715/788 trên test. Ba cấu hình có reranker `aiteamrr` đứng trên nó: `hyb_aiteam+aiteamrr` 731 (30 câu hơn, 14 câu kém, McNemar p = 0,023 chưa hiệu chỉnh), `aiteam+aiteamrr` 726 (26 và 15, p = 0,12). Trên test, rerank `aiteam` bằng `aiteamrr` tăng nDCG@10 thêm 0,020 (CI95 bootstrap ghép cặp 0,007–0,033) và hit@1 (71 câu hơn, 41 câu kém, p = 0,006). Tức là trên test reranker có giúp, rõ nhất ở thứ tự trong top 5; trên 240 câu dev thì không thấy ở full_evidence@5.
+- `aiteam` đứng riêng hơn hybrid của nó (`hyb_aiteam` 685; 57 câu hơn, 27 câu kém, p = 0,001). Gộp BM25 bằng RRF làm hại dense mạnh.
+- `aiteam` hơn pipeline cũ `hyb_minilm+mminilm` (631/788): 104 câu hơn, 20 câu kém, p ≈ 7·10⁻¹⁵; nDCG@10 hơn 0,139.
+- `bge-reranker-v2-m3` vẫn làm `hyb_aiteam` tệ đi (685 → 671) cả khi dùng logit, nên không phải do hoà điểm. Mức này giống bản 1 (671).
+- Mã hoá kho (61.425 điều, T4, FP16): `minilm` 132 s, `bkai` 200–225 s, `e5base` 266 s, `bgem3` và `aiteam` khoảng 758 s. Rerank 30 ứng viên mỗi câu: `aiteamrr` và `bgererank` khoảng 430–530 ms, `mminilm` khoảng 100–135 ms.
 
 ## Chạy
 
@@ -151,23 +214,38 @@ Ghi ngày 2026-12-12, sau khi đã xem kết quả bản 1 trên test.
 
 1. **Điều luật trùng chữ.** Kho có 715 nhóm điều luật giống hệt nhau về chữ nhưng khác ID (1.452 điều; 379 là bản `nd-cp`/`nđ-cp` của cùng một nghị định, còn lại là các điều chung chung lặp giữa nhiều văn bản), xem [`../dups.py`](../dups.py). Chỉ một bản có nhãn, và bản không nhãn hay đứng trên vì hoà điểm được phá theo thứ tự chữ cái của ID. Bảng chính giữ cách chấm định trước; notebook chấm thêm một bảng coi mỗi nhóm là một điều (`eval/score.py --collapse-duplicates`, mục 8).
 2. **Chọn baseline chuyển từ test sang dev.** Bản 1 chọn trên chính test, trong khi bốn cấu hình đầu chỉ cách nhau 2–3 câu (`hyb_aiteam+aiteamrr` so với `hyb_e5base+aiteamrr`: McNemar p = 0,83). Chọn trên test vừa làm số baseline lạc quan, vừa trái quy ước "chỉ chọn trên dev" của RQ2–RQ3. Bản 2 chọn trên 240 câu dev, ra `aiteam` (mục "Chọn baseline trên dev").
-3. **Reranker trả logit thay cho sigmoid** (commit `a526d0a`). Ở FP16, sigmoid bão hoà gần 1 nên nhiều điều trong top 30 bị hoà điểm. Trên dev, `aiteamrr` có 42 câu bị hoà điểm trong top 5 khi dùng sigmoid, còn 16 khi dùng logit; nDCG@10 từ 0,801 lên 0,805 (Nhân đo khi sửa).
+3. **Reranker trả logit thay cho sigmoid** (commit `a526d0a`). Ở FP16, sigmoid bão hoà gần 1 nên nhiều điều trong top 30 bị hoà điểm. Trên dev, `aiteamrr` có 42 câu bị hoà điểm trong top 5 khi dùng sigmoid, còn 16 khi dùng logit; nDCG@10 từ 0,801 lên 0,805 (Nhân đo khi sửa). Trên test, số gần như không đổi: `hyb_aiteam+aiteamrr` 731 → 731/788, nDCG@10 0,863 → 0,862; `hyb_aiteam+bgererank` 671 → 671.
 4. **Thêm rerank trên dense đứng riêng** (18 cấu hình, tổng 51). Lý do: ở bản 1, `aiteam` đứng riêng (715/788) hơn hybrid của nó (`hyb_aiteam`, 685/788), nên chỉ rerank trên hybrid là thiếu.
-5. **Kiểm tra BM25 không stopword** (`run.py --nostop-check`, chỉ trên dev; hai cấu hình `bm25_nostop`, `hyb_nostop_aiteam` không được chọn và không vào họ Holm). Cách đọc định trước: nếu `hyb_nostop_aiteam` vẫn thua hoặc ngang `aiteam` thì kết luận "gộp BM25 không giúp dense mạnh" đứng vững; nếu thắng rõ thì ghi vào hạn chế "BM25 chỉnh cho văn bản luật có thể giúp hybrid". Kết quả: (chờ chạy).
+5. **Kiểm tra BM25 không stopword** (`run.py --nostop-check`, chỉ trên dev; hai cấu hình `bm25_nostop`, `hyb_nostop_aiteam` không được chọn và không vào họ Holm). Cách đọc định trước: nếu `hyb_nostop_aiteam` vẫn thua hoặc ngang `aiteam` thì kết luận "gộp BM25 không giúp dense mạnh" đứng vững; nếu thắng rõ thì ghi vào hạn chế "BM25 chỉnh cho văn bản luật có thể giúp hybrid". Kết quả trên dev (kernel `anquocc/commit-6e30506`, [`results/v2-dev-nostop/`](results/v2-dev-nostop/)): `bm25_nostop` 187/240 so với `bm25` 183 (7 câu hơn, 3 câu kém, p = 0,34). `hyb_nostop_aiteam` 203/240, hơn `hyb_aiteam` 2 câu (201) nhưng vẫn kém `aiteam` đứng riêng (211; 4 câu hơn, 12 câu kém, p = 0,08; nDCG@10 thấp hơn 0,039, CI95 −0,067 đến −0,010). **Kết luận đứng vững:** bỏ stopword chỉ nhích BM25 lên một chút, và hybrid với BM25 sạch vẫn thua dense mạnh đứng riêng.
 6. **Độ trễ:** chỉ báo thời gian mã hoá kho, thời gian rerank và bộ nhớ GPU (xem ghi chú dưới bảng câu con).
 7. **Holm:** sửa câu mô tả cho khớp code (hiệu chỉnh chung bốn họ), code không đổi.
 8. **Độ dài 512 token giữ nguyên** cho mọi model (bkai 256), dù AITeamVN train ở 2.048 (embedding) và 2.304 token (reranker), và 401/793 cặp câu hỏi và điều đúng của test dài quá 512. Số RQ1 vì vậy là "ở ngân sách 512 token"; RQ3 đo riêng ảnh hưởng của độ dài.
 9. **Ghi chú tái lập:** ở revision ghim `5617a9f6` của bge-m3 chỉ có `pytorch_model.bin`; khi chạy, thư viện tải `model.safetensors` từ commit `9a0624b8` (bản chuyển định dạng của cùng trọng số), như `__huggingface_repos__.json` của kernel ghi lại.
 
-## Kết luận các dự đoán (theo bản 1 trên test và bản 2 trên dev; xem lại khi có bản 2 trên test)
+## Kết luận các dự đoán (theo bản 2 trên test, kèm dev)
 
-- **P1: đúng một nửa.** Trên test bản 1, cấu hình tốt nhất là hybrid với reranker lớn và hơn pipeline cũ có ý nghĩa (111 câu so với 11, p Holm ≈ 2·10⁻²⁰). Nhưng khi chọn trên dev, cấu hình có full_evidence@5 cao nhất là `aiteam` đứng riêng; reranker lớn chỉ thắng ở nDCG@10 và hit@1. Trên dev, `aiteam` hơn pipeline cũ 28 câu so với 8 (p chính xác 0,001, p Holm 0,06).
-- **P2: đúng.** Test bản 1: `aiteam` 715 ≥ `bgem3` 640 > `e5base` 542 > `minilm` 153; `bgem3` hơn `bm25` (640 so với 596, p Holm 0,012). Trên dev `bgem3` và `bm25` ngang nhau (184 và 183/240).
+- **P1: đúng một nửa.** Trên test (bản 1 và bản 2), cấu hình cao nhất không rò rỉ là `hyb_aiteam+aiteamrr` (731/788), hơn pipeline cũ có ý nghĩa (111 câu so với 11, p Holm ≈ 2·10⁻²⁰). Nhưng theo luật chọn trên dev, baseline là `aiteam` đứng riêng, không phải hybrid có reranker: trên dev reranker không tăng full_evidence@5, chỉ tăng nDCG@10 và hit@1. `aiteam` vẫn hơn pipeline cũ có ý nghĩa trên test (104 câu so với 20, p ≈ 7·10⁻¹⁵); trên dev là 28 so với 8 (p 0,001, p Holm 0,06).
+- **P2: đúng.** Test bản 1: `aiteam` 715 ≥ `bgem3` 640 > `e5base` 542 > `minilm` 153; `bgem3` hơn `bm25` (640 so với 596; p Holm 0,018 ở bản 2). Trên dev `bgem3` và `bm25` ngang nhau (184 và 183/240).
 - **P3: đúng, nhưng 1b bị nhiễu stopword** (xem trên). `bm25_seg` hơn `bm25` 10 câu (1,3 điểm, p Holm 1,0). `bkai_raw` thấp hơn `bkai_seg` 158 câu (20 điểm).
 - **P4: đúng.** Ở nhóm trùng từ thấp, `bm25` đạt 156/283 so với `aiteam` 248/283 (cách 92 câu); nhóm vừa cách 17, nhóm cao cách 10. Dev cho cùng hình dạng (19, −1, 10).
-- **P5: đúng.** Reranker lớn thêm khoảng 484 ms mỗi câu trên T4 (30 cặp, 512 token), mMiniLM khoảng 116 ms.
+- **P5: đúng.** Reranker lớn thêm khoảng 430–530 ms mỗi câu trên T4 (30 cặp, 512 token), mMiniLM khoảng 100–135 ms.
 - **P6: yếu.** `bkai_seg` chỉ hơn `aiteam` 6 câu trên test (721 so với 715) và thua trên dev (206 so với 211/240), không "cao bất thường". Mặt khác, lời "không train trên Zalo" của AITeamVN chỉ là lời tác giả: model card không công bố dữ liệu train, và tác giả tự đánh giá trên toàn bộ tập train Zalo 2021, nơi GreenNode cắt test ra.
 
 ## Đọc tay các câu trượt (câu con 1c)
 
-Mẫu 50 câu `aiteam` trượt trên test (seed 42) do notebook xuất ra (`failures-aiteam.md`, script [`failures.py`](failures.py)). Phân loại: (chờ đọc).
+Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), xuất bằng [`failures.py`](failures.py): [`results/v2-test/failures-aiteam.md`](results/v2-test/failures-aiteam.md). Người đọc là Claude (2026-12-13), mỗi câu xếp vào một nhóm chính; nên có người đọc lại các câu nhóm C trước khi đưa vào luận văn.
+
+| Nhóm | Số câu | Điều đúng nằm trong top 30 | Ví dụ |
+|---|---|---|---|
+| A. Đáp án nằm sâu trong một điều dài dạng liệt kê (khoản, điểm); phần đầu điều chỉ là câu chung | 25 | 15 | 14 câu "Mức phạt hành vi ..." đều có điều đúng là Điều 15 Nghị định 100/2019/NĐ-CP (quản lý, bảo trì kết cấu hạ tầng giao thông đường bộ), thêm 5 câu vào Điều 5, 6 của cùng nghị định; "Khu kinh tế ven biển là gì?" nằm trong điều "Giải thích từ ngữ" |
+| B. Đúng văn bản, sai điều (điều lân cận cùng văn bản) | 6 | 5 | hỏi về đình chỉ hoạt động khám chữa bệnh: trả về Điều 32–34 thay vì Điều 28 của Nghị định 50/2019 |
+| C. Nhãn đáng ngờ: điều được trả về trả lời được câu hỏi, hoặc khớp hơn điều có nhãn | 7 | 5 | "Xử lý người được tha tù trước thời hạn vi phạm nghĩa vụ": hạng 1 là Điều 69 Luật Thi hành án hình sự, tên điều trùng gần nguyên câu hỏi, nhưng nhãn là Điều 66 |
+| D. Câu hỏi đời thường, phải suy luận mới nối được với điều luật | 7 | 1 | "Phạt cọc gấp đôi có đúng luật?" → Điều 328 Bộ luật Dân sự (đặt cọc); "Đốt vàng mã có bị cấm?" |
+| M. Câu có hai điều đúng, chỉ tìm được một | 3 | 1 | |
+| E. Bản trùng chữ của điều đúng đứng trên | 1 | 1 | `146/2018/nð-cp+27` (chữ ð) đứng hạng 5, bản có nhãn hạng 6 |
+| G. Câu hỏi chung chung, nhiều văn bản có điều gần như giống hệt | 1 | 1 | "Nguồn kinh phí của ngân sách trung ương ..." |
+
+Nhận xét:
+- Nhóm A lớn nhất (25/50) và gắn với giới hạn 512 token: phần nói đúng hành vi thường nằm sau token 512 nên bị cắt. Riêng Nghị định 100/2019 chiếm 19/50 câu; tập test có nhiều câu sinh từ từng điểm của cùng một điều dài.
+- 29/50 câu có mọi điều đúng nằm trong top 30, nên một reranker đọc được nội dung có thể cứu; khớp với việc rerank bằng `aiteamrr` tăng điểm trên test.
+- Nhóm C (7/50) và E (1/50) cho thấy 8/50 câu trượt có thể không phải lỗi của model mà do nhãn chỉ có một điều đúng hoặc do bản trùng.

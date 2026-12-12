@@ -10,6 +10,7 @@ import common as C  # noqa: E402
 import evaluate  # noqa: E402
 import mine  # noqa: E402
 import pipeline  # noqa: E402
+import rq1_reference  # noqa: E402
 import train  # noqa: E402
 
 
@@ -39,6 +40,13 @@ class Pick(unittest.TestCase):
         negs, _ = mine.pick(["x"], [], ["p"], lambda c: 0.1, pos_sim=0.9, n=4)
         self.assertEqual(negs, ["x"])
 
+    def test_skip_top_drops_first_non_gold_of_each_list(self):
+        sim = lambda c: 0.1
+        # dense without gold: a b c d; bm25 without gold: x y z -> skip 2 -> dense c d, bm25 z
+        negs, _ = mine.pick(["a", "p", "b", "c", "d"], ["x", "y", "p", "z"], ["p"], sim, pos_sim=0.9, n=4, skip=2)
+        self.assertEqual(negs, ["c", "z", "d"])
+        self.assertEqual(mine.pick(["a", "b"], ["x"], ["p"], sim, pos_sim=0.9, n=4, skip=0)[0], ["a", "x", "b"])
+
     def test_margin_boundary_kept(self):
         negs, dropped = mine.pick(["x"], [], ["p"], lambda c: 0.95 * 0.8, pos_sim=0.8, n=1)
         self.assertEqual((negs, dropped), (["x"], 0))
@@ -62,10 +70,47 @@ class Rows(unittest.TestCase):
                              [{"query_id": "q", "text": "Q"}], {"qp": "", "dp": ""})
 
 
+def res(ndcg, fe):
+    return {"dense": {"run": {"ndcg@10": ndcg, "full_evidence_questions": fe}}}
+
+
 class Select(unittest.TestCase):
-    def test_tie_takes_earlier_epoch(self):
-        r = lambda n: {"dense": {"run": {"full_evidence_questions": n}}}
-        self.assertEqual(evaluate.select({"ep1": r(5), "ep2": r(7), "ep3": r(7)}, ["ep1", "ep2", "ep3"]), "ep2")
+    def test_ndcg_first(self):
+        self.assertEqual(evaluate.select({"ep1": res(0.70, 9), "ep2": res(0.71, 5)}, ["ep1", "ep2"]), "ep2")
+
+    def test_tie_ndcg_then_fe_then_earlier(self):
+        r = {"ep1": res(0.7, 5), "ep2": res(0.7, 7), "ep3": res(0.7, 7)}
+        self.assertEqual(evaluate.select(r, ["ep1", "ep2", "ep3"]), "ep2")
+
+
+class EarlyStop(unittest.TestCase):
+    def test_patience_one(self):
+        r = {"ep1": res(0.70, 5), "ep2": res(0.72, 5), "ep3": res(0.71, 9), "ep4": res(0.72, 5)}
+        self.assertEqual(train.best_and_stop(r, ["ep1"], 1), ("ep1", False))
+        self.assertEqual(train.best_and_stop(r, ["ep1", "ep2"], 1), ("ep2", False))
+        self.assertEqual(train.best_and_stop(r, ["ep1", "ep2", "ep3"], 1), ("ep2", True))  # FE gain alone does not count
+        self.assertEqual(train.best_and_stop(r, ["ep1", "ep2", "ep3", "ep4"], 2), ("ep2", True))  # equal is no gain
+
+    def test_patience_two_waits(self):
+        r = {"ep1": res(0.72, 5), "ep2": res(0.71, 5), "ep3": res(0.73, 5)}
+        self.assertEqual(train.best_and_stop(r, ["ep1", "ep2"], 2), ("ep1", False))
+        self.assertEqual(train.best_and_stop(r, ["ep1", "ep2", "ep3"], 2), ("ep3", False))
+
+
+class Reference(unittest.TestCase):
+    def test_convert_one_config(self):
+        lines = [json.dumps({"config": c, "query_id": q, "top30": [f"{c}{q}"]}) for c in ("aiteam", "hyb_aiteam") for q in "ab"]
+        self.assertEqual(rq1_reference.convert(lines, "hyb_aiteam"),
+                         [{"query_id": "a", "ranked": ["hyb_aiteama"]}, {"query_id": "b", "ranked": ["hyb_aiteamb"]}])
+        with self.assertRaises(SystemExit):
+            rq1_reference.convert(lines, "bm25")
+
+
+class Batch(unittest.TestCase):
+    def test_global_batch_fixed(self):
+        self.assertEqual([C.per_device_batch(n) for n in (1, 2)], [64, 32])
+        with self.assertRaises(AssertionError):
+            C.per_device_batch(3)
 
 
 class Data(unittest.TestCase):
@@ -89,10 +134,11 @@ class Data(unittest.TestCase):
             root = fake_root(Path(d) / "src")
             (Path(d) / "split.json").write_text(json.dumps({"dev": ["q0"], "train": []}))
             with self.assertRaises(AssertionError):
-                evaluate.run(C.MODELS["e5base"], "e5base", root, Path(d) / "split.json", Path(d) / "o", [], "cpu", None, None)
+                evaluate.DevEval(C.MODELS["e5base"], "e5base", root, Path(d) / "split.json", Path(d) / "o", "cpu", None, None)
 
     def test_fixed_settings(self):
-        self.assertEqual((C.EPOCHS, C.BATCH, C.N_NEG, C.MARGIN, C.SEED, C.MAX_LEN), (3, 32, 4, 0.95, 42, 512))
+        self.assertEqual((C.EPOCHS, C.PATIENCE, C.BATCH, C.WARMUP, C.N_NEG, C.MARGIN, C.SKIP_TOP, C.SEED, C.MAX_LEN),
+                         (5, 1, 64, 0.10, 4, 0.95, 0, 42, 512))
         self.assertEqual({k: v["revision"] for k, v in C.MODELS.items()},
                          {k: C.Z.DENSE[k]["revision"] for k in ("bgem3", "aiteam", "e5base")})
         self.assertEqual(C.MODELS["e5base"]["qp"], "query: ")

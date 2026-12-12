@@ -1,5 +1,5 @@
 import runpy, sys
-sys.argv = ["run_kernel.py", *"bgem3".split()]
+sys.argv = ["run_kernel.py", *"--models bgem3".split()]
 import glob
 hits = glob.glob("/kaggle/input/**/artifacts/zalo-legal/rq2/kaggle/run_kernel.py", recursive=True)
 if not hits:  # archive not unpacked by Kaggle

@@ -23,11 +23,19 @@ import numpy as np  # noqa: E402
 from methods import lexical  # noqa: E402
 from tools.data import load  # noqa: E402,F401  (re-exported)
 
-SEED = 42
-EPOCHS, BATCH, WARMUP, WEIGHT_DECAY, SCALE, MAX_LEN = 3, 32, 0.10, 0.01, 20.0, 512
-N_NEG, POOL, MARGIN = 4, 50, 0.95
+SEED = 42  # split, mining fill and default training seed; --seed changes training only
+# 2026-12-12 (README "Thay đổi sau khi chạy"): max 5 epochs + early stopping on dev nDCG@10, global batch 64
+EPOCHS, PATIENCE, BATCH, WARMUP, WEIGHT_DECAY, SCALE, MAX_LEN = 5, 1, 64, 0.10, 0.01, 20.0, 512
+N_NEG, POOL, MARGIN, SKIP_TOP = 4, 50, 0.95, 0
 HP = {"bgem3": dict(lr=1e-5, mini_batch=4), "aiteam": dict(lr=1e-5, mini_batch=4), "e5base": dict(lr=2e-5, mini_batch=8)}
 MODELS = {code: {**Z.DENSE[code], **hp, "max_len": MAX_LEN} for code, hp in HP.items()}  # same revisions as RQ1
+
+
+def per_device_batch(n_gpu: int) -> int:
+    """Global batch stays BATCH whatever the GPU count (Kaggle 2xT4: 32 per device; one GPU: all 64 on it, no
+    gradient accumulation, which would shrink the in-batch negatives of MNRL)."""
+    assert n_gpu >= 1 and BATCH % n_gpu == 0, (BATCH, n_gpu)
+    return BATCH // n_gpu
 
 
 def jsonl(path: Path) -> list[dict]:

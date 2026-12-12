@@ -4,6 +4,8 @@
 
 Thiết kế, siêu tham số và dự đoán dưới đây được ghi ngày 2026-12-11, **trước khi chạy** (người làm: Huy). Đổi gì sau khi đã thấy kết quả phải ghi lại ở mục "Thay đổi sau khi chạy".
 
+> **Từ 2026-12-12 quy trình đang dùng là mục ["Thay đổi sau khi chạy"](#thay-đổi-sau-khi-chạy-2026-12-12-sau-khi-xem-dev-trước-khi-mở-test)** (căn theo RQ3). Các mục ở giữa giữ nguyên bản định trước 2026-12-11 để đối chiếu.
+
 ## Dữ liệu
 
 Chia chung của [`../split.py`](../split.py) (seed 42): **2.153 câu train, 240 câu dev**, dev không chung điều luật đúng nào với train. Kho đầy đủ 61.425 điều (tiêu đề ghép vào nội dung), dựng bằng [`../eval/dev_data.py`](../eval/dev_data.py).
@@ -89,16 +91,17 @@ Thời gian đào negative, thời gian train, thời gian mã hoá kho (mỗi c
 | [`common.py`](common.py) | Siêu tham số, nối vào code RQ1 (BM25, RRF, `load`), mã hoá, cache |
 | [`mine.py`](mine.py) | Đào hard negative → `negatives.jsonl` (chỉ ID) |
 | [`train.py`](train.py) | Fine-tune, lưu checkpoint mỗi epoch |
-| [`evaluate.py`](evaluate.py) | Dense và hybrid trên dev cho model nền và từng checkpoint, chấm bằng `score.py`, chọn checkpoint |
+| [`evaluate.py`](evaluate.py) | `DevEval`: dense và hybrid của một model trên dev, chấm bằng `score.py`; `train.py` gọi sau mỗi epoch; chạy riêng để chấm lại model đã lưu hoặc test (một lần) |
 | [`pipeline.py`](pipeline.py) | Chạy cả chuỗi cho một hay nhiều model (dựng dữ liệu → đào → train → chấm dev → lưu model FP16) |
 | [`test_rq2.py`](test_rq2.py) | Kiểm tra nhỏ trên dữ liệu giả, chạy được trên CPU |
-| [`kaggle/`](kaggle/) | Hai kernel T4: A = `bgem3`, B = `aiteam` + `e5base` |
+| [`kaggle/`](kaggle/) | Lượt đầu: A = `bgem3`, B = `aiteam` + `e5base`; grid: `grid.sh` (một kernel mỗi ô) |
+| [`rq1_reference.py`](rq1_reference.py) | Một cấu hình RQ1 (file của Nhân) → file run cho `score.py --reference` (bước test) |
 
 ## Chạy
 
 ```bash
 # kiểm tra nhỏ (CPU)
-uv run --project artifacts/trunglam/rq1 --locked --python 3.11 --with huggingface_hub --with datasets --with accelerate \
+uv run --project artifacts/trunglam/rq1 --locked --python 3.11 --with huggingface_hub --with datasets --with accelerate --with pytrec-eval-terrier \
     python -m unittest artifacts/zalo-legal/rq2/test_rq2.py
 # cả chuỗi trên GPU (Kaggle T4), chỉ train + dev
 python artifacts/zalo-legal/rq2/pipeline.py --models bgem3 --work /tmp/rq2 --out /kaggle/working/rq2 --device cuda
@@ -106,6 +109,64 @@ python artifacts/zalo-legal/rq2/pipeline.py --models bgem3 --work /tmp/rq2 --out
 
 Kaggle: xem [`kaggle/README.md`](kaggle/README.md).
 
-## Thay đổi sau khi chạy
+## Thay đổi sau khi chạy (2026-12-12, sau khi xem dev, trước khi mở test)
 
-(chưa có)
+Đã chạy lượt đầu (bản định trước ở trên) trên dev cho cả 3 model. Test 788 câu **chưa mở**. Các thay đổi dưới đây ghi sau khi xem dev, trước mọi lần chạy test.
+
+### 1. Lượt đầu chạy batch 64 chứ không phải 32
+
+Kaggle cấp **2 GPU T4** (log `nvidia-smi`: GPU 0 và 1 đều Tesla T4). Trainer của HF chạy DataParallel, nên `per_device_train_batch_size = 32` thành batch toàn cục 64. Hệ quả (từ `train_stats.json`, cả 3 model): `planned_steps` 210 (tính theo 32) nhưng `steps` thật là 105 (= 3 × ⌈2.221/64⌉); `warmup_steps` 21 tính theo 210 nên thực tế là 20% số bước chứ không phải 10%; LR vẫn giảm tuyến tính về ~0 ở bước cuối. Vậy lượt đầu là: batch 64, warmup 20%, 3 epoch.
+
+**Quyết định (có chủ đích, không còn là lệch):** từ giờ khoá **batch toàn cục 64** (2×T4 × 32 mỗi GPU trên Kaggle) và warmup **10% số bước thật** (tính theo batch 64). Code tính batch mỗi GPU = 64 / số GPU (`common.per_device_batch`) và dừng ngay nếu số bước Trainer lên kế hoạch khác số bước tính theo batch 64 (`train.py`, `on_train_begin`). Nếu chạy trên một GPU (Colab) thì để cả 64 trên một GPU (Cached MNRL giữ bộ nhớ theo mini-batch, không theo batch); **không** dùng gradient accumulation, vì với MNRL accumulation làm mỗi câu chỉ còn 31 negative trong batch thay vì 63, tức là không tương đương. Nếu phải chạy Colab thì ghi lại GPU và bộ nhớ đỉnh.
+
+### 2. e5-base: 929/8.612 negative là điều ngẫu nhiên
+
+`mine_stats.json` của e5: luật biên (bỏ ứng viên có cosine > 0,95 × cosine nhỏ nhất của điều đúng) loại 62.759 ứng viên và phải bù **929/8.612 (10,8%)** negative bằng điều ngẫu nhiên (bge-m3: 26; AITeamVN: 0). Lý do (giải thích, chưa đo riêng): cosine của e5 nằm trong một dải hẹp và cao cho hầu hết cặp (đặc điểm đã biết của e5, do huấn luyện với nhiệt độ thấp), nên ngưỡng 0,95 × cosine của điều đúng gần như trùng với điểm của mọi ứng viên mạnh. Luật biên này giữ nguyên (đúng như định trước; không đổi theo dev). Với e5 thì kết quả là negative dễ hơn dự kiến; ghi lại như một giới hạn của dòng e5 (dòng phụ).
+
+### 3. Căn theo RQ3 (để bảng 2×2 và RQ4 ghép được)
+
+RQ3 (Nhân) đã chốt ngày 2026-12-12 metric chính nDCG@10, chọn epoch theo nDCG@10 dev, dừng sớm, grid lr × skip-top, 3 seed (xem [`../rq3/README.md`](../rq3/README.md)). RQ2 làm y như vậy để hai nhánh đo cùng thước:
+
+| | Bản định trước (2026-12-11) | Từ 2026-12-12 |
+|---|---|---|
+| Model chính | 3 model ngang nhau | **AITeamVN/Vietnamese_Embedding** (`aiteam`): dense thắng của RQ1 (baseline `hyb_aiteam+aiteamrr`). `bgem3`, `e5base` thành dòng phụ, dùng kết quả lượt đầu, không chạy lại |
+| Metric chính | full_evidence@5, McNemar | **nDCG@10**: hiệu trung bình, CI95 bootstrap ghép cặp, p hoán vị đổi dấu (`eval/score.py --reference`). Phụ: hit@1 và full_evidence@5 (McNemar chính xác), ms/câu, bộ nhớ GPU đỉnh |
+| Chọn epoch | full_evidence@5 dense trên dev, hoà lấy epoch sớm | **nDCG@10 dense trên dev**; hoà: full_evidence@5; rồi epoch sớm (giống `rq3/train.py`) |
+| Số epoch | cố định 3 | **tối đa 5, dừng sớm patience 1** theo nDCG@10 dev; chấm dev sau mỗi epoch ngay trong lúc train (`train.py`, cùng code chấm `evaluate.DevEval` → `score.py`), chỉ giữ thư mục của epoch tốt nhất. Lịch LR tính cho 5 epoch (như RQ3) |
+| Siêu tham số | không tune | **grid trên dev, seed 42:** lr ∈ {1e-5, 2e-5, 3e-5} × skip-top ∈ {0, 3} = 6 lần chạy |
+| skip-top | (không có) | bỏ k ứng viên không-đúng đầu tiên của **mỗi** danh sách (dense của model nền và BM25) trước khi lấy negative, tương tự `rq3 --skip-top` (tránh dương chưa gán nhãn). Luật biên 0,95 giữ nguyên và áp sau đó. skip-top 0 cho đúng negative của lượt đầu |
+| Batch, warmup | 32, 10% (thực tế 64, 20%) | **64 toàn cục, 10% số bước thật** (mục 1) |
+| Seed | 42 | grid seed 42; khoá cấu hình → chạy lại với **seed 42, 43, 44** cho lần test. Seed chỉ đổi phần train (thứ tự dữ liệu, khởi tạo); chia dữ liệu và đào negative vẫn seed 42 (negative cố định, không lấy mẫu lại mỗi epoch như RQ3) |
+
+Chọn cấu hình trong grid: nDCG@10 dense dev ở epoch tốt nhất, hoà thì full_evidence@5, hoà nữa thì lr nhỏ hơn rồi skip-top 0. Sau grid: khoá cấu hình, ghi vào mục Dự đoán, commit, chạy seed 43 và 44 trên dev (chỉ để có model), rồi mở test một lần cho cả 3 seed.
+
+Lý do: bảng 2×2 (embedding × reranker) và RQ4 ghép kết quả RQ2 với RQ3; nếu hai nhánh chọn checkpoint và báo cáo bằng hai metric khác nhau thì không so được. AITeamVN là dense của baseline RQ1, nên fine-tune nó trả lời thẳng câu "có hơn baseline không".
+
+### 4. Kết luận dev của lượt đầu không đổi khi đổi metric
+
+Từ `dev_metrics.json` lượt đầu (240 câu dev, dense đứng riêng; trong ngoặc: epoch tốt nhất theo từng metric):
+
+| Model | nDCG@10 base → tốt nhất | full_evidence@5 base → tốt nhất | Hybrid nDCG@10 base → ep3 |
+|---|---|---|---|
+| bge-m3 | 0,657 → 0,733 (ep2) | 184 → 203 (ep3) | 0,700 → 0,756 |
+| AITeamVN | 0,783 → 0,782 (ep2) | 211 → 208 (ep1) | 0,735 → 0,758 |
+| e5-base | 0,627 → 0,678 (ep3) | 170 → 182 (ep2) | 0,673 → 0,715 |
+
+Cả hai metric cho cùng kết luận: fine-tune giúp rõ bge-m3 và e5-base; với AITeamVN dense đứng riêng **không** tăng (nDCG@10 −0,001, FE@5 −3 câu), chỉ hybrid tăng. Vì vậy grid lr/skip-top cho AITeamVN là cần thiết chứ không phải để "câu" kết quả. Đổi metric không đảo kết luận nào; chỉ đổi epoch được chọn (bge-m3 ep3 → ep2, AITeamVN ep1 → ep2 theo nDCG@10, e5 ep2 → ep3).
+
+### Chạy grid
+
+```bash
+# 1. code mới lên dataset riêng tư (version mới)
+KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/make_code_dataset.sh "$PWD" /tmp/rq2-stage version
+# 2. một kernel mỗi ô (2×T4, < 11 giờ mỗi kernel), tối đa 2 kernel GPU cùng lúc
+KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/grid.sh 2e-5 3 42 /tmp/k-2e-5-3 push
+```
+
+Kết quả mỗi ô ở `/kaggle/working/rq2/aiteam-lr<lr>-skip<k>-s<seed>/`: `dev_metrics.json` (base và từng epoch đã chạy, dense và hybrid, nDCG@10 diff + McNemar so với base, epoch được chọn, thông số train), `train_stats.json`, `mine_stats.json`, `model/` (epoch tốt nhất, FP16).
+
+Bước test (sau khi khoá cấu hình): baseline RQ1 lấy từ file xếp hạng của Nhân bằng [`rq1_reference.py`](rq1_reference.py) (`aiteam`, `hyb_aiteam`, `hyb_aiteam+aiteamrr`) làm `--reference`. File RQ1 chỉ có top 30 và không có điểm, nên recall@100 của reference không tính được (bằng recall@30) và không biết hoà ở top 5.
+
+## Dự đoán (ghi trước khi mở test)
+
+(điền sau grid, khi đã khoá cấu hình)

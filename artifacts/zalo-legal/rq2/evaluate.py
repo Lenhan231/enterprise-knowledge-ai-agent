@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Dense and hybrid (RQ1 BM25 + RRF) rankings for the base model and each checkpoint, scored by eval/score.py on
-the full corpus; picks the checkpoint by dev full_evidence@5 of dense alone (tie: earlier epoch).
+the full corpus; picks the checkpoint by dev nDCG@10 of dense alone (tie: full_evidence@5, then earlier epoch).
+train.py uses DevEval after every epoch (early stopping); this script re-scores saved models (and runs test once).
 
   python evaluate.py --model bgem3 --dataset-root /tmp/zalo-dev --split split.json --out dev-bgem3 \
       --checkpoints /tmp/ckpt-bgem3/checkpoint-68 /tmp/ckpt-bgem3/checkpoint-136 ...
@@ -34,70 +35,101 @@ def score(root: Path, run: Path, ref: Path | None, out: Path):
 
 
 def select(results: dict, labels: list[str]) -> str:
-    """Highest dense full_evidence questions among fine-tuned labels; first label wins ties (labels in epoch order)."""
-    return max(labels, key=lambda l: (results[l]["dense"]["run"]["full_evidence_questions"], -labels.index(l)))
+    """Best fine-tuned label by dev dense nDCG@10, tie: dense full_evidence@5, then the earlier label (labels in epoch
+    order). Same rule as rq3/train.py; also the early-stopping signal in train.py."""
+    key = lambda l: (results[l]["dense"]["run"]["ndcg@10"], results[l]["dense"]["run"]["full_evidence_questions"])
+    return max(labels, key=lambda l: (*key(l), -labels.index(l)))
+
+
+RULE = "max dense nDCG@10 on dev; tie: dense full_evidence@5, then earlier epoch"
+
+
+class DevEval:
+    """Dense + hybrid rankings of one model at a time on dev (or, once, test), scored by eval/score.py against the
+    base model. train.py calls it after every epoch; run() calls it for base + saved checkpoints."""
+
+    def __init__(self, cfg, code, root: Path, split: Path, out: Path, device: str, cache: Path | None,
+                 emb_cache: Path | None, final_test=False):
+        data = C.load(root)
+        self.cfg, self.code, self.root, self.out, self.device, self.final_test = cfg, code, root, out, device, final_test
+        self.data, self.emb_cache = data, emb_cache
+        self.qids = [q["query_id"] for q in data["queries"]]
+        if not final_test:
+            dev = set(C.json.loads(split.read_text(encoding="utf-8"))["dev"])
+            bad = [q for q in self.qids if q not in dev]
+            assert not bad, f"{len(bad)} questions are not dev questions; test stays closed (use --final-test only once)"
+        out.mkdir(parents=True, exist_ok=True)
+        t = perf_counter()
+        self.bm, self.bm_pos = C.bm25(data["docs"], data["queries"],
+                                      cache / f"bm25_{'test' if final_test else 'dev'}.pkl" if cache else None)
+        self.bm25_ms = (perf_counter() - t) * 1000 / len(self.qids)
+        self.labels, self.results, self.cost = [], {}, {}
+
+    def __call__(self, label: str, model, checkpoint: str | None):
+        import torch
+        cfg, docs, qids, out = self.cfg, self.data["docs"], self.qids, self.out
+        dv, corpus_secs = C.corpus_embeddings(model, cfg, docs,
+                                              C.emb_file(self.emb_cache, cfg, self.data) if label == "base" else None)
+        t = perf_counter()
+        qv = C.encode(model, [q["text"] for q in self.data["queries"]], cfg["qp"])
+        doc_ids = [d["_id"] for d in docs]
+        dense, dscores = {}, {}
+        for i, q in enumerate(qids):
+            dense[q] = score_ordered(doc_ids, dv @ qv[i], dscores.setdefault(q, {}))
+        dense_ms = (perf_counter() - t) * 1000 / len(qids)
+        self.cost[label] = {"checkpoint": checkpoint or f"{cfg['name']}@{cfg['revision']}", "peak_gpu_mb": C.peak_mb(),
+                            "corpus_encode_seconds": None if corpus_secs is None else round(corpus_secs, 1),
+                            "dense_ms_per_query": round(dense_ms, 1)}
+        del dv
+        gc.collect()
+        if self.device == "cuda":
+            torch.cuda.empty_cache()
+        t = perf_counter()
+        hyb, hscores = fusion.rrf_rank(self.bm, self.bm_pos, dense, qids)
+        self.cost[label]["hybrid_ms_per_query"] = round(self.bm25_ms + dense_ms + (perf_counter() - t) * 1000 / len(qids), 1)
+        write_run(out / f"{label}_dense.jsonl", dense, dscores)
+        write_run(out / f"{label}_hybrid.jsonl", hyb, hscores)
+        self.results[label] = {kind: score(self.root, out / f"{label}_{kind}.jsonl",
+                                           None if label == "base" else out / f"base_{kind}.jsonl",
+                                           out / f"{label}_{kind}_score.json") for kind in ("dense", "hybrid")}
+        self.labels.append(label)
+        r = self.results[label]
+        print(label, "dense nDCG@10 %.4f FE %d" % (r["dense"]["run"]["ndcg@10"], r["dense"]["run"]["full_evidence_questions"]),
+              "hybrid nDCG@10 %.4f FE %d" % (r["hybrid"]["run"]["ndcg@10"], r["hybrid"]["run"]["full_evidence_questions"]),
+              "/", len(qids), self.cost[label], flush=True)
+        return r
+
+    def summary(self, extra: dict | None = None):
+        ft = [l for l in self.labels if l != "base"]
+        chosen = select(self.results, ft) if ft else None
+        keys = ("full_evidence_questions", "full_evidence@5", "hit@1", "recall@5", "mrr@10", "ndcg@10", "recall@30", "recall@100")
+        ref = lambda r: {"mcnemar_vs_base": r["mcnemar_vs_reference"], "mcnemar_hit1_vs_base": r["mcnemar_hit1_vs_reference"],
+                         "ndcg10_diff_vs_base": r["ndcg10_diff_vs_reference"]}
+        summary = {"model": self.code, "base": f"{self.cfg['name']}@{self.cfg['revision']}", "n": len(self.qids),
+                   "final_test": self.final_test, "dataset_sha256": self.data["file_hashes"],
+                   "bm25_ms_per_query": round(self.bm25_ms, 1),
+                   "selection": {"chosen": chosen, "checkpoint": self.cost[chosen]["checkpoint"] if chosen else None,
+                                 "rule": RULE},
+                   "table": {l: {kind: {k: self.results[l][kind]["run"][k] for k in keys}
+                                 | (ref(self.results[l][kind]) if l != "base" else {})
+                                 for kind in ("dense", "hybrid")} for l in self.labels},
+                   "cost": self.cost, **(extra or {})}
+        C.write_json(self.out / ("test_metrics.json" if self.final_test else "dev_metrics.json"), summary)
+        return summary
 
 
 def run(cfg, code, root: Path, split: Path, out: Path, checkpoints: list[str], device: str, cache: Path | None,
         emb_cache: Path | None, final_test=False):
     import torch
-    data = C.load(root)
-    docs, queries = data["docs"], data["queries"]
-    qids = [q["query_id"] for q in queries]
-    if not final_test:
-        dev = set(C.json.loads(split.read_text(encoding="utf-8"))["dev"])
-        bad = [q for q in qids if q not in dev]
-        assert not bad, f"{len(bad)} questions are not dev questions; test stays closed (use --final-test only once)"
-    out.mkdir(parents=True, exist_ok=True)
-    t = perf_counter()
-    bm, bm_pos = C.bm25(docs, queries, cache / f"bm25_{'test' if final_test else 'dev'}.pkl" if cache else None)
-    bm25_ms = (perf_counter() - t) * 1000 / len(qids)
-    doc_ids = [d["_id"] for d in docs]
-    labels = ["base"] + [f"ep{i + 1}" for i in range(len(checkpoints))]
-    results, cost = {}, {}
-    for label, path in zip(labels, [None] + checkpoints):
+    ev = DevEval(cfg, code, root, split, out, device, cache, emb_cache, final_test)
+    for label, path in zip(["base"] + [f"ep{i + 1}" for i in range(len(checkpoints))], [None] + checkpoints):
         if device == "cuda":
             torch.cuda.reset_peak_memory_stats()
         model = C.load_model(cfg, device, path)
-        dv, corpus_secs = C.corpus_embeddings(model, cfg, docs, C.emb_file(emb_cache, cfg, data) if label == "base" else None)
-        t = perf_counter()
-        qv = C.encode(model, [q["text"] for q in queries], cfg["qp"])
-        dense, dscores = {}, {}
-        for i, q in enumerate(qids):
-            dense[q] = score_ordered(doc_ids, dv @ qv[i], dscores.setdefault(q, {}))
-        dense_ms = (perf_counter() - t) * 1000 / len(qids)
-        cost[label] = {"checkpoint": path or f"{cfg['name']}@{cfg['revision']}", "peak_gpu_mb": C.peak_mb(),
-                       "corpus_encode_seconds": None if corpus_secs is None else round(corpus_secs, 1),
-                       "dense_ms_per_query": round(dense_ms, 1)}
-        del model, dv
+        ev(label, model, path)
+        del model
         gc.collect()
-        if device == "cuda":
-            torch.cuda.empty_cache()
-        t = perf_counter()
-        hyb, hscores = fusion.rrf_rank(bm, bm_pos, dense, qids)
-        cost[label]["hybrid_ms_per_query"] = round(bm25_ms + dense_ms + (perf_counter() - t) * 1000 / len(qids), 1)
-        write_run(out / f"{label}_dense.jsonl", dense, dscores)
-        write_run(out / f"{label}_hybrid.jsonl", hyb, hscores)
-        del dense, hyb
-        results[label] = {kind: score(root, out / f"{label}_{kind}.jsonl",
-                                      None if label == "base" else out / f"base_{kind}.jsonl",
-                                      out / f"{label}_{kind}_score.json") for kind in ("dense", "hybrid")}
-        r = results[label]
-        print(label, "dense", r["dense"]["run"]["full_evidence_questions"], "hybrid",
-              r["hybrid"]["run"]["full_evidence_questions"], "/", len(qids), cost[label], flush=True)
-    chosen = select(results, labels[1:]) if checkpoints else None
-    summary = {"model": code, "base": f"{cfg['name']}@{cfg['revision']}", "n": len(qids), "final_test": final_test,
-               "dataset_sha256": data["file_hashes"], "bm25_ms_per_query": round(bm25_ms, 1),
-               "selection": {"chosen": chosen, "checkpoint": cost[chosen]["checkpoint"] if chosen else None,
-                             "rule": "max dense full_evidence@5 on dev; tie: earlier epoch"},
-               "table": {l: {kind: {k: results[l][kind]["run"][k] for k in
-                                    ("full_evidence_questions", "full_evidence@5", "hit@1", "recall@5", "mrr@10",
-                                     "ndcg@10", "recall@30", "recall@100")}
-                             | ({"mcnemar_vs_base": results[l][kind]["mcnemar_vs_reference"]} if l != "base" else {})
-                             for kind in ("dense", "hybrid")} for l in labels},
-               "cost": cost}
-    C.write_json(out / "dev_metrics.json" if not final_test else out / "test_metrics.json", summary)
-    return summary
+    return ev.summary()
 
 
 def main():

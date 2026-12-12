@@ -1,6 +1,6 @@
 # RQ3: fine-tune reranker trên Zalo Legal
 
-**Câu hỏi.** Fine-tune cross-encoder reranker trên tập train Zalo có hơn reranker công khai không, khi cả hai xếp lại cùng top-30 của hybrid (BM25 + dense, RRF k=60) mà baseline RQ1 dùng? Phần "gộp với RQ2" làm sau, khi có embedding của RQ2.
+**Câu hỏi.** Fine-tune cross-encoder reranker trên tập train Zalo có hơn reranker công khai không, khi cả hai xếp lại cùng top-30 của hybrid (BM25 + dense, RRF k=60) mà baseline RQ1 dùng? Phần "gộp với RQ2" thuộc RQ4 (`../rq4/README.md`).
 
 Quy ước chung (train chỉ trên train, chọn chỉ trên dev, test một lần, không bkai, chấm bằng `eval/score.py`, 3 seed): xem [`../README.md`](../README.md).
 
@@ -43,7 +43,7 @@ Trên Kaggle T4: [`notebook/rq3-zalo.ipynb`](notebook/rq3-zalo.ipynb). Với bge
 | 6 | `mminilm` chưng cất từ dòng 2 (`--loss distill --teacher <thư mục dòng 2>`) | **A3**: thầy lớn dạy trò nhỏ có hơn trò tự học (dòng 5) không, và trò nhỏ đuổi kịp thầy bao nhiêu với độ trễ thấp hơn bao nhiêu? ([arXiv 2507.08336](https://arxiv.org/abs/2507.08336)) |
 | 7 | dòng 2 với `--skip-top` còn lại (0 hoặc 3) | **A4**: bỏ vài hạng đầu khi lấy âm (tránh dương chưa gán nhãn) có giúp không? |
 
-Bảng 2×2 với embedding RQ2 (**A5**) làm khi có model RQ2. Dòng 2, 3, 5, 6 chạy 3 seed (42, 43, 44); báo trung bình và từng seed. So sánh (metric chính nDCG@10, xem dưới): 2 vs 1, 3 vs 2, 5 vs 4, 6 vs 5, 6 vs 2, 7 vs 2; Holm trong họ này. Kèm độ trễ ms/câu và bộ nhớ GPU của mỗi model, và kết quả theo nhóm trùng từ của RQ1.
+Bảng 2×2 với embedding RQ2 (**A5**) chuyển sang RQ4 (`../rq4/README.md`, 2026-12-12). Dòng 2, 3, 5, 6 chạy 3 seed (42, 43, 44); báo trung bình và từng seed. So sánh (metric chính nDCG@10, xem dưới): 2 vs 1, 3 vs 2, 5 vs 4, 6 vs 5, 6 vs 2, 7 vs 2; Holm trong họ này. Kèm độ trễ ms/câu và bộ nhớ GPU của mỗi model, và kết quả theo nhóm trùng từ của RQ1.
 
 Loss (`train.py --loss`): `bce` chấm từng cặp đúng/sai; `listnet` softmax trên nhóm (điều đúng + 7 âm) của một câu, đích là điều đúng; `distill` như listnet nhưng đích là softmax điểm của thầy trên cùng các cặp. Mọi loss dùng chung cách chia batch (một câu một nhóm).
 

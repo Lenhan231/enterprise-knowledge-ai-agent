@@ -64,6 +64,50 @@ Tổng 33 cấu hình. Trên GPU, model chạy FP16; ghi lại trong `run_config
 - P5. Reranker lớn làm tăng độ trễ nhiều nhất, trên 50 ms mỗi câu trên T4.
 - P6. `bkai_seg` cao bất thường so với các dense khác, phù hợp với việc đã thấy câu test.
 
+## Kết quả (788 câu test, chạy 2026-12-11)
+
+Kaggle kernel `letrongnhan/zalo-rq1-public-methods` (T4, commit ghim trong notebook). Số đầy đủ ở [`results/metrics.json`](results/metrics.json) và [`results/run_config.json`](results/run_config.json); file xếp hạng (26 MB) ở output của kernel. Xếp theo full_evidence@5 (bằng nhau thì nhanh hơn đứng trước).
+
+**Baseline cho RQ2–RQ3: `hyb_aiteam+aiteamrr`** (tốt nhất không rò rỉ, 731/788). Hơn pipeline cũ `hyb_minilm+mminilm` (631/788).
+
+| Hạng | Cấu hình | Rò rỉ | FE@5 | CI95 | nDCG@10 | hit@1 | recall@30 | ms/câu |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `hyb_bkai_seg+aiteamrr` | có | 732/788 (0.929) | 0.910–0.945 | 0.869 | 0.766 | 0.988 | 1162 |
+| 2 | `hyb_aiteam+aiteamrr` |  | 731/788 (0.928) | 0.909–0.944 | 0.863 | 0.758 | 0.984 | 1191 |
+| 3 | `hyb_bkai_raw+aiteamrr` | có | 730/788 (0.926) | 0.907–0.944 | 0.856 | 0.750 | 0.964 | 1154 |
+| 4 | `hyb_e5base+aiteamrr` |  | 729/788 (0.925) | 0.905–0.942 | 0.861 | 0.763 | 0.967 | 1165 |
+| 4 | `hyb_bgem3+aiteamrr` |  | 729/788 (0.925) | 0.905–0.942 | 0.862 | 0.758 | 0.975 | 1181 |
+| 6 | `bkai_seg` | có | 721/788 (0.915) | 0.895–0.933 | 0.843 | 0.720 | 0.968 | 96 |
+| 7 | `aiteam` |  | 715/788 (0.907) | 0.887–0.926 | 0.832 | 0.708 | 0.962 | 103 |
+| 8 | `hyb_bkai_seg` | có | 711/788 (0.902) | 0.881–0.923 | 0.822 | 0.676 | 0.988 | 701 |
+| 9 | `hyb_aiteam` |  | 685/788 (0.869) | 0.845–0.892 | 0.774 | 0.614 | 0.984 | 707 |
+| 10 | `hyb_bkai_seg+bgererank` | có | 681/788 (0.864) | 0.839–0.886 | 0.773 | 0.615 | 0.988 | 1162 |
+| 11 | `hyb_minilm+aiteamrr` |  | 676/788 (0.858) | 0.831–0.882 | 0.801 | 0.714 | 0.882 | 1020 |
+| 12 | `hyb_bkai_raw+bgererank` | có | 674/788 (0.855) | 0.829–0.879 | 0.764 | 0.610 | 0.964 | 1158 |
+| 13 | `hyb_aiteam+bgererank` |  | 671/788 (0.852) | 0.826–0.874 | 0.767 | 0.613 | 0.984 | 1194 |
+| 14 | `hyb_bgem3+bgererank` |  | 665/788 (0.844) | 0.819–0.867 | 0.760 | 0.609 | 0.975 | 1183 |
+| 15 | `hyb_e5base+bgererank` |  | 661/788 (0.839) | 0.813–0.863 | 0.760 | 0.608 | 0.967 | 1168 |
+| 16 | `hyb_bgem3` |  | 656/788 (0.832) | 0.805–0.857 | 0.733 | 0.555 | 0.975 | 703 |
+| 17 | `bgem3` |  | 640/788 (0.812) | 0.784–0.839 | 0.712 | 0.536 | 0.942 | 99 |
+| 18 | `hyb_bkai_raw` | có | 638/788 (0.810) | 0.780–0.835 | 0.702 | 0.522 | 0.964 | 702 |
+| 19 | `hyb_bkai_seg+mminilm` | có | 637/788 (0.808) | 0.779–0.835 | 0.709 | 0.524 | 0.988 | 816 |
+| 19 | `hyb_minilm+bgererank` |  | 637/788 (0.808) | 0.780–0.835 | 0.728 | 0.585 | 0.882 | 1022 |
+| 21 | `hyb_minilm+mminilm` |  | 631/788 (0.801) | 0.772–0.826 | 0.693 | 0.520 | 0.882 | 796 |
+| 22 | `hyb_bkai_raw+mminilm` | có | 629/788 (0.798) | 0.768–0.825 | 0.697 | 0.523 | 0.964 | 813 |
+| 23 | `hyb_aiteam+mminilm` |  | 616/788 (0.782) | 0.753–0.810 | 0.693 | 0.524 | 0.984 | 823 |
+| 24 | `hyb_e5base+mminilm` |  | 611/788 (0.775) | 0.746–0.802 | 0.689 | 0.520 | 0.967 | 812 |
+| 25 | `hyb_bgem3+mminilm` |  | 609/788 (0.773) | 0.742–0.801 | 0.692 | 0.523 | 0.975 | 818 |
+| 26 | `bm25_seg` |  | 606/788 (0.769) | 0.739–0.798 | 0.650 | 0.452 | 0.931 | 357 |
+| 26 | `hyb_e5base` |  | 606/788 (0.769) | 0.740–0.797 | 0.668 | 0.482 | 0.967 | 699 |
+| 28 | `bm25` |  | 596/788 (0.756) | 0.726–0.784 | 0.636 | 0.438 | 0.897 | 501 |
+| 29 | `bkai_raw` | có | 563/788 (0.714) | 0.683–0.746 | 0.610 | 0.433 | 0.870 | 95 |
+| 30 | `e5base` |  | 542/788 (0.688) | 0.654–0.718 | 0.597 | 0.431 | 0.905 | 96 |
+| 31 | `tfidf` |  | 442/788 (0.561) | 0.527–0.595 | 0.484 | 0.315 | 0.810 | 469 |
+| 32 | `hyb_minilm` |  | 284/788 (0.360) | 0.327–0.393 | 0.320 | 0.181 | 0.882 | 694 |
+| 33 | `minilm` |  | 153/788 (0.194) | 0.168–0.220 | 0.166 | 0.112 | 0.261 | 91 |
+
+Mọi reranker chạy ở 512 token. RQ3 sau đó thấy `aiteamrr` được train ở 2.304 token, và đọc 1.024 token tăng nDCG@10 trên dev thêm 0,060 (xem `../rq3/README.md`); các số trên vì vậy là của reranker bị cắt ở 512.
+
 ## Chạy
 
 Cần GPU (Kaggle T4). Trên CPU riêng phần mã hoá 61.425 điều bằng bge-m3 mất nhiều giờ.

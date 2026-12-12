@@ -6,6 +6,8 @@ counted on --roots (corpus + questions, e.g. Zalo train and dev) and --doc-roots
 questions are test). The tokenizer stays the same Unigram model over the kept pieces, so a text whose pieces were all
 kept is cut exactly as before and scores exactly as before; a text with a dropped piece is cut into kept pieces instead.
 --check-roots only reports how many of their question pieces were dropped (test questions never choose the vocabulary).
+--keep latin instead keeps every piece without a non-Latin letter (Vietnamese is Latin script), whatever the texts: new
+documents in Vietnamese never meet a dropped piece, at the cost of a larger vocabulary.
 
   python trim_vocab.py --model mminilm|<folder> --roots /tmp/zalo/train /tmp/zalo/dev --doc-roots <trunglam> \
       --check-roots /tmp/zalo/test --out trimmed/
@@ -13,6 +15,7 @@ kept is cut exactly as before and scores exactly as before; a text with a droppe
 import argparse
 import json
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rq1"))
@@ -29,6 +32,7 @@ def main():
     ap.add_argument("--roots", type=Path, nargs="+", required=True, help="corpus and questions choose the vocabulary")
     ap.add_argument("--doc-roots", type=Path, nargs="*", default=[], help="only the corpus chooses the vocabulary")
     ap.add_argument("--check-roots", type=Path, nargs="*", default=[], help="report dropped pieces in these questions")
+    ap.add_argument("--keep", choices=["used", "latin"], default="used", help="pieces the texts use, or all Latin-script pieces")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
 
@@ -41,7 +45,12 @@ def main():
         qtexts += [q["text"] for q in d["queries"]] if root in args.roots else []
         texts += [x["text"] for x in d["docs"]]
     texts += qtexts
-    keep = sorted(set(tok.all_special_ids).union(*pieces(texts)))  # ids 0-3 (<s> <pad> </s> <unk>) stay 0-3
+    if args.keep == "used":
+        keep = sorted(set(tok.all_special_ids).union(*pieces(texts)))  # ids 0-3 (<s> <pad> </s> <unk>) stay 0-3
+    else:
+        latin = lambda p: all(not c.isalpha() or "LATIN" in unicodedata.name(c, "") for c in p.replace("\u2581", ""))
+        vocab = json.loads(tok.backend_tokenizer.to_str())["model"]["vocab"]
+        keep = sorted(set(tok.all_special_ids) | {i for i, (p, _) in enumerate(vocab) if latin(p)})
     new = {old: i for i, old in enumerate(keep)}
 
     tj = json.loads(tok.backend_tokenizer.to_str())
@@ -69,11 +78,13 @@ def main():
 
     # Check: the trimmed tokenizer cuts every vocabulary text into the same pieces (renumbered), and scores do not move
     t2 = CrossEncoder(str(args.out), device="cpu")
-    same = all([new[i] for i in a] == b for a, b in zip(pieces(sample), t2.tokenizer(sample, add_special_tokens=False)["input_ids"]))
+    same = sum([new.get(i) for i in a] == b for a, b in zip(pieces(sample), t2.tokenizer(sample, add_special_tokens=False)["input_ids"]))
+    texts_with_dropped = sum(any(i not in new for i in a) for a in pieces(texts))
     diff = float(abs(ref - torch.tensor(t2.predict(pairs))).max())
     report = {"model": args.model, "vocab_before": len(tok), "vocab_after": len(keep),
               "params_before_m": round(before / 1e6, 1), "params_after_m": round(sum(p.numel() for p in t2.model.parameters()) / 1e6, 1),
-              "same_pieces_on_sample": same, "sample_texts": len(sample), "max_score_diff_200_pairs": diff, "check": {}}
+              "keep": args.keep, "same_pieces_on_sample": same, "sample_texts": len(sample),
+              "vocab_texts_with_dropped_piece": texts_with_dropped, "vocab_texts": len(set(texts)), "max_score_diff_200_pairs": diff, "check": {}}
     for root in args.check_roots:
         qs = [q["text"] for q in load(root)["queries"]]
         ids = pieces(qs)
@@ -82,7 +93,7 @@ def main():
                                       "dropped_pieces": sum(dropped), "pieces": sum(map(len, ids))}
     (args.out / "trim_report.json").write_text(json.dumps(report, indent=1))
     print(json.dumps(report, indent=1))
-    assert same and diff < 1e-4, "trimmed model differs"
+    assert args.keep == "latin" or (same == len(sample) and diff < 1e-4), "trimmed model differs"
 
 
 if __name__ == "__main__":

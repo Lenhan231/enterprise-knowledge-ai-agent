@@ -50,5 +50,5 @@ Hai việc còn phụ thuộc RQ1: chọn model nền cho đúng (RQ1 cho biết
 | Model | Đã train trên Zalo? | Xử lý |
 |---|---|---|
 | [bkai-foundation-models/vietnamese-bi-encoder](https://huggingface.co/bkai-foundation-models/vietnamese-bi-encoder) | Có: model card ghi 80% tập train Zalo 2021. Test GreenNode cắt từ cùng tập đó, nên model gần như chắc đã thấy phần lớn câu test. | Chạy và báo riêng, đánh dấu "rò rỉ"; không được chọn làm baseline tốt nhất |
-| [AITeamVN/Vietnamese_Embedding](https://huggingface.co/AITeamVN/Vietnamese_Embedding), [AITeamVN/Vietnamese_Reranker](https://huggingface.co/AITeamVN/Vietnamese_Reranker) | Model card ghi không train trên tập này | Dùng bình thường, ghi rõ đây là lời tác giả |
+| [AITeamVN/Vietnamese_Embedding](https://huggingface.co/AITeamVN/Vietnamese_Embedding), [AITeamVN/Vietnamese_Reranker](https://huggingface.co/AITeamVN/Vietnamese_Reranker) | Model card ghi không train trên tập này. Nhưng card không công bố dữ liệu train (chỉ ghi khoảng 300 nghìn và 1,1 triệu bộ ba), và tác giả tự đánh giá model trên chính toàn bộ tập train Zalo 2021, nơi GreenNode cắt test ra. Không kiểm được | Dùng bình thường, ghi rõ đây là lời tác giả |
 | bge-m3, bge-reranker-v2-m3, multilingual-e5-base, MiniLM, mMiniLM | Không công bố có Zalo | Dùng bình thường |

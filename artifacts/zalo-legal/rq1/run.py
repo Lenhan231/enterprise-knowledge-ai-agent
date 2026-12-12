@@ -13,6 +13,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 TL = HERE.parents[1] / "trunglam" / "rq1"
@@ -73,6 +74,8 @@ def main():
     ap.add_argument("--only", help="smoke: comma list of dense and reranker codes to keep (lexical always runs)")
     ap.add_argument("--limit-queries", type=int, default=0, help="smoke: first N queries")
     ap.add_argument("--limit-docs", type=int, default=0, help="smoke: gold docs of kept queries + first N other docs")
+    ap.add_argument("--nostop-check", action="store_true",
+                    help="post-hoc (2026-12-12): add bm25_nostop and hyb_nostop_aiteam; never selected, outside the Holm family")
     args = ap.parse_args()
 
     data = load(args.dataset_root)
@@ -139,6 +142,13 @@ def main():
     r, sc, _ = lexical.tfidf_rank(docs, queries)
     add("tfidf", r, sc, ms_per_query=(perf_counter() - t) * 1000 / n)
 
+    if args.nostop_check:  # same BM25 without the stopword list inherited from the enterprise project (review 2026-12-12)
+        t = perf_counter()
+        with mock.patch.object(lexical, "lexical_tsquery", lambda q: q or ""):
+            bm25_ns, bm25_ns_s, bm25_ns_pos = lexical.bm25_rank(docs, queries, deterministic_terms=True)
+        bm25_ns_ms = (perf_counter() - t) * 1000 / n
+        add("bm25_nostop", bm25_ns, bm25_ns_s, ms_per_query=bm25_ns_ms)
+
     # --- dense, then hybrid
     hybrid, dense_top = {}, {}
     for code, m in dense_cfg.items():
@@ -170,6 +180,10 @@ def main():
         hr, hs = fusion.rrf_rank(bm25, bm25_pos, ranked, qids)  # full dense ranking in, as in RQ1
         hybrid[code] = ({q: r[:100] for q, r in hr.items()}, hs)
         dense_top[code] = {q: r[:100] for q, r in ranked.items()}
+        if args.nostop_check and code == "aiteam":
+            hr2, hs2 = fusion.rrf_rank(bm25_ns, bm25_ns_pos, ranked, qids)
+            add("hyb_nostop_aiteam", {q: r[:100] for q, r in hr2.items()}, hs2, ms_per_query=bm25_ns_ms + ms)
+            del hr2
         del hr, ranked
         free(cuda)
         fuse_ms = (perf_counter() - t) * 1000 / n
@@ -223,7 +237,7 @@ def main():
         summaries.append(row)
     for row in summaries:
         row["rank"] = 1 + sum(o["full_evidence_questions"] > row["full_evidence_questions"] for o in summaries)
-    ok = sorted((r for r in summaries if not r["leaked"]), key=lambda r: (-r["full_evidence_questions"], r["ms_per_query"]))
+    ok = sorted((r for r in summaries if not r["leaked"] and "nostop" not in r["config"]), key=lambda r: (-r["full_evidence_questions"], r["ms_per_query"]))
     best, second = ok[0]["config"], (ok[1]["config"] if len(ok) > 1 else None)
 
     # --- McNemar family (README), exact two-sided, Holm
@@ -232,7 +246,7 @@ def main():
         if a in R and b in R and a != b:
             fam.setdefault((a, b), []).append(f)
     for c in R:
-        if "bkai" not in c:
+        if "bkai" not in c and "nostop" not in c:
             pair(c, "bm25", 1)
     pair("bm25_seg", "bm25", 2)
     pair("bkai_seg", "bkai_raw", 2)

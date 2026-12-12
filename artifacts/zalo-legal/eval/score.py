@@ -8,6 +8,7 @@ top 5; without it no two documents are treated as tied.
 --reference: optional second ranking file (e.g. the RQ1 baseline) -> exact McNemar on full_evidence@5 and hit@1,
 and the nDCG@10 difference with a paired bootstrap CI95 and a paired sign-flip permutation p (10000, seed 42).
 Writes a JSON summary to stdout (or --out). Metric code is imported from rq1/run.py so the numbers match RQ1;\n"pytrec_eval" repeats the standard metrics (nDCG@10, MAP@10, Recall@10, P@10, MRR@10, Acc@1/3/5/10) with the\nlibrary BEIR and MTEB use, as a cross-check and for comparison with published numbers.
+--collapse-duplicates: articles with identical text count as one (labels and rankings mapped to one id; ../dups.py).
 """
 import argparse
 import json
@@ -19,6 +20,8 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "rq1"))
 from run import METRICS, Z, load, mcnemar_p, query_metrics  # noqa: E402  (also puts trunglam/rq1 on sys.path)
+sys.path.insert(0, str(HERE.parent))
+from dups import canonical, collapse  # noqa: E402
 
 
 def score(run_rows, data, qids):
@@ -54,6 +57,7 @@ def main():
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--reference", type=Path)
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--collapse-duplicates", action="store_true", help="identical-text articles count as one (../dups.py)")
     args = ap.parse_args()
 
     data = load(args.dataset_root)
@@ -63,6 +67,18 @@ def main():
     runs = {"run": load_rows(args.run)}
     if args.reference:
         runs["reference"] = load_rows(args.reference)
+    if args.collapse_duplicates:
+        canon = canonical(data["docs"])
+        data["qrels"] = {q: {canon[d] for d in s} for q, s in data["qrels"].items()}
+        data["evidence"] = {q: [{canon[d] for d in b} for b in bs] for q, bs in data["evidence"].items()}
+        for rows in runs.values():
+            for r in rows.values():
+                sc = {}
+                for c, v in (r.get("scores") or {}).items():
+                    sc.setdefault(canon[c], v)
+                r["ranked"] = collapse(r["ranked"], canon)
+                if r.get("scores"):
+                    r["scores"] = sc
     for name, rows in runs.items():
         missing = set(qids) - rows.keys()
         if missing:
@@ -71,7 +87,7 @@ def main():
     std = {name: standard(rows, data, qids) for name, rows in runs.items()}
 
     idx = np.random.default_rng(Z.SEED).integers(n, size=(Z.BOOTSTRAP_RESAMPLES, n))  # same resamples as RQ1
-    result = {"n": n, "dataset_sha256": data["file_hashes"]}
+    result = {"n": n, "dataset_sha256": data["file_hashes"], "collapse_duplicates": args.collapse_duplicates}
     for name, pq in per.items():
         row = {"full_evidence_questions": int(sum(pq[q]["full_evidence@5"] for q in qids))}
         for k in METRICS:

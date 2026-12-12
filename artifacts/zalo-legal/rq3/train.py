@@ -2,7 +2,8 @@
 """RQ3 step 2: fine-tune a cross-encoder on train pools, pick the epoch on dev by nDCG@10 (tie: full_evidence@5), never read test.
 
   python train.py --pools pools/ --train-root /tmp/zalo-train --dev-root /tmp/zalo-dev --base bgererank --seed 42 --out run42/
-Positives = gold articles of a train question; negatives = its top-30 pool minus gold minus the first --skip-top ranks.
+Positives = gold articles of a train question; negatives = its top-30 pool minus gold, minus identical-text copies of gold
+(../dups.py), minus the first --skip-top ranks.
 Plain loop (not CrossEncoderTrainer): per-epoch negative resampling and per-epoch dev scoring need control of epoch boundaries,
 which the Trainer does not give (it shuffles one fixed dataset).
 Each question is one group (its gold + sampled negatives); a step takes --batch // (1 + --neg-per-query) groups, so every loss
@@ -29,6 +30,9 @@ from sentence_transformers import CrossEncoder  # noqa: E402
 
 from rerank import rerank_pools  # noqa: E402
 from run import Z, load, query_metrics, setup_inference  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from dups import canonical  # noqa: E402
 
 read = lambda p: [json.loads(l) for l in Path(p).read_text(encoding="utf-8").splitlines() if l]
 
@@ -102,6 +106,7 @@ def main():
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     train, dev = load(args.train_root), load(args.dev_root)
+    canon = canonical(train["docs"])  # an identical-text copy of a gold article is never a negative (../dups.py)
     tpools = read(args.pools / "pools-train.jsonl")[: args.limit_queries or None]
     dpools = read(args.pools / "pools-dev.jsonl")[: args.limit_queries or None]
     qtext = {q["query_id"]: q["text"] for q in train["queries"]}
@@ -135,7 +140,8 @@ def main():
         groups = []
         for r in tpools:
             q, gold = r["query_id"], train["qrels"][r["query_id"]]
-            cand = [d for i, d in enumerate(r["ranked"][: Z.CANDIDATE_K]) if i >= args.skip_top and d not in gold]
+            gold_c = {canon[g] for g in gold}
+            cand = [d for i, d in enumerate(r["ranked"][: Z.CANDIDATE_K]) if i >= args.skip_top and canon[d] not in gold_c]
             docs = sorted(gold) + rng.sample(cand, min(args.neg_per_query, len(cand)))
             groups.append((q, docs, [1.0] * len(gold) + [0.0] * (len(docs) - len(gold))))
         rng.shuffle(groups)

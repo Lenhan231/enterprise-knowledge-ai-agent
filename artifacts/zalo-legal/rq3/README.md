@@ -66,6 +66,24 @@ Loss (`train.py --loss`): `bce` chấm từng cặp đúng/sai; `listnet` softma
 
 Ghi chú: `pools.py` cũng in recall@30 của test (như RQ1 đã có); `train.py` không đọc test.
 
+## Nén model trò: cắt từ vựng (`trim_vocab.py`, 2026-12-12)
+
+**Mảnh từ vựng (token).** Model không đọc chữ trực tiếp. Tokenizer cắt câu thành các *mảnh*: từ thông dụng thường là một mảnh, từ hiếm bị cắt thành nhiều mảnh nhỏ. Mỗi mảnh có một số thứ tự, và model có một **bảng từ vựng**: mỗi mảnh một dòng gồm 384 con số (vector của mảnh đó). Tokenizer của `mminilm` (giống XLM-R) có 250.002 mảnh cho 100 ngôn ngữ, nên bảng này chiếm 96M trên 118M tham số của model.
+
+**Kho (corpus).** Toàn bộ văn bản mà hệ thống tìm trong đó: 61.425 điều luật của Zalo, và 619 đoạn (chunk) của Trung Lâm.
+
+**Cách làm.** Cắt mảnh toàn bộ kho Zalo, câu hỏi train và dev của Zalo, và kho Trung Lâm; giữ những mảnh có xuất hiện, xoá các dòng còn lại của bảng từ vựng. Câu hỏi test (Zalo và Trung Lâm) không được dùng để chọn. Văn bản nào chỉ gồm mảnh đã giữ thì bị cắt y như cũ nên điểm y như cũ; mảnh bị xoá thì được cắt thành các mảnh nhỏ hơn còn giữ.
+
+| | Trước | Sau |
+|---|---|---|
+| Mảnh từ vựng | 250.002 | 9.447 |
+| Tham số | 117,6M | 25,3M |
+| File (fp32) | ~449 MB | 96 MB |
+| Xếp hạng 240 câu dev (mminilm công khai và trò chưng cất) | | giống hệt 240/240, chênh điểm lớn nhất 0,0 |
+| Câu test có mảnh bị xoá | | Zalo 0/788; Trung Lâm 2/399 (mỗi câu 1 mảnh) |
+
+Tốc độ không đổi: bảng từ vựng chỉ để tra, phần tính toán nằm ở 12 lớp transformer (21M tham số). Kỹ thuật theo Abdaoui và cộng sự (2020), *Load What You Need*. Kernel `letrongnhan/zalo-rq3-trim-vocab`.
+
 ## Dự đoán (ghi trước khi mở test)
 
 (điền sau khi chốt cấu hình trên dev)

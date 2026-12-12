@@ -49,7 +49,9 @@ Loss (`train.py --loss`): `bce` chấm từng cặp đúng/sai; `listnet` softma
 
 ## Baseline và metric chính (chốt 2026-12-12, sau RQ1, trước khi chạy RQ3)
 
-**Baseline (từ RQ1, quy tắc chọn định trước):** `hyb_aiteam+aiteamrr`, nên `DENSE = aiteam`, `BASE = aiteamrr` (AITeamVN/Vietnamese_Reranker, khoảng 568M). Trên test 788 câu: full_evidence@5 731/788 (0,928), nDCG@10 0,863, hit@1 0,758, recall@30 0,984, 1.191 ms/câu. mMiniLM công khai trên cùng hybrid: 616/788.
+**Cập nhật 2026-12-12 (chọn lại trên dev, trước mọi lần chạy test RQ3):** chọn baseline trên test là lỗi (review RQ1), nên chạy đủ 51 cấu hình RQ1 trên dev 240 câu bằng code logit (kernel `letrongnhan/zalo-rq1-dev-selection` v4). Quy tắc RQ1 (full_evidence@5 cao nhất, không rò rỉ, hoà thì nhanh hơn) chọn **`aiteam` dense riêng**: 211/240, nDCG@10 0,783, hit@1 0,638, recall@30 0,913; `aiteam+aiteamrr` 208 (nDCG@10 0,805), `hyb_aiteam+aiteamrr` 207 (0,805). Theo đúng quy tắc: **pool RQ3 = top-30 của `aiteam` riêng** (`pools.py --dense aiteam --no-bm25`), reranker công khai so sánh vẫn là `aiteamrr`. Mọi số dev RQ3 trước ngày này (pool hybrid) chỉ còn để tham khảo trong phụ lục.
+
+**Baseline cũ (chọn trên test, thay bởi đoạn trên):** `hyb_aiteam+aiteamrr`, nên `DENSE = aiteam`, `BASE = aiteamrr` (AITeamVN/Vietnamese_Reranker, khoảng 568M). Trên test 788 câu: full_evidence@5 731/788 (0,928), nDCG@10 0,863, hit@1 0,758, recall@30 0,984, 1.191 ms/câu. mMiniLM công khai trên cùng hybrid: 616/788.
 
 **Đổi metric chính của RQ3 sang nDCG@10.** Lý do: full_evidence@5 của baseline đã 0,928 trong khi recall@30 là 0,984, nên reranker chỉ còn tối đa 44/788 câu để cứu ở metric này; khác biệt nhỏ như vậy McNemar khó thấy. nDCG@10 là metric chính của MTEB trên đúng tập test này, nhạy với vị trí (hit@1 mới 0,758). Quyết định ghi sau khi xem kết quả RQ1 nhưng **trước** mọi lần chạy RQ3 trên dev hay test.
 - Chính: nDCG@10; so với bản công khai bằng hiệu trung bình, CI95 bootstrap ghép cặp và p hoán vị đổi dấu (`eval/score.py --reference`).

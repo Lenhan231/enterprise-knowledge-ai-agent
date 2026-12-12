@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""RQ3 step 1: candidate pools (hybrid BM25 + dense, RRF k=60, top 100) for train, dev and test, one corpus encoding.
+"""RQ3 step 1: candidate pools (hybrid BM25 + dense, RRF k=60, top 100; or dense alone with --no-bm25) for train, dev and test,
+one corpus encoding. Since 2026-12-12 the RQ1 baseline chosen on dev is `aiteam` alone, so RQ3 uses --dense aiteam --no-bm25.
 
   python pools.py --dense bgem3 --train-root /tmp/zalo-train --dev-root /tmp/zalo-dev --test-root /tmp/zalo --out pools/
 Same code path as rq1/run.py (lexical.bm25_rank, fusion.rrf_rank over the full dense ranking), so the test pools equal RQ1's hyb_<dense>.
@@ -25,6 +26,7 @@ def main():
     ap.add_argument("--dev-root", type=Path)
     ap.add_argument("--test-root", type=Path)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--no-bm25", action="store_true", help="dense ranking alone (= RQ1 config <dense>), no BM25/RRF")
     ap.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
     ap.add_argument("--limit-queries", type=int, default=0, help="smoke: first N queries per split")
     ap.add_argument("--limit-docs", type=int, default=0, help="smoke: gold docs of kept queries + first N other docs")
@@ -50,7 +52,8 @@ def main():
 
     runtime = setup_inference(args.device)
     cuda = runtime["device"] == "cuda"
-    bm25, _, bm25_pos = lexical.bm25_rank(docs, all_q, deterministic_terms=True)
+    if not args.no_bm25:
+        bm25, _, bm25_pos = lexical.bm25_rank(docs, all_q, deterministic_terms=True)
     if m["seg"]:
         from pyvi import ViTokenizer
         seg = ViTokenizer.tokenize
@@ -69,15 +72,19 @@ def main():
     free(cuda)
 
     args.out.mkdir(parents=True, exist_ok=True)
-    meta = {"dense": args.dense, "dense_name": m["name"], "dense_revision": m["revision"], "rrf_k": Z.RRF_K, "pool_size": 100,
+    meta = {"dense": args.dense, "dense_name": m["name"], "dense_revision": m["revision"], "rrf_k": None if args.no_bm25 else Z.RRF_K,
+            "bm25": not args.no_bm25, "pool_size": 100,
             "counts": {"docs": len(docs)}, "dataset_sha256": hashes, "recall@30": {}, "sufficient@30": {},
             "smoke": {"limit_queries": args.limit_queries or None, "limit_docs": args.limit_docs or None}}
     for s, d in data.items():
         rows, rec, suf = [], [], []
         for q in qids[s]:
             dense = score_ordered(doc_ids, dv @ qv[q], {})
-            hr, _ = fusion.rrf_rank({q: bm25.pop(q)}, {q: bm25_pos[q]}, {q: dense}, [q])
-            ranked = hr[q][:100]
+            if args.no_bm25:
+                ranked = dense[:100]
+            else:
+                hr, _ = fusion.rrf_rank({q: bm25.pop(q)}, {q: bm25_pos[q]}, {q: dense}, [q])
+                ranked = hr[q][:100]
             rows.append({"query_id": q, "ranked": ranked})
             top = set(ranked[:Z.CANDIDATE_K])
             rec.append(len(d["qrels"][q] & top) / len(d["qrels"][q]))

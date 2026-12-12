@@ -52,6 +52,77 @@ class Pick(unittest.TestCase):
         self.assertEqual((negs, dropped), (["x"], 0))
 
 
+def add_copy(root: Path, of="law+0", new="law+9z"):
+    """An unlabeled article with exactly the text of `of` (as the 715 identical-text groups of ../dups.py)."""
+    docs = C.jsonl(root / "corpus.jsonl")
+    docs.append({**next(d for d in docs if d["_id"] == of), "_id": new})
+    (root / "corpus.jsonl").write_text("".join(json.dumps(d, ensure_ascii=False) + "\n" for d in docs), encoding="utf-8")
+    return root
+
+
+class GoldCopies(unittest.TestCase):
+    def test_mine_never_takes_a_gold_copy(self):
+        import numpy as np
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            root = add_copy(fake_root(Path(d) / "src"))
+            data = C.load(root)
+            ids = [x["_id"] for x in data["docs"]]
+            # the copy is q0's best non-gold candidate and under the margin, so only the copy rule can keep it out
+            dv = np.full((len(ids), 2), 0.1, dtype=np.float32)
+            dv[ids.index("law+0")] = dv[ids.index("law+1")] = (1.0, 0.0)
+            dv[ids.index("law+9z")] = (0.5, 0.0)
+            qv = np.tile(np.array([1.0, 0.0], dtype=np.float32), (len(data["queries"]), 1))
+            with mock.patch.object(mine.C, "load_model", return_value=None), \
+                    mock.patch.object(mine.C, "corpus_embeddings", return_value=(dv, None)), \
+                    mock.patch.object(mine.C, "encode", return_value=qv):
+                stats = mine.run({"name": "x", "revision": "r", "qp": ""}, root, Path(d) / "o" / "neg.jsonl", None, "cpu")
+            rows = C.jsonl(Path(d) / "o" / "neg.jsonl")
+            self.assertFalse(any("law+9z" in r["negative_ids"] for r in rows if r["query_id"] == "q0"))
+            self.assertTrue(all(len(r["negative_ids"]) == C.N_NEG for r in rows))
+            self.assertEqual((stats["gold_copies_excluded"], stats["questions_with_gold_copy_in_pool"]), (1, 1))
+            # for other questions the copy is an ordinary article and may be a negative
+            self.assertTrue(any("law+9z" in r["negative_ids"] for r in rows if r["query_id"] != "q0"))
+
+    def test_collapsed_scoring_reported_next_to_raw(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = add_copy(fake_root(Path(d) / "src"), of="law+2")
+            # q2 (gold law+2) ranks the unlabeled copy first: a miss as is, a hit once copies count as one article
+            run = Path(d) / "run.jsonl"
+            ranked = {"q0": ["law+0", "law+1"], "q1": ["law+1"], "q2": ["law+9z", "law+2"], "q3": ["law+3"]}
+            evaluate.write_run(run, ranked, {q: {c: 1.0 - i / 10 for i, c in enumerate(r)} for q, r in ranked.items()})
+            raw = evaluate.score(root, run, None, Path(d) / "raw.json")
+            col = evaluate.score(root, run, None, Path(d) / "col.json", collapse=True)
+            self.assertEqual((raw["collapse_duplicates"], col["collapse_duplicates"]), (False, True))
+            self.assertAlmostEqual(raw["run"]["hit@1"], 0.75)
+            self.assertAlmostEqual(col["run"]["hit@1"], 1.0)
+            self.assertGreater(col["run"]["ndcg@10"], raw["run"]["ndcg@10"])
+
+
+    def test_dev_eval_writes_both_tables_and_split_latency(self):
+        import numpy as np
+        from unittest import mock
+        import latency
+        with tempfile.TemporaryDirectory() as d:
+            root = add_copy(fake_root(Path(d) / "src"), of="law+2")
+            data = C.load(root)
+            (Path(d) / "split.json").write_text(json.dumps({"dev": [q["query_id"] for q in data["queries"]], "train": []}))
+            ids = [x["_id"] for x in data["docs"]]
+            dv = np.eye(len(ids), dtype=np.float32)
+            qv = np.stack([dv[ids.index(g)] for g in ("law+0", "law+1", "law+9z", "law+3")])  # q2 finds only the copy
+            ev = evaluate.DevEval({"name": "x", "revision": "r", "qp": ""}, "x", root, Path(d) / "split.json",
+                                  Path(d) / "o", "cpu", None, None)
+            with mock.patch.object(C, "corpus_embeddings", return_value=(dv, None)), \
+                    mock.patch.object(C, "encode", return_value=qv):
+                ev("base", None, None)
+            m = ev.summary()
+            self.assertLess(m["table"]["base"]["dense"]["hit@1"], m["table_collapsed"]["base"]["dense"]["hit@1"])
+            self.assertTrue({"query_encode_ms_per_query", "top100_search_ms_per_query"} <= m["cost"]["base"].keys())
+            with mock.patch.object(C, "encode", side_effect=lambda m, t, p: qv[:1]):
+                enc, search = latency.time_questions(None, {"qp": ""}, ["a"] * 5, dv, "cpu")
+            self.assertEqual((len(enc), len(search)), (2, 2))
+
+
 class Rows(unittest.TestCase):
     def test_build_rows_prefixes(self):
         docs = [{"_id": "a", "text": "A"}, {"_id": "b", "text": "B"}, {"_id": "c", "text": "C"}, {"_id": "d", "text": "D"},

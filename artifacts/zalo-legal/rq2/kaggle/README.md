@@ -1,6 +1,6 @@
 # Kaggle (T4) cho RQ2
 
-**Grid 2026-12-12 (AITeamVN, xem `../README.md` mục "Thay đổi sau khi chạy"):** một kernel mỗi ô, `grid.sh <lr> <skip-top> <seed> <thư mục tạm> push` (slug `zalo-rq2-aiteam-lr<lr>-skip<k>-s<seed>`, dấu chấm đổi thành gạch). Kaggle cấp 2×T4 → batch toàn cục 64. Mỗi ô ~4–9 giờ (dừng sớm), nên một ô một kernel cho dưới 11 giờ. Phần dưới là lượt đầu (2026-12-11).
+**Grid 2026-12-12 (AITeamVN, xem `../README.md` mục "Thay đổi sau khi chạy"):** một kernel mỗi ô, `grid.sh <lr> <skip-top> <seed> <thư mục tạm> push` (slug `zalo-rq2-aiteam-lr<lr>-skip<k>-s<seed>`, dấu chấm đổi thành gạch). Kaggle cấp 2×T4 → batch toàn cục 64. Mỗi ô ~4–9 giờ (dừng sớm), nên một ô một kernel cho dưới 11 giờ. Model khác: `MODEL=bgem3 grid.sh ...`. **2026-12-12:** trước khi push kernel tiếp theo (các ô grid còn lại, seed 43/44, bge-m3) phải đưa code mới lên dataset (`make_code_dataset.sh ... version`): kernel đọc bản mới nhất của dataset lúc push. Kernel đang chạy không bị ảnh hưởng: `run_kernel.py` chép code sang `/tmp/src` ngay khi bắt đầu, trước smoke. Phần dưới là lượt đầu (2026-12-11).
 
 Hai kernel riêng tư, GPU T4, có Internet (tải model từ Hugging Face, đã ghim revision). Mỗi kernel chạy `--smoke` trước (vài phút, bắt lỗi thư viện), rồi chạy thật. Chỉ train + dev; không tải test.
 

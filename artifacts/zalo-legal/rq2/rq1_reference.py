@@ -5,6 +5,10 @@
 RQ1 kept only top30 and no scores: recall@100 of the reference cannot be computed (score.py reads the list as is, so
 its recall@100 equals recall@30), and top-5 ties are not known (score.py then treats no two documents as tied).
 Compare against the reference only on nDCG@10, hit@1, full_evidence@5, recall@5/@30, MRR@10.
+Score every comparison twice, as evaluate.py does (2026-12-12): as is, and with --collapse-duplicates (score.py then
+merges identical-text copies in both the run and this reference; ../dups.py). Both go in the report, raw first.
+  python ../eval/score.py --dataset-root /tmp/zalo-test --run ft.jsonl --reference ref-hyb_aiteam.jsonl --out raw.json
+  python ../eval/score.py ... --collapse-duplicates --out collapsed.json
 """
 import argparse
 import json

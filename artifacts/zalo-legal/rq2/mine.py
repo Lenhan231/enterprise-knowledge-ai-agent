@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Mine hard negatives for the train questions (README.md, "Đào hard negative"). Writes ids only.
+Identical-text copies of a gold article (../dups.py) are never negatives: they count as gold, as in rq3/train.py.
 
   python mine.py --model bgem3 --train-root /tmp/zalo-train --out negatives.jsonl --cache /tmp/rq2-cache
 """
@@ -7,12 +8,16 @@ from __future__ import annotations
 
 import argparse
 import random
+import sys
 from itertools import zip_longest
 from pathlib import Path
 from time import perf_counter
 
 import common as C
 import numpy as np
+
+sys.path.append(str(C.ZL))
+from dups import canonical  # noqa: E402
 
 
 def pick(dense, lexical, positives, sim, pos_sim, n=C.N_NEG, margin=C.MARGIN, skip=C.SKIP_TOP):
@@ -41,6 +46,9 @@ def run(cfg, train_root: Path, out: Path, cache: Path | None, device: str, emb_c
     docs, queries, qrels = data["docs"], data["queries"], data["qrels"]
     ids = [d["_id"] for d in docs]
     index = {d: i for i, d in enumerate(ids)}
+    canon, members = canonical(docs), {}
+    for d in ids:
+        members.setdefault(canon[d], []).append(d)
     t0 = perf_counter()
     bm, _ = C.bm25(docs, queries, cache / "bm25_train.pkl" if cache else None, keep=C.POOL)
     bm25_secs = perf_counter() - t0
@@ -49,7 +57,7 @@ def run(cfg, train_root: Path, out: Path, cache: Path | None, device: str, emb_c
     qv = C.encode(model, [q["text"] for q in queries], cfg["qp"])
     del model
     rng = random.Random(C.SEED)
-    rows, dropped, filled, from_dense = [], 0, 0, 0
+    rows, dropped, filled, from_dense, copies_in_pool, q_with_copy = [], 0, 0, 0, 0, 0
     for i, q in enumerate(queries):
         qid = q["query_id"]
         s = dv @ qv[i]
@@ -57,13 +65,16 @@ def run(cfg, train_root: Path, out: Path, cache: Path | None, device: str, emb_c
         top = np.argpartition(-s, k - 1)[:k]
         dense = [ids[j] for j in top[np.argsort(-s[top], kind="stable")]]
         pos = sorted(qrels[qid])
-        negs, d = pick(dense, bm[qid], pos, lambda c: float(s[index[c]]), min(float(s[index[p]]) for p in pos),
+        copies = [c for p in pos for c in members[canon[p]] if c not in qrels[qid]]  # unlabeled identical-text gold
+        n_in = len(set(copies) & (set(dense) | set(bm[qid])))
+        copies_in_pool, q_with_copy = copies_in_pool + n_in, q_with_copy + (n_in > 0)
+        negs, d = pick(dense, bm[qid], pos + copies, lambda c: float(s[index[c]]), min(float(s[index[p]]) for p in pos),
                        skip=skip_top)
         dropped += d
         from_dense += sum(c in dense for c in negs)
         while len(negs) < C.N_NEG:  # rare: pools exhausted by positives/margin
             c = ids[rng.randrange(len(ids))]
-            if c not in qrels[qid] and c not in negs:
+            if c not in qrels[qid] and c not in copies and c not in negs:
                 negs.append(c)
                 filled += 1
         rows += [{"query_id": qid, "positive_id": p, "negative_ids": negs} for p in pos]
@@ -72,6 +83,7 @@ def run(cfg, train_root: Path, out: Path, cache: Path | None, device: str, emb_c
     stats = {"model": cfg["name"], "revision": cfg["revision"], "queries": len(queries), "rows": len(rows),
              "n_neg": C.N_NEG, "pool": C.POOL, "margin": C.MARGIN, "skip_top": skip_top, "dropped_by_margin": dropped,
              "filled_random": filled, "negatives_from_dense_pool": from_dense,
+             "gold_copies_excluded": copies_in_pool, "questions_with_gold_copy_in_pool": q_with_copy,
              "negatives_total": C.N_NEG * len(queries), "bm25_seconds": round(bm25_secs, 1),
              "corpus_encode_seconds": None if corpus_secs is None else round(corpus_secs, 1),
              "seconds": round(perf_counter() - t0, 1), "peak_gpu_mb": C.peak_mb()}

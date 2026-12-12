@@ -88,6 +88,17 @@ Loss (`train.py --loss`): `bce` chấm từng cặp đúng/sai; `listnet` softma
   7. `mminilm` chưng cất (512 và MaxP), và bản cắt từ vựng của nó (kiểm xếp hạng trùng khớp);
   kèm ms/câu GPU (T4, fp16) và CPU, bộ nhớ GPU, số tham số, dung lượng.
 - **Họ so sánh (Holm):** 2 vs 1, 6 vs 5, 7 vs 5, 7 vs 6, 7 vs 2 (cùng chế độ 512 / MaxP); kiểm tương đương: 7+MaxP vs 3, 7+MaxP vs 4.
+- **Kết quả lưới dev (2026-12-13, kernel public `ltrngnhn/zalo-rq3-dev-aiteam-pool` v1, commit 12283bf, seed 42; tài khoản letrongnhan kẹt hàng đợi T4 nên chuyển sang ltrngnhn): chọn `LR = 3e-5`, `SKIP = 2`** (nDCG@10 dev bản thường 0,7929, cao nhất trong 10 ô; các ô khác 0,7832–0,7919). Số dev, chỉ để tham khảo, không phải kết luận:
+
+  | Cấu hình (dev 240 câu, pool aiteam) | FE@5 | nDCG@10 | hit@1 |
+  |---|---|---|---|
+  | `aiteam` không rerank | 211 | 0,7828 | 0,638 |
+  | `aiteamrr` 512 / MaxP / 1024 | 208 / 216 / 215 | 0,8052 / 0,8427 / 0,8456 | 0,696 / 0,750 / 0,758 |
+  | `mminilm` công khai 512 / MaxP | 197 / 204 | 0,7233 / 0,7578 | 0,567 / 0,617 |
+  | `mminilm` BCE 512 / MaxP | 206 / 213 | 0,7876 / 0,8035 | 0,675 / 0,679 |
+  | `mminilm` chưng cất (3e-5, skip 2) 512 / MaxP | 205 / 215 | 0,7929 / 0,8218 | 0,688 / 0,708 |
+
+  Trên dev, chưng cất + MaxP kém `aiteamrr` 1024 −0,024 (CI90 [−0,040; −0,008]): CI90 vượt ngưỡng −0,03, tức trên dev **chưa** đạt tương đương. Test sẽ quyết theo luật TOST đã chốt; nếu không qua thì báo đúng như vậy.
 
 **Bảng chính (bản cũ, thay bởi đoạn trên):** dòng 1, 2 (hoặc 3 nếu thắng), 4, 6, kèm ms/câu. **Phụ lục:** các loss thua của model lớn, 5, 7, và mọi điểm dev.
 

@@ -215,3 +215,10 @@ Nhỏ so với lớn trên dev (lượt đầu, dense, epoch tốt nhất theo n
 | lr 2e-5, skip 0 | ep1 | 0,777 | 0,858 | 0,637 |
 
 Cả hai ô đều không cao hơn gốc ở nDCG@10 dense, nên **luật dừng kích hoạt**: không chạy bốn ô còn lại. Kết luận cho AITeamVN trên dev: fine-tune không cải thiện dense. Hybrid tăng nhẹ (0,735 → 0,745–0,759) như lượt đầu. Kết quả: `zalo-rq2-out/grid/` (Kaggle `zalo-rq2-aiteam-lr{1e-5,2e-5}-skip0-s42`). Model chính tiếp theo chưa chốt: chờ Nhân chọn lại baseline RQ1 trên dev.
+
+### Cập nhật sau khi RQ1 chọn baseline trên dev (ghi 2026-12-12 tối, trước khi mở test)
+
+- **Baseline RQ2 = `aiteam` dense riêng** (RQ1 chọn trên dev, kernel `letrongnhan/zalo-rq1-dev-selection` v4: 211/240, nDCG@10 0,783). Phép so chính: dense fine-tune vs `aiteam` dense. Dòng hybrid chỉ còn là phụ. Bảng 2×2 với reranker chuyển sang RQ4.
+- **Kiểm định tương đương** như RQ3: biên Δ = 0,03 nDCG@10, TOST mức 0,05 bằng CI90 bootstrap ghép cặp (`eval/score.py --reference`, trường `ci90`). Nói "tương đương với `aiteam`" chỉ khi CI90 của hiệu nằm trọn trong [−0,03; +0,03] ở cả ba seed; nói "tốt hơn" chỉ khi CI95 > 0 và p hoán vị < 0,05 sau Holm.
+- **Model phụ chạy lại bằng code mới** để cùng quy trình với AITeamVN: bge-m3, lr ∈ {1e-5, 2e-5}, skip-top 0, dừng sớm theo nDCG@10 dev, tối đa 5 epoch, seed 42 (kernel `zalo-rq2-bgem3-lr{1e-5,2e-5}-skip0-s42`). Không dò thêm. Số lượt đầu của bge-m3/e5 (3 epoch cố định, warmup 20%) chỉ còn để tham khảo.
+- **Seed:** sau khi có kết quả trên, chạy seed 43, 44 cho ô AITeamVN thắng trên dev (lr 1e-5, skip 0) và cho ô bge-m3 thắng; rồi mới khoá cấu hình, ghi dự đoán và mở test.

@@ -82,6 +82,19 @@ Ghi chú: `pools.py` cũng in recall@30 của test (như RQ1 đã có); `train.p
 | Xếp hạng 240 câu dev (mminilm công khai và trò chưng cất) | | giống hệt 240/240, chênh điểm lớn nhất 0,0 |
 | Câu test có mảnh bị xoá | | Zalo 0/788; Trung Lâm 2/399 (mỗi câu 1 mảnh) |
 
+**Cách B, không phụ thuộc kho (`--keep latin`).** Giữ mọi mảnh không chứa chữ cái ngoài hệ Latin (chữ Việt có dấu là chữ Latin), bỏ chữ Trung, Ả Rập, Kirin… Tài liệu tiếng Việt thêm sau này không gặp mảnh bị xoá, không cần cắt lại. Kernel `letrongnhan/zalo-rq3-trim-latin` (mminilm công khai):
+
+| | Gốc | B (chữ Latin) | A (theo kho) |
+|---|---|---|---|
+| Mảnh từ vựng | 250.002 | 116.097 | 9.447 |
+| Tham số | 117,6M | 66,2M | 25,3M |
+| File (fp32) | ~449 MB | 253 MB | 96 MB |
+| Xếp hạng 240 câu dev giống gốc | | 238/240 | 240/240 |
+| Văn bản trong kho có mảnh bị xoá | | 23/63.675 (có ký tự ngoài hệ Latin) | 0 |
+| Câu test có mảnh bị xoá (Zalo / Trung Lâm) | | 0/788 / 0/399 | 0/788 / 2/399 |
+
+A nhỏ nhất nhưng phải chạy lại (vài phút, từ model gốc) khi kho đổi; B lớn hơn nhưng không phụ thuộc kho.
+
 Tốc độ không đổi: bảng từ vựng chỉ để tra, phần tính toán nằm ở 12 lớp transformer (21M tham số). Kỹ thuật theo Abdaoui và cộng sự (2020), *Load What You Need*. Kernel `letrongnhan/zalo-rq3-trim-vocab`.
 
 ## Dự đoán (ghi trước khi mở test)

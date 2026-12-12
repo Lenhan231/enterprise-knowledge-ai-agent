@@ -1,6 +1,10 @@
 # RQ3: fine-tune reranker trên Zalo Legal
 
-**Câu hỏi.** Fine-tune cross-encoder reranker trên tập train Zalo có hơn reranker công khai không, khi cả hai xếp lại cùng top-30 của hybrid (BM25 + dense, RRF k=60) mà baseline RQ1 dùng? Phần "gộp với RQ2" thuộc RQ4 (`../rq4/README.md`).
+**Câu hỏi** (cập nhật 2026-12-12, sau khi RQ1 chọn baseline `aiteam` trên dev). Trên cùng top-30 của `aiteam` (dense riêng, 512 token):
+1. **Có nên thêm reranker không?** So các reranker với baseline không rerank (`aiteam`).
+2. **Model nhỏ của mình có thay được reranker lớn không?** So mMiniLM fine-tune / chưng cất (+ MaxP) với `aiteamrr` công khai (reranker công khai mạnh nhất trên pool này ở dev RQ1: nDCG@10 0,805, so với bge-reranker-v2-m3 0,759 và mMiniLM 0,723), bằng hiệu nDCG@10 và ngưỡng tương đương Δ = 0,03 (TOST, xem dưới), kèm tốc độ và kích thước.
+
+Phần "gộp với RQ2" thuộc RQ4 (`../rq4/README.md`).
 
 Quy ước chung (train chỉ trên train, chọn chỉ trên dev, test một lần, không bkai, chấm bằng `eval/score.py`, 3 seed): xem [`../README.md`](../README.md).
 

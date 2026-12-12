@@ -166,6 +166,12 @@ KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/grid.sh 2e-5 3 42 /tmp/k-2e-5-3
 
 Kết quả mỗi ô ở `/kaggle/working/rq2/aiteam-lr<lr>-skip<k>-s<seed>/`: `dev_metrics.json` (base và từng epoch đã chạy, dense và hybrid, nDCG@10 diff + McNemar so với base, epoch được chọn, thông số train), `train_stats.json`, `mine_stats.json`, `model/` (epoch tốt nhất, FP16).
 
+### Luật dừng grid (ghi 2026-12-12 13:15, khi hai ô `lr 1e-5 / skip 0` và `lr 2e-5 / skip 0` đang chạy, trước khi có bất kỳ kết quả nào của chúng)
+
+- Nếu **cả hai** ô trên đều có nDCG@10 dense trên dev **không cao hơn** AITeamVN gốc (0,783, lượt đầu), thì **dừng grid**: không chạy bốn ô còn lại (`3e-5/0`, `1e-5/3`, `2e-5/3`, `3e-5/3`). Kết luận RQ2 cho AITeamVN là "fine-tune không cải thiện", báo kèm cả hai ô; GPU dồn cho các dòng bge-m3/e5 và ô ghép với reranker (A5).
+- Nếu ít nhất một ô cao hơn gốc, chạy tiếp đủ bốn ô còn lại như kế hoạch căn theo RQ3.
+- Lý do: model card AITeamVN ghi train từ bge-m3 trên khoảng 300.000 bộ ba tiếng Việt (nguồn không công bố) và đánh giá trên chính Zalo 2021 (tác giả nói không train trên bộ này), nên có thể đã bão hoà ở miền luật; lượt đầu trên dev cũng không tăng (0,783 → 0,782). Cả grid ước 24–53 giờ GPU, vượt quota Kaggle một tuần. Đây là lệch so với RQ3 (RQ3 chạy đủ sáu ô) nếu luật được kích hoạt.
+
 Bước test (sau khi khoá cấu hình): baseline RQ1 lấy từ file xếp hạng của Nhân bằng [`rq1_reference.py`](rq1_reference.py) (`aiteam`, `hyb_aiteam`, `hyb_aiteam+aiteamrr`) làm `--reference`. File RQ1 chỉ có top 30 và không có điểm, nên recall@100 của reference không tính được (bằng recall@30) và không biết hoà ở top 5.
 
 ## Chi phí (ghi 2026-12-12, trước khi mở test; cùng kiểu báo cáo như RQ3)

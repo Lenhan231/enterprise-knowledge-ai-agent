@@ -17,11 +17,11 @@ from sentence_transformers import CrossEncoder  # noqa: E402
 from run import Z, load, rerank, setup_inference  # noqa: E402
 
 
-def load_ce(model, device):
+def load_ce(model, device, max_len=None):
     """Public code from Z.RERANKERS (pinned revision) or a local folder; fp16 on cuda, as in RQ1."""
-    pin = Z.RERANKERS.get(model)
-    ce = CrossEncoder(pin["name"], revision=pin["revision"], max_length=Z.RERANK_MAX_LENGTH, device=device) if pin \
-        else CrossEncoder(model, max_length=Z.RERANK_MAX_LENGTH, device=device)
+    pin, max_len = Z.RERANKERS.get(model), max_len or Z.RERANK_MAX_LENGTH
+    ce = CrossEncoder(pin["name"], revision=pin["revision"], max_length=max_len, device=device) if pin \
+        else CrossEncoder(model, max_length=max_len, device=device)
     ce.model.eval()
     if device == "cuda":
         ce.model.half()
@@ -67,16 +67,17 @@ def main():
     ap.add_argument("--dataset-root", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
+    ap.add_argument("--max-len", type=int, help="pair token limit (default Z.RERANK_MAX_LENGTH = 512; ablation only)")
     ap.add_argument("--latency", type=int, default=0, help="time this many questions instead of ranking all")
     args = ap.parse_args()
     device = setup_inference(args.device)["device"]
     rows = [json.loads(l) for l in args.pools_file.read_text(encoding="utf-8").splitlines() if l]
     if args.latency:
-        r = {"model": args.model, **latency(load_ce(args.model, device), rows, load(args.dataset_root), args.latency, device)}
+        r = {"model": args.model, "max_len": args.max_len or Z.RERANK_MAX_LENGTH, **latency(load_ce(args.model, device, args.max_len), rows, load(args.dataset_root), args.latency, device)}
         args.out.write_text(json.dumps(r, indent=1))
         print(r)
         return
-    ranked, scores = rerank_pools(load_ce(args.model, device), rows, load(args.dataset_root))
+    ranked, scores = rerank_pools(load_ce(args.model, device, args.max_len), rows, load(args.dataset_root))
     with args.out.open("w", encoding="utf-8") as f:
         for r in rows:
             q = r["query_id"]

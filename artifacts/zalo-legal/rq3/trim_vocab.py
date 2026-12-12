@@ -53,6 +53,9 @@ def main():
         if k in (tj.get("post_processor") or {}):
             tj["post_processor"][k][1] = new[tj["post_processor"][k][1]]
 
+    sample = sorted(set(texts))[::50]
+    pairs = [(qtexts[i * 7 % len(qtexts)], sample[i]) for i in range(200)]  # (question, passage), as in reranking
+    ref = torch.tensor(ce.predict(pairs))  # before the embedding is cut in place
     before = sum(p.numel() for p in ce.model.parameters())
     rows = ce.model.get_input_embeddings().weight.data[keep].clone()
     ce.model.resize_token_embeddings(len(keep))
@@ -66,10 +69,8 @@ def main():
 
     # Check: the trimmed tokenizer cuts every vocabulary text into the same pieces (renumbered), and scores do not move
     t2 = CrossEncoder(str(args.out), device="cpu")
-    sample = sorted(set(texts))[::50]
     same = all([new[i] for i in a] == b for a, b in zip(pieces(sample), t2.tokenizer(sample, add_special_tokens=False)["input_ids"]))
-    pairs = [(qtexts[i * 7 % len(qtexts)], sample[i]) for i in range(200)]  # (question, passage), as in reranking
-    diff = float(abs(torch.tensor(ce.predict(pairs)) - torch.tensor(t2.predict(pairs))).max())
+    diff = float(abs(ref - torch.tensor(t2.predict(pairs))).max())
     report = {"model": args.model, "vocab_before": len(tok), "vocab_after": len(keep),
               "params_before_m": round(before / 1e6, 1), "params_after_m": round(sum(p.numel() for p in t2.model.parameters()) / 1e6, 1),
               "same_pieces_on_sample": same, "sample_texts": len(sample), "max_score_diff_200_pairs": diff, "check": {}}

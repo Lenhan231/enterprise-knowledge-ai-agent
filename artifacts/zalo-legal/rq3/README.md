@@ -70,7 +70,23 @@ Loss (`train.py --loss`): `bce` chấm từng cặp đúng/sai; `listnet` softma
 2. **Tune cho phương pháp thắng**: lr ∈ {1e-5, 2e-5, 3e-5} × `--skip-top` ∈ {0, 3} (dòng 7), seed 42; epoch do dừng sớm chọn.
 3. **Khoá cấu hình**, ghi vào mục Dự đoán, commit; rồi chạy test một lần với seed 42, 43, 44.
 
-**Bảng chính (báo cáo):** dòng 1, 2 (hoặc 3 nếu thắng), 4, 6, kèm ms/câu. **Phụ lục:** các loss thua của model lớn, 5, 7, và mọi điểm dev.
+**Quyết định đã chốt (2026-12-12, trước khi mở test RQ3; thay các đoạn cũ nếu khác):**
+- **Pool:** top-30 của `aiteam` riêng (xem trên). Mọi dòng dưới đây xếp lại cùng pool này.
+- **Thầy chưng cất = `aiteamrr` công khai** (không dùng model lớn tự fine-tune: tiết kiệm GPU, và fine-tune lớn chỉ hơn công khai trong mức nhiễu trên dev). Các loss của model lớn (BCE/ListNet/LambdaRank) chỉ ở phụ lục, số dev trên pool hybrid.
+- **Điểm reranker = logit** (bỏ sigmoid mặc định: ở fp16 nó bão hoà gần 1, gây hoà điểm và làm phẳng điểm thầy). Áp dụng cho mọi lần chấm, điểm thầy và chọn epoch.
+- **Âm (negative) không lấy bản trùng nội dung của điều đúng** (`../dups.py`); test báo thêm bảng gộp trùng (`eval/score.py --collapse-duplicates`).
+- **Lưới dò cho dòng chưng cất:** lr ∈ {1e-5 (skip 0, 3), 2e-5, 3e-5 (skip 0, 2, 3, 5)}, seed 42, trên dev; chọn ô có nDCG@10 dev cao nhất (bản thường, không MaxP), hoà thì lr nhỏ hơn rồi skip nhỏ hơn.
+- **MaxP** (`rerank.py --maxp`, cửa sổ 512 gối nửa, lấy max) vào bảng chính cho cả `aiteamrr` và model trò, vì trên dev pool hybrid nó tăng nDCG@10 khoảng +0,06 với mọi model (p < 0,001).
+- **Bảng chính trên test (3 seed cho dòng có train):**
+  1. `aiteam` không rerank (baseline);
+  2. `aiteamrr` công khai 512; 3. `aiteamrr` 1024; 4. `aiteamrr` + MaxP;
+  5. `mminilm` công khai (512 và MaxP);
+  6. `mminilm` BCE (512 và MaxP);
+  7. `mminilm` chưng cất (512 và MaxP), và bản cắt từ vựng của nó (kiểm xếp hạng trùng khớp);
+  kèm ms/câu GPU (T4, fp16) và CPU, bộ nhớ GPU, số tham số, dung lượng.
+- **Họ so sánh (Holm):** 2 vs 1, 6 vs 5, 7 vs 5, 7 vs 6, 7 vs 2 (cùng chế độ 512 / MaxP); kiểm tương đương: 7+MaxP vs 3, 7+MaxP vs 4.
+
+**Bảng chính (bản cũ, thay bởi đoạn trên):** dòng 1, 2 (hoặc 3 nếu thắng), 4, 6, kèm ms/câu. **Phụ lục:** các loss thua của model lớn, 5, 7, và mọi điểm dev.
 
 Ghi chú: `pools.py` cũng in recall@30 của test (như RQ1 đã có); `train.py` không đọc test.
 

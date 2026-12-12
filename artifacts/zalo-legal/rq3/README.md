@@ -14,23 +14,26 @@ Quy ước chung (train chỉ trên train, chọn chỉ trên dev, test một l�
 pools.py  ->  train.py  ->  rerank.py  ->  eval/score.py
 ```
 
-1. `pools.py`: một lần cho cả train, dev, test. BM25 + dense (cùng mã với `rq1/run.py`) -> RRF -> top 100 mỗi câu, ghi `pools-{train,dev,test}.jsonl` và `pools-meta.json` (recall@30 từng phần). Pool test trùng `hyb_<dense>` của RQ1 vì dùng chung code (`bm25_rank`, `rrf_rank`).
-2. `train.py`: fine-tune từ model nền. Dương = điều luật đúng; âm = lấy mẫu từ top-30 của pool, trừ điều đúng và `--skip-top` hạng đầu; mỗi epoch lấy mẫu lại. Loss BCE. Sau mỗi epoch xếp lại pool dev, chọn epoch theo full_evidence@5 trên dev (hoà: nDCG@10). Không đọc test. Ra `best/` và `train_log.json`.
-3. `rerank.py`: xếp lại top-30 của một file pool bằng model fine-tune (thư mục) hoặc reranker công khai (mã trong `rq1/config.py`), ghi top-30 đã xếp lại + phần còn lại của pool, kèm điểm top 5.
+1. `pools.py`: một lần cho cả train, dev, test. Từ 2026-12-12: `--dense aiteam --no-bm25`, tức top 100 của `aiteam` riêng (cùng mã với cấu hình `aiteam` của `rq1/run.py`); không có `--no-bm25` thì là hybrid BM25 + dense, RRF (pool cũ). Ghi `pools-{train,dev,test}.jsonl` và `pools-meta.json` (recall@30 từng phần).
+2. `train.py`: fine-tune từ model nền. Dương = điều luật đúng; âm = lấy mẫu từ top-30 của pool, trừ điều đúng, bản trùng nội dung của điều đúng và `--skip-top` hạng đầu; mỗi epoch lấy mẫu lại. Loss `--loss` (bce, listnet, distill với `--teacher`, lambda). Sau mỗi epoch xếp lại pool dev, chọn epoch theo nDCG@10 trên dev (hoà: full_evidence@5). Không đọc test. Ra `best/` và `train_log.json`.
+3. `rerank.py`: xếp lại top-30 của một file pool bằng model fine-tune (thư mục) hoặc reranker công khai (mã trong `rq1/config.py`), điểm là logit; ghi top-30 đã xếp lại + phần còn lại của pool, kèm điểm top 5. `--maxp`: MaxP; `--max-len 1024`: ablation đọc dài; `--latency N`: đo ms/câu.
 4. `eval/score.py` chấm file đó; `--reference` là file của reranker công khai trên cùng pool.
 
 ## Chạy lại
 
 ```bash
 ENV="uv run --project artifacts/trunglam/rq1 --locked --python 3.11 --with pyvi --with huggingface_hub --with pytrec-eval-terrier python"
-$ENV artifacts/zalo-legal/rq3/pools.py --dense <DENSE> --train-root /tmp/zalo-train --dev-root /tmp/zalo-dev --test-root /tmp/zalo-test --out pools/
-$ENV artifacts/zalo-legal/rq3/train.py --pools pools/ --train-root /tmp/zalo-train --dev-root /tmp/zalo-dev --base <BASE> --seed 42 --skip-top 0 --out ft42/
-$ENV artifacts/zalo-legal/rq3/rerank.py --model ft42/best --pools-file pools/pools-dev.jsonl --dataset-root /tmp/zalo-dev --out dev-ft42.jsonl
-$ENV artifacts/zalo-legal/rq3/rerank.py --model <BASE> --pools-file pools/pools-dev.jsonl --dataset-root /tmp/zalo-dev --out dev-base.jsonl
-$ENV artifacts/zalo-legal/eval/score.py --dataset-root /tmp/zalo-dev --run dev-ft42.jsonl --reference dev-base.jsonl
+R=artifacts/zalo-legal
+$ENV $R/rq3/pools.py --dense aiteam --no-bm25 --train-root /tmp/zalo-train --dev-root /tmp/zalo-dev --test-root /tmp/zalo-test --out pools/
+# dòng 7: mminilm chưng cất, thầy aiteamrr công khai; LR, SKIP = ô thắng của lưới dev (mục Quyết định đã chốt)
+$ENV $R/rq3/train.py --pools pools/ --train-root /tmp/zalo-train --dev-root /tmp/zalo-dev --base mminilm --loss distill --teacher aiteamrr \
+     --lr <LR> --skip-top <SKIP> --seed 42 --out distill42/
+$ENV $R/rq3/rerank.py --model distill42/best --pools-file pools/pools-dev.jsonl --dataset-root /tmp/zalo-dev --maxp --out dev-distill42-maxp.jsonl
+$ENV $R/rq3/rerank.py --model aiteamrr --pools-file pools/pools-dev.jsonl --dataset-root /tmp/zalo-dev --max-len 1024 --out dev-aiteamrr-1024.jsonl
+$ENV $R/eval/score.py --dataset-root /tmp/zalo-dev --run dev-distill42-maxp.jsonl --reference dev-aiteamrr-1024.jsonl
 ```
 
-Trên Kaggle T4: [`notebook/rq3-zalo.ipynb`](notebook/rq3-zalo.ipynb). Với bge-reranker-v2-m3 (568M) thêm `--grad-ckpt` cho khỏi hết bộ nhớ.
+Trên Kaggle T4: [`notebook/rq3-zalo.ipynb`](notebook/rq3-zalo.ipynb) chạy đúng bảng chính đã chốt (pool `aiteam`, thầy `aiteamrr`, MaxP, 3 seed); phải điền `LR`, `SKIP` từ lưới dev trước khi đặt `RUN_TEST = True`. Với bge-reranker-v2-m3 (568M) thêm `--grad-ckpt` cho khỏi hết bộ nhớ.
 
 ## Các cấu hình và ablation (định trước, 2026-12-11)
 

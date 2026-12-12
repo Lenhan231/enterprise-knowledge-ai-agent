@@ -172,7 +172,7 @@ Bước test (sau khi khoá cấu hình): baseline RQ1 lấy từ file xếp h�
 
 Mỗi embedding (gốc và FT) báo: số tham số; thời gian mã hoá kho 61.425 điều; ms/câu; bộ nhớ GPU đỉnh khi suy luận; thời gian và bộ nhớ đỉnh khi train. **Mọi số đo trên Kaggle** (như RQ3), không đo máy local.
 
-- **ms/câu kiểu RQ3** ([`latency.py`](latency.py), cùng cách với `rq3/rerank.py --latency`): từng câu một, 3 câu khởi động, 100 câu dev đầu, báo median / p95 / mean; mỗi câu = mã hoá câu hỏi (batch 1) + cosine với 61.425 vector + sắp top 100. Đo trên GPU T4 (FP16) và trên CPU của cùng kernel Kaggle (FP32, ghi `torch.get_num_threads()` và tên CPU từ `/proc/cpuinfo`). Kernel grid tự chạy bước này cho AITeamVN gốc và FT (`latency_{base,ft}_{cuda,cpu}.json`). bge-m3 và e5-base: một kernel ngắn sau (chỉ đo, không train).
+- **ms/câu kiểu RQ3** ([`latency.py`](latency.py), cùng cách với `rq3/rerank.py --latency`): từng câu một, 3 câu khởi động, 100 câu dev đầu, báo median / p95 / mean; mỗi câu = mã hoá câu hỏi (batch 1) + cosine với 61.425 vector + sắp top 100. **Số chính: GPU T4 (FP16) trên Kaggle**, như RQ1 và RQ3. Phụ (cho bàn về triển khai, vì production chạy CPU): CPU của cùng kernel Kaggle (FP32, ghi `torch.get_num_threads()` và tên CPU từ `/proc/cpuinfo`). Kernel grid tự chạy bước này cho AITeamVN gốc và FT (`latency_{base,ft}_{cuda,cpu}.json`). bge-m3 và e5-base: một kernel ngắn sau (chỉ đo, không train).
 - Hybrid = dense + BM25 + RRF; BM25 không phụ thuộc embedding, khoảng 540 ms/câu trên CPU Kaggle (`bm25_ms_per_query`).
 
 Số đã có từ lượt đầu (2×T4, batch 64, 3 epoch; ms/câu ở đây là trung bình khi mã hoá cả 240 câu dev một lượt, không phải đo từng câu):

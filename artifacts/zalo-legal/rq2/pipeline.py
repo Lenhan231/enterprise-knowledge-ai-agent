@@ -91,10 +91,12 @@ def main():
         del model
         shutil.rmtree(ck)
         t = perf_counter()
-        for tag, path in (("base", None), ("ft", mdir)):  # GPU latency as rq3/rerank.py --latency; CPU: run latency.py later
-            if not a.smoke or tag == "ft":
-                sh(here / "latency.py", "--model", code, *(["--checkpoint", path] if path else []), "--dataset-root", dev,
-                   "--split", split, "--n", 20 if a.smoke else 100, "--device", a.device, "--out", o / f"latency_{tag}_{a.device}.json")
+        # ms/question as rq3/rerank.py --latency, on this kernel's GPU and its CPU (threads and CPU name recorded)
+        for dev_ in dict.fromkeys([a.device, "cpu"]):
+            for tag, path in (("base", None), ("ft", mdir)):
+                if not a.smoke or tag == "ft":
+                    sh(here / "latency.py", "--model", code, *(["--checkpoint", path] if path else []), "--dataset-root", dev,
+                       "--split", split, "--n", 5 if a.smoke else 100, "--device", dev_, "--out", o / f"latency_{tag}_{dev_}.json")
         times["latency"] = perf_counter() - t
         import torch
         C.write_json(o / "run_config.json", {

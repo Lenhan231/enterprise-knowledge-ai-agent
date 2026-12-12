@@ -56,6 +56,8 @@ Loss (`train.py --loss`): `bce` chấm từng cặp đúng/sai; `listnet` softma
 - Phụ: hit@1 (McNemar chính xác), full_evidence@5 (McNemar chính xác, để nối với RQ1 và Trung Lâm), ms/câu.
 - `train.py` chọn epoch theo nDCG@10 trên dev (hoà: full_evidence@5).
 
+**Ngưỡng tương đương (chốt 2026-12-12, trước khi mở test RQ3).** Để nói model trò "ngang" model lớn, p lớn không đủ (không thấy khác biệt khác với chứng minh bằng nhau). Dùng kiểm định tương đương TOST với biên **Δ = 0,03 nDCG@10**: hai hệ thống coi là tương đương khi **CI90 bootstrap ghép cặp** của hiệu nDCG@10 (trò − lớn) nằm trọn trong [−0,03; +0,03] (TOST mức 0,05 tương ứng CI90; `eval/score.py --reference`, trường `ci90`). Lý do chọn 0,03: nhỏ hơn một nửa mức MaxP và đọc dài mang lại trên dev (+0,06), và bằng khoảng nửa độ rộng CI95 của một phép so trên 240 câu dev. Áp dụng cho phép so chính: model trò chưng cất + MaxP so với `aiteamrr` công khai đọc 1024 token, và so với `aiteamrr` công khai + MaxP. Báo riêng từng seed (42, 43, 44); kết luận "tương đương" khi cả ba seed đạt. Không đạt thì báo hiệu và CI, không nói "ngang".
+
 ## Quy trình (chỉ chọn trên dev, test một lần)
 
 1. **So phương pháp, cấu hình mặc định** (lr 2e-5, batch 16, 7 âm, `--skip-top 0`, tối đa 3 epoch, dừng sớm `--patience 1`, seed 42): dòng 2, 3, 3b, 5, 6. Chọn loss tốt nhất cho model lớn (2 vs 3 vs 3b) theo nDCG@10 dev.

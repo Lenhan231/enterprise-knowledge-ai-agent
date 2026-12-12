@@ -110,6 +110,7 @@ def main():
         flips = np.random.default_rng(Z.SEED).choice([-1.0, 1.0], size=(10000, n))
         result["ndcg10_diff_vs_reference"] = {
             "mean": float(d.mean()), "ci95": [float(x) for x in np.percentile(d[idx].mean(axis=1), [2.5, 97.5])],
+            "ci90": [float(x) for x in np.percentile(d[idx].mean(axis=1), [5, 95])],  # TOST at 0.05 (rq3/README)
             "p_permutation": float((np.abs((flips * d).mean(axis=1)) >= abs(d.mean()) - 1e-12).mean())}
     text = json.dumps(result, indent=1)
     if args.out:

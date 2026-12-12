@@ -35,10 +35,12 @@ def main():
     ce = load_ce(args.model, "cpu")
     tok = ce.tokenizer
     pieces = lambda texts: tok(sorted(set(texts)), add_special_tokens=False)["input_ids"]
-    texts = []
+    texts, qtexts = [], []
     for root in args.roots + args.doc_roots:
         d = load(root)
-        texts += [x["text"] for x in d["docs"]] + ([q["text"] for q in d["queries"]] if root in args.roots else [])
+        qtexts += [q["text"] for q in d["queries"]] if root in args.roots else []
+        texts += [x["text"] for x in d["docs"]]
+    texts += qtexts
     keep = sorted(set(tok.all_special_ids).union(*pieces(texts)))  # ids 0-3 (<s> <pad> </s> <unk>) stay 0-3
     new = {old: i for i, old in enumerate(keep)}
 
@@ -66,7 +68,7 @@ def main():
     t2 = CrossEncoder(str(args.out), device="cpu")
     sample = sorted(set(texts))[::50]
     same = all([new[i] for i in a] == b for a, b in zip(pieces(sample), t2.tokenizer(sample, add_special_tokens=False)["input_ids"]))
-    pairs = [(sample[i], sample[-1 - i]) for i in range(200)]
+    pairs = [(qtexts[i * 7 % len(qtexts)], sample[i]) for i in range(200)]  # (question, passage), as in reranking
     diff = float(abs(torch.tensor(ce.predict(pairs)) - torch.tensor(t2.predict(pairs))).max())
     report = {"model": args.model, "vocab_before": len(tok), "vocab_after": len(keep),
               "params_before_m": round(before / 1e6, 1), "params_after_m": round(sum(p.numel() for p in t2.model.parameters()) / 1e6, 1),

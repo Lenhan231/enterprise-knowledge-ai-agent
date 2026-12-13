@@ -17,7 +17,7 @@ Câu chốt: *chưng cất đưa model nhỏ tới gần model lớn (kém 0,03�
 
 ## 2. Bằng chứng
 
-Mọi kernel dưới đây **public** trên Kaggle (kiểm 2026-12-13 bằng tài khoản khác chủ kernel). Mã ở GitHub theo commit ghi trong kernel; dữ liệu Zalo tải từ Hugging Face trong kernel.
+Các trang Kaggle trong bảng, mã nguồn GitHub và revision dữ liệu Hugging Face đều mở được khi chưa đăng nhập (kiểm ngày 2026-12-13). Đã tải output test v1 bằng Kaggle CLI có đăng nhập và kiểm đủ 21 file xếp hạng cùng 20 file độ trễ.
 
 | Khẳng định | Bằng chứng | Commit |
 |---|---|---|
@@ -32,6 +32,8 @@ Mọi kernel dưới đây **public** trên Kaggle (kiểm 2026-12-13 bằng tà
 | Cắt từ vựng gần như không đổi xếp hạng | Kernel `letrongnhan/zalo-rq3-trim-vocab`, `letrongnhan/zalo-rq3-trim-latin`; test: top-5 trùng 788/788 ở cả 3 seed, toàn bộ xếp hạng trùng 2362/2364 (2 câu đảo hai hạng kề nhau ngoài top-5: seed 43 hạng 12–13, seed 44 hạng 9–10); mọi metric công bố bằng nhau | ae217f7, d711b7f |
 
 Kernel cũ, **không** dùng làm bằng chứng (pool hybrid hoặc code sigmoid, đã thay): `letrongnhan/zalo-rq3-tune-distill-logit` (huỷ giữa chừng), `letrongnhan/zalo-rq3-dev-aiteam-pool` (huỷ khi còn chờ hàng, không có kết quả; chạy lại ở `ltrngnhn`), `letrongnhan/zalo-rq3-cpu-latency`.
+
+Bảy notebook thăm dò cũ dưới tài khoản `letrongnhan` không mở được công khai khi kiểm tra. Sáu notebook có tiền tố `zalo-rq3-` và hậu tố `reranker-dev`, `reranker-dev-lambda`, `maxlen`, `smoke`, `tune-distill`, `tune-distill-2`. Notebook còn lại là `zalo-token-lengths`. Bảng kết quả đóng băng và quy trình tái chấm dùng hai notebook v1 trong bảng trên.
 
 ## 3. Thiết lập
 
@@ -112,7 +114,7 @@ Tốc độ không đổi: bảng từ vựng chỉ để tra; tính toán nằm
 
 ```bash
 ENV="uv run --project artifacts/trunglam/rq1 --locked --python 3.11 --with pyvi --with huggingface_hub --with pytrec-eval-terrier python"
-kaggle kernels output ltrngnhn/zalo-rq3-test/1 -p out/ --file-pattern '^test-.*\.jsonl$' --page-size 200   # 21 file xếp hạng của v1
+kaggle kernels output ltrngnhn/zalo-rq3-test/1 -p out/ --file-pattern '^(test-.*\.jsonl|lat-.*\.json)$' --page-size 200
 $ENV artifacts/trunglam/rq1/tools/zalo.py /tmp/zalo-test                                    # dữ liệu test, revision ghim
 $ENV artifacts/zalo-legal/eval/score.py --dataset-root /tmp/zalo-test --run out/test-7_42-maxp.jsonl --reference out/test-3_aiteamrr-1024.jsonl
 ```

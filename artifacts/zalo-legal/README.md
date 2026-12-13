@@ -1,13 +1,13 @@
 # Zalo Legal: truy hồi nhỏ, fine-tune embedding và reranker
 
-Hướng mới của đề tài (2026-12-11). Ba câu đầu chạy trên dữ liệu công khai Zalo Legal; câu cuối áp kết quả lên bộ Trung Lâm.
+Ba câu đầu dùng dữ liệu công khai Zalo Legal. RQ4 kết hợp hai thành phần đã fine-tune và đánh giá trên Zalo Legal và Trung Lâm.
 
 | RQ | Câu hỏi | Thư mục |
 |---|---|---|
 | RQ1 | Với một GPU T4, các phương pháp truy hồi công khai đánh đổi chất lượng và chi phí ra sao trên văn bản luật tiếng Việt, và hỏng ở loại câu nào? | [`rq1/`](rq1/) |
 | RQ2 | Fine-tune embedding trên tập train Zalo có hơn dense và hybrid công khai tốt nhất của RQ1 không? | `rq2/` (chưa làm) |
-| RQ3 | Fine-tune reranker có hơn reranker công khai không, và gộp với RQ2 có cộng thêm lợi thế không? | `rq3/` (chưa làm) |
-| RQ4 | Pipeline cuối từ RQ1–RQ3 trên 399 câu Trung Lâm: (A) train trên Zalo, dùng luôn; (B) train tiếp trên Trung Lâm bằng 5-fold chia theo trang nguồn. So với pipeline đang dùng (343/399) | `rq4/` (chưa làm) |
+| RQ3 | Thêm reranker có cải thiện truy hồi trên cùng pool `aiteam` không? Reranker nhỏ sau chưng cất gần tới mức nào so với reranker lớn về chất lượng và độ trễ? | [`rq3/`](rq3/README.md) (đóng băng 2026-12-13) |
+| RQ4 | Đo tác động khi kết hợp embedding RQ2 và reranker RQ3 trên Zalo và Trung Lâm. | [`rq4/`](rq4/README.md) (chưa chạy) |
 
 Thư mục `../trunglam/` giữ nguyên, phần RQ1 ở đó đã đóng băng. Code ở đây chỉ import lại các hàm của `../trunglam/rq1/` (BM25, RRF, rerank, chấm điểm), không sửa chúng.
 
@@ -43,7 +43,7 @@ RQ2 và RQ3 làm song song, hai người. Người làm được tự chọn mod
    - file xếp hạng trên test theo định dạng của `eval/score.py` (top 100 cho embedding, top 30 đã xếp lại cho reranker);
    - script train chạy lại được từ đầu, vì RQ4 kiểu B phải train lại 5 lần trên Trung Lâm.
 
-Hai việc còn phụ thuộc RQ1: chọn model nền cho đúng (RQ1 cho biết bge-m3 hay AITeamVN tốt hơn trên Zalo), và top-30 của baseline RQ1 làm đầu vào cho reranker. Mọi thứ khác (code train, hard negative bằng BM25, chạy thử trên dev) làm được ngay.
+RQ3 dùng cùng top-30 từ `aiteam` dense riêng cho mọi reranker. Baseline được chọn trên dev RQ1 trước khi chạy test RQ3. Xem cấu hình đã chốt và cách tái chấm trong [README RQ3](rq3/README.md).
 
 ## Rò rỉ ở model công khai
 

@@ -68,7 +68,7 @@ Tổng 33 cấu hình. Trên GPU, model chạy FP16; ghi lại trong `run_config
 
 Kaggle kernel `letrongnhan/zalo-rq1-public-methods` (T4, commit ghim trong notebook). Số đầy đủ ở [`results/metrics.json`](results/metrics.json) và [`results/run_config.json`](results/run_config.json); file xếp hạng (26 MB) ở output của kernel. Xếp theo full_evidence@5 (bằng nhau thì nhanh hơn đứng trước).
 
-**Baseline cho RQ2–RQ3: `hyb_aiteam+aiteamrr`** (tốt nhất không rò rỉ, 731/788). Hơn pipeline cũ `hyb_minilm+mminilm` (631/788).
+**Cấu hình có FE@5 cao nhất trên test trong nhóm chưa ghi nhận rò rỉ là `hyb_aiteam+aiteamrr`** (731/788, so với 631/788 của pipeline cũ `hyb_minilm+mminilm`). [RQ3](../rq3/README.md) dùng `aiteam` dense riêng, chọn trên dev RQ1 (211/240), để tạo pool top-30 trước khi chạy test RQ3.
 
 | Hạng | Cấu hình | Rò rỉ | FE@5 | CI95 | nDCG@10 | hit@1 | recall@30 | ms/câu |
 |---|---|---|---|---|---|---|---|---|

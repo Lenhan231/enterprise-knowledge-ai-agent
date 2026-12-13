@@ -374,3 +374,7 @@ Bước 2, (c) ở lr 5e-5: trọng số 0,5 → 0,7965 (ep3); 1 → 0,8006; **2
 #### Kết quả skip-top cho (c) (lr 5e-5, trọng số 2, seed 42, dev)
 
 skip 0 → 0,8008 (ep3); **skip 2 → 0,8056** (ep2, FE@5 0,879); skip 3 → 0,8013 (ep3). Ô thắng cuối của (c): **lr 5e-5, trọng số chưng cất 2, skip-top 2** (trùng mức skip RQ3 chọn). Ô thắng (b): lr 2e-5, skip 0. Tiếp: seed 43, 44 cho hai ô này, rồi kiểm định (c) − (b) và (c) − baseline RQ1 trên dev theo từng seed.
+
+### bge-m3 fine-tune, đủ 3 seed (dev, lr 2e-5, skip 0, ghi 2026-12-14)
+
+Seed 42 (DP 2×T4): ep1, nDCG@10 0,7387. Seed 43 (pair mode): ep2, 0,7379, FE@5 0,850, recall@30 0,908, gộp trùng 0,7498. Seed 44: ep2, 0,7401, FE@5 0,838, recall@30 0,908, gộp trùng 0,7521. Gốc 0,6569. Ổn định giữa các seed (+0,081 đến +0,083 so với gốc), vẫn thấp hơn AITeamVN gốc khoảng 0,044.

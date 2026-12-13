@@ -90,7 +90,7 @@ def to_cols(examples, qtext, wtext, cfg, n_neg, labels):
     return cols
 
 
-def mnrl_plus_kd(model):
+def mnrl_plus_kd(model, weight=KD_WEIGHT):
     """CachedMNRL on (q, gold, 4 negatives) + KD_WEIGHT * DistillKLDivLoss(teacher || student) on (gold, 7 negatives).
     Logits = 20 x cosine for teacher and student (temperature 0.05 = the MNRL scale; KL temperature 1, so no T^2
     factor). Both terms are computed from the same GradCache embeddings, so the batch stays 64 at mini-batch memory."""
@@ -104,7 +104,7 @@ def mnrl_plus_kd(model):
     class Loss(CachedMultipleNegativesRankingLoss):
         def calculate_loss(self, reps, labels=None, *, with_backward=False):
             mnrl = super().calculate_loss(reps[: 2 + C.N_NEG], labels, with_backward=with_backward)
-            kd = KD_WEIGHT * self.kd.compute_loss_from_embeddings([torch.cat(r).float() for r in reps],
+            kd = weight * self.kd.compute_loss_from_embeddings([torch.cat(r).float() for r in reps],
                                                                  labels.float() * C.SCALE)
             if with_backward:
                 kd.backward()
@@ -149,7 +149,7 @@ class MaxPEval:
         return r, run
 
 
-def train_row(tag, cols, make_loss, ev, sw, sstarts, out, seed):
+def train_row(tag, cols, make_loss, ev, sw, sstarts, out, seed, lr=STUDENT["lr"]):
     """Same schedule as train.py: global batch 64, warmup 10% of real steps, lr 2e-5, fp16, NO_DUPLICATES, max 5 epochs,
     early stopping on dev nDCG@10 (here MaxP, vs teacher MaxP) with patience 1; keeps the best epoch folder only."""
     import torch
@@ -167,7 +167,7 @@ def train_row(tag, cols, make_loss, ev, sw, sstarts, out, seed):
     total = C.EPOCHS * math.ceil(len(ds) / C.BATCH)
     args = SentenceTransformerTrainingArguments(
         output_dir=str(out / tag), num_train_epochs=C.EPOCHS, per_device_train_batch_size=C.per_device_batch(n_gpu),
-        learning_rate=STUDENT["lr"], warmup_steps=int(C.WARMUP * total), weight_decay=C.WEIGHT_DECAY, fp16=True,
+        learning_rate=lr, warmup_steps=int(C.WARMUP * total), weight_decay=C.WEIGHT_DECAY, fp16=True,
         batch_sampler=BatchSamplers.NO_DUPLICATES, save_strategy="no", logging_steps=10, seed=seed, data_seed=seed,
         report_to="none")
     results, epochs = {}, []
@@ -270,6 +270,7 @@ def main():
     ap.add_argument("--n", type=int, default=100, help="dev questions timed (after 3 warm-up)")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--rows", nargs="+", default=["a_base", "b_ft", "c_ft_kd"], help="student rows to run (seeds 43/44: b_ft c_ft_kd)")
+    ap.add_argument("--cells", nargs="+", help="grid cells kind:lr[:kd_weight], e.g. b:5e-5 c:5e-5:1 (replaces --rows b_ft/c_ft_kd)")
     ap.add_argument("--no-latency", action="store_true", help="skip timing (seed-independent; measured on seed 42)")
     a = ap.parse_args()
     import sentence_transformers
@@ -336,12 +337,18 @@ def main():
     from sentence_transformers.losses import CachedMultipleNegativesRankingLoss
     mnrl = lambda m: CachedMultipleNegativesRankingLoss(m, scale=C.SCALE, mini_batch_size=STUDENT["mini_batch"])
     trained = {}
-    for tag, n_neg, labels, make in (("b_ft", C.N_NEG, False, mnrl), ("c_ft_kd", N_KD, True, mnrl_plus_kd)):
-        if tag not in a.rows:
-            continue
+    cells = [c.split(":") for c in a.cells] if a.cells else [[k, str(STUDENT["lr"])] + (["1"] if k == "c" else [])
+                                                            for k, t in (("b", "b_ft"), ("c", "c_ft_kd")) if t in a.rows]
+    for cell in cells:
+        kind, lr = cell[0], float(cell[1])
+        w = float(cell[2]) if len(cell) > 2 else KD_WEIGHT
+        tag = (f"{kind}_lr{cell[1]}" + (f"_kd{cell[2] if len(cell) > 2 else '1'}" if kind == "c" else "")) if a.cells else \
+            {"b": "b_ft", "c": "c_ft_kd"}[kind]
+        n_neg, labels, make = (C.N_NEG, False, mnrl) if kind == "b" else (N_KD, True, lambda m, w=w: mnrl_plus_kd(m, w))
         rows[tag], trained[tag] = train_row(tag, to_cols(examples, qtext, tw, STUDENT, n_neg, labels), make, ev, sw, sstarts,
-                                            a.out, a.seed)
-        log(tag, "chosen", trained[tag]["chosen_epoch"])
+                                            a.out, a.seed, lr)
+        trained[tag].update(lr=lr, kd_weight=w if kind == "c" else None)
+        log(tag, "chosen", trained[tag]["chosen_epoch"], "lr", lr, "kd", w if kind == "c" else None)
 
     lat = None if a.no_latency else latency({"student": (STUDENT, trained["c_ft_kd"]["checkpoint"], len(sw), sstarts),
                    "teacher": (TEACHER, None, len(tw), tstarts)}, qtexts[: a.n + 3], len(docs), a.threads)

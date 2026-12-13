@@ -342,3 +342,10 @@ python artifacts/zalo-legal/rq2/small_g.py --train-root /content/rq2/train --dev
 - Chưng cất giúp: (c) 0,792 so với (b) 0,773 trên cùng dữ liệu (chưa kiểm định hiệu c − b).
 - Tốc độ: (c) trên CPU int8 21 ms/câu so với baseline 226 ms (CPU FP32) và 60 ms (CPU int8); GPU 12,6 so với 22,9 ms. Kho nhỏ hơn 1,9 lần, model nhỏ hơn 4,8 lần.
 - Thầy MaxP trên L4 0,8343 so với 0,8358 trên A100 (F), trong ngưỡng 0,005. Gộp trùng: (c) 0,8035, baseline 0,7965. Chỉ một seed; chưa mở test.
+
+### Thí nghiệm G: dò tham số (ghi 2026-12-13 18:20, trước khi chạy; lượt seed 43/44 với lr 2e-5 đã dừng giữa chừng, chưa có kết quả)
+
+Lượt G đầu dùng tham số cố định (lr 2e-5, trọng số chưng cất 1), chỉ chọn epoch. Để cùng quy trình với RQ2 chính và RQ3, dò trên dev, seed 42 (`small_g.py --cells`):
+1. **lr** ∈ {2e-5, 5e-5, 1e-4} cho cả (b) FT và (c) FT + chưng cất (trọng số 1). Ô 2e-5 lấy lại từ lượt G đầu (cùng code, cùng seed).
+2. **Trọng số chưng cất** ∈ {0,5; 2} cho (c) ở lr thắng của bước 1.
+Chọn mỗi dòng theo nDCG@10 dev (MaxP), hoà thì FE@5, rồi lr nhỏ hơn / trọng số gần 1 hơn. Sau đó seed 43, 44 cho ô thắng của (b) và (c); so (c) với (b), (c) với baseline RQ1 và thầy như đã ghi.

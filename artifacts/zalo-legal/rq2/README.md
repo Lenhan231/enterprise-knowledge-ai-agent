@@ -370,3 +370,7 @@ Cả ba seed đều thấp hơn bản gốc 0,001–0,002 nDCG@10 và đều d�
 | (c) FT + chưng cất, trọng số 1 | 0,7916 (ep4) | 0,8006 (ep3) | 0,7946 (ep4) |
 
 Bước 2, (c) ở lr 5e-5: trọng số 0,5 → 0,7965 (ep3); 1 → 0,8006; **2 → 0,8008** (ep3). Theo luật đã ghi (nDCG@10 cao nhất; hoà mới xét tiếp): ô thắng (b) = lr 2e-5; ô thắng (c) = **lr 5e-5, trọng số 2** (hơn trọng số 1 chỉ 0,0002, trong mức nhiễu). Tiếp: skip-top 2 và 3 cho (c) ở ô này.
+
+#### Kết quả skip-top cho (c) (lr 5e-5, trọng số 2, seed 42, dev)
+
+skip 0 → 0,8008 (ep3); **skip 2 → 0,8056** (ep2, FE@5 0,879); skip 3 → 0,8013 (ep3). Ô thắng cuối của (c): **lr 5e-5, trọng số chưng cất 2, skip-top 2** (trùng mức skip RQ3 chọn). Ô thắng (b): lr 2e-5, skip 0. Tiếp: seed 43, 44 cho hai ô này, rồi kiểm định (c) − (b) và (c) − baseline RQ1 trên dev theo từng seed.

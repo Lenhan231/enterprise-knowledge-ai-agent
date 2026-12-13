@@ -350,3 +350,14 @@ Lượt G đầu dùng tham số cố định (lr 2e-5, trọng số chưng cấ
 2. **Trọng số chưng cất** ∈ {0,5; 2} cho (c) ở lr thắng của bước 1.
 Chọn mỗi dòng theo nDCG@10 dev (MaxP), hoà thì FE@5, rồi lr nhỏ hơn / trọng số gần 1 hơn. Sau đó seed 43, 44 cho ô thắng của (b) và (c); so (c) với (b), (c) với baseline RQ1 và thầy như đã ghi.
 3. **skip-top** ∈ {2, 3} (thêm 2026-12-13 18:45, khi grid bước 1–2 đang chạy, chưa có kết quả): bỏ k điều đứng đầu (theo thầy, sau khi đã loại điều đúng và bản trùng) trước khi lấy 7 negative, như `rq3/train.py --skip-top`; RQ3 chọn skip 2. Chạy cho (c) ở ô thắng của bước 1–2, so với skip 0 cùng ô; cùng luật chọn (hoà thì skip nhỏ hơn).
+
+### AITeamVN fine-tune, đủ 3 seed (dev, lr 1e-5, skip 0, ghi 2026-12-13 tối)
+
+| Seed | Epoch chọn | nDCG@10 | FE@5 | hit@1 | recall@30 | gộp trùng |
+|---|---|---|---|---|---|---|
+| 42 (DP 2×T4) | ep1 | 0,7813 | 0,867 | 0,650 | 0,910 | – |
+| 43 (pair mode, 1 T4) | ep1 | 0,7812 | 0,867 | 0,646 | 0,910 | 0,7945 |
+| 44 (pair mode, 1 T4) | ep1 | 0,7821 | 0,867 | 0,650 | 0,923 | 0,7951 |
+| AITeamVN gốc | – | 0,7828 | 0,879 | 0,637 | 0,912 | 0,7965 |
+
+Cả ba seed đều thấp hơn bản gốc 0,001–0,002 nDCG@10 và đều dừng ở ep1: kết quả ổn định giữa các seed. Pair mode: một epoch trên 1 T4 = train khoảng 26–28 phút + chấm dev khoảng 15–17 phút (so với khoảng 90 phút/epoch khi DataParallel trên 2 T4), đỉnh GPU 10,4 GB.

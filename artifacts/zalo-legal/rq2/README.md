@@ -276,3 +276,16 @@ Lý do: AITeamVN chỉ đọc 512 token đầu của mỗi điều; khoảng m�
 - `full1024`, `full2048`: một vector cho 1.024 / 2.048 token đầu (model train ở 2.048).
 
 Dự đoán: `maxp512` và `full2048` tăng nDCG@10 và recall@30 so với `trunc512`, mức tăng nhỏ hơn của reranker (embedding nén cả điều vào một vector). Chính: hiệu nDCG@10 so với `trunc512`, CI95 bootstrap + p hoán vị (`score.py --reference`); phụ: recall@30/100, FE@5, hit@1; báo cả bản gộp trùng, thời gian mã hoá kho và số vector (chi phí tìm mỗi câu tăng theo số vector). Chỉ dev; cấu hình thắng (nếu có) mới mang sang test một lần cùng các model khác.
+
+#### Kết quả F (chạy 2026-12-13, Colab A100 40 GB, dev 240, AITeamVN gốc, không train)
+
+Độ dài: kho trung vị 223 token, 10.792/61.425 điều dài hơn 510; điều đúng của dev (169 điều): trung vị 243, 45 điều dài hơn 510, 17 hơn 1.022, 6 hơn 2.046.
+
+| Cách đọc phía kho | nDCG@10 | Hiệu [CI95], p | FE@5 (McNemar p) | hit@1 | recall@30 | recall@100 | Số vector | Mã hoá kho (A100) |
+|---|---|---|---|---|---|---|---|---|
+| `trunc512` (mốc = RQ1) | 0,784 | – | 211 | 0,642 | 0,913 | 0,948 | 61.425 | 105 s |
+| `maxp512` | 0,836 | +0,051 [+0,026; +0,082], p 0,0002 | **226** (15 vs 0, p < 0,001) | 0,683 | **0,971** | 0,981 | 87.214 | 180 s |
+| `full1024` | 0,842 | +0,057 [+0,034; +0,084], p < 0,001 | 221 (p 0,006) | 0,717 | 0,963 | 0,981 | 61.425 | 128 s |
+| **`full2048`** | **0,845** | **+0,061 [+0,036; +0,089], p < 0,001** | 223 (p 0,002) | 0,708 | 0,967 | 0,981 | 61.425 | 144 s |
+
+Bản gộp trùng: 0,797 → 0,848 / 0,852 / 0,855. Dự đoán "tăng" đúng; dự đoán "nhỏ hơn mức của reranker" sai: mức tăng (+0,05–0,06) ngang mức RQ3 thấy với reranker đọc dài. Chi phí mỗi câu không đổi với `full1024/2048` (vẫn một vector mỗi điều; câu hỏi ngắn), chỉ mã hoá kho lâu hơn khoảng 1,4 lần; `maxp512` thêm 42% vector. Hệ quả: (1) cấu hình RQ1 `aiteam` ở 512 token làm yếu baseline dense rõ rệt (dev nDCG@10 0,784 → 0,845, cao hơn cả `aiteam+aiteamrr` 0,805 ở 512); (2) top-30 cho RQ3 có recall@30 0,913 ở 512 so với 0,967 ở 2.048. Cần báo Nhân trước khi chốt RQ3/RQ4. Theo quy ước, nếu RQ2 dùng độ dài khác 512 thì baseline phải chạy cùng độ dài (chính là dòng `full2048` ở đây).

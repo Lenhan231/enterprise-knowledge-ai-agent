@@ -1,0 +1,51 @@
+{
+ "run_id": "zalo-rq1-20261212T171644Z-9b0ce39a",
+ "runtime": {
+  "requested_device": "cuda",
+  "device": "cuda",
+  "device_name": "Tesla T4",
+  "torch_version": "2.11.0+cu130",
+  "cuda_version": "13.0",
+  "dtype": "float16 (neural models)",
+  "autocast": false,
+  "tf32": false,
+  "seed": 42,
+  "deterministic_warn_only": true,
+  "cublas_workspace_config": ":4096:8"
+ },
+ "sentence_transformers": "5.7.0",
+ "pyvi": "0.1.1",
+ "dense": {
+  "aiteam": {
+   "name": "AITeamVN/Vietnamese_Embedding",
+   "revision": "dea33aa1ab339f38d66ae0a40e6c40e0a9249568",
+   "qp": "",
+   "dp": "",
+   "max_len": 512,
+   "seg": false,
+   "leaked": false
+  }
+ },
+ "rerankers": {},
+ "candidate_k": 30,
+ "rrf_k": 60,
+ "dense_batch_size": 32,
+ "rerank_batch_size": 8,
+ "bootstrap": 2000,
+ "seed": 42,
+ "dataset_sha256": {
+  "corpus.jsonl": "2f5b1898c06dfdbd227432e18b0f13c21183943ce12b122f6a8aec8c20622ca0",
+  "queries.jsonl": "0404798f71fde93b4c0849faab40cee488163b594d23e2d60fc35c4b59156eac",
+  "qrels.tsv": "9f1d7f8c55b56e61d160e5a7f5ba5d8c9d67ba6419a4147db87d6616e4a9eda4",
+  "evidence_bundles.jsonl": "f6d18540068b34dce1889ed276570bc33f7b47f2381a642984a6d08b47abe9fe"
+ },
+ "counts": {
+  "queries": 240,
+  "docs": 61425
+ },
+ "smoke": {
+  "only": "aiteam",
+  "limit_queries": null,
+  "limit_docs": null
+ }
+}

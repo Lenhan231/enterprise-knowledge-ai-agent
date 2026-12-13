@@ -349,3 +349,4 @@ Lượt G đầu dùng tham số cố định (lr 2e-5, trọng số chưng cấ
 1. **lr** ∈ {2e-5, 5e-5, 1e-4} cho cả (b) FT và (c) FT + chưng cất (trọng số 1). Ô 2e-5 lấy lại từ lượt G đầu (cùng code, cùng seed).
 2. **Trọng số chưng cất** ∈ {0,5; 2} cho (c) ở lr thắng của bước 1.
 Chọn mỗi dòng theo nDCG@10 dev (MaxP), hoà thì FE@5, rồi lr nhỏ hơn / trọng số gần 1 hơn. Sau đó seed 43, 44 cho ô thắng của (b) và (c); so (c) với (b), (c) với baseline RQ1 và thầy như đã ghi.
+3. **skip-top** ∈ {2, 3} (thêm 2026-12-13 18:45, khi grid bước 1–2 đang chạy, chưa có kết quả): bỏ k điều đứng đầu (theo thầy, sau khi đã loại điều đúng và bản trùng) trước khi lấy 7 negative, như `rq3/train.py --skip-top`; RQ3 chọn skip 2. Chạy cho (c) ở ô thắng của bước 1–2, so với skip 0 cùng ô; cùng luật chọn (hoà thì skip nhỏ hơn).

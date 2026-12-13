@@ -68,14 +68,14 @@ def maxp(wv, qv, starts, chunk=256):
     return np.concatenate([np.maximum.reduceat(qv[i: i + chunk] @ wv.T, starts, axis=1) for i in range(0, len(qv), chunk)])
 
 
-def hard_windows(s, starts, gold, banned, k=TOP, n=N_KD):
+def hard_windows(s, starts, gold, banned, k=TOP, n=N_KD, skip=0):
     """s: teacher cosine of one train question with every window. Gold window = best window of each gold article;
     negatives = the n best teacher articles of the top k by MaxP that are not banned (gold + identical-text copies),
     each as its best window. Returns ({gold article: window}, [negative windows])."""
     ends = np.r_[starts[1:], len(s)]
     best = lambda j: int(starts[j] + np.argmax(s[starts[j]: ends[j]]))
     a = np.maximum.reduceat(s, starts)
-    negs = [j for j in np.argsort(-a, kind="stable")[:k] if j not in banned][:n]
+    negs = [j for j in np.argsort(-a, kind="stable")[:k] if j not in banned][skip: skip + n]  # skip-top as rq3/train.py
     assert len(negs) == n, ("top", k, "has fewer than", n, "non-gold articles")
     return {g: best(g) for g in gold}, [best(j) for j in negs]
 
@@ -271,6 +271,7 @@ def main():
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--rows", nargs="+", default=["a_base", "b_ft", "c_ft_kd"], help="student rows to run (seeds 43/44: b_ft c_ft_kd)")
     ap.add_argument("--cells", nargs="+", help="grid cells kind:lr[:kd_weight], e.g. b:5e-5 c:5e-5:1 (replaces --rows b_ft/c_ft_kd)")
+    ap.add_argument("--skip-top", type=int, default=0, help="drop the k best non-gold teacher articles before taking negatives")
     ap.add_argument("--no-latency", action="store_true", help="skip timing (seed-independent; measured on seed 42)")
     a = ap.parse_args()
     import sentence_transformers
@@ -313,7 +314,7 @@ def main():
         top = set(np.argsort(-np.maximum.reduceat(s, tstarts), kind="stable")[:TOP])
         n = len((banned - set(gold)) & top)
         copies_in_top, q_copy = copies_in_top + n, q_copy + (n > 0)
-        gw, negs = hard_windows(s, tstarts, gold, banned)
+        gw, negs = hard_windows(s, tstarts, gold, banned, skip=a.skip_top)
         examples += [{"query_id": q["query_id"], "gold": gw[g], "negs": negs,
                       "label": [float(s[gw[g]])] + [float(s[w]) for w in negs]} for g in gold]
     lab = np.array([e["label"] for e in examples])
@@ -353,7 +354,7 @@ def main():
     lat = None if a.no_latency else latency({"student": (STUDENT, trained["c_ft_kd"]["checkpoint"], len(sw), sstarts),
                    "teacher": (TEACHER, None, len(tw), tstarts)}, qtexts[: a.n + 3], len(docs), a.threads)
     meta = {"teacher": f"{TEACHER['name']}@{TEACHER['revision']}", "student": f"{STUDENT['name']}@{STUDENT['revision']}",
-            "seed": a.seed, "n_dev": len(qids), "windows": {"stride": STRIDE, "teacher": len(tw), "student": len(sw)},
+            "seed": a.seed, "skip_top": a.skip_top, "n_dev": len(qids), "windows": {"stride": STRIDE, "teacher": len(tw), "student": len(sw)},
             "f_maxp512_reference": F_MAXP512, "tolerance": TOL, "kd": {"weight": KD_WEIGHT, "logit_scale": C.SCALE,
             "kl_temperature": 1.0, "negatives": N_KD, "mnrl_negatives": C.N_NEG, "top": TOP},
             "hp": {"lr": STUDENT["lr"], "batch": C.BATCH, "max_epochs": C.EPOCHS, "patience": C.PATIENCE, "warmup": C.WARMUP,

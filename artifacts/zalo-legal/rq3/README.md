@@ -112,14 +112,14 @@ Tốc độ không đổi: bảng từ vựng chỉ để tra; tính toán nằm
 
 ```bash
 ENV="uv run --project artifacts/trunglam/rq1 --locked --python 3.11 --with pyvi --with huggingface_hub --with pytrec-eval-terrier python"
-kaggle kernels output ltrngnhn/zalo-rq3-test -p out/ --file-pattern '^test-.*\.jsonl$'   # 21 file xếp hạng của v1
+kaggle kernels output ltrngnhn/zalo-rq3-test/1 -p out/ --file-pattern '^test-.*\.jsonl$' --page-size 200   # 21 file xếp hạng của v1
 $ENV artifacts/trunglam/rq1/tools/zalo.py /tmp/zalo-test                                    # dữ liệu test, revision ghim
 $ENV artifacts/zalo-legal/eval/score.py --dataset-root /tmp/zalo-test --run out/test-7_42-maxp.jsonl --reference out/test-3_aiteamrr-1024.jsonl
 ```
 
 Tên file: `1_norerank`, `2_aiteamrr`, `3_aiteamrr-1024`, `4_aiteamrr-maxp`, `5_mminilm[-maxp]`, `6_<seed>[-maxp]` (BCE), `7_<seed>[-maxp]` (chưng cất), `7_<seed>_trim-maxp` (cắt từ vựng). Bảng trong [results/test-20261213.md](results/test-20261213.md) dựng lại theo cách này và khớp từng ô với bảng render trong kernel.
 
-**Chạy lại toàn bộ (GPU):**
+**Chạy lại toàn bộ (GPU):** dùng đúng mã đã chạy test, `git checkout 9cdd0a6bb413890abd8dd7e9ebd9d4ebf5901ac0` (notebook Kaggle: `COMMIT = "9cdd0a6bb413890abd8dd7e9ebd9d4ebf5901ac0"`). Bản notebook của kernel test v1 là bản tham chiếu; notebook trong repo giống nó trừ `COMMIT` và `RUN_TEST`.
 
 Trên Kaggle T4: [`notebook/rq3-zalo.ipynb`](notebook/rq3-zalo.ipynb) (điền `COMMIT`, đặt `RUN_TEST = True`; `LR`, `SKIP` đã điền). Cục bộ:
 

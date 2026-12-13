@@ -327,3 +327,18 @@ Một lần chạy, seed 42, không dò siêu tham số theo dev. Kết quả v�
 python artifacts/zalo-legal/rq2/small_g.py --train-root /content/rq2/train --dev-root /content/rq2/dev \
     --split /content/rq2/split.json --out out/ --seed 42
 ```
+
+#### Kết quả G (chạy 2026-12-13, Colab L4 vì hết A100, seed 42, dev 240)
+
+| Dòng | nDCG@10 | FE@5 | hit@1 | recall@30 | Hiệu nDCG@10 so với AITeamVN 512 (RQ1) [CI90] | so với thầy MaxP [CI90] | ms/câu GPU / CPU FP32 / CPU int8 | Kho (FP16) | Model (FP16) |
+|---|---|---|---|---|---|---|---|---|---|
+| AITeamVN 512 (baseline RQ1) | 0,784 | 211 | 0,642 | 0,913 | – | – | 22,9 / 226 / 60 | 120 MB | 1.083 MB |
+| Thầy: AITeamVN MaxP 512 | 0,834 | 226 | 0,679 | 0,971 | +0,050 [+0,028; +0,075] | – | như trên | 170 MB | 1.083 MB |
+| (a) e5-small gốc, MaxP | 0,700 | 197 | 0,517 | 0,921 | −0,085 [−0,123; −0,045] | −0,135 | | 64 MB | 224 MB |
+| (b) e5-small FT (MNRL), ep3 | 0,773 | 205 | 0,633 | 0,921 | −0,012 [−0,046; +0,022] | −0,062 [−0,092; −0,031] | | 64 MB | 224 MB |
+| **(c) e5-small FT + chưng cất, ep4** | **0,792** | 209 | 0,667 | 0,950 | **+0,007 [−0,026; +0,040]** | −0,043 [−0,071; −0,015] | **12,6 / 29,4 / 21,2** | 64 MB | 224 MB |
+
+- Theo luật TOST đã ghi (CI90 trọn trong ±0,03): (c) **không** tương đương với thầy MaxP (thua 0,043), và cũng **chưa đạt** tương đương với baseline RQ1 vì cận trên +0,040 vượt +0,03 (về phía tốt hơn). Đọc thêm (không ghi trước): cận dưới −0,026 > −0,03, tức (c) không kém baseline RQ1 quá 0,03.
+- Chưng cất giúp: (c) 0,792 so với (b) 0,773 trên cùng dữ liệu (chưa kiểm định hiệu c − b).
+- Tốc độ: (c) trên CPU int8 21 ms/câu so với baseline 226 ms (CPU FP32) và 60 ms (CPU int8); GPU 12,6 so với 22,9 ms. Kho nhỏ hơn 1,9 lần, model nhỏ hơn 4,8 lần.
+- Thầy MaxP trên L4 0,8343 so với 0,8358 trên A100 (F), trong ngưỡng 0,005. Gộp trùng: (c) 0,8035, baseline 0,7965. Chỉ một seed; chưa mở test.

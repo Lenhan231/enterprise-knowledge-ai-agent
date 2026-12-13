@@ -269,6 +269,8 @@ def main():
     ap.add_argument("--seed", type=int, default=C.SEED)
     ap.add_argument("--n", type=int, default=100, help="dev questions timed (after 3 warm-up)")
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--rows", nargs="+", default=["a_base", "b_ft", "c_ft_kd"], help="student rows to run (seeds 43/44: b_ft c_ft_kd)")
+    ap.add_argument("--no-latency", action="store_true", help="skip timing (seed-independent; measured on seed 42)")
     a = ap.parse_args()
     import sentence_transformers
     import torch
@@ -327,18 +329,21 @@ def main():
     # student rows
     base = C.load_model(STUDENT, "cuda")
     sw, sstarts = article_windows(base.tokenizer, docs, STUDENT, a.out)
-    rows["a_base"], _ = ev("a_base", base, STUDENT, sw, sstarts)
+    if "a_base" in a.rows:
+        rows["a_base"], _ = ev("a_base", base, STUDENT, sw, sstarts)
     del base
     qtext = {q["query_id"]: q["text"] for q in tr["queries"]}
     from sentence_transformers.losses import CachedMultipleNegativesRankingLoss
     mnrl = lambda m: CachedMultipleNegativesRankingLoss(m, scale=C.SCALE, mini_batch_size=STUDENT["mini_batch"])
     trained = {}
     for tag, n_neg, labels, make in (("b_ft", C.N_NEG, False, mnrl), ("c_ft_kd", N_KD, True, mnrl_plus_kd)):
+        if tag not in a.rows:
+            continue
         rows[tag], trained[tag] = train_row(tag, to_cols(examples, qtext, tw, STUDENT, n_neg, labels), make, ev, sw, sstarts,
                                             a.out, a.seed)
         log(tag, "chosen", trained[tag]["chosen_epoch"])
 
-    lat = latency({"student": (STUDENT, trained["c_ft_kd"]["checkpoint"], len(sw), sstarts),
+    lat = None if a.no_latency else latency({"student": (STUDENT, trained["c_ft_kd"]["checkpoint"], len(sw), sstarts),
                    "teacher": (TEACHER, None, len(tw), tstarts)}, qtexts[: a.n + 3], len(docs), a.threads)
     meta = {"teacher": f"{TEACHER['name']}@{TEACHER['revision']}", "student": f"{STUDENT['name']}@{STUDENT['revision']}",
             "seed": a.seed, "n_dev": len(qids), "windows": {"stride": STRIDE, "teacher": len(tw), "student": len(sw)},
@@ -355,7 +360,7 @@ def main():
         key = next(k for k in r if k.startswith("raw"))
         d = r[key].get("ndcg10_diff_vs_reference") or {}
         ci = d.get("ci90")
-        w = lat["teacher" if tag.startswith("teacher") else "student"]["weights_mb"]
+        w = lat and lat["teacher" if tag.startswith("teacher") else "student"]["weights_mb"]
         print("ROW", tag, "nDCG@10 %.4f" % r[key]["run"]["ndcg@10"], key, "diff %+.4f ci90 %s within ±%.2f: %s"
               % (d.get("mean", 0), ci, MARGIN_EQ, bool(ci) and -MARGIN_EQ < ci[0] and ci[1] < MARGIN_EQ),
               "| index", r["index"], "| weights MB", w, flush=True)

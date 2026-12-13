@@ -267,3 +267,12 @@ Kho mã hoá một lần bằng AITeamVN gốc (GPU FP16, 512 token, 108 s trên
 - int8 nhanh hơn FP32 trên CPU khoảng 3,8 lần (4 luồng), CI90 của hiệu nằm trọn trong ±0,03, tức **tương đương** theo ngưỡng TOST đã ghi (không có seed vì không train). Bản gộp trùng: 0,7965 → 0,7929.
 - Mốc ở đây là 0,7843, khác 0,7828 trên Kaggle T4 do khác phần cứng/thư viện (torch 2.14.1, sentence-transformers 5.7.0); mọi so sánh trong bảng là trên cùng máy.
 - Kết quả: `zalo-rq2-out/speed-c/` (log, `speed_c.json`, xếp hạng và điểm từng biến thể).
+
+### Thí nghiệm F: embedding đọc hết điều luật dài (ghi 2026-12-13, TRƯỚC khi chạy)
+
+Lý do: AITeamVN chỉ đọc 512 token đầu của mỗi điều; khoảng một nửa điều đúng dài hơn (RQ1 review), và ở RQ3 cho reranker đọc dài hơn tăng nDCG@10 dev khoảng 0,06. Không train; cùng model AITeamVN gốc, cùng câu hỏi; chỉ đổi cách đọc phía kho (`longdoc_f.py`):
+- `trunc512`: 512 token đầu (mốc = RQ1);
+- `maxp512`: cắt điều thành cửa sổ 512 token gối nhau một nửa, điểm của điều = cosine lớn nhất trong các cửa sổ;
+- `full1024`, `full2048`: một vector cho 1.024 / 2.048 token đầu (model train ở 2.048).
+
+Dự đoán: `maxp512` và `full2048` tăng nDCG@10 và recall@30 so với `trunc512`, mức tăng nhỏ hơn của reranker (embedding nén cả điều vào một vector). Chính: hiệu nDCG@10 so với `trunc512`, CI95 bootstrap + p hoán vị (`score.py --reference`); phụ: recall@30/100, FE@5, hit@1; báo cả bản gộp trùng, thời gian mã hoá kho và số vector (chi phí tìm mỗi câu tăng theo số vector). Chỉ dev; cấu hình thắng (nếu có) mới mang sang test một lần cùng các model khác.

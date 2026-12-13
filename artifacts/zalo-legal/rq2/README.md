@@ -361,3 +361,12 @@ Chọn mỗi dòng theo nDCG@10 dev (MaxP), hoà thì FE@5, rồi lr nhỏ hơn 
 | AITeamVN gốc | – | 0,7828 | 0,879 | 0,637 | 0,912 | 0,7965 |
 
 Cả ba seed đều thấp hơn bản gốc 0,001–0,002 nDCG@10 và đều dừng ở ep1: kết quả ổn định giữa các seed. Pair mode: một epoch trên 1 T4 = train khoảng 26–28 phút + chấm dev khoảng 15–17 phút (so với khoảng 90 phút/epoch khi DataParallel trên 2 T4), đỉnh GPU 10,4 GB.
+
+#### Kết quả grid G bước 1–2 (seed 42, dev, Colab A100 80 GB)
+
+| Dòng | lr 2e-5 | lr 5e-5 | lr 1e-4 |
+|---|---|---|---|
+| (b) FT | **0,7727** (ep3) | 0,7715 | 0,7591 (ep2) |
+| (c) FT + chưng cất, trọng số 1 | 0,7916 (ep4) | 0,8006 (ep3) | 0,7946 (ep4) |
+
+Bước 2, (c) ở lr 5e-5: trọng số 0,5 → 0,7965 (ep3); 1 → 0,8006; **2 → 0,8008** (ep3). Theo luật đã ghi (nDCG@10 cao nhất; hoà mới xét tiếp): ô thắng (b) = lr 2e-5; ô thắng (c) = **lr 5e-5, trọng số 2** (hơn trọng số 1 chỉ 0,0002, trong mức nhiễu). Tiếp: skip-top 2 và 3 cho (c) ở ô này.

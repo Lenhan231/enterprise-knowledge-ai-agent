@@ -1,6 +1,6 @@
 """Kaggle T4 kernel body for RQ2 (train + dev only). The code comes from the private dataset nguynhonggiahuy/zalo-rq2-code.
 Arguments are pipeline.py arguments set by the kernel (e.g. --models aiteam --lr 2e-5 --skip-top 3 --seed 42);
-smoke first so a library error shows in minutes."""
+smoke first so a library error shows in minutes; pair mode (--seeds A B) has no smoke (same code, 8 Kaggle runs)."""
 import glob
 import shutil
 import subprocess
@@ -19,5 +19,6 @@ cmd = [sys.executable, "/tmp/src/artifacts/zalo-legal/rq2/pipeline.py", *ARGS, "
 subprocess.run(["nvidia-smi"], check=False)
 # eval/score.py cross-checks with pytrec_eval (not in the Kaggle image); same install as rq3/notebook
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pytrec-eval-terrier"], check=True)
-subprocess.run(cmd + ["--smoke"], check=True)
+if "--seeds" not in ARGS:
+    subprocess.run(cmd + ["--smoke"], check=True)
 subprocess.run(cmd, check=True)

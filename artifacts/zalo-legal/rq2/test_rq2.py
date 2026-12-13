@@ -215,5 +215,67 @@ class Data(unittest.TestCase):
         self.assertEqual(C.MODELS["e5base"]["qp"], "query: ")
 
 
+class Pair(unittest.TestCase):
+    def test_negatives_do_not_depend_on_training_seed(self):
+        import inspect
+        import random
+
+        import numpy as np
+        from unittest import mock
+        self.assertNotIn("seed", inspect.signature(mine.run).parameters)
+        with tempfile.TemporaryDirectory() as d:
+            root = fake_root(Path(d) / "src", n_docs=6)
+            data = C.load(root)
+            dv = np.ones((len(data["docs"]), 2), dtype=np.float32)  # all ties at the margin: every negative is random fill
+            qv = np.ones((len(data["queries"]), 2), dtype=np.float32)
+            outs = []
+            for s in (43, 44):
+                random.seed(s), np.random.seed(s)
+                with mock.patch.object(mine.C, "load_model"), \
+                        mock.patch.object(mine.C, "corpus_embeddings", return_value=(dv, None)), \
+                        mock.patch.object(mine.C, "encode", return_value=qv):
+                    stats = mine.run({"name": "x", "revision": "r", "qp": ""}, root, Path(d) / f"{s}" / "n.jsonl", None, "cpu")
+                outs.append((Path(d) / f"{s}" / "n.jsonl").read_text())
+            self.assertGreater(stats["filled_random"], 0)
+            self.assertEqual(outs[0], outs[1])
+
+    def test_cells_run_together_and_failure_is_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            ok = f"import time, pathlib; time.sleep(0.5); pathlib.Path({d!r}, 'ok').write_text('x')"
+            failed = pipeline.run_cells({"a": ([sys.executable, "-c", ok], None),
+                                         "b": ([sys.executable, "-c", "raise SystemExit(3)"], None)})
+            self.assertEqual(failed, ["b"])
+            self.assertTrue((Path(d) / "ok").exists())  # the other cell finished and kept its output
+
+    def test_pair_mode_preps_once_then_two_cells_one_gpu_each(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            w = Path(d) / "w"
+            for part in ("dev", "train"):
+                fake_root(w / part)
+            (w / "split.json").write_text("{}")
+            argv = ["pipeline.py", "--models", "aiteam", "--lr", "1e-5", "--skip-top", "0", "--seeds", "43", "44",
+                    "--work", str(w), "--out", str(Path(d) / "out")]
+            with mock.patch.object(sys, "argv", argv), mock.patch.object(pipeline, "sh") as sh, \
+                    mock.patch.object(pipeline, "run_cells", return_value=[]) as cells:
+                pipeline.main()
+            self.assertEqual([Path(c.args[0]).name for c in sh.call_args_list], ["mine.py", "evaluate.py"])
+            run = cells.call_args.args[0]
+            self.assertEqual(list(run), ["s43", "s44"])
+            self.assertEqual([env["CUDA_VISIBLE_DEVICES"] for _, env in run.values()], ["0", "1"])
+            cmds = [list(map(str, cmd)) for cmd, _ in run.values()]
+            for cmd, seed in zip(cmds, ("43", "44")):
+                self.assertEqual(cmd[cmd.index("--seed") + 1], seed)
+                self.assertEqual(cmd[cmd.index("--mini-batch") + 1], "2")  # DataParallel seed 42: chunk 4 = 2 per GPU
+                self.assertIn("--no-latency", cmd)
+                self.assertNotIn("--smoke", cmd)
+            self.assertEqual({c[c.index("--negatives") + 1] for c in cmds}, {str(w / "mine-aiteam-skip0" / "negatives.jsonl")})
+            with mock.patch.object(sys, "argv", argv), mock.patch.object(pipeline, "sh"), \
+                    mock.patch.object(pipeline, "run_cells", return_value=["s44"]):
+                with self.assertRaises(SystemExit) as e:
+                    pipeline.main()
+            self.assertIn("s44", str(e.exception.code))  # non-zero exit: the kernel fails visibly
+
+
 if __name__ == "__main__":
     unittest.main()

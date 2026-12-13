@@ -233,3 +233,18 @@ Cả hai ô đều không cao hơn gốc ở nDCG@10 dense, nên **luật dừng
 | `aiteam` (baseline) | – | 0,783 | 0,879 | 0,637 | – |
 
 Ô thắng của bge-m3 theo luật (nDCG@10 dev cao nhất): **lr 2e-5, skip 0**, hơn ô lr 1e-5 chỉ 0,002. Bản sao của điều đúng bị loại khỏi negative: 73 câu train. bge-m3 fine-tune vẫn thấp hơn baseline `aiteam` 0,044 nDCG@10 trên dev. Cấu hình chạy seed 43, 44: AITeamVN lr 1e-5 / skip 0 và bge-m3 lr 2e-5 / skip 0.
+
+### 6. Seed 43, 44 chạy kiểu "cặp" (ghi 2026-12-13, trước khi có kết quả seed 43/44, test vẫn chưa mở)
+
+- **Vì sao đổi.** Đo trên kernel bge-m3 lr 2e-5 seed 42 (226 phút): smoke 7 phút, đào negative 30,6 phút (BM25 18,7 + mã hoá kho bằng model nền 11,1), chấm dev model nền 4,4, mỗi epoch ~90 phút, đo độ trễ 3,5. `train.py` chạy bằng `python` thường trên 2 GPU nên Trainer dùng DataParallel: mỗi lần forward (Cached MNRL chia mini-batch 4) lại chép 568M tham số sang GPU kia.
+- **Cách chạy mới** ([`pipeline.py`](pipeline.py) `--seeds A B`, [`kaggle/pair.sh`](kaggle/pair.sh)): một kernel 2×T4 chạy **hai seed của cùng một ô** (cùng model, lr, skip-top) song song, mỗi ô một GPU (`CUDA_VISIBLE_DEVICES=0` / `1`), cả batch toàn cục 64 trên một GPU (`n_gpu` = 1 trong `train_stats.json`). Dữ liệu, BM25, vector kho của model nền và đào negative làm **một lần** cho cả hai ô: negative không phụ thuộc seed train (`mine.py` chỉ dùng model nền, BM25 và `C.SEED` = 42 cho phần bù ngẫu nhiên; test `test_rq2.Pair`), nên hai ô dùng chung `negatives.jsonl` + `mine_stats.json` (chép vào thư mục mỗi ô). Model nền được chấm dev một lần lúc chuẩn bị (để ghi cache BM25 dev), rồi mỗi ô chấm lại base từ cache như cũ. Không chạy smoke (code đã chạy 8 lần trên Kaggle). Không đo độ trễ (hai ô dùng chung CPU): số chi phí giữ của các ô seed 42.
+- **Kết quả không đổi về toán.** Cùng lr, warmup, weight decay, scale, max_len, số epoch tối đa, dừng sớm, batch toàn cục 64, cùng batch sampler (một tiến trình, batch 64 như DataParallel) và cùng negative. Mini-batch của Cached MNRL trên một GPU là **2** thay vì 4: với DataParallel ở seed 42, mỗi mảnh 4 dòng đã bị chia 2 + 2 cho hai GPU (sentence-transformers 5.7.0 đưa model đã bọc DataParallel vào loss), nên mỗi GPU vốn chỉ xử lý 2 dòng một lần. Giữ 2 thì bộ nhớ GPU như seed 42 (đỉnh 13,1 GB trên T4 15 GB; 4 dòng một lần có thể tràn). Cached MNRL (GradCache) tính loss trên cả 64 dòng từ embedding đã cache; kích thước mảnh chỉ đổi sai số làm tròn.
+- **Không dùng DDP:** sentence-transformers 5.7.0 có `gather_across_devices` nên DDP cũng làm được, nhưng với tối đa 2 kernel GPU cùng lúc, 4 ô (2 model × 2 seed) chạy kiểu cặp xong trong **một** lượt 2 kernel, chuẩn bị một lần mỗi model; DDP cần hai lượt, chuẩn bị hai lần mỗi model, GPU thứ hai ngồi chờ khi rank 0 chấm dev, và đổi sampler (DistributedSampler).
+- Hai kernel DP seed 43/44 đã huỷ trước khi có kết quả nào.
+- **Thời gian của lượt cặp không so được với seed 42** (khác cách chạy, hai ô chia CPU). `train_stats.json` có thêm `epoch_seconds` (thời gian train và chấm dev mỗi epoch). Mục "Chi phí" giữ số của seed 42.
+
+```bash
+KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/make_code_dataset.sh "$PWD" /tmp/rq2-stage version
+KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/pair.sh 1e-5 0 43 44 /tmp/k-aiteam-s43s44 push
+MODEL=bgem3 KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/pair.sh 2e-5 0 43 44 /tmp/k-bgem3-s43s44 push
+```

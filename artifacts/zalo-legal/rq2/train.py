@@ -37,7 +37,7 @@ def best_and_stop(results: dict, labels: list[str], patience: int) -> tuple[str,
 
 
 def run(cfg, train_root: Path, negatives: Path, out: Path, device: str, ev, epochs: int = C.EPOCHS,
-        lr: float | None = None, seed: int = C.SEED, patience: int = C.PATIENCE):
+        lr: float | None = None, seed: int = C.SEED, patience: int = C.PATIENCE, mini_batch: int | None = None):
     """ev: evaluate.DevEval on dev. Scores the base model, then every epoch; keeps only the best epoch's folder."""
     import gc
     import shutil
@@ -50,7 +50,7 @@ def run(cfg, train_root: Path, negatives: Path, out: Path, device: str, ev, epoc
     from sentence_transformers.training_args import BatchSamplers
     from transformers import TrainerCallback, set_seed
 
-    lr = lr or cfg["lr"]
+    lr, mini_batch = lr or cfg["lr"], mini_batch or cfg["mini_batch"]
     base = C.load_model(cfg, device)
     ev("base", base, None)
     del base
@@ -60,7 +60,7 @@ def run(cfg, train_root: Path, negatives: Path, out: Path, device: str, ev, epoc
     ds = Dataset.from_dict(build_rows(C.jsonl(negatives), data["docs"], data["queries"], cfg))
     model = SentenceTransformer(cfg["name"], revision=cfg["revision"], device=device)
     model.max_seq_length = cfg["max_len"]
-    loss = CachedMultipleNegativesRankingLoss(model, scale=C.SCALE, mini_batch_size=cfg["mini_batch"])
+    loss = CachedMultipleNegativesRankingLoss(model, scale=C.SCALE, mini_batch_size=mini_batch)
     n_gpu = torch.cuda.device_count() if device == "cuda" else 1
     total = epochs * math.ceil(len(ds) / C.BATCH)  # optimizer steps of the full schedule at global batch C.BATCH
     args = SentenceTransformerTrainingArguments(
@@ -69,12 +69,18 @@ def run(cfg, train_root: Path, negatives: Path, out: Path, device: str, ev, epoc
         batch_sampler=BatchSamplers.NO_DUPLICATES, save_strategy="no", logging_steps=10,
         seed=seed, data_seed=seed, report_to="none", use_cpu=device == "cpu")
 
+    epoch_seconds = []  # wall time per epoch: training part, then dev eval (pair mode vs DataParallel)
+
     class DevEarlyStop(TrainerCallback):
+        def on_epoch_begin(self, args, state, control, **kw):
+            self.t = perf_counter()
+
         def on_train_begin(self, args, state, control, **kw):  # fail in minutes, not after hours, if batch/steps drift
             assert state.max_steps == total, ("global batch is not", C.BATCH, state.max_steps, total)
 
         def on_epoch_end(self, args, state, control, model=None, **kw):
             label = f"ep{len(ev.labels)}"  # ev.labels = base, ep1, ...
+            t_eval = perf_counter()
             path = out / label
             model.save(str(path))
             m = C.load_model(cfg, device, str(path))  # scored exactly as a reloaded FP16 checkpoint
@@ -83,6 +89,8 @@ def run(cfg, train_root: Path, negatives: Path, out: Path, device: str, ev, epoc
             gc.collect()
             if device == "cuda":
                 torch.cuda.empty_cache()
+            epoch_seconds.append({"epoch": label, "train": round(t_eval - self.t, 1), "dev_eval": round(perf_counter() - t_eval, 1)})
+            print("epoch seconds", epoch_seconds[-1], flush=True)
             best, stop = best_and_stop(ev.results, ev.labels[1:], patience)
             for l in ev.labels[1:]:
                 if l != best and (out / l).exists():
@@ -105,8 +113,8 @@ def run(cfg, train_root: Path, negatives: Path, out: Path, device: str, ev, epoc
              "epochs_run": len(ft), "patience": patience, "chosen_epoch": best, "global_batch": C.BATCH, "n_gpu": n_gpu,
              "per_device_batch": C.per_device_batch(n_gpu), "lr": lr, "warmup_steps": int(C.WARMUP * total),
              "planned_steps": total, "steps": trainer.state.global_step, "weight_decay": C.WEIGHT_DECAY,
-             "scale": C.SCALE, "mini_batch": cfg["mini_batch"], "max_len": cfg["max_len"], "fp16": device == "cuda",
-             "seed": seed, "train_seconds_incl_dev_eval": round(secs, 1), "peak_gpu_mb": C.peak_mb(),
+             "scale": C.SCALE, "mini_batch": mini_batch, "max_len": cfg["max_len"], "fp16": device == "cuda",
+             "seed": seed, "train_seconds_incl_dev_eval": round(secs, 1), "epoch_seconds": epoch_seconds, "peak_gpu_mb": C.peak_mb(),
              "gpus": [torch.cuda.get_device_name(i) for i in range(n_gpu)] if device == "cuda" else None,
              "versions": {"sentence_transformers": sentence_transformers.__version__,
                           "transformers": transformers.__version__, "torch": torch.__version__},
@@ -133,10 +141,11 @@ def main():
     ap.add_argument("--patience", type=int, default=C.PATIENCE)
     ap.add_argument("--lr", type=float, help="default: per-model value in common.HP")
     ap.add_argument("--seed", type=int, default=C.SEED)
+    ap.add_argument("--mini-batch", type=int, help="Cached MNRL chunk; default common.HP")
     a = ap.parse_args()
     cfg = C.MODELS[a.model]
     ev = evaluate.DevEval(cfg, a.model, a.dev_root, a.split, a.dev_out, a.device, a.cache, a.emb_cache)
-    run(cfg, a.train_root, a.negatives, a.out, a.device, ev, a.epochs, a.lr, a.seed, a.patience)
+    run(cfg, a.train_root, a.negatives, a.out, a.device, ev, a.epochs, a.lr, a.seed, a.patience, a.mini_batch)
 
 
 if __name__ == "__main__":

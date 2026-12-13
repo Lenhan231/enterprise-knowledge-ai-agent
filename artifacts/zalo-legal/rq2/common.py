@@ -57,6 +57,8 @@ def load_model(cfg: dict, device: str, path: str | None = None):
     model = SentenceTransformer(path or cfg["name"], revision=None if path else cfg["revision"], device=device)
     if device == "cuda":
         model.half()
+    else:  # checkpoints are saved in FP16; FP16 on CPU is several times slower, so CPU always runs FP32
+        model.float()
     model.max_seq_length = cfg["max_len"]
     model.eval()
     return model

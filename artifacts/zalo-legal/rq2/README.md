@@ -248,3 +248,7 @@ KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/make_code_dataset.sh "$PWD" /tm
 KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/pair.sh 1e-5 0 43 44 /tmp/k-aiteam-s43s44 push
 MODEL=bgem3 KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/pair.sh 2e-5 0 43 44 /tmp/k-bgem3-s43s44 push
 ```
+
+### Đo độ trễ lại cho sạch (ghi 2026-12-13, trước khi đo)
+
+Số độ trễ cũ có hai lỗi đo: các ô AITeamVN seed 42 đo bằng `latency.py` cũ (tính cả bước sắp toàn kho, khoảng 81–86 ms/câu trên T4), và bản fine-tune lưu FP16 nên trên CPU chạy FP16 rất chậm (khoảng 815 ms so với 335 ms của bản gốc cùng kiến trúc). Sửa: `common.load_model` chạy FP32 trên CPU. Kernel riêng `kaggle/latency_kernel.py` (không train) đo AITeamVN gốc / fine-tune (lr 1e-5, s42) và bge-m3 gốc / fine-tune (lr 2e-5, s42) trên T4 (FP16) và CPU (FP32, 4 luồng), 100 câu dev, từng câu một, tách mã hoá câu hỏi và tìm top-100; AITeamVN gốc trên T4 đo thêm thời gian mã hoá cả kho. Bảng này thay cho mọi số độ trễ trước đó và là mốc cho phần tăng tốc.

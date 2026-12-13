@@ -378,3 +378,13 @@ skip 0 → 0,8008 (ep3); **skip 2 → 0,8056** (ep2, FE@5 0,879); skip 3 → 0,8
 ### bge-m3 fine-tune, đủ 3 seed (dev, lr 2e-5, skip 0, ghi 2026-12-14)
 
 Seed 42 (DP 2×T4): ep1, nDCG@10 0,7387. Seed 43 (pair mode): ep2, 0,7379, FE@5 0,850, recall@30 0,908, gộp trùng 0,7498. Seed 44: ep2, 0,7401, FE@5 0,838, recall@30 0,908, gộp trùng 0,7521. Gốc 0,6569. Ổn định giữa các seed (+0,081 đến +0,083 so với gốc), vẫn thấp hơn AITeamVN gốc khoảng 0,044.
+
+#### G đủ 3 seed (dev, ô thắng; mốc = AITeamVN 512 đo cùng phiên Colab 0,7843; ghi 2026-12-14)
+
+| Seed | (b) FT | (c) FT + chưng cất | (c) − (b) [CI95], p | (c) − AITeamVN 512 [CI90], p | (b) − AITeamVN 512 [CI90] |
+|---|---|---|---|---|---|
+| 42 | 0,7727 | 0,8056 | +0,033 [+0,012; +0,056], 0,004 | +0,021 [−0,010; +0,054], 0,26 | −0,012 [−0,046; +0,022] |
+| 43 | 0,7779 | 0,8121 | +0,034 [+0,011; +0,057], 0,006 | +0,028 [−0,004; +0,060], 0,14 | −0,006 [−0,041; +0,029] |
+| 44 | 0,7800 | 0,8032 | +0,023 [−0,001; +0,048], 0,07 | +0,019 [−0,011; +0,051], 0,31 | −0,004 [−0,040; +0,030] |
+
+Gộp trùng cho cùng chiều (c − b: +0,033 / +0,037 / +0,026, p 0,003 / 0,002 / 0,035). Đọc theo luật đã ghi: chưng cất giúp (c > b ở cả 3 seed, có ý nghĩa ở 2/3 seed bản thường, 3/3 bản gộp trùng; chưa hiệu chỉnh Holm). (c) so với AITeamVN 512: cao hơn ở cả 3 seed nhưng CI95 chứa 0 (không kết luận tốt hơn); TOST ±0,03 không đạt vì cận trên vượt +0,03 về phía tốt hơn; cận dưới CI90 ≥ −0,011 ở cả 3 seed, tức không kém quá 0,03 (đọc thêm, không ghi trước). Chỉ dev; test chưa mở.

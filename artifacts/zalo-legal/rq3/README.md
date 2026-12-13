@@ -43,7 +43,7 @@ Bảy notebook thăm dò cũ dưới tài khoản `letrongnhan` không mở đư
 - **Train (`train.py`):** dương = điều luật đúng; âm = lấy mẫu từ top-30, trừ điều đúng, bản trùng nội dung của điều đúng (`../dups.py`) và `--skip-top` hạng đầu; 7 âm mỗi câu, batch 16, tối đa 3 epoch, chọn epoch theo nDCG@10 dev. BCE: chấm từng cặp. Chưng cất dùng cross-entropy với nhãn mềm là softmax các logit của thầy `aiteamrr` công khai trên cùng nhóm. Với thầy cố định, gradient theo tham số trò tương đương khi tối thiểu hóa KL(thầy ‖ trò).
 - **Chấm (`rerank.py`):** điểm = logit (`activation_fn=Identity`). MaxP: cửa sổ 512 token gối nửa, điểm điều = max các cửa sổ. `--max-len 1024`: đọc dài.
 - **Cắt từ vựng (`trim_vocab.py`):** giữ mảnh token xuất hiện trong kho + câu hỏi train/dev; câu hỏi test không dùng để chọn (chi tiết: mục 7).
-- **Thống kê (`../eval/score.py`):** hiệu nDCG@10 với CI95 bootstrap ghép cặp (2000 lần, seed 42) và p hoán vị đổi dấu (10.000); McNemar chính xác cho hit@1 và FE@5; Holm trên 25 phép so định trước (2 vs 1; 6 vs 5, 7 vs 5, 7 vs 6, 7 vs 2/4, mỗi seed, mỗi chế độ 512/MaxP). Tương đương: TOST Δ = 0,03, đạt khi CI90 nằm trong ±0,03 ở cả 3 seed. Δ chốt 2026-12-12 trước khi mở test (lý do: nhỏ hơn nửa mức MaxP và đọc dài mang lại trên dev, +0,06).
+- **Thống kê (`../eval/score.py`):** hiệu nDCG@10 với CI95 bootstrap ghép cặp (2000 lần, seed 42) và p hoán vị đổi dấu (10.000); McNemar chính xác cho hit@1 và FE@5; Holm trên 25 phép so định trước (2 vs 1; 6 vs 5, 7 vs 5, 7 vs 6, 7 vs 2/4, mỗi seed, mỗi chế độ 512/MaxP). Tương đương: TOST Δ = 0,03, đạt khi CI90 nằm trong ±0,03 ở cả 3 seed. Δ chốt 2026-12-12 trước khi mở test (lý do ghi lúc đó: nhỏ hơn nửa mức MaxP và đọc dài mang lại trên dev, +0,06; số này đo trên pool hybrid cũ). Trên pool `aiteam` hiện tại, mức lợi trên dev nhỏ hơn: `aiteamrr` MaxP +0,0375 và 1024 +0,0404 so với `aiteamrr` 512 ([results/dev-grid-20261213.md](results/dev-grid-20261213.md)), nên 0,03 bằng khoảng 3/4 mức lợi chứ không còn dưới một nửa. Δ không đổi sau khi mở test.
 - **Phần cứng:** Kaggle T4, fp16. Đo riêng thời gian rerank 30 ứng viên mỗi câu, bỏ 3 câu khởi động rồi đo 100 câu tiếp theo. Mỗi lần gọi `predict` chấm 30 cặp ở chế độ đọc một đoạn và trung bình 74,73 cặp khi MaxP chia điều luật thành nhiều cửa sổ. Bảng chính báo trung vị. Với mô hình chưng cất MaxP, p95 theo ba seed nằm trong khoảng 649–655 ms/câu. Với `aiteamrr`, p95 là 1.648 ms ở 1024 token và 4.020 ms ở MaxP. Vì vậy, mức nhanh hơn 5,6–7 lần chỉ áp dụng cho trung vị trên mẫu này.
 
 ## 4. Kết quả test (788 câu)
@@ -113,7 +113,7 @@ Lưới chưng cất (seed 42, dev 240): lr 1e-5 × skip {0, 3}; lr {2e-5, 3e-5}
 - **Độ ổn định.** Lưới dùng một seed trên 240 câu dev. Với seed 42, LR 3e-5 và skip 2, nDCG@10 dev ở 512 token đạt 0,7929 trong lần dò và 0,7902 khi huấn luyện lại trong notebook test (cùng epoch 3). Mức lệch 0,0027 lớn hơn khoảng cách 0,0010 giữa hai ô dẫn đầu. Log Kaggle cảnh báo thuật toán attention khi lan truyền ngược có thể cho kết quả khác nhau giữa các lần chạy. PyTorch dùng `warn_only=True`. Chưa xác định nguyên nhân cụ thể của mức lệch này. Ô thắng là lựa chọn theo quy tắc đã chốt, chưa đủ bằng chứng để khẳng định tối ưu ổn định.
 - Độ trễ đo trên một loại GPU (T4) với batch 30 cặp; số CPU chỉ có ở phụ lục sau đóng băng (mục 9).
 - **Nhãn của thầy chỉ đọc 512 token.** Điểm thầy dùng làm nhãn mềm tính ở 512 token đầu mỗi điều (`RERANK_MAX_LENGTH=512`), trong khi trò được chấm bằng MaxP. Với điều luật dài, nhãn có thể bỏ sót phần chứa đáp án; nếu có ảnh hưởng thì làm trò yếu đi, không thổi phồng kết quả. Thầy đọc toàn văn khi chấm nhãn là hướng cho RQ4.
-- Biên Δ = 0,03 do nhóm tự đặt (có lý do ghi trước), không phải chuẩn chung của ngành.
+- Biên Δ = 0,03 do nhóm tự đặt (có lý do ghi trước, nhưng lý do dựa trên số dev của pool hybrid cũ; xem phần Thống kê), không phải chuẩn chung của ngành.
 
 ## 7. Nén model trò: cắt từ vựng (`trim_vocab.py`)
 
@@ -123,7 +123,7 @@ Lưới chưng cất (seed 42, dev 240): lr 1e-5 × skip {0, 3}; lr {2e-5, 3e-5}
 
 | | Trước | Sau |
 |---|---|---|
-| Mảnh từ vựng | 250.002 | ~9.400 |
+| Mảnh từ vựng | 250.002 | 9.109 (test, theo kho Zalo; khớp 25,1M = 21,6M phần thân + 9.109 × 384) / ~9.600 (kernel trim-vocab, thêm kho Trung Lâm, suy từ 25,3M) |
 | Tham số | 117,6M | 25,1M (test, theo kho Zalo) / 25,3M (kernel trim-vocab, thêm kho Trung Lâm) |
 | File (fp32) | ~449 MB | ~96 MB |
 | Xếp hạng | | dev 240/240 giống hệt; test: top-5 trùng 788/788 ở cả 3 seed, toàn bộ xếp hạng trùng 2362/2364 (2 câu đảo hai hạng kề nhau ngoài top-5: seed 43 hạng 12–13, seed 44 hạng 9–10); mọi metric công bố bằng nhau |

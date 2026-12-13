@@ -74,7 +74,7 @@ Hai giới hạn tìm ra khi rà soát (2026-12-12):
 
 Kaggle kernel `letrongnhan/zalo-rq1-public-methods` (T4, commit ghim trong notebook). Số đầy đủ ở [`results/metrics.json`](results/metrics.json) và [`results/run_config.json`](results/run_config.json); file xếp hạng (26 MB) ở output của kernel. Xếp theo full_evidence@5 (bằng nhau thì nhanh hơn đứng trước).
 
-Bản 1 chọn `hyb_aiteam+aiteamrr` (tốt nhất không rò rỉ trên test, 731/788; pipeline cũ `hyb_minilm+mminilm` 631/788). **Lựa chọn này đã bị thay**: baseline cho RQ2–RQ4 là `aiteam`, chọn trên dev (mục dưới).
+**Cấu hình có FE@5 cao nhất trên test trong nhóm chưa ghi nhận rò rỉ là `hyb_aiteam+aiteamrr`** (731/788, so với 631/788 của pipeline cũ `hyb_minilm+mminilm`). [RQ3](../rq3/README.md) dùng `aiteam` dense riêng, chọn trên dev RQ1 (211/240), để tạo pool top-30 trước khi chạy test RQ3.
 
 | Hạng | Cấu hình | Rò rỉ | FE@5 | CI95 | nDCG@10 | hit@1 | recall@30 | ms/câu |
 |---|---|---|---|---|---|---|---|---|

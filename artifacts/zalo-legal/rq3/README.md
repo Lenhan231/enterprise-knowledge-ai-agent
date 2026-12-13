@@ -11,7 +11,7 @@ Trên cùng top-30 của baseline RQ1 (`aiteam`, dense riêng, 512 token), test 
 | **1. Có nên thêm reranker không?** | **Có.** | `aiteamrr` 512 hơn không rerank +0,020, CI95 [+0,007; +0,034], p Holm 0,016. Tốt nhất: `aiteamrr` 1024 (0,884). |
 | **2a. Chưng cất có giúp model nhỏ không?** | **Có**, ở cả 3 seed, cả 512 và MaxP. | Trò hơn `mminilm` công khai +0,08 đến +0,11 và hơn `mminilm` BCE +0,02 đến +0,10 (p Holm < 0,01). |
 | **2b. Model nhỏ có thay được reranker lớn không?** | **Chưa đạt tiêu chí tương đương** (TOST ±0,03). | Trò + MaxP (0,840) kém `aiteamrr` 1024 −0,041 đến −0,048, kém `aiteamrr` MaxP −0,026 đến −0,033; CI90 không nằm trong ±0,03 ở seed nào. |
-| **Đổi lại được gì?** | Nhanh và nhỏ hơn nhiều. | 225 so với 1258–1555 ms/câu trên T4 (5,6–7 lần); bản cắt từ vựng 25,1M so với 568M tham số, xếp hạng giống hệt bản đầy đủ. |
+| **Đổi lại được gì?** | Nhanh và nhỏ hơn nhiều. | 225 so với 1258–1555 ms/câu trên T4 (5,6–7 lần); bản cắt từ vựng 25,1M so với 568M tham số, metric bằng hệt bản đầy đủ (top-5 trùng hoàn toàn). |
 
 Câu chốt: *chưng cất đưa model nhỏ tới gần model lớn (kém 0,03–0,05 nDCG@10) với tốc độ gấp khoảng 6 lần và kích thước nhỏ hơn khoảng 23 lần; cần chất lượng tối đa thì dùng `aiteamrr` 1024.*
 
@@ -29,14 +29,14 @@ Mọi kernel dưới đây **public** trên Kaggle (kiểm 2026-12-13 bằng tà
 | Có điều luật trùng nội dung khác ID → bảng gộp trùng | Kernel `letrongnhan/zalo-dup-audit`; mã `../dups.py` | d02bbd8, 583498b |
 | Điểm logit thay sigmoid (sigmoid fp16 gây hoà điểm) | Dev pool hybrid: `aiteamrr` có 42/240 câu hoà điểm top-5 khi dùng sigmoid, còn 16 khi dùng logit (kernel `letrongnhan/zalo-rq1-dev-selection` v4 so với các lần chạy sigmoid trước đó) | a526d0a, 273a658 |
 | MaxP đưa vào bảng chính | Kernel `letrongnhan/zalo-rq3-maxp` (dev, pool hybrid cũ: +0,06 với mọi model); xác nhận lại trên pool mới ở kernel dev và test | 0793e8b |
-| Cắt từ vựng không đổi xếp hạng | Kernel `letrongnhan/zalo-rq3-trim-vocab`, `letrongnhan/zalo-rq3-trim-latin`; test: hàng "cắt từ vựng" giống hệt hàng đầy đủ ở cả 3 seed | ae217f7, d711b7f |
+| Cắt từ vựng gần như không đổi xếp hạng | Kernel `letrongnhan/zalo-rq3-trim-vocab`, `letrongnhan/zalo-rq3-trim-latin`; test: top-5 trùng 788/788 ở cả 3 seed, toàn bộ xếp hạng trùng 2362/2364 (2 câu đảo hai hạng kề nhau ngoài top-5: seed 43 hạng 12–13, seed 44 hạng 9–10); mọi metric công bố bằng nhau | ae217f7, d711b7f |
 
 Kernel cũ, **không** dùng làm bằng chứng (pool hybrid hoặc code sigmoid, đã thay): `letrongnhan/zalo-rq3-tune-distill-logit` (huỷ giữa chừng), `letrongnhan/zalo-rq3-dev-aiteam-pool` (huỷ khi còn chờ hàng, không có kết quả; chạy lại ở `ltrngnhn`), `letrongnhan/zalo-rq3-cpu-latency`.
 
 ## 3. Thiết lập
 
 - **Dữ liệu:** Zalo Legal ([GreenNode/zalo-ai-legal-text-retrieval-vn](https://huggingface.co/datasets/GreenNode/zalo-ai-legal-text-retrieval-vn/tree/12d76d4d04b94ceada970fcfbe7fec20bfa97389), ghim revision 12d76d4d04b94ceada970fcfbe7fec20bfa97389; 61.425 điều luật). Train/dev tách từ phần train công khai (`../split.py`, dev 240 câu); test = 788 câu test công khai, chỉ chạm một lần.
-- **Pool:** top-100 của `aiteam` (`pools.py --dense aiteam --no-bm25`); reranker xếp lại top-30, hạng 31–100 giữ nguyên (để `score.py` tính đủ recall@100). Recall@30 test = 0,962: trần của mọi reranker.
+- **Pool:** top-100 của `aiteam` (`pools.py --dense aiteam --no-bm25`); reranker xếp lại top-30, hạng 31–100 giữ nguyên (để `score.py` tính đủ recall@100). Recall@30 test trung bình 0,962: trần của mọi reranker. Theo câu: 757/788 có đủ điều đúng trong top-30, 2 có một phần, 29 (3,7%) không có điều đúng nào.
 - **Model:** `aiteamrr` = AITeamVN/Vietnamese_Reranker (568M), reranker công khai mạnh nhất trên pool này ở dev RQ1. `mminilm` = cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 (118M).
 - **Train (`train.py`):** dương = điều luật đúng; âm = lấy mẫu từ top-30, trừ điều đúng, bản trùng nội dung của điều đúng (`../dups.py`) và `--skip-top` hạng đầu; 7 âm mỗi câu, batch 16, tối đa 3 epoch, chọn epoch theo nDCG@10 dev. BCE: chấm từng cặp. Chưng cất: KL giữa softmax điểm trò và softmax **logit** của thầy `aiteamrr` công khai trên cùng nhóm.
 - **Chấm (`rerank.py`):** điểm = logit (`activation_fn=Identity`). MaxP: cửa sổ 512 token gối nửa, điểm điều = max các cửa sổ. `--max-len 1024`: đọc dài.
@@ -83,7 +83,7 @@ Lưới chưng cất (seed 42, dev 240): lr 1e-5 × skip {0, 3}; lr {2e-5, 3e-5}
 
 **Hạn chế:**
 - Một bộ dữ liệu (luật Việt Nam), một baseline; Trung Lâm và embedding RQ2 thuộc RQ4.
-- Trần recall@30 trung bình = 0,962: điều đúng nằm ngoài top-30 thì reranker không cứu được (con số này là trung bình theo câu, không phải tỉ lệ câu vắng điều đúng).
+- Trần của top-30: 29/788 câu (3,7%) không có điều đúng nào trong top-30 và 2 câu chỉ có một phần; reranker không cứu được các câu này (recall@30 = 0,962 là trung bình theo câu).
 - Lưới siêu tham số chỉ chạy 1 seed trên 240 câu dev; các ô cách nhau ~0,01, trong mức nhiễu.
 - Độ trễ đo trên một loại GPU (T4) với batch 30 cặp; không đo CPU.
 - Biên Δ = 0,03 do nhóm tự đặt (có lý do ghi trước), không phải chuẩn chung của ngành.
@@ -99,7 +99,7 @@ Lưới chưng cất (seed 42, dev 240): lr 1e-5 × skip {0, 3}; lr {2e-5, 3e-5}
 | Mảnh từ vựng | 250.002 | ~9.400 |
 | Tham số | 117,6M | 25,1M (test, theo kho Zalo) / 25,3M (kernel trim-vocab, thêm kho Trung Lâm) |
 | File (fp32) | ~449 MB | ~96 MB |
-| Xếp hạng | | dev 240/240 giống hệt; test 788 câu × 3 seed giống hệt (mục 4) |
+| Xếp hạng | | dev 240/240 giống hệt; test: top-5 trùng 788/788 ở cả 3 seed, toàn bộ xếp hạng trùng 2362/2364 (2 câu đảo hai hạng kề nhau ngoài top-5: seed 43 hạng 12–13, seed 44 hạng 9–10); mọi metric công bố bằng nhau |
 | Câu test có mảnh bị xoá | | Zalo 0/788 |
 
 **Cách B, không phụ thuộc kho (`--keep latin`).** Giữ mọi mảnh chữ Latin (gồm tiếng Việt có dấu): 116.097 mảnh, 66,2M tham số, 253 MB, 238/240 xếp hạng dev giống gốc (kernel `letrongnhan/zalo-rq3-trim-latin`). Không vào bảng chính.

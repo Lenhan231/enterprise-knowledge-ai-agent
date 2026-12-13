@@ -291,3 +291,39 @@ Dự đoán: `maxp512` và `full2048` tăng nDCG@10 và recall@30 so với `trun
 Bản gộp trùng: 0,797 → 0,848 / 0,852 / 0,855. Dự đoán "tăng" đúng; dự đoán "nhỏ hơn mức của reranker" sai: mức tăng (+0,05–0,06) ngang mức RQ3 thấy với reranker đọc dài. Chi phí mỗi câu không đổi với `full1024/2048` (vẫn một vector mỗi điều; câu hỏi ngắn), chỉ mã hoá kho lâu hơn khoảng 1,4 lần; `maxp512` thêm 42% vector. Hệ quả: (1) cấu hình RQ1 `aiteam` ở 512 token làm yếu baseline dense rõ rệt (dev nDCG@10 0,784 → 0,845, cao hơn cả `aiteam+aiteamrr` 0,805 ở 512); (2) top-30 cho RQ3 có recall@30 0,913 ở 512 so với 0,967 ở 2.048. Cần báo Nhân trước khi chốt RQ3/RQ4. Theo quy ước, nếu RQ2 dùng độ dài khác 512 thì baseline phải chạy cùng độ dài (chính là dòng `full2048` ở đây).
 
 **Quyết định sau F (2026-12-13):** giữ 512 token cho mọi phép so chính của RQ2 (cùng quy ước với RQ1/RQ3; fine-tune, seed 43/44, test đều ở 512). Kết quả F được báo như một phát hiện phụ và một hạn chế của cấu hình chung: đọc 2.048 token tăng dev nDCG@10 của AITeamVN gốc thêm khoảng 0,06 mà không đổi chi phí mỗi câu.
+
+### Thí nghiệm G: embedding nhỏ học chưng cất từ AITeamVN, đọc MaxP 512 (ghi 2026-12-13, TRƯỚC khi chạy)
+
+**Câu hỏi.** Một embedding nhỏ hơn khoảng 4–5 lần, đọc điều luật bằng MaxP 512 và được fine-tune + chưng cất từ AITeamVN (cũng đọc MaxP 512), có đến gần AITeamVN không (biên tương đương 0,03 nDCG@10 như RQ3), và nhanh hơn bao nhiêu?
+
+- **Thầy (teacher):** AITeamVN/Vietnamese_Embedding, cùng revision `dea33aa1` (`common.MODELS["aiteam"]`), đọc `maxp512` đúng như thí nghiệm F: cửa sổ 510 token + 2 token đặc biệt = 512, gối nhau một nửa (bước 256), điểm của điều = cosine lớn nhất trong các cửa sổ (`longdoc_f.windows` + `np.maximum.reduceat`). Số dev của thầy phải tái lập F (nDCG@10 0,8358, sai lệch tối đa 0,005; script dừng nếu không khớp).
+- **Trò (student):** `intfloat/multilingual-e5-small`, revision `614241f6` (bản `main` trên HF ngày 2026-12-13), 118M tham số (AITeamVN ~568M: nhỏ hơn ~4,8 lần), vector 384 chiều, tối đa 512 token, tiền tố `query: ` / `passage: `. Cửa sổ bằng tokenizer của chính nó: 512 − 2 − số token của `passage: `, bước 256. Không dùng bkai (`vietnamese-bi-encoder`) dù nhỏ: bkai đã train trên tập Zalo nên bị loại ở RQ1 (rò rỉ), dùng làm trò sẽ không biết phần tăng là do chưng cất hay do đã thấy dữ liệu.
+- **Độ dài: 512 token mỗi cửa sổ**, đúng quyết định 512 của nhóm (mục "Quyết định sau F"). MaxP vẫn là đọc 512 token một lần; chỉ thêm vector cho điều dài.
+- **Chỉ dev** (240 câu). Test 788 câu không đụng tới.
+
+**Dữ liệu train (chỉ câu train, 2.153 câu).** Thầy mã hoá mọi cửa sổ của kho và câu hỏi train. Mỗi cặp (câu hỏi, điều đúng): cửa sổ đúng = cửa sổ có cosine cao nhất (theo thầy) của điều đúng; ứng viên = top 30 điều của thầy theo MaxP, bỏ điều đúng và bản sao cùng văn bản của điều đúng (`dups.canonical`, như `mine.py`), lấy 7 điều đầu (không bỏ qua cái nào), mỗi điều là cửa sổ tốt nhất của nó; nhãn = cosine của thầy cho (đúng, 7 negative). Không áp luật biên 0,95. Văn bản train là cửa sổ cắt bằng tokenizer của thầy; trò thêm `passage: ` nên có thể mất vài token cuối khi cắt ở 512.
+
+**Các dòng** (cùng seed 42; như RQ2 chính: batch toàn cục 64, lr 2e-5 (giá trị e5 trong `common.HP`), warmup 10% số bước thật, weight decay 0,01, FP16, max_len 512, `NO_DUPLICATES`, tối đa 5 epoch, dừng sớm patience 1 theo nDCG@10 dev (MaxP, chấm như checkpoint FP16 đọc lại), giữ epoch tốt nhất):
+
+| Dòng | Gì |
+|---|---|
+| `teacher_trunc512` | AITeamVN, một vector cho 512 token đầu = baseline RQ1 (mốc thứ hai) |
+| `teacher_maxp512` | AITeamVN MaxP 512 (mốc chính) |
+| (a) `a_base` | e5-small gốc, MaxP, không train |
+| (b) `b_ft` | fine-tune bằng Cached MNRL (cùng loss RQ2 chính, scale 20) trên (câu hỏi, cửa sổ đúng, 4 negative khó nhất) |
+| (c) `c_ft_kd` | loss của (b) + `DistillKLDivLoss` (sentence-transformers 5.7) trên (câu hỏi, cửa sổ đúng, 7 negative) với nhãn là điểm của thầy, cộng lại với trọng số 1 : 1. Logit = 20 × cosine cho cả thầy và trò (tức nhiệt độ 0,05, bằng scale của MNRL), nhiệt độ của KL = 1 nên không có hệ số T². Hai phần tính trên cùng embedding của GradCache (lớp con của Cached MNRL), nên batch vẫn 64. 6 cột đầu của (c) đúng bằng dữ liệu của (b): khác nhau chỉ ở phần chưng cất |
+
+**Chỉ số.** Mỗi dòng chấm bằng `eval/score.py` (bản gốc và `--collapse-duplicates`) hai lần: so với `teacher_maxp512` (chính: hiệu nDCG@10, CI95, p hoán vị, **CI90 cho TOST** biên ±0,03) và so với `teacher_trunc512`. Phụ: FE@5, hit@1, recall@30/100. Chi phí: số tham số, kích thước model (FP32, FP16 = số tham số × 4 / × 2 byte; int8 động = cỡ `state_dict` đã lượng tử hoá), kích thước chỉ mục cho mỗi dòng (số vector × số chiều × 4 / × 2 byte, FP32 / FP16; cả `teacher_trunc512` một vector mỗi điều), thời gian mã hoá cả cửa sổ kho (A100 FP16), số vector, bộ nhớ GPU đỉnh khi train, và ms/câu theo kiểu `latency.py` (100 câu dev sau 3 câu khởi động, từng câu một) cho trò (checkpoint của (c)) và thầy trên GPU FP16, CPU FP32 và CPU int8 (lượng tử hoá động như `speed_c.py`), 4 luồng. Tìm kiếm = cosine với ma trận cửa sổ + **lấy max theo điều** (`scatter_reduce` amax, bước MaxP phải trả thêm) + `torch.topk` 100, tính cả vào thời gian tìm.
+
+**Dự đoán.**
+- G1. (c) gần thầy hơn (b): nDCG@10 của (c) > (b).
+- G2. Cả (b) và (c) hơn (a) rõ rệt.
+- G3. (c) vẫn thấp hơn `teacher_maxp512`; **không** nằm trọn trong ±0,03 là khả năng cao (trò e5-base ở RQ2 đã kém AITeamVN ~0,1). Có thể (c) gần hoặc hơn `teacher_trunc512` (0,784) vì đọc hết điều dài.
+- G4. Mã hoá câu hỏi của trò nhanh hơn thầy vài lần trên CPU; phần tìm kiếm MaxP rẻ hơn với trò vì vector 384 chiều thay vì 1.024.
+
+Một lần chạy, seed 42, không dò siêu tham số theo dev. Kết quả và mọi thay đổi ghi bên dưới mục này sau khi chạy.
+
+```bash
+python artifacts/zalo-legal/rq2/small_g.py --train-root /content/rq2/train --dev-root /content/rq2/dev \
+    --split /content/rq2/split.json --out out/ --seed 42
+```

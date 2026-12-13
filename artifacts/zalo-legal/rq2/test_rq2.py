@@ -11,6 +11,7 @@ import evaluate  # noqa: E402
 import mine  # noqa: E402
 import pipeline  # noqa: E402
 import rq1_reference  # noqa: E402
+import small_g  # noqa: E402
 import train  # noqa: E402
 
 
@@ -275,6 +276,72 @@ class Pair(unittest.TestCase):
                 with self.assertRaises(SystemExit) as e:
                     pipeline.main()
             self.assertIn("s44", str(e.exception.code))  # non-zero exit: the kernel fails visibly
+
+
+class WordTok:
+    """Fake tokenizer: one token per word, decode joins with spaces (enough for longdoc_f.windows)."""
+    def __init__(self):
+        self.vocab = []
+
+    def __call__(self, text, add_special_tokens=True):
+        ids = [self.vocab.index(w) if w in self.vocab else self.vocab.append(w) or len(self.vocab) - 1 for w in text.split()]
+        return {"input_ids": ids}
+
+    def decode(self, ids):
+        return " ".join(self.vocab[i] for i in ids)
+
+
+class SmallG(unittest.TestCase):
+    def test_windows_reuse_longdoc_f_and_cache(self):
+        import longdoc_f
+        from unittest import mock
+        tok = WordTok()
+        docs = [{"text": "a b c"}, {"text": " ".join(f"w{i}" for i in range(700))}]
+        cfg = {"name": "x/y", "dp": "passage: ", "max_len": 512}
+        with tempfile.TemporaryDirectory() as d:
+            texts, starts = small_g.article_windows(tok, docs, cfg, Path(d))
+            size = 512 - 2 - 1  # one prefix token for the fake tokenizer
+            self.assertEqual(texts, [t for x in docs for t in longdoc_f.windows(tok, x["text"], size, small_g.STRIDE)])
+            self.assertEqual(list(starts), [0, 1])
+            self.assertEqual(len(texts), 3)  # 700 tokens, 509 per window, stride 256: starts 0, 191
+            with mock.patch.object(small_g, "windows", side_effect=AssertionError("not cached")):
+                self.assertEqual(small_g.article_windows(tok, docs, cfg, Path(d))[0], texts)
+
+    def test_maxp_reduce(self):
+        import numpy as np
+        rng = np.random.default_rng(0)
+        wv, qv, starts = rng.standard_normal((7, 3)), rng.standard_normal((5, 3)), np.array([0, 2, 3])
+        got = small_g.maxp(wv, qv, starts, chunk=2)
+        s = qv @ wv.T
+        self.assertTrue(np.allclose(got, np.stack([s[:, 0:2].max(1), s[:, 2], s[:, 3:].max(1)], 1)))
+
+    def test_gold_window_and_negatives_skip_gold_copies(self):
+        import numpy as np
+        # articles: 0 gold (windows 0-1), 1 copy of gold (2), 2..9 one window each with falling scores
+        starts = np.array([0, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+        s = np.array([0.3, 0.8, 0.99, 0.9, 0.85, 0.7, 0.6, 0.5, 0.4, 0.35, 0.2])
+        gw, negs = small_g.hard_windows(s, starts, [0], {0, 1}, k=30, n=7)
+        self.assertEqual(gw, {0: 1})  # best window of the gold article
+        self.assertNotIn(2, negs)  # the identical-text copy is never a negative, even when the teacher ranks it first
+        self.assertEqual(negs, [3, 4, 5, 6, 7, 8, 9])
+        with self.assertRaises(AssertionError):
+            small_g.hard_windows(s, starts, [0], {0, 1}, k=5, n=7)  # only 3 non-gold articles in the top 5
+
+    def test_index_size(self):
+        self.assertEqual(small_g.index_size(87214, 1024), {"n_vectors": 87214, "dim": 1024, "fp32_mb": 340.7, "fp16_mb": 170.3})
+
+    def test_label_shape_and_columns(self):
+        ex = [{"query_id": "q", "gold": 0, "negs": list(range(1, 8)), "label": [0.9] + [0.5] * 7}]
+        cfg = {"qp": "query: ", "dp": "passage: "}
+        w = [f"w{i}" for i in range(8)]
+        kd = small_g.to_cols(ex, {"q": "Q"}, w, cfg, 7, True)
+        self.assertEqual(list(kd), ["anchor", "positive"] + [f"negative_{i}" for i in range(1, 8)] + ["label"])
+        self.assertEqual(len(kd["label"][0]), 1 + small_g.N_KD)
+        self.assertEqual((kd["anchor"][0], kd["positive"][0], kd["negative_7"][0]), ("query: Q", "passage: w0", "passage: w7"))
+        ft = small_g.to_cols(ex, {"q": "Q"}, w, cfg, C.N_NEG, False)
+        self.assertEqual(list(ft), ["anchor", "positive"] + [f"negative_{i}" for i in range(1, 5)])
+        # the first 2 + 4 columns of the KD rows are exactly the FT rows (MNRL part of c = loss of b)
+        self.assertEqual([kd[k] for k in ft], [ft[k] for k in ft])
 
 
 if __name__ == "__main__":

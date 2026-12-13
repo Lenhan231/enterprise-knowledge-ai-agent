@@ -222,3 +222,14 @@ Cả hai ô đều không cao hơn gốc ở nDCG@10 dense, nên **luật dừng
 - **Kiểm định tương đương** như RQ3: biên Δ = 0,03 nDCG@10, TOST mức 0,05 bằng CI90 bootstrap ghép cặp (`eval/score.py --reference`, trường `ci90`). Nói "tương đương với `aiteam`" chỉ khi CI90 của hiệu nằm trọn trong [−0,03; +0,03] ở cả ba seed; nói "tốt hơn" chỉ khi CI95 > 0 và p hoán vị < 0,05 sau Holm.
 - **Model phụ chạy lại bằng code mới** để cùng quy trình với AITeamVN: bge-m3, lr ∈ {1e-5, 2e-5}, skip-top 0, dừng sớm theo nDCG@10 dev, tối đa 5 epoch, seed 42 (kernel `zalo-rq2-bgem3-lr{1e-5,2e-5}-skip0-s42`). Không dò thêm. Số lượt đầu của bge-m3/e5 (3 epoch cố định, warmup 20%) chỉ còn để tham khảo.
 - **Seed:** sau khi có kết quả trên, chạy seed 43, 44 cho ô AITeamVN thắng trên dev (lr 1e-5, skip 0) và cho ô bge-m3 thắng; rồi mới khoá cấu hình, ghi dự đoán và mở test.
+
+### Kết quả bge-m3 chạy lại bằng code mới (ghi 2026-12-13, trước khi mở test)
+
+| Ô (seed 42, dev 240, dense) | Epoch chọn | nDCG@10 | FE@5 | hit@1 | nDCG@10 gộp trùng |
+|---|---|---|---|---|---|
+| bge-m3 gốc | – | 0,657 | 0,767 | 0,483 | 0,667 |
+| lr 1e-5, skip 0 | ep2 | 0,737 | 0,838 | 0,592 | 0,749 |
+| **lr 2e-5, skip 0** | ep1 | **0,739** | 0,846 | 0,567 | 0,751 |
+| `aiteam` (baseline) | – | 0,783 | 0,879 | 0,637 | – |
+
+Ô thắng của bge-m3 theo luật (nDCG@10 dev cao nhất): **lr 2e-5, skip 0**, hơn ô lr 1e-5 chỉ 0,002. Bản sao của điều đúng bị loại khỏi negative: 73 câu train. bge-m3 fine-tune vẫn thấp hơn baseline `aiteam` 0,044 nDCG@10 trên dev. Cấu hình chạy seed 43, 44: AITeamVN lr 1e-5 / skip 0 và bge-m3 lr 2e-5 / skip 0.

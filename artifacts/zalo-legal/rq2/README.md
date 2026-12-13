@@ -417,3 +417,23 @@ Gộp trùng cho cùng chiều (c − b: +0,033 / +0,037 / +0,026, p 0,003 / 0,0
 KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/make_code_dataset.sh "$PWD" /tmp/rq2-stage version
 KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/test.sh /tmp/k-test push NvidiaTeslaT4
 ```
+
+## Kết quả test (mở một lần, 788 câu) — phần G (chạy 2026-12-14 01:00–04:30, Colab A100 40 GB)
+
+G được train lại đúng cấu hình đã khoá (checkpoint cũ không được giữ); epoch chọn trên dev như cũ: (b) ep4/ep4/ep5, dev 0,7724 / 0,7759 / 0,7744; (c) ep3 cả ba seed, dev 0,8024 / 0,8021 / 0,8052. Mốc họ 5 là AITeamVN 512 chạy trong cùng phiên (`g_teacher_trunc512`). Chấm bằng `eval/score.py`, Holm theo seed (tạm, trong report riêng của G; bản chính thức sau khi `merge` với phần Kaggle).
+
+| Dòng (test) | nDCG@10 | FE@5 | hit@1 | recall@30 | gộp trùng |
+|---|---|---|---|---|---|
+| AITeamVN 512 (baseline, cùng phiên) | 0,8317 | 715 | 0,708 | 0,962 | 0,8410 |
+| Thầy AITeamVN MaxP 512 | 0,8542 | 745 | 0,717 | 0,986 | 0,8633 |
+| (b) e5-small FT, s42/43/44 | 0,7353 / 0,7312 / 0,7331 | 663 / 659 / 664 | 0,569 / 0,566 / 0,572 | 0,965 / 0,965 / 0,962 | 0,741 / 0,738 / 0,740 |
+| (c) e5-small FT + chưng cất, s42/43/44 | 0,7859 / 0,7918 / 0,7853 | 697 / 701 / 697 | 0,628 / 0,640 / 0,627 | 0,979 / 0,977 / 0,982 | 0,793 / 0,800 / 0,792 |
+
+| Họ | So sánh | Hiệu nDCG@10 (s42 / s43 / s44) | CI90 | Kết luận theo luật đã ghi |
+|---|---|---|---|---|
+| 5 | (c) vs AITeamVN 512 | −0,046 / −0,040 / −0,046 | cận trên −0,027 / −0,021 / −0,028 | **kém hơn có ý nghĩa** ở cả ba seed (p Holm ≤ 0,0002); không tương đương, không đạt "không kém" |
+| 6 | (c) vs (b) | +0,051 / +0,061 / +0,052 | cận dưới +0,040 / +0,049 / +0,041 | **chưng cất giúp**, có ý nghĩa ở cả ba seed (p < 0,0001) |
+
+So với dự đoán đã khoá: (5) **sai** — dự đoán "không kém ở cả ba seed", thực tế kém 0,040–0,046; (6) **đúng**. Bản gộp trùng cùng kết luận. Nhận xét: trên test AITeamVN 512 đạt 0,832 (dev 0,784), còn trò chỉ 0,785–0,792 (dev 0,802–0,805): khoảng cách dev không giữ được trên test, nên kết quả dev của G ("không kém") là lạc quan; recall@30 của trò vẫn cao hơn baseline (0,977–0,982 so với 0,962) nhờ MaxP. Tốc độ (dev, đo ở lượt G đầu) không đổi: CPU int8 21 ms so với 60 ms (AITeamVN int8) / 226 ms (FP32).
+
+Phần Kaggle (họ 1–4 và F, kernel `zalo-rq2-test`) đang xếp hàng lúc 04:35; sẽ ghi khi có. Kernel `zalo-rq2-latency` báo ERROR (chưa xem log). Model G (6 checkpoint FP16) và kết quả: `zalo-rq2-out/test-g/` (cũng trên ổ G).

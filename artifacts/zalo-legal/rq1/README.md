@@ -134,7 +134,7 @@ Các cấu hình đầu chỉ cách nhau 3–4 câu, trong mức nhiễu (`aitea
 
 ## Kết quả bản 2 trên test (51 cấu hình, chỉ để báo bảng)
 
-Kaggle kernel `anquocc/commit-6e30506` (T4, notebook ghim `6e30506`), chạy 2026-12-12. Số đầy đủ ở [`results/v2-test/`](results/v2-test/) (`metrics.json`, `run_config.json`, `collapsed_duplicates.json`); băm dữ liệu trùng với bản 1. Không chọn gì trên test: baseline vẫn là `aiteam` (chọn trên dev).
+Kaggle kernel `anquocc/commit-6e30506` (T4, notebook ghim `6e30506`), chạy 2026-12-12. Số đầy đủ ở [`results/v2-test/`](results/v2-test/) (`metrics.json`, `run_config.json`, `collapsed_duplicates.json`); băm dữ liệu trùng với bản 1. Không chọn gì trên test: baseline vẫn là `aiteam` (chọn trên dev). Trường `selection` trong `results/v2-test/metrics.json` (`hyb_aiteam+aiteamrr`) là luật chọn áp lên test, chỉ để tham khảo.
 
 Ba cột cuối chấm lại sau khi gộp điều luật trùng chữ (`eval/score.py --collapse-duplicates` trên top 30 đã lưu). Gộp trùng gần như không đổi full_evidence@5 (thêm 0–5 câu), nhưng tăng hit@1 khoảng 0,02–0,03 và nDCG@10 khoảng 0,01 ở các cấu hình có reranker, vì bản trùng không còn chiếm hạng 1. Thứ tự các cấu hình đầu bảng không đổi.
 

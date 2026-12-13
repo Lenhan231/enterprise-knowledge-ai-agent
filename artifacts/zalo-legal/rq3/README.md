@@ -138,3 +138,13 @@ Tốc độ không đổi: bảng từ vựng chỉ để tra, phần tính toá
 ## Dự đoán (ghi trước khi mở test)
 
 (điền sau khi chốt cấu hình trên dev)
+
+## Kết quả test (2026-12-13)
+
+Bảng đầy đủ: [`results-test-20261213.md`](results-test-20261213.md) (kernel public `ltrngnhn/zalo-rq3-test`, commit 9cdd0a6, 3 seed). Tóm tắt (nDCG@10 test 788 câu; trò = trung bình 3 seed):
+
+- **Thêm reranker có ích:** `aiteamrr` 512 hơn baseline `aiteam` +0,020 (CI95 [+0,007; +0,034], p Holm 0,016). Tốt nhất là `aiteamrr` 1024 (0,884, FE@5 740/788); `aiteamrr` MaxP có FE@5 cao nhất (747).
+- **Chưng cất có ích:** trò hơn `mminilm` công khai và hơn `mminilm` BCE ở cả 3 seed, cả 512 và MaxP (p Holm < 0,01).
+- **Trò chưa thay được model lớn:** trò + MaxP (0,840) kém `aiteamrr` 1024 −0,041 đến −0,048 và kém `aiteamrr` MaxP −0,026 đến −0,033; CI90 không nằm trong ±0,03 ở seed nào, nên **không kết luận tương đương**.
+- **Đổi lại:** trò + MaxP 225 ms/câu so với 1555 (1024) và 1258 (MaxP) của `aiteamrr` trên T4, tức nhanh hơn khoảng 5,6–7 lần; bản cắt từ vựng 25,1M tham số (so với 568M), xếp hạng trùng khớp bản đầy đủ.
+- Trò + MaxP vẫn trên baseline không rerank (0,840 so với 0,832; FE@5 728–732 so với 715), nhưng cặp này không nằm trong họ so sánh định trước nên chỉ là mô tả.

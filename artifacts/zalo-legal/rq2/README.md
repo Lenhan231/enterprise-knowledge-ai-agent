@@ -204,7 +204,25 @@ Nhỏ so với lớn trên dev (lượt đầu, dense, epoch tốt nhất theo n
 
 ## Dự đoán (ghi trước khi mở test)
 
-(điền sau grid, khi đã khoá cấu hình)
+**Khoá cấu hình và dự đoán (ghi 2026-12-14 00:40, sau mọi số dev, TRƯỚC khi mở test 788 câu lần nào).** Chi tiết và số dev ở các mục ngày 12–14/12 bên dưới; mục này là bản chốt.
+
+Cấu hình chạy trên test (mọi dòng đọc kho 512 token, trừ dòng phụ F):
+- `aiteam` gốc dense 512 (baseline RQ1); `aiteam` FT lr 1e-5, skip 0, seed 42/43/44 (epoch đã chọn trên dev).
+- `bgem3` gốc; `bgem3` FT lr 2e-5, skip 0, seed 42/43/44.
+- C: `aiteam` gốc, phía câu hỏi int8 động trên CPU (kho như baseline).
+- G: e5-small MaxP 512, (b) FT lr 2e-5 skip 0 và (c) FT + chưng cất lr 5e-5, trọng số 2, skip 2; seed 42/43/44. Checkpoint G không được giữ sau các phiên Colab, nên train lại đúng cấu hình và seed này (cùng code `small_g.py`), chọn epoch trên dev như cũ, rồi mới chấm test.
+- Phụ, chỉ mô tả (không vào họ kiểm định): F `aiteam` gốc `maxp512` và `full2048`.
+
+Họ so sánh chính (nDCG@10, `eval/score.py --reference`, CI95 bootstrap ghép cặp + p hoán vị; Holm trong họ, mỗi seed một họ; báo cả bản gộp trùng; phụ: FE@5 và hit@1 McNemar):
+1. `aiteam` FT vs `aiteam` gốc — TOST Δ = 0,03 (CI90).
+2. `bgem3` FT vs `bgem3` gốc.
+3. `bgem3` FT vs `aiteam` gốc.
+4. C int8 vs `aiteam` gốc — TOST Δ = 0,03 (một lần, không có seed).
+5. G (c) vs `aiteam` gốc — TOST Δ = 0,03, và không kém (non-inferiority) Δ = 0,03: cận dưới CI90 > −0,03. (Ghi trước khi mở test nên dùng được cho test; trên dev đây chỉ là đọc thêm.)
+6. G (c) vs G (b) — tác dụng của chưng cất.
+Kết luận "tương đương" / "không kém" chỉ khi cả ba seed đạt.
+
+Dự đoán: (1) tương đương, không hơn; (2) FT hơn gốc, có ý nghĩa; (3) `bgem3` FT kém `aiteam` gốc; (4) tương đương; (5) không kém ở cả ba seed, có thể không đạt tương đương vì cận trên vượt +0,03; (6) (c) hơn (b) ở ít nhất hai seed. F: đọc dài hơn 512 tăng nDCG@10 trên test như trên dev.
 
 ### Kết quả hai ô grid đầu và luật dừng (ghi 2026-12-12 tối)
 

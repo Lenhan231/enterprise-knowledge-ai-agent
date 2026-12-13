@@ -406,3 +406,14 @@ Seed 42 (DP 2×T4): ep1, nDCG@10 0,7387. Seed 43 (pair mode): ep2, 0,7379, FE@5 
 | 44 | 0,7800 | 0,8032 | +0,023 [−0,001; +0,048], 0,07 | +0,019 [−0,011; +0,051], 0,31 | −0,004 [−0,040; +0,030] |
 
 Gộp trùng cho cùng chiều (c − b: +0,033 / +0,037 / +0,026, p 0,003 / 0,002 / 0,035). Đọc theo luật đã ghi: chưng cất giúp (c > b ở cả 3 seed, có ý nghĩa ở 2/3 seed bản thường, 3/3 bản gộp trùng; chưa hiệu chỉnh Holm). (c) so với AITeamVN 512: cao hơn ở cả 3 seed nhưng CI95 chứa 0 (không kết luận tốt hơn); TOST ±0,03 không đạt vì cận trên vượt +0,03 về phía tốt hơn; cận dưới CI90 ≥ −0,011 ở cả 3 seed, tức không kém quá 0,03 (đọc thêm, không ghi trước). Chỉ dev; test chưa mở.
+
+### Chạy test một lần (code ghi 2026-12-14, trước khi mở test; đúng cấu hình và họ so sánh đã khoá ở trên)
+
+- Kaggle (một GPU là đủ): [`final_test.py`](final_test.py) `run --final-test` qua [`kaggle/test.sh`](kaggle/test.sh) (kernel `zalo-rq2-test`, đọc model FT từ output của 4 kernel train). Ra `/kaggle/working/rq2-test/`: `runs/` (top 100), `scores/`, `test_report.json`, `test_report.md` (họ 1–4 + F mô tả).
+- G (Colab): `small_g.py --test-root <thư mục test> --cache <thư mục chung>`; test chỉ được chấm sau khi mọi ô đã train và chọn epoch trên dev (`chosen_checkpoints`). Họ 5–6 bằng `final_test.py compare`; mốc của họ 5 là `teacher_trunc512` (AITeamVN 512) chạy cùng phiên, cùng máy.
+- Gộp: `final_test.py merge --inputs <kaggle>/test_report.json <g>/test_report.json --out merged/` → Holm theo từng seed trên cả họ 1–6 (C không có seed nên là họ riêng; F không kiểm định).
+
+```bash
+KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/make_code_dataset.sh "$PWD" /tmp/rq2-stage version
+KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/test.sh /tmp/k-test push NvidiaTeslaT4
+```

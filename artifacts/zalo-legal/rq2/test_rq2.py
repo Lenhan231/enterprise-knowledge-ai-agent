@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common as C  # noqa: E402
 import evaluate  # noqa: E402
+import final_test  # noqa: E402
 import mine  # noqa: E402
 import pipeline  # noqa: E402
 import rq1_reference  # noqa: E402
@@ -342,6 +343,119 @@ class SmallG(unittest.TestCase):
         self.assertEqual(list(ft), ["anchor", "positive"] + [f"negative_{i}" for i in range(1, 5)])
         # the first 2 + 4 columns of the KD rows are exactly the FT rows (MNRL part of c = loss of b)
         self.assertEqual([kd[k] for k in ft], [ft[k] for k in ft])
+
+
+def cmp_row(family, seed, p, ci90=(-0.01, 0.01), ci95=(-0.02, 0.02)):
+    x = {"p": p, "ci90": list(ci90), "ci95": list(ci95), "p_holm": None,
+         "equivalent": -0.03 < ci90[0] and ci90[1] < 0.03, "noninferior": ci90[0] > -0.03}
+    return {"family": family, "seed": seed, "a": f"a{family}{seed}", "b": "b", "raw": dict(x), "collapsed": dict(x)}
+
+
+class FinalTest(unittest.TestCase):
+    def split(self, d, data, extra_dev=()):
+        p = Path(d) / "split.json"
+        p.write_text(json.dumps({"train": ["t1"], "dev": ["d1", *extra_dev]}))
+        return p
+
+    def test_test_set_needs_flag_all_questions_and_no_overlap(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            root = fake_root(Path(d) / "test")
+            with mock.patch.object(final_test, "EXPECTED_N", 4):
+                with self.assertRaises(AssertionError):
+                    final_test.open_test(root, self.split(d, None), final_test=False)
+                self.assertEqual(len(final_test.open_test(root, self.split(d, None), True)["queries"]), 4)
+                with self.assertRaises(AssertionError):  # a dev question in the test root
+                    final_test.open_test(root, self.split(d, None, ["q2"]), True)
+            with self.assertRaises(AssertionError):  # 4 questions, not the 788 of the locked test set
+                final_test.open_test(root, self.split(d, None), True)
+
+    def test_holm_per_seed_and_descriptive_rows_untested(self):
+        rows = [cmp_row("1", 42, 0.01), cmp_row("2", 42, 0.04), cmp_row("3", 42, 0.03), cmp_row("1", 43, 0.04),
+                cmp_row("4", None, 0.02), cmp_row("F", None, 0.001)]
+        final_test.holm(rows)
+        got = [round(r["raw"]["p_holm"], 6) if r["raw"]["p_holm"] is not None else None for r in rows]
+        # seed 42: 0.01*3 = 0.03, 0.03*2 = 0.06, 0.04*1 -> stays 0.06 (monotone); seed 43 and the seedless C alone
+        self.assertEqual(got, [0.03, 0.06, 0.06, 0.04, 0.02, None])
+        self.assertEqual(rows[1]["collapsed"]["p_holm"], rows[1]["raw"]["p_holm"])
+
+    def test_tost_and_noninferiority_flags_and_all_seed_verdicts(self):
+        # boundary -0.03 is not inside (strict, rq3 notebook); non-inferiority needs only the lower bound
+        self.assertFalse(cmp_row("5", 42, 0.5, ci90=(-0.03, 0.01))["raw"]["equivalent"])
+        r = cmp_row("5", 42, 0.5, ci90=(-0.011, 0.054))["raw"]
+        self.assertEqual((r["equivalent"], r["noninferior"]), (False, True))
+        rows = [cmp_row("5", s, 0.5, ci90=(-0.01, 0.05)) for s in (42, 43)] + [cmp_row("5", 44, 0.5, ci90=(-0.04, 0.02))]
+        rows += [cmp_row("1", s, 0.5) for s in (42, 43, 44)]
+        rows += [cmp_row("6", s, 0.001, ci95=(0.01, 0.05)) for s in (42, 43, 44)]
+        final_test.holm(rows)
+        v = final_test.verdicts(rows)
+        self.assertEqual(v["5"]["raw"]["noninferior_all"], False)  # seed 44 fails, so no "không kém"
+        self.assertEqual(v["5"]["raw"]["equivalent_all"], False)
+        self.assertTrue(v["1"]["raw"]["equivalent_all"])
+        self.assertNotIn("equivalent_all", v["6"]["raw"])  # no TOST was locked for family 6
+        self.assertTrue(v["6"]["raw"]["better_all"])  # Holm p 0.002/0.002/0.001... < 0.05 and CI95 > 0 at every seed
+
+    def test_find_model_checks_run_config(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = Path(d) / "k" / "rq2" / "aiteam-lr1e-05-skip0-s43" / "model"
+            m.mkdir(parents=True)
+            (m / "config.json").write_text("{}")
+            rc = {"model": "aiteam", "seed": 43, "skip_top": 0, "smoke": False, "lr": 1e-5}
+            (m.parent / "run_config.json").write_text(json.dumps(rc))
+            self.assertEqual(final_test.find_model(Path(d), "aiteam", 43), m)
+            with self.assertRaises(AssertionError):
+                final_test.find_model(Path(d), "aiteam", 44)  # not there
+            (m.parent / "run_config.json").write_text(json.dumps({**rc, "seed": 42}))
+            with self.assertRaises(AssertionError):
+                final_test.find_model(Path(d), "aiteam", 43)
+
+    def test_rank_maxp_and_compare_report_merge(self):
+        import numpy as np
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            root = fake_root(Path(d) / "test")
+            data = C.load(root)
+            ids, qids = [x["_id"] for x in data["docs"]], [q["query_id"] for q in data["queries"]]
+            # 11 windows: article 0 has two windows (the second one matches q0), the others one each
+            starts = np.r_[0, np.arange(2, 11)]
+            wv = np.eye(11, dtype=np.float32)
+            qv = np.stack([wv[1], wv[2], wv[3], wv[4]])
+            good = final_test.rank(wv, qv, starts, ids, qids, Path(d) / "good.jsonl")
+            self.assertEqual(C.jsonl(good)[0]["ranked"][0], "law+0")  # max over its windows
+            bad = final_test.rank(wv, qv[::-1], starts, ids, qids, Path(d) / "bad.jsonl")
+            pairs = [{"family": "6", "seed": 42, "a": "good", "a_run": str(good), "b": "bad", "b_run": str(bad)}]
+            rows = final_test.compare_all(root, pairs, Path(d) / "o")
+            self.assertGreater(rows[0]["raw"]["diff"], 0)
+            self.assertEqual(set(rows[0]), {"family", "seed", "a", "b", "raw", "collapsed"})
+            final_test.write_report(rows, final_test.run_metrics(root, {"good": good}, Path(d) / "o"), Path(d) / "o")
+            self.assertIn("| good |", (Path(d) / "o" / "test_report.md").read_text(encoding="utf-8"))
+            rep = json.loads((Path(d) / "o" / "test_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(rep["rows"][0]["raw"]["p_holm"], rep["rows"][0]["raw"]["p"])  # one test in its family
+            # merge recomputes Holm over both inputs' rows of the same seed
+            (Path(d) / "o2").mkdir()
+            rep2 = {**rep, "rows": [{**rep["rows"][0], "family": "1"}], "runs": {}}
+            (Path(d) / "o2" / "test_report.json").write_text(json.dumps(rep2))
+            argv = ["final_test.py", "merge", "--inputs", str(Path(d) / "o" / "test_report.json"),
+                    str(Path(d) / "o2" / "test_report.json"), "--out", str(Path(d) / "m")]
+            with mock.patch.object(sys, "argv", argv):
+                final_test.main()
+            m = json.loads((Path(d) / "m" / "test_report.json").read_text(encoding="utf-8"))
+            self.assertAlmostEqual(m["rows"][0]["raw"]["p_holm"], min(1.0, 2 * rep["rows"][0]["raw"]["p"]))
+
+    def test_small_g_test_gate_only_after_dev_selection(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            (out / "b_lr2e-5" / "ep3").mkdir(parents=True)
+            info = {"chosen_epoch": "ep3", "checkpoint": str(out / "b_lr2e-5" / "ep3")}
+            with self.assertRaises(AssertionError):  # the c cell has not been trained yet
+                small_g.chosen_checkpoints({"b_lr2e-5": info}, 2, out)
+            with self.assertRaises(AssertionError):  # no cell at all
+                small_g.chosen_checkpoints({}, 0, out)
+            (out / "b_lr2e-5" / "ep4").mkdir()
+            with self.assertRaises(AssertionError):  # selection not finished: a non-chosen epoch folder is still there
+                small_g.chosen_checkpoints({"b_lr2e-5": info}, 1, out)
+            (out / "b_lr2e-5" / "ep4").rmdir()
+            self.assertEqual(small_g.chosen_checkpoints({"b_lr2e-5": info}, 1, out), {"b_lr2e-5": info["checkpoint"]})
 
 
 if __name__ == "__main__":

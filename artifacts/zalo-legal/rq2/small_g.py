@@ -8,6 +8,10 @@ distilled from the teacher AITeamVN/Vietnamese_Embedding, also read with MaxP 51
   b_ft             : student + CachedMNRL on (q, gold window, 4 hardest teacher negatives)
   c_ft_kd          : b's loss + DistillKLDivLoss on teacher scores of (gold, 7 negatives), summed
 Then per-question latency (student vs teacher; GPU FP16, CPU FP32, CPU int8; 4 threads) on the MaxP window matrix.
+--test-root (the one locked test run, README "Dự đoán (ghi trước khi mở test)"): only after every cell has finished
+training and its epoch is chosen on dev exactly as without it, the chosen checkpoints and both teacher rows are scored
+on test (MaxP 512; same corpus, so the cached teacher vectors are reused). --cache: windows and teacher corpus vectors
+shared across invocations (the dev reproduction check of the teacher still runs every time).
 
   python small_g.py --train-root /content/rq2/train --dev-root /content/rq2/dev --split split.json --out out/ --seed 42
 """
@@ -122,19 +126,18 @@ class MaxPEval:
     def __init__(self, root, doc_ids, qids, qtexts, out):
         self.root, self.doc_ids, self.qids, self.qtexts, self.out, self.refs = root, doc_ids, qids, qtexts, out, {}
 
-    def __call__(self, tag, model, cfg, wtexts, starts):
+    def __call__(self, tag, model, cfg, wtexts, starts, wv=None):
         import torch
         torch.cuda.synchronize()
         t = perf_counter()
-        wv = C.encode(model, wtexts, cfg["dp"])
-        secs = perf_counter() - t
+        wv, secs = (C.encode(model, wtexts, cfg["dp"]), perf_counter() - t) if wv is None else (wv, None)
         ranked, sc = {}, {}
         for q, a in zip(self.qids, maxp(wv, C.encode(model, self.qtexts, cfg["qp"]), starts)):
             ranked[q] = score_ordered(self.doc_ids, a, sc.setdefault(q, {}))
         run = self.out / f"run_{tag}.jsonl"
         write_run(run, ranked, sc)
         self.last = wv  # the teacher's window vectors are reused for the training examples
-        r = {"n_vectors": len(wv), "index": index_size(*wv.shape), "corpus_encode_seconds": round(secs, 1),
+        r = {"n_vectors": len(wv), "index": index_size(*wv.shape), "corpus_encode_seconds": secs and round(secs, 1),
              "peak_gpu_mb": C.peak_mb()}
         for name, ref in [("", None)] * (not self.refs) + list(self.refs.items()):
             for col in (False, True):
@@ -147,6 +150,40 @@ class MaxPEval:
               m["run"]["hit@1"], m["run"]["recall@30"]), "diff %+.4f ci90 %s" % (d.get("mean", 0), d.get("ci90")),
               {"vectors": len(wv), "encode_s": r["corpus_encode_seconds"]}, flush=True)
         return r, run
+
+
+def chosen_checkpoints(trained: dict, n_cells: int, out: Path) -> dict:
+    """Test gate: tag -> checkpoint of the epoch chosen on dev, only once every cell has finished training and dev
+    selection (train_row keeps only the chosen epoch folder, so that must be the one folder left)."""
+    assert n_cells and len(trained) == n_cells, ("test before every cell is trained and selected on dev", len(trained), n_cells)
+    for tag, info in trained.items():
+        left = sorted(p.name for p in (out / tag).glob("ep*"))
+        assert left == [info["chosen_epoch"]] == [Path(info["checkpoint"]).name], (tag, left, info["chosen_epoch"])
+    return {tag: info["checkpoint"] for tag, info in trained.items()}
+
+
+def test_rows(ckpts, test_root, split_path, dev, tvec, tstarts, sw, sstarts, out):
+    """Score the dev-chosen checkpoints and the two teacher rows on test (MaxP 512); teacher corpus vectors reused."""
+    import torch
+    from final_test import open_test
+    te = open_test(test_root, split_path, final_test=True)
+    assert te["file_hashes"]["corpus.jsonl"] == dev["file_hashes"]["corpus.jsonl"], "test and dev must share the corpus"
+    (out / "test").mkdir(parents=True, exist_ok=True)
+    tev = MaxPEval(test_root, [d["_id"] for d in te["docs"]], [q["query_id"] for q in te["queries"]],
+                   [q["text"] for q in te["queries"]], out / "test")
+    rows = {}
+    tea = C.load_model(TEACHER, "cuda")
+    for tag, starts in (("teacher_trunc512", np.arange(len(te["docs"]))), ("teacher_maxp512", tstarts)):
+        rows[tag], tev.refs[tag] = tev(tag, tea, TEACHER, None, starts, wv=tvec[tag])
+    tev.refs = {"teacher_maxp512": tev.refs["teacher_maxp512"], "teacher_trunc512": tev.refs["teacher_trunc512"]}
+    del tea
+    for tag, ck in ckpts.items():
+        m = C.load_model(STUDENT, "cuda", ck)
+        rows[tag], _ = tev(tag, m, STUDENT, sw, sstarts)
+        del m
+        gc.collect()
+        torch.cuda.empty_cache()
+    return rows
 
 
 def train_row(tag, cols, make_loss, ev, sw, sstarts, out, seed, lr=STUDENT["lr"]):
@@ -273,6 +310,8 @@ def main():
     ap.add_argument("--cells", nargs="+", help="grid cells kind:lr[:kd_weight], e.g. b:5e-5 c:5e-5:1 (replaces --rows b_ft/c_ft_kd)")
     ap.add_argument("--skip-top", type=int, default=0, help="drop the k best non-gold teacher articles before taking negatives")
     ap.add_argument("--no-latency", action="store_true", help="skip timing (seed-independent; measured on seed 42)")
+    ap.add_argument("--test-root", type=Path, help="the one locked test run: score the dev-chosen checkpoints on test")
+    ap.add_argument("--cache", type=Path, help="windows + teacher corpus vectors shared across invocations (default: --out)")
     a = ap.parse_args()
     import sentence_transformers
     import torch
@@ -288,19 +327,27 @@ def main():
     ev = MaxPEval(a.dev_root, doc_ids, qids, qtexts, a.out)
     rows, log = {}, lambda *x: print(f"[{perf_counter() - t0:.0f}s]", *x, flush=True)
 
-    # teacher: trunc512 (RQ1 baseline) and MaxP 512 (reference)
+    # teacher: trunc512 (RQ1 baseline) and MaxP 512 (reference); corpus vectors cached by model, revision and corpus hash
+    cache = a.cache or a.out
+    cache.mkdir(parents=True, exist_ok=True)
     tea = C.load_model(TEACHER, "cuda")
-    tw, tstarts = article_windows(tea.tokenizer, docs, TEACHER, a.out)
-    rows["teacher_trunc512"], ev.refs["teacher_trunc512"] = ev("teacher_trunc512", tea, TEACHER, [d["text"] for d in docs],
-                                                               np.arange(len(docs)))
-    rows["teacher_maxp512"], ev.refs["teacher_maxp512"] = ev("teacher_maxp512", tea, TEACHER, tw, tstarts)
+    tw, tstarts = article_windows(tea.tokenizer, docs, TEACHER, cache)
+    key = f"{TEACHER['name'].replace('/', '_')}_{TEACHER['revision'][:8]}_{dv['file_hashes']['corpus.jsonl'][:12]}"
+    tvec = {}
+    for tag, texts, starts in (("teacher_trunc512", [d["text"] for d in docs], np.arange(len(docs))),
+                               ("teacher_maxp512", tw, tstarts)):
+        f = cache / f"vec_{tag}_{key}.npy"
+        rows[tag], ev.refs[tag] = ev(tag, tea, TEACHER, texts, starts, wv=np.load(f) if a.cache and f.exists() else None)
+        tvec[tag] = ev.last
+        if a.cache and not f.exists():
+            np.save(f, ev.last)
     got = rows["teacher_maxp512"]["raw_vs_teacher_trunc512"]["run"]["ndcg@10"]
     assert abs(got - F_MAXP512) <= TOL, ("teacher MaxP does not reproduce longdoc_f maxp512", got, F_MAXP512)
     ev.refs = {"teacher_maxp512": ev.refs["teacher_maxp512"], "teacher_trunc512": ev.refs["teacher_trunc512"]}
     log("teacher done")
 
     # training examples from the teacher (train questions only)
-    twv = ev.last
+    twv = tvec["teacher_maxp512"]
     tq = C.encode(tea, [q["text"] for q in tr["queries"]], TEACHER["qp"])
     canon, index = canonical(docs), {d: i for i, d in enumerate(doc_ids)}
     group = {}
@@ -330,7 +377,7 @@ def main():
 
     # student rows
     base = C.load_model(STUDENT, "cuda")
-    sw, sstarts = article_windows(base.tokenizer, docs, STUDENT, a.out)
+    sw, sstarts = article_windows(base.tokenizer, docs, STUDENT, cache)
     if "a_base" in a.rows:
         rows["a_base"], _ = ev("a_base", base, STUDENT, sw, sstarts)
     del base
@@ -351,6 +398,10 @@ def main():
         trained[tag].update(lr=lr, kd_weight=w if kind == "c" else None)
         log(tag, "chosen", trained[tag]["chosen_epoch"], "lr", lr, "kd", w if kind == "c" else None)
 
+    test = None
+    if a.test_root:  # after every cell's dev selection; nothing below feeds back into any choice
+        test = test_rows(chosen_checkpoints(trained, len(cells), a.out), a.test_root, a.split, dv, tvec, tstarts, sw, sstarts, a.out)
+    del tvec
     lat = None if a.no_latency else latency({"student": (STUDENT, trained["c_ft_kd"]["checkpoint"], len(sw), sstarts),
                    "teacher": (TEACHER, None, len(tw), tstarts)}, qtexts[: a.n + 3], len(docs), a.threads)
     meta = {"teacher": f"{TEACHER['name']}@{TEACHER['revision']}", "student": f"{STUDENT['name']}@{STUDENT['revision']}",
@@ -363,7 +414,7 @@ def main():
             "cpu": next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), None),
             "seconds": round(perf_counter() - t0, 1)}
     C.write_json(a.out / "small_g.json", {"meta": meta, "train_examples": train_info, "rows": rows, "training": trained,
-                                          "latency": lat})
+                                          "latency": lat, "test": test})
     for tag, r in rows.items():  # first reference: teacher MaxP for the students, trunc512 for teacher MaxP
         key = next(k for k in r if k.startswith("raw"))
         d = r[key].get("ndcg10_diff_vs_reference") or {}

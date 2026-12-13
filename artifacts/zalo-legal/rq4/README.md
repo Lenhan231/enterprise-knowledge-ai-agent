@@ -14,13 +14,13 @@ Thay kế hoạch ghi ngày 2026-12-12 (Zalo + Trung Lâm A/B). Lý do: doanh ng
 
 1. **Cộng dồn.** Embedding fine-tune (RQ2) và reranker (RQ3) có cộng dồn không, hay cái này làm cái kia hết việc? (Bảng 2×2 trên Zalo.)
 2. **Chuyển miền.** Lợi ích của fine-tune so với model công khai trên Zalo có giữ nguyên trên tri thức doanh nghiệp luật không? (Cùng bảng 2×2 trên bộ doanh nghiệp, so với Zalo.)
-3. **Chunking chung.** Một quy tắc chunk dựa trên cấu trúc (`structural`, bên dưới) có tốt hơn chunker mặc định cũ trên tài liệu doanh nghiệp không? (Phép so phụ.)
+
+RQ4 **không** so sánh các cách chunking với nhau. Quy tắc chunk ở mục "Quy tắc chunking chung" là một phần của hệ thống, được dùng cho cả hai bộ dữ liệu.
 
 ### Dự đoán (ghi trước khi chạy, chỉ nêu hướng)
 
 - D1. Trên Zalo, "cả hai" cho nDCG@10 cao hơn mỗi thành phần riêng, nhưng mức tăng thêm nhỏ hơn tổng hai mức tăng riêng (hai cải tiến chồng nhau một phần).
 - D2. Mức tăng của model fine-tune trên bộ doanh nghiệp **nhỏ hơn** trên Zalo, vì model học từ điều luật, không học từ văn phong tư vấn và biểu mẫu.
-- D3. `structural` cho nDCG@10 không thấp hơn chunker mặc định cũ trên bộ doanh nghiệp, nhờ không cắt vụn đoạn văn. Cơ sở: trên một bài thử, chunker cũ ra 115 chunk (trung vị 43 token), `structural` ra 24 chunk (trung vị 147 token). Một bài chưa đủ kết luận, nên D3 vẫn là dự đoán.
 
 ## Bảng chính: 2×2 trên mỗi bộ dữ liệu
 
@@ -42,7 +42,7 @@ Chạy bảng này hai lần:
 
 ## Quy tắc chunking chung
 
-Triển khai ở sản phẩm (repo chính, nhánh `chunking/structural`, chưa gộp vào `main`; commit `c1ef6cbe` snapshot chunker cũ và `00a9fd21` chiến lược mới). Bật bằng `DOCUMENT_CHUNKING_STRATEGY=structural`; mặc định của sản phẩm (`sentence`, 1100 ký tự, chồng lấn 120) giữ nguyên.
+Đây là cấu hình chunking của hệ thống; RQ4 không đo nó so với cách khác. Triển khai ở sản phẩm (repo chính, nhánh `chunking/structural`, chưa gộp vào `main`, gồm 4 commit: snapshot chunker cũ, chiến lược `structural`, sửa lỗi gộp chunk, gom nhóm qua trang). Bật bằng `DOCUMENT_CHUNKING_STRATEGY=structural`; mặc định của sản phẩm (`sentence`, 1100 ký tự, chồng lấn 120) giữ nguyên.
 
 1. **Đơn vị tự nhiên là đơn vị nhãn.** Điều luật với văn bản luật; section (theo tiêu đề) với tài liệu doanh nghiệp. Chỉ cắt ở ranh giới `Điều N.`; không cắt theo độ dài.
 2. **Đơn vị vượt giới hạn token** (512 với model e5 của sản phẩm, trừ chỗ cho tiền tố) được tầng token cắt thành các cửa sổ, mỗi cửa sổ giữ dòng `Section:`.
@@ -77,7 +77,7 @@ Bộ tri thức doanh nghiệp luật mô phỏng, **chưa dựng**. Các mục 
 **Đường vào hệ thống.** Parser của sản phẩm nhận PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, CSV, TXT, MD, ảnh, nhưng **không nhận HTML**. Tài liệu PDF công khai (biểu mẫu, hướng dẫn, quy trình) upload thẳng, không cần đổi định dạng; chưa thử, cần kiểm cách parser dựng `section_path` cho PDF. Với HTML, quy trình: HTML, làm sạch (bỏ mục lục, khối địa chỉ và liên hệ, nút gọi hành động, bài liên quan, chân trang), đổi sang DOCX có kiểu Heading thật, rồi qua parser và chunker của sản phẩm. Bài thử một trang cho thấy đường này ra `section_path` đúng (xem hạn chế bên dưới).
 
 **Nhãn.**
-- Câu hỏi do LLM soạn từ đoạn nguồn, rồi người rà. Nhãn ở mức đơn vị tự nhiên (section), để phép so chunking (câu hỏi 3) không phụ thuộc cách cắt.
+- Câu hỏi do LLM soạn từ đoạn nguồn, rồi người rà. Nhãn ở mức đơn vị tự nhiên (section), để không phụ thuộc cách cắt chunk.
 - **3 thành viên nhóm** chấm độc lập trên một mẫu khoảng 60 câu (giữ, sửa hoặc bỏ). Mỗi người nộp nhãn trước khi xem nhãn người khác; chỉ họp bàn sau đó. Người chạy LLM sinh câu hỏi cho một phần tài liệu không chấm phần đó (phân công xoay vòng). Báo Fleiss' kappa (và Cohen từng cặp) theo từng tiêu chí (đáp án có trong tài liệu, nhãn đúng đơn vị, câu hỏi tự nhiên), không chỉ một số tổng. Nếu có thể, nhờ một người ngoài nhóm chấm chung 30 câu để đối chiếu. Bài học từ bộ Trung Lâm: kappa 0,175 và 346/399 câu do máy sinh.
 - Một tập khoảng 40–50 câu do người viết tay, không nhìn đoạn nguồn, để kiểm tra kết luận không phụ thuộc văn phong LLM.
 - Có câu cần nhiều section (bộ bằng chứng AND/OR), theo định dạng `evidence_bundles.jsonl` của `trunglam/rq1/tools/data.py:load`.
@@ -95,7 +95,6 @@ Bộ tri thức doanh nghiệp luật mô phỏng, **chưa dựng**. Các mục 
 - Zalo: thêm `--collapse-duplicates`, báo cả hai bản.
 - So sánh định trước, một họ cho mỗi bộ dữ liệu, hiệu chỉnh Holm trong họ:
   - "cả hai" so với baseline; "cả hai" so với RQ2 (reranker còn thêm gì); "cả hai" so với RQ3 (embedding còn thêm gì).
-  - Chunking: `structural` so với chunker cũ trên bộ doanh nghiệp, cùng model.
 - nDCG@10: hiệu trung bình, CI95 bootstrap ghép cặp (2.000 lần, seed 42), p hoán vị đổi dấu (10.000). hit@1 và full_evidence@5: McNemar chính xác.
 - **Chuyển miền (câu hỏi 2):** hai bộ có tập câu hỏi khác nhau nên không ghép cặp được. So "mức tăng của model fine-tune" giữa hai bộ bằng bootstrap không ghép cặp: lấy mẫu lại từng bộ riêng, báo CI95 của chênh lệch hai mức tăng.
 - "Tương đương": ngưỡng của RQ3 (TOST, Δ = 0,03 nDCG@10, CI90 trong ±0,03). Không đạt thì không viết "ngang".
@@ -106,7 +105,7 @@ Bộ tri thức doanh nghiệp luật mô phỏng, **chưa dựng**. Các mục 
 2. Reranker RQ3: đã đóng băng 2026-12-13.
 3. Model embedding RQ2 đã chốt (cấu hình và seed, chọn trên dev Zalo): **chưa**; RQ2 đang chạy.
 4. Bộ dữ liệu doanh nghiệp: **chưa dựng**.
-5. Thứ tự: dựng và kiểm bộ dữ liệu (chỉ dùng dev); chạy thử đường ống bằng model công khai trên dev; đợi RQ2; Zalo 2×2 trên test; bộ doanh nghiệp 2×2 trên test; phép so chunking. Mọi lựa chọn làm trên dev; không chọn trên test.
+5. Thứ tự: dựng và kiểm bộ dữ liệu (chỉ dùng dev); chạy thử đường ống bằng model công khai trên dev; đợi RQ2; Zalo 2×2 trên test; bộ doanh nghiệp 2×2 trên test. Mọi lựa chọn làm trên dev; không chọn trên test.
 
 ## Hạn chế phải ghi khi báo cáo
 
@@ -136,7 +135,6 @@ Bộ tri thức doanh nghiệp luật mô phỏng, **chưa dựng**. Các mục 
 - [ ] Chạy thử trên dev bằng model công khai (chưa mở test).
 - [ ] Zalo 2×2 trên test (sau khi RQ2 chốt).
 - [ ] Bộ doanh nghiệp 2×2 trên test.
-- [ ] Phép so chunking trên bộ doanh nghiệp.
 - [ ] Đưa cấu hình chốt vào sản phẩm (model embedding, reranker, `DOCUMENT_CHUNKING_STRATEGY=structural`).
 - [ ] Bảng cuối và mục "Thay đổi sau khi chạy" (ghi mọi thay đổi so với README này, có ngày).
 

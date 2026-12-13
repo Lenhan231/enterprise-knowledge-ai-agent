@@ -10,7 +10,7 @@ Trên cùng top-30 của baseline RQ1 (`aiteam`, dense riêng, 512 token), test 
 |---|---|---|
 | **1. Có nên thêm reranker không?** | **Có.** | `aiteamrr` 512 hơn không rerank +0,020, CI95 [+0,007; +0,034], p Holm 0,016. Tốt nhất: `aiteamrr` 1024 (0,884). |
 | **2a. Chưng cất có giúp model nhỏ không?** | **Có**, ở cả 3 seed, cả 512 và MaxP. | Trò hơn `mminilm` công khai +0,08 đến +0,11 và hơn `mminilm` BCE +0,02 đến +0,10 (p Holm < 0,01). |
-| **2b. Model nhỏ có thay được reranker lớn không?** | **Không kết luận tương đương.** | Trò + MaxP (0,840) kém `aiteamrr` 1024 −0,041 đến −0,048, kém `aiteamrr` MaxP −0,026 đến −0,033; CI90 không nằm trong ±0,03 ở seed nào. |
+| **2b. Model nhỏ có thay được reranker lớn không?** | **Chưa đạt tiêu chí tương đương** (TOST ±0,03). | Trò + MaxP (0,840) kém `aiteamrr` 1024 −0,041 đến −0,048, kém `aiteamrr` MaxP −0,026 đến −0,033; CI90 không nằm trong ±0,03 ở seed nào. |
 | **Đổi lại được gì?** | Nhanh và nhỏ hơn nhiều. | 225 so với 1258–1555 ms/câu trên T4 (5,6–7 lần); bản cắt từ vựng 25,1M so với 568M tham số, xếp hạng giống hệt bản đầy đủ. |
 
 Câu chốt: *chưng cất đưa model nhỏ tới gần model lớn (kém 0,03–0,05 nDCG@10) với tốc độ gấp khoảng 6 lần và kích thước nhỏ hơn khoảng 23 lần; cần chất lượng tối đa thì dùng `aiteamrr` 1024.*
@@ -21,8 +21,8 @@ Mọi kernel dưới đây **public** trên Kaggle (kiểm 2026-12-13 bằng tà
 
 | Khẳng định | Bằng chứng | Commit |
 |---|---|---|
-| Bảng test, so sánh Holm, TOST | Kernel `ltrngnhn/zalo-rq3-test` v1 (bảng ở cell cuối); bản chép: [results/test-20261213.md](results/test-20261213.md) | 9cdd0a6 |
-| Chọn LR 3e-5, SKIP 2 trên dev; số dev | Kernel `ltrngnhn/zalo-rq3-dev-aiteam-pool` v1; [results/dev-grid-20261213.md](results/dev-grid-20261213.md) | 12283bf |
+| Bảng test, so sánh Holm, TOST | Kernel [`ltrngnhn/zalo-rq3-test` v1](https://www.kaggle.com/code/ltrngnhn/zalo-rq3-test?scriptVersionId=381923386) (bảng ở cell cuối); bản chép: [results/test-20261213.md](results/test-20261213.md) | 9cdd0a6 |
+| Chọn LR 3e-5, SKIP 2 trên dev; số dev | Kernel [`ltrngnhn/zalo-rq3-dev-aiteam-pool` v1](https://www.kaggle.com/code/ltrngnhn/zalo-rq3-dev-aiteam-pool?scriptVersionId=381817780); [results/dev-grid-20261213.md](results/dev-grid-20261213.md) | 12283bf |
 | Cấu hình chốt **trước** test | Commit 9cdd0a6 (2026-12-12 19:39 UTC) ghi LR/SKIP và bảng dev trước khi đẩy kernel test | 9cdd0a6 |
 | Baseline `aiteam` chọn trên dev (không phải test) | Kernel `letrongnhan/zalo-rq1-dev-selection` v4 (51 cấu hình, dev 240) | a526d0a |
 | Train/dev/test không chung điều luật đúng (kể cả bản trùng nội dung) | Kernel `letrongnhan/zalo-leak-audit` | 273a658 |
@@ -35,7 +35,7 @@ Kernel cũ, **không** dùng làm bằng chứng (pool hybrid hoặc code sigmoi
 
 ## 3. Thiết lập
 
-- **Dữ liệu:** Zalo Legal (GreenNode, 61.425 điều luật). Train/dev tách từ phần train công khai (`../split.py`, dev 240 câu); test = 788 câu test công khai, chỉ chạm một lần.
+- **Dữ liệu:** Zalo Legal ([GreenNode/zalo-ai-legal-text-retrieval-vn](https://huggingface.co/datasets/GreenNode/zalo-ai-legal-text-retrieval-vn/tree/12d76d4d04b94ceada970fcfbe7fec20bfa97389), ghim revision 12d76d4d04b94ceada970fcfbe7fec20bfa97389; 61.425 điều luật). Train/dev tách từ phần train công khai (`../split.py`, dev 240 câu); test = 788 câu test công khai, chỉ chạm một lần.
 - **Pool:** top-100 của `aiteam` (`pools.py --dense aiteam --no-bm25`); reranker xếp lại top-30, hạng 31–100 giữ nguyên (để `score.py` tính đủ recall@100). Recall@30 test = 0,962: trần của mọi reranker.
 - **Model:** `aiteamrr` = AITeamVN/Vietnamese_Reranker (568M), reranker công khai mạnh nhất trên pool này ở dev RQ1. `mminilm` = cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 (118M).
 - **Train (`train.py`):** dương = điều luật đúng; âm = lấy mẫu từ top-30, trừ điều đúng, bản trùng nội dung của điều đúng (`../dups.py`) và `--skip-top` hạng đầu; 7 âm mỗi câu, batch 16, tối đa 3 epoch, chọn epoch theo nDCG@10 dev. BCE: chấm từng cặp. Chưng cất: KL giữa softmax điểm trò và softmax **logit** của thầy `aiteamrr` công khai trên cùng nhóm.
@@ -63,10 +63,10 @@ Tương đương (TOST ±0,03), trò + MaxP:
 
 | Đối thủ | Seed 42 | Seed 43 | Seed 44 | Kết luận |
 |---|---|---|---|---|
-| `aiteamrr` 1024 | −0,041 [−0,052; −0,029] | −0,048 [−0,059; −0,036] | −0,042 [−0,054; −0,031] | không tương đương |
-| `aiteamrr` MaxP | −0,026 [−0,036; −0,015] | −0,033 [−0,043; −0,023] | −0,027 [−0,038; −0,018] | không tương đương |
+| `aiteamrr` 1024 | −0,041 [−0,052; −0,029] | −0,048 [−0,059; −0,036] | −0,042 [−0,054; −0,031] | chưa đạt |
+| `aiteamrr` MaxP | −0,026 [−0,036; −0,015] | −0,033 [−0,043; −0,023] | −0,027 [−0,038; −0,018] | chưa đạt |
 
-Ghi chú khi đọc bảng: p hoán vị ghi "0" nghĩa là p < 10⁻⁴. Ở chế độ 512, `mminilm` BCE tăng nDCG@10 nhưng **giảm** FE@5 so với bản công khai (614 so với 635): xếp được điều đúng đầu tiên lên cao nhưng ít đủ mọi điều cần trong top-5; ở MaxP không có hiện tượng này. Trò + MaxP cao hơn dòng 1 (0,840 so với 0,832; FE@5 731 so với 715) nhưng cặp này không nằm trong họ so sánh định trước, chỉ là mô tả.
+Ghi chú khi đọc bảng: p hoán vị ghi "0" nghĩa là 0/10.000 lần hoán vị cho hiệu lớn bằng hiệu thật (ước lượng Monte Carlo, không phải p chính xác bằng 0). Ở chế độ 512, `mminilm` BCE tăng nDCG@10 nhưng **giảm** FE@5 so với bản công khai (614 so với 635): xếp được điều đúng đầu tiên lên cao nhưng ít đủ mọi điều cần trong top-5; ở MaxP không có hiện tượng này. Trò + MaxP cao hơn dòng 1 (0,840 so với 0,832; FE@5 731 so với 715) nhưng cặp này không nằm trong họ so sánh định trước, chỉ là mô tả.
 
 ## 5. Chọn trên dev (trước test)
 
@@ -83,7 +83,7 @@ Lưới chưng cất (seed 42, dev 240): lr 1e-5 × skip {0, 3}; lr {2e-5, 3e-5}
 
 **Hạn chế:**
 - Một bộ dữ liệu (luật Việt Nam), một baseline; Trung Lâm và embedding RQ2 thuộc RQ4.
-- Trần recall@30 = 0,962: reranker không cứu được 3,8% câu không có điều đúng trong top-30.
+- Trần recall@30 trung bình = 0,962: điều đúng nằm ngoài top-30 thì reranker không cứu được (con số này là trung bình theo câu, không phải tỉ lệ câu vắng điều đúng).
 - Lưới siêu tham số chỉ chạy 1 seed trên 240 câu dev; các ô cách nhau ~0,01, trong mức nhiễu.
 - Độ trễ đo trên một loại GPU (T4) với batch 30 cặp; không đo CPU.
 - Biên Δ = 0,03 do nhóm tự đặt (có lý do ghi trước), không phải chuẩn chung của ngành.
@@ -107,6 +107,19 @@ Lưới chưng cất (seed 42, dev 240): lr 1e-5 × skip {0, 3}; lr {2e-5, 3e-5}
 Tốc độ không đổi: bảng từ vựng chỉ để tra; tính toán nằm ở 12 lớp transformer (21M tham số). Kỹ thuật theo Abdaoui và cộng sự (2020), *Load What You Need*.
 
 ## 8. Chạy lại
+
+**Tái chấm từ output đã lưu (không cần GPU, không chạy lại model):**
+
+```bash
+ENV="uv run --project artifacts/trunglam/rq1 --locked --python 3.11 --with pyvi --with huggingface_hub --with pytrec-eval-terrier python"
+kaggle kernels output ltrngnhn/zalo-rq3-test -p out/ --file-pattern '^test-.*\.jsonl$'   # 21 file xếp hạng của v1
+$ENV artifacts/trunglam/rq1/tools/zalo.py /tmp/zalo-test                                    # dữ liệu test, revision ghim
+$ENV artifacts/zalo-legal/eval/score.py --dataset-root /tmp/zalo-test --run out/test-7_42-maxp.jsonl --reference out/test-3_aiteamrr-1024.jsonl
+```
+
+Tên file: `1_norerank`, `2_aiteamrr`, `3_aiteamrr-1024`, `4_aiteamrr-maxp`, `5_mminilm[-maxp]`, `6_<seed>[-maxp]` (BCE), `7_<seed>[-maxp]` (chưng cất), `7_<seed>_trim-maxp` (cắt từ vựng). Bảng trong [results/test-20261213.md](results/test-20261213.md) dựng lại theo cách này và khớp từng ô với bảng render trong kernel.
+
+**Chạy lại toàn bộ (GPU):**
 
 Trên Kaggle T4: [`notebook/rq3-zalo.ipynb`](notebook/rq3-zalo.ipynb) (điền `COMMIT`, đặt `RUN_TEST = True`; `LR`, `SKIP` đã điền). Cục bộ:
 

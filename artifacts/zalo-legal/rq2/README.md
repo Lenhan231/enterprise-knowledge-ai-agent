@@ -252,3 +252,18 @@ MODEL=bgem3 KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/pair.sh 2e-5 0 43 4
 ### Đo độ trễ lại cho sạch (ghi 2026-12-13, trước khi đo)
 
 Số độ trễ cũ có hai lỗi đo: các ô AITeamVN seed 42 đo bằng `latency.py` cũ (tính cả bước sắp toàn kho, khoảng 81–86 ms/câu trên T4), và bản fine-tune lưu FP16 nên trên CPU chạy FP16 rất chậm (khoảng 815 ms so với 335 ms của bản gốc cùng kiến trúc). Sửa: `common.load_model` chạy FP32 trên CPU. Kernel riêng `kaggle/latency_kernel.py` (không train) đo AITeamVN gốc / fine-tune (lr 1e-5, s42) và bge-m3 gốc / fine-tune (lr 2e-5, s42) trên T4 (FP16) và CPU (FP32, 4 luồng), 100 câu dev, từng câu một, tách mã hoá câu hỏi và tìm top-100; AITeamVN gốc trên T4 đo thêm thời gian mã hoá cả kho. Bảng này thay cho mọi số độ trễ trước đó và là mốc cho phần tăng tốc.
+
+### Thí nghiệm C: tăng tốc không cần train (chạy 2026-12-13, Colab A100 80 GB + CPU Xeon 2,2 GHz 12 nhân, dev 240)
+
+Kho mã hoá một lần bằng AITeamVN gốc (GPU FP16, 512 token, 108 s trên A100); chỉ đổi phía câu hỏi (`speed_c.py`). Độ trễ = trung vị trên 100 câu, từng câu một (mã hoá câu hỏi + tìm top-100).
+
+| Phía câu hỏi | nDCG@10 | FE@5 | hit@1 | Hiệu nDCG@10 so với GPU FP16 [CI90] | ms/câu (CPU 4 luồng / 12 luồng) |
+|---|---|---|---|---|---|
+| GPU FP16 (mốc, = RQ1) | 0,784 | 211 | 0,642 | – | 23,0 (GPU) |
+| CPU FP32 | 0,784 | 211 | 0,642 | 0 | 231 / 173 |
+| **CPU int8** (lượng tử hoá động các lớp Linear) | 0,781 | 209 | 0,646 | −0,003 [−0,012; +0,006] | **61 / 59** |
+
+- Giới hạn độ dài câu hỏi 128 hay 64 token không đổi gì: câu hỏi dev dài 9–47 token (trung vị 24), nên không có gì để cắt. Bỏ cách này.
+- int8 nhanh hơn FP32 trên CPU khoảng 3,8 lần (4 luồng), CI90 của hiệu nằm trọn trong ±0,03, tức **tương đương** theo ngưỡng TOST đã ghi (không có seed vì không train). Bản gộp trùng: 0,7965 → 0,7929.
+- Mốc ở đây là 0,7843, khác 0,7828 trên Kaggle T4 do khác phần cứng/thư viện (torch 2.14.1, sentence-transformers 5.7.0); mọi so sánh trong bảng là trên cùng máy.
+- Kết quả: `zalo-rq2-out/speed-c/` (log, `speed_c.json`, xếp hạng và điểm từng biến thể).

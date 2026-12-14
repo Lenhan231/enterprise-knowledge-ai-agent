@@ -437,3 +437,29 @@ G được train lại đúng cấu hình đã khoá (checkpoint cũ không đư
 So với dự đoán đã khoá: (5) **sai** — dự đoán "không kém ở cả ba seed", thực tế kém 0,040–0,046; (6) **đúng**. Bản gộp trùng cùng kết luận. Nhận xét: trên test AITeamVN 512 đạt 0,832 (dev 0,784), còn trò chỉ 0,785–0,792 (dev 0,802–0,805): khoảng cách dev không giữ được trên test, nên kết quả dev của G ("không kém") là lạc quan; recall@30 của trò vẫn cao hơn baseline (0,977–0,982 so với 0,962) nhờ MaxP. Tốc độ (dev, đo ở lượt G đầu) không đổi: CPU int8 21 ms so với 60 ms (AITeamVN int8) / 226 ms (FP32).
 
 Phần Kaggle (họ 1–4 và F, kernel `zalo-rq2-test`) đang xếp hàng lúc 04:35; sẽ ghi khi có. Kernel `zalo-rq2-latency` báo ERROR (chưa xem log). Model G (6 checkpoint FP16) và kết quả: `zalo-rq2-out/test-g/` (cũng trên ổ G).
+
+## Kết quả test — phần Kaggle (họ 1–4, F; kernel `zalo-rq2-test` v2, T4, xong 2026-12-14 14:10) và kết luận chung
+
+Báo cáo gộp chính thức (Holm theo seed trên họ 1–6): `final_test.py merge` → `zalo-rq2-out/test-merged/test_report.{md,json}`.
+
+| Dòng (test 788) | nDCG@10 | FE@5 | hit@1 | recall@30 | gộp trùng |
+|---|---|---|---|---|---|
+| `aiteam` gốc 512 (baseline) | 0,8320 | 715 | 0,708 | 0,962 | 0,8411 |
+| `aiteam` FT s42 / s43 / s44 | 0,8003 / 0,8086 / 0,8087 | 690 / 702 / 703 | 0,660 / 0,676 / 0,673 | 0,965 | 0,810 / 0,818 / 0,818 |
+| `bgem3` gốc | 0,7122 | 640 | 0,536 | 0,942 | 0,7197 |
+| `bgem3` FT s42 / s43 / s44 | 0,7686 / 0,7491 / 0,7741 | 689 / 670 / 688 | 0,605 / 0,586 / 0,619 | 0,959 / 0,952 / 0,954 | 0,777 / 0,757 / 0,782 |
+| C: `aiteam` gốc, câu hỏi int8 CPU | 0,8255 | 714 | 0,699 | 0,965 | 0,8344 |
+| F: `aiteam` MaxP 512 (phụ) | 0,8536 | 745 | 0,716 | 0,986 | 0,8628 |
+| F: `aiteam` 2.048 token (phụ) | 0,8720 | 741 | 0,764 | 0,981 | 0,8813 |
+
+| Họ | So sánh | Hiệu nDCG@10 (s42 / s43 / s44) [CI95 xấu nhất] | Dự đoán đã khoá | Kết quả |
+|---|---|---|---|---|
+| 1 | `aiteam` FT vs gốc | −0,032 / −0,024 / −0,023 [−0,044; −0,012] | tương đương | **Sai**: FT **kém hơn** có ý nghĩa ở cả ba seed (p Holm < 0,001) |
+| 2 | `bgem3` FT vs gốc | +0,056 / +0,037 / +0,062 | FT hơn | **Đúng** (cả ba seed) |
+| 3 | `bgem3` FT vs `aiteam` gốc | −0,063 / −0,083 / −0,058 | kém hơn | **Đúng** |
+| 4 | int8 vs `aiteam` gốc | −0,0065, CI90 [−0,013; +0,001] | tương đương | **Đúng** (TOST ±0,03 đạt) |
+| 5 | G (c) vs `aiteam` 512 | −0,046 / −0,040 / −0,046 | không kém | **Sai**: kém hơn |
+| 6 | G (c) vs G (b) | +0,051 / +0,061 / +0,052 | (c) hơn | **Đúng** |
+| F | đọc dài vs 512 (mô tả) | MaxP +0,022 [+0,010; +0,035]; 2.048 +0,040 [+0,030; +0,051] | tăng | **Đúng** (nhỏ hơn trên dev: +0,05/+0,06) |
+
+Kết luận RQ2 (test): (1) fine-tune trên 2.153 câu **làm AITeamVN kém đi** khoảng 0,02–0,03 nDCG@10 (dev không thấy được vì dev chỉ 240 câu; trên test AITeamVN gốc mạnh hơn hẳn dev: 0,832 so với 0,783); fine-tune chỉ có ích cho model chưa được tune miền này (bge-m3 +0,04–0,06), và vẫn không đuổi kịp AITeamVN. (2) Tăng tốc không train: int8 phía câu hỏi giữ độ chính xác (tương đương) và nhanh hơn khoảng 3,8 lần trên CPU. Model nhỏ chưng cất nhanh hơn khoảng 10 lần nhưng kém 0,04; chưng cất giúp model nhỏ rõ rệt. (3) Phát hiện phụ lớn nhất: cấu hình 512 token làm yếu AITeamVN; đọc 2.048 token tăng +0,040 trên test (+0,061 trên dev) không tốn thêm mỗi câu. Kernel đo độ trễ `zalo-rq2-latency` lỗi ở bước `latency.py --encode-corpus` (chưa sửa; số tốc độ dùng số đo trên Colab ở C và G).

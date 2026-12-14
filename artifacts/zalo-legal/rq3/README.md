@@ -211,3 +211,21 @@ BCE đã dò so với chưng cất (lr 3e-5, skip 2), 3 seed, nDCG@10 dev 512 c�
 
 Trên dev ở 512 hai cách **hòa**. Không trái với test: dev chỉ có 14,2% câu có điều đúng dài hơn 1024 token (test 30,3%), và khoảng cách chưng cất − BCE trên test dồn ở điều dài. Chưng cất seed 42 lần này được 0,7874, so với 0,7929 khi dò và 0,7902 trong notebook test: thêm bằng chứng cho mức dao động giữa các lần chạy ghi ở mục 6. Bảng so MaxP kèm CI95 chỉ có trong output render của notebook; chưa chép vào đây.
 
+
+### 9.3 So các reranker lớn có sẵn ([ltrngnhn/zalo-rq3-big-rerankers](https://www.kaggle.com/code/ltrngnhn/zalo-rq3-big-rerankers))
+
+Câu hỏi: chọn `aiteamrr` làm thầy có hợp lý không. Chấm zero-shot (không train) trên cùng pool RQ3, mã commit 9cdd0a6, T4 fp16, logit thô. Pool test dựng lại trùng pool đã đóng băng 788/788 câu; `aiteamrr` ra lại đúng số bảng chính. Luật đọc ghi trước khi chạy: model khác cao hơn thì chỉ ghi vào hướng phát triển, kết luận RQ3 giữ nguyên. Hiệu so với `aiteamrr` cùng cách đọc, CI95 bootstrap theo cụm câu chung điều đúng (10.000 lần).
+
+Test (788 câu), nDCG@10 / FE@5:
+
+| Model | Tham số | 512 | 1024 | MaxP | ms/câu T4 (512 / 1024 / MaxP) |
+|---|---:|---|---|---|---|
+| aiteam, không rerank | – | 0,8320 / 715 | | | |
+| `AITeamVN/Vietnamese_Reranker` | 568M | **0,8522** / 726 | **0,8837** / 740 | **0,8687** / 747 | 687 / 1498 / 1224 |
+| `BAAI/bge-reranker-v2-m3` | 568M | 0,7663 / 678 (−0,086 [−0,141; −0,025]) | 0,7958 / 707 (−0,088 [−0,135; −0,037]) | 0,8214 / 733 (−0,047 [−0,063; −0,028]) | 689 / 1500 / 1237 |
+| `Alibaba-NLP/gte-multilingual-reranker-base` | 306M | 0,6917 / 631 (−0,161 [−0,241; −0,086]) | 0,7304 / 674 (−0,153 [−0,203; −0,110]) | 0,7533 / 695 (−0,115 [−0,136; −0,096]) | 326 / 755 / 610 |
+| `jinaai/jina-reranker-v2-base-multilingual` | 278M | lỗi | lỗi | lỗi | |
+
+Dev (240 câu) cùng thứ tự: `aiteamrr` 0,8052 / 0,8456 / 0,8427; bge 0,7588 / 0,7939 / 0,8026; gte 0,6870 / 0,7281 / 0,7259.
+
+Kết luận: `aiteamrr` cao nhất ở mọi cách đọc, trên cả dev và test, CI không chứa 0, nên chọn nó làm thầy có bằng chứng. Hai model đa ngữ còn lại đứng **dưới cả baseline không rerank** ở 512 token. `jina` không nạp được: mã riêng của model (revision 9cfeff2) import một hàm đã bị xoá trong transformers 5.20.2 trên Kaggle; không chạy lại với transformers cũ. Revision `gte`: 9ba3cad.

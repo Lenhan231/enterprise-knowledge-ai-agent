@@ -14,6 +14,7 @@ Z, W = "/tmp/src/artifacts/zalo-legal", "/tmp/rq2t"
 subprocess.run(["nvidia-smi"], check=False)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pytrec-eval-terrier"], check=True)
 run = lambda *a: subprocess.run([sys.executable, *map(str, a)], check=True)
+import os; os.makedirs(W, exist_ok=True)  # split.py does not create the folder
 run(f"{Z}/split.py", f"{W}/split.json")
 run("/tmp/src/artifacts/trunglam/rq1/tools/zalo.py", f"{W}/test")
 run(f"{Z}/rq2/final_test.py", "run", "--final-test", "--test-root", f"{W}/test", "--split", f"{W}/split.json",

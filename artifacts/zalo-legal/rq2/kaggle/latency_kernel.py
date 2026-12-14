@@ -10,6 +10,7 @@ else:
 Z, R, W, O = "/tmp/src/artifacts/zalo-legal", "/tmp/src/artifacts/zalo-legal/rq2", "/tmp/rq2", "/kaggle/working/latency"
 subprocess.run(["nvidia-smi"], check=False)
 run = lambda *a: subprocess.run([sys.executable, *map(str, a)], check=True)
+import os; os.makedirs(W, exist_ok=True)  # split.py does not create the folder
 run(f"{Z}/split.py", f"{W}/split.json")
 run(f"{Z}/eval/dev_data.py", f"{W}/split.json", f"{W}/dev", "--part", "dev")
 def ft(slug, name):

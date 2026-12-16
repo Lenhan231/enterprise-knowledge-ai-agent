@@ -24,6 +24,11 @@ JSONL, mỗi câu hỏi một dòng, điều luật tốt nhất đứng đầu,
 
 Có thể thêm `"scores": {"<id>": điểm}` cho top 5 nếu muốn tính hoà điểm như RQ1; không có thì coi như không hoà.
 
+Lưu ý khi đọc số (ghi 16/12, code RQ1 đóng băng nên không sửa):
+
+- Khi có `scores` và có hoà điểm trong top 5, `mrr@5`, `ndcg@5`, `recall@5`, `full_evidence@5` chia đều hạng giữa các điều hoà (`shared_tie_metrics` của RQ1). `hit@1`, `mrr@10`, `ndcg@10`, `recall@30/@100` lại đọc đúng thứ tự trong `ranked` (hoà được phá theo thứ tự có sẵn trong file). Vì vậy `mrr@5` có thể lớn hơn `mrr@10` một chút: gặp ở 20/51 cấu hình trong `rq1/results/v2-dev-selection/metrics.json` và 13/51 trong `rq1/results/v2-test/metrics.json` (ví dụ `aiteam` dev 0,7517 so với 0,7468). nDCG@10, chỉ số chính, không bị ảnh hưởng bởi cách chia hạng này.
+- `--collapse-duplicates` gộp các điều trùng chữ ngay trên danh sách đã cắt (thường 30 hoặc 100 ID). Danh sách sau khi gộp ngắn đi k mục, nên `recall@30` sau gộp thật ra là recall trên 30 − k vị trí đầu. nDCG@10 và các chỉ số @5 không bị ảnh hưởng nếu danh sách còn ít nhất 10 mục.
+
 ## 3. Chấm
 
 ```bash

@@ -231,9 +231,24 @@ Ghi ngày 2026-12-12, sau khi đã xem kết quả bản 1 trên test.
 - **P5: đúng.** Reranker lớn thêm khoảng 430–530 ms mỗi câu trên T4 (30 cặp, 512 token), mMiniLM khoảng 100–135 ms.
 - **P6: yếu.** `bkai_seg` chỉ hơn `aiteam` 6 câu trên test (721 so với 715) và thua trên dev (206 so với 211/240), không "cao bất thường". Mặt khác, lời "không train trên Zalo" của AITeamVN chỉ là lời tác giả: model card không công bố dữ liệu train, và tác giả tự đánh giá trên toàn bộ tập train Zalo 2021, nơi GreenNode cắt test ra.
 
+## Kiểm độ nhạy: bỏ câu Nghị định 100/2019 (16/12, sau khi đóng băng)
+
+Nghị định 100/2019/NĐ-CP chiếm 26,1% test (206/788) nhưng chỉ 8,5% train và 9,6% dev (xem [`../README.md`](../README.md)). Chấm lại file xếp hạng test đã lưu trên 582 câu còn lại, không chạy lại model: [`results/v2-test/nd100-sensitivity.md`](results/v2-test/nd100-sensitivity.md).
+
+| Cấu hình | FE@5 cả test (788) | FE@5 bỏ NĐ 100 (582) | nDCG@10 cả test | nDCG@10 bỏ NĐ 100 |
+|---|---|---|---|---|
+| `aiteam+aiteamrr` | 726 (0,921) | 545 (0,936) | 0,852 | 0,873 |
+| `hyb_aiteam+aiteamrr` | 731 (0,928) | 545 (0,936) | 0,862 | 0,876 |
+| **`aiteam`** (baseline) | 715 (0,907) | 542 (0,931) | 0,832 | 0,858 |
+| `hyb_aiteam` | 685 (0,869) | 500 (0,859) | 0,774 | 0,776 |
+| `hyb_minilm+mminilm` (pipeline cũ) | 631 (0,801) | 485 (0,833) | 0,693 | 0,748 |
+| `bm25` | 596 (0,756) | 432 (0,742) | 0,636 | 0,651 |
+
+Kết luận RQ1 không đổi: ba cấu hình đầu (không tính bkai) vẫn cách nhau 3 câu; `aiteam` vẫn hơn hybrid của nó (khoảng cách còn rộng hơn: 542 so với 500) và hơn pipeline cũ. `aiteam` tăng từ 0,907 lên 0,931 khi bỏ nhóm này, khớp với phân tích lỗi: điều dài của Nghị định 100/2019 là chỗ model đọc 512 token thiệt nhất.
+
 ## Đọc tay các câu trượt (câu con 1c)
 
-Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), xuất bằng [`failures.py`](failures.py): [`results/v2-test/failures-aiteam.md`](results/v2-test/failures-aiteam.md). Người đọc là Claude (2026-12-13), mỗi câu xếp vào một nhóm chính; nên có người đọc lại các câu nhóm C trước khi đưa vào luận văn.
+Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), xuất bằng [`failures.py`](failures.py): [`results/v2-test/failures-aiteam.md`](results/v2-test/failures-aiteam.md). Người đọc là Claude (2026-12-13), mỗi câu xếp vào một nhóm chính. Thiết kế ở câu con 1c ghi "người đọc tay 50 câu": đến 16/12 chưa có thành viên nào đọc lại, nên bảng dưới là phân loại do AI làm, cần một thành viên đọc lại (ít nhất 7 câu nhóm C) trước khi đưa vào luận văn.
 
 | Nhóm | Số câu | Điều đúng nằm trong top 30 | Ví dụ |
 |---|---|---|---|

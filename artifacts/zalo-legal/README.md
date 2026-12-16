@@ -1,13 +1,13 @@
 # Zalo Legal: truy hồi nhỏ, fine-tune embedding và reranker
 
-Ba câu đầu dùng dữ liệu công khai Zalo Legal. RQ4 kết hợp hai thành phần đã fine-tune, đánh giá trên Zalo Legal, rồi kiểm tra cấu hình đã chốt đó trên một bộ tri thức doanh nghiệp luật (không train thêm trên bộ này).
+Ba câu đầu dùng dữ liệu công khai Zalo Legal. RQ4 kết hợp hai thành phần đã fine-tune, đánh giá trên Zalo Legal, rồi kiểm tra cấu hình đã chốt đó trên 7 bộ dữ liệu công khai khác nguồn: văn bản luật ALQAC và ba miền ngoài luật (chăm sóc khách hàng, giáo dục, y tế). Không train thêm trên các bộ này.
 
 | RQ | Câu hỏi | Thư mục |
 |---|---|---|
 | RQ1 | Với một GPU T4, các phương pháp truy hồi công khai đánh đổi chất lượng và chi phí ra sao trên văn bản luật tiếng Việt, và hỏng ở loại câu nào? | [`rq1/`](rq1/) |
-| RQ2 | Fine-tune embedding trên tập train Zalo có hơn dense và hybrid công khai tốt nhất của RQ1 không? | `rq2/` (chưa làm) |
+| RQ2 | Fine-tune embedding trên tập train Zalo có hơn dense và hybrid công khai tốt nhất của RQ1 không? | [`rq2/`](rq2/README.md) |
 | RQ3 | Thêm reranker có cải thiện truy hồi trên cùng pool `aiteam` không? Reranker nhỏ sau chưng cất gần tới mức nào so với reranker lớn về chất lượng và độ trễ? | [`rq3/`](rq3/README.md) (đóng băng 2026-12-13) |
-| RQ4 | Embedding RQ2 và reranker RQ3 có cộng dồn không, và lợi ích đó có chuyển từ luật công khai (Zalo) sang tri thức doanh nghiệp luật không? | [`rq4/`](rq4/README.md) (đã chạy 15–16/12, audit và đóng băng 16/12; ngoài Zalo: 7 bộ công khai, 3 seed) |
+| RQ4 | Embedding RQ2 và reranker RQ3 có cộng dồn không, và pipeline nhỏ sau chưng cất có giữ được chất lượng khi chuyển sang văn bản luật khác nguồn (ALQAC) và các miền ngoài luật không? | [`rq4/`](rq4/README.md) (đã chạy 15–16/12, audit và đóng băng 16/12; ngoài Zalo: 7 bộ công khai, 3 seed) |
 
 Thư mục `../trunglam/` giữ nguyên, phần RQ1 ở đó đã đóng băng. Code ở đây chỉ import lại các hàm của `../trunglam/rq1/` (BM25, RRF, rerank, chấm điểm), không sửa chúng.
 
@@ -29,6 +29,12 @@ Thư mục `../trunglam/` giữ nguyên, phần RQ1 ở đó đã đóng băng. 
 ```bash
 python artifacts/zalo-legal/split.py split.json   # chỉ ghi ID câu hỏi
 ```
+
+Ba điều cần biết khi đọc kết quả (kiểm 16/12 trên đúng revision và split trên, kernel [anquocc/zalo-split-check](https://www.kaggle.com/code/anquocc/zalo-split-check)):
+
+- **Nghị định 100/2019/NĐ-CP chiếm 26,1% test** (206/788 câu), nhưng chỉ 8,5% train (183/2.153) và 9,6% dev (23/240). Bốn điều có nhiều câu nhất trong test đều thuộc nghị định này: Điều 5 (83 câu), Điều 6 (73), Điều 15 (30), Điều 23 (13). Các điều này dài, nên model đọc 512 token đầu bị thiệt ở test nhiều hơn ở dev. Đây là một lý do số dev và số test có thể đổi chiều.
+- `split.py` chỉ lọc câu gần trùng giữa train và **test** (Jaccard ≥ 0,8). Giữa train và dev còn 2 cặp ≥ 0,8 và 14 cặp trong [0,65; 0,8). Giữa train và test còn 53 cặp trong [0,65; 0,8), phần lớn là câu cùng khuôn hỏi về các điều kề nhau của cùng một văn bản; không có cặp nào ≥ 0,8.
+- Các câu trong test không độc lập: 788 câu chỉ dùng 447 điều đúng. CI bootstrap theo câu vì vậy hẹp hơn CI bootstrap theo cụm điều.
 
 ## Quy ước cho RQ2 (embedding) và RQ3 (reranker)
 

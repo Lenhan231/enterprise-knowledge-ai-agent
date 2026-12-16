@@ -23,6 +23,7 @@ def main():
     ap.add_argument("--ref", action="append", required=True, help="name=path of a saved test run")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
+    a.cache.mkdir(parents=True, exist_ok=True)  # article_windows writes its cache here
     te = open_test(a.test_root, a.split, final_test=True)
     ev = MaxPEval(a.test_root, [d["_id"] for d in te["docs"]], [q["query_id"] for q in te["queries"]],
                   [q["text"] for q in te["queries"]], a.out)

@@ -1,13 +1,13 @@
 # RQ4: cấu hình chốt trên Zalo Legal có chuyển sang tri thức doanh nghiệp luật không?
 
-Trạng thái: **kế hoạch, chưa chạy** (ghi 2026-12-14). Mọi quyết định dưới đây chốt trước khi xem bất kỳ số test nào của RQ4.
+Trạng thái: **đã chạy** (15–16/12/2026; xem [Kết quả](#kết-quả)). Mọi quyết định dưới đây được chốt trước khi xem số test; mọi thay đổi sau đó ghi ở [Thay đổi sau khi chạy](#thay-đổi-sau-khi-chạy).
 
 Thay kế hoạch ghi ngày 2026-12-12 (Zalo + Trung Lâm A/B). Lý do: doanh nghiệp của đề tài là doanh nghiệp luật, vừa trả lời câu hỏi pháp luật vừa trả lời tri thức nội bộ, nên bộ "enterprise" phải là tài liệu của đơn vị pháp lý. Trung Lâm không còn dùng ở RQ4; `artifacts/trunglam/` vẫn đóng băng như cũ.
 
 ## Vai trò của từng phần
 
 - **Zalo Legal** là nơi chọn và chốt. RQ1 chọn baseline, RQ2 fine-tune embedding, RQ3 reranker, tất cả chọn trên dev và mở test một lần. Zalo là baseline của đề tài.
-- **Bộ tri thức doanh nghiệp luật** (mục "Dữ liệu doanh nghiệp") là phép thử ngoài miền. Không train, không chỉnh siêu tham số trên nó. Cấu hình đã đóng băng chạy một lần.
+- **Bộ ngoài Zalo** (mục "Dữ liệu ngoài Zalo") là phép thử ngoài miền. Không train, không chỉnh siêu tham số trên nó. Cấu hình đã đóng băng chạy một lần.
 - Hệ thống sản phẩm đã có truy hồi top 5 và LLM sinh câu trả lời. RQ4 **chỉ đo truy hồi**, không đo chất lượng câu trả lời do LLM sinh.
 
 ## Câu hỏi
@@ -68,28 +68,27 @@ Chạy bảng này hai lần:
 
 Ghi chú đối chiếu: README RQ1 viết khoảng 1/4 điều dài hơn giới hạn đầu vào; phép đo ở trên ra 17,6% số điều (23,9% số token). README RQ1 đã đóng băng, không sửa; RQ4 dùng số đo mới này.
 
-## Dữ liệu doanh nghiệp
+## Dữ liệu ngoài Zalo (đã chạy)
 
-Bộ tri thức doanh nghiệp luật mô phỏng, **chưa dựng**. Các mục tiêu dưới đây là kế hoạch, không phải kết quả.
+Bảy bộ công khai thay cho bộ web công ty luật (xem [Thay đổi sau khi chạy](#thay-đổi-sau-khi-chạy)). Không bộ nào được train thêm. Câu hỏi do người viết, không do LLM sinh.
 
-**Nguồn.** Bài tư vấn, quy trình, hướng dẫn thủ tục và biểu mẫu trên website công ty luật Việt Nam, lấy từ 2–3 trang để có nhiều kiểu nội dung. Ứng viên theo khảo sát ngày 2026-12-14 (robots.txt cho phép, chưa nguồn nào có giấy phép tái sử dụng): Luật Dương Gia, Luật Việt An, Luật Long Phan PMT, Luật ACC, Luật Hùng Sơn. Không dùng Luật Minh Khuê (điều khoản yêu cầu đồng ý bằng văn bản cho khai thác ngoài phạm vi; trang chủ chặn yêu cầu thử) và Apolat Legal (thông báo bản quyền chỉ cho lưu/in cá nhân). Mỗi tài liệu ghi URL, ngày truy cập và hash nội dung. Chỉ cào ở tốc độ thấp, tôn trọng robots.txt. Giảng viên hướng dẫn cho phép dùng tài liệu PDF và HTML công khai trên mạng (theo lời nhóm, 2026-12-14; chưa có văn bản). Việc này không thay điều khoản sử dụng của từng website; nguồn nào cấm rõ thì loại.
+| Bộ | Lĩnh vực | Câu hỏi | Kho (đơn vị) | Nguồn, giấy phép |
+|---|---|---:|---|---|
+| ALQAC 2023 | Pháp luật | 305 | 2.249 điều | [nguyenlab/ALQAC](https://huggingface.co/datasets/nguyenlab/ALQAC), gated trên HF; chỉ dùng nội bộ |
+| ALQAC 2024 | Pháp luật | 402 | 2.249 điều | như trên |
+| ALQAC 2025 | Pháp luật | 809 | 3.363 điều | như trên |
+| ALQAC ViRE (đối chiếu) | Pháp luật | 530 | 304 điều | [ViRE](https://github.com/longstnguyen/ViRE), CC BY-NC |
+| CSConDa | Chăm sóc khách hàng | 1.000 (mẫu seed 42 từ 8.349) | 8.349 đoạn | ViRE, CC BY-NC |
+| EduCoQA | Giáo dục | 511 | 248 đoạn | ViRE, CC BY-NC |
+| ViHealthQA | Y tế | 2.013 (test) | 9.885 câu trả lời chuyên gia | [tarudesu/ViHealthQA](https://huggingface.co/datasets/tarudesu/ViHealthQA); chưa kiểm giấy phép |
 
-**Đường vào hệ thống.** Parser của sản phẩm nhận PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, CSV, TXT, MD, ảnh, nhưng **không nhận HTML**. Tài liệu PDF công khai (biểu mẫu, hướng dẫn, quy trình) upload thẳng, không cần đổi định dạng; chưa thử, cần kiểm cách parser dựng `section_path` cho PDF. Với HTML, quy trình: HTML, làm sạch (bỏ mục lục, khối địa chỉ và liên hệ, nút gọi hành động, bài liên quan, chân trang), đổi sang DOCX có kiểu Heading thật, rồi qua parser và chunker của sản phẩm. Bài thử một trang cho thấy đường này ra `section_path` đúng (xem hạn chế bên dưới).
+Cách dựng: kernel [anquocc/crossdomain-data-prep](https://www.kaggle.com/code/anquocc/crossdomain-data-prep) (v12). ALQAC: kho là `law.json` của từng năm, mỗi Điều một đơn vị; câu hỏi là train + public test GOLD + private test GOLD (2025 không có public test), bỏ câu trùng chữ trong cùng năm. File ALQAC gốc tải từ HF rồi đưa lên Kaggle dataset private [anquocc/alqac-hf](https://www.kaggle.com/datasets/anquocc/alqac-hf), vì Kaggle không chuyển được token HF vào kernel chạy qua API. Kiểm rò rỉ với Zalo train: 0 đơn vị đúng trùng văn bản; 1 câu ALQAC 2025 gần trùng một câu Zalo train (Jaccard ≥ 0,8).
 
-**Nhãn.**
-- Câu hỏi do LLM soạn từ đoạn nguồn, rồi người rà. Nhãn ở mức đơn vị tự nhiên (section), để không phụ thuộc cách cắt chunk.
-- **3 thành viên nhóm** chấm độc lập trên một mẫu khoảng 60 câu (giữ, sửa hoặc bỏ). Mỗi người nộp nhãn trước khi xem nhãn người khác; chỉ họp bàn sau đó. Người chạy LLM sinh câu hỏi cho một phần tài liệu không chấm phần đó (phân công xoay vòng). Báo Fleiss' kappa (và Cohen từng cặp) theo từng tiêu chí (đáp án có trong tài liệu, nhãn đúng đơn vị, câu hỏi tự nhiên), không chỉ một số tổng. Nếu có thể, nhờ một người ngoài nhóm chấm chung 30 câu để đối chiếu. Bài học từ bộ Trung Lâm: kappa 0,175 và 346/399 câu do máy sinh.
-- Một tập khoảng 40–50 câu do người viết tay, không nhìn đoạn nguồn, để kiểm tra kết luận không phụ thuộc văn phong LLM.
-- Có câu cần nhiều section (bộ bằng chứng AND/OR), theo định dạng `evidence_bundles.jsonl` của `trunglam/rq1/tools/data.py:load`.
-- Báo mức trùng từ giữa câu hỏi và đáp án (Trung Lâm: 66%), và kiểm đoạn trùng y hệt như `dups.py`.
-
-**Quy mô mục tiêu.** Khoảng 300–400 câu trên vài trăm đến khoảng 1.000 đơn vị. Chia dev/test **theo tài liệu nguồn**, không theo câu hỏi, gom nhóm như `split.py`. Test chỉ mở một lần, sau khi ghi cấu hình cuối vào README này (có ngày) và commit.
-
-**Phân phối.** Dữ liệu cào chỉ để cục bộ hoặc Kaggle riêng tư, không đăng công khai và không commit; code để trên GitHub. Câu hỏi về điều khoản này nằm trong mục "Cần xác nhận".
+Đã loại: web công ty luật (điều khoản TVPL và LuatVietnam cấm thu thập tự động và dùng cho AI, câu hỏi phải do LLM soạn); Trung Lâm (câu hỏi do máy sinh, kappa người chấm 0,175); ViDAR (codebook ghi câu hỏi do model sinh).
 
 ## Cách chấm
 
-- Tái dùng `rq3/pools.py`, `rq3/rerank.py`, `eval/score.py` (chỉ thêm chọn embedding RQ2). Bộ doanh nghiệp phải ở định dạng 4 file mà `trunglam/rq1/tools/data.py:load` đọc được (`corpus.jsonl`, `queries.jsonl`, `qrels.tsv`, `evidence_bundles.jsonl`; mỗi đơn vị có `metadata.source_page_id`).
+- Tái dùng `rq3/pools.py`, `rq3/rerank.py`, `eval/score.py` (chỉ thêm chọn embedding RQ2). Bộ ngoài Zalo phải ở định dạng 4 file mà `trunglam/rq1/tools/data.py:load` đọc được (`corpus.jsonl`, `queries.jsonl`, `qrels.tsv`, `evidence_bundles.jsonl`; mỗi đơn vị có `metadata.source_page_id`).
 - Truy hồi trên chunk, rồi gộp về cha bằng điểm lớn nhất, ghi file xếp hạng theo ID cha, chấm với `eval/score.py`.
 - **Chính:** nDCG@10. **Phụ:** full_evidence@5 (khớp 5 kết quả sản phẩm hiển thị), hit@1, recall@30, ms/câu.
 - Zalo: thêm `--collapse-duplicates`, báo cả hai bản.
@@ -99,45 +98,62 @@ Bộ tri thức doanh nghiệp luật mô phỏng, **chưa dựng**. Các mục 
 - **Chuyển miền (câu hỏi 2):** hai bộ có tập câu hỏi khác nhau nên không ghép cặp được. So "mức tăng của model fine-tune" giữa hai bộ bằng bootstrap không ghép cặp: lấy mẫu lại từng bộ riêng, báo CI95 của chênh lệch hai mức tăng.
 - "Tương đương": ngưỡng của RQ3 (TOST, Δ = 0,03 nDCG@10, CI90 trong ±0,03). Không đạt thì không viết "ngang".
 
-## Phụ thuộc (đợi gì)
+## Kết quả
 
-1. Baseline RQ1 chọn trên dev (kernel `letrongnhan/zalo-rq1-dev-selection`): đã chốt `aiteam` (xem RQ3).
-2. Reranker RQ3: đã đóng băng 2026-12-13.
-3. Model embedding RQ2 đã chốt (cấu hình và seed, chọn trên dev Zalo): **chưa**; RQ2 đang chạy.
-4. Bộ dữ liệu doanh nghiệp: **chưa dựng**.
-5. Thứ tự: dựng và kiểm bộ dữ liệu (chỉ dùng dev); chạy thử đường ống bằng model công khai trên dev; đợi RQ2; Zalo 2×2 trên test; bộ doanh nghiệp 2×2 trên test. Mọi lựa chọn làm trên dev; không chọn trên test.
+Kernel: [anquocc/crossdomain-eval-2x2](https://www.kaggle.com/code/anquocc/crossdomain-eval-2x2) (v3, 15/12) cho 7 bộ ngoài Zalo; [anquocc/zalo-rq2rq3-test](https://www.kaggle.com/code/anquocc/zalo-rq2rq3-test) (16/12) cho ô RQ2 + RQ3 trên Zalo test. Log đầy đủ: [results/](results/). Số là nDCG@10, trung bình 3 seed (42, 43, 44); ± là độ lệch chuẩn giữa 3 seed; Δ là so với cùng embedding không rerank.
 
-## Hạn chế phải ghi khi báo cáo
+**Ngoài Zalo**
 
-- Dữ liệu doanh nghiệp là **mô phỏng**: bài tư vấn và biểu mẫu công khai của công ty luật, không phải tài liệu nội bộ thật, và không đại diện cho mọi doanh nghiệp.
-- Câu hỏi chủ yếu do máy soạn; model có thể ưu ái văn phong đó. Tập viết tay là phép kiểm chứng, nhưng nhỏ.
-- Chưa nguồn nào có giấy phép tái sử dụng rõ; không phân phối lại dữ liệu. Sự đồng ý của giảng viên chưa có văn bản.
-- Người chấm nhãn đều là thành viên nhóm (3 người), nên không hoàn toàn độc lập với người làm đề tài; giảm bớt bằng chấm riêng, tách người soạn và người chấm, và một mẫu nhỏ do người ngoài chấm nếu có.
-- Thử nghiệm đường HTML sang DOCX chỉ mới chạy trên **một bài của một trang**, và mô phỏng đầu ra của parser Docling (một phần tử cho mỗi đoạn văn) chứ chưa chạy Docling thật. Bảng và danh sách lồng nhau chưa được xử lý. Cần kiểm lại trên nhiều trang.
-- Chất lượng làm sạch HTML ảnh hưởng trực tiếp đến kết quả: bài thử cho thấy khối địa chỉ và quảng cáo của công ty bị đọc thành chunk riêng nếu không lọc.
-- Số chunk và số cửa sổ của sản phẩm trong mục chunking là ước tính theo công thức, chưa chạy `TokenCounter.split_text` thật.
-- Bộ doanh nghiệp ngắn (rất ít đơn vị vượt 512 token) nên MaxP có thể không đổi gì ở đó; cần đo thực tế khi dựng xong.
-- Nhánh `chunking/structural` của sản phẩm chưa gộp vào `main` và chưa đẩy lên remote; bốn module test (`test_chunking_worker`, `test_document_chunks_repository`, `test_document_processing_chunk_context`, `test_parser_chunks_repository`) cần môi trường đầy đủ gói để chạy và chưa được chạy.
+| Bộ | aiteam | + aiteamrr | + RQ3 MaxP | + RQ3 trimmed | RQ2 | RQ2 + aiteamrr | RQ2 + RQ3 | RQ2 − aiteam |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ALQAC 2023 (305) | 0,911 | 0,930 | 0,949 ± 0,004 | 0,949 ± 0,004 | 0,877 ± 0,003 | 0,927 ± 0,002 | 0,944 ± 0,003 | −0,034 |
+| ALQAC 2024 (402) | 0,907 | 0,925 | 0,921 ± 0,005 | 0,920 ± 0,005 | 0,866 ± 0,003 | 0,924 ± 0,002 | 0,917 ± 0,002 | −0,041 |
+| ALQAC 2025 (809) | 0,894 | 0,924 | 0,926 ± 0,002 | 0,926 ± 0,002 | 0,858 ± 0,003 | 0,927 ± 0,001 | 0,925 ± 0,001 | −0,036 |
+| ALQAC ViRE, đối chiếu (530) | 0,956 | 0,967 | 0,977 ± 0,002 | 0,977 ± 0,002 | 0,953 ± 0,002 | 0,970 | 0,978 ± 0,001 | −0,003 (ns) |
+| CSConDa (1.000) | 0,264 | 0,325 | 0,317 ± 0,002 | 0,303 ± 0,003 | 0,203 ± 0,001 | 0,282 ± 0,006 | 0,271 ± 0,010 | −0,061 |
+| EduCoQA (511) | 0,330 | 0,338 | 0,387 ± 0,003 | 0,390 ± 0,002 | 0,378 ± 0,004 | 0,338 | 0,394 ± 0,004 | +0,048 |
+| ViHealthQA (2.013) | 0,511 | 0,510 | 0,511 ± 0,008 | 0,512 ± 0,007 | 0,476 ± 0,003 | 0,503 | 0,499 ± 0,008 | −0,036 |
 
-## Cần xác nhận trước khi dựng dữ liệu
+Recall@30 của `aiteam` là 0,47–0,73 ở CSConDa, EduCoQA, ViHealthQA và 0,98–1,00 ở ALQAC. RQ2 có recall@30 cao hơn `aiteam` ở ViRE và EduCoQA, thấp hơn ở 5 bộ còn lại. CI95 của Δ RQ2 − aiteam không chứa 0 ở 6/7 bộ; ViRE là bộ duy nhất không có ý nghĩa (−0,003). Chi tiết CI và p trong log của kernel.
 
-- Giảng viên hướng dẫn đã nói nhóm được dùng tài liệu PDF và HTML công khai trên mạng. Còn cần xác nhận chấp nhận "tri thức doanh nghiệp mô phỏng" làm bộ enterprise của đề tài, và nên có xác nhận bằng văn bản (email) cho việc dùng nội dung cào để nghiên cứu, không phân phối lại.
-- Đã quyết định: 3 thành viên nhóm chấm nhãn và viết tập câu hỏi tay (cách giữ độc lập ở mục "Nhãn"). Còn mở: có người ngoài nhóm chấm mẫu đối chiếu hay không.
+**Zalo test (788 câu)**
 
-## Việc cần làm
+| Cấu hình | nDCG@10 | FE@5 | hit@1 | recall@30 |
+|---|---:|---:|---:|---:|
+| `aiteam` không rerank (baseline RQ1) | 0,832 | 715 | 0,708 | 0,962 |
+| `aiteam` + `aiteamrr` 512 | 0,852 | 726 | 0,746 | 0,962 |
+| `aiteam` + RQ3 MaxP (3 seed) | 0,840 ± 0,004 | 731 | 0,704 | 0,962 |
+| RQ2 không rerank (3 seed) | 0,787 ± 0,003 | 698 | 0,630 | 0,977–0,982 |
+| RQ2 + `aiteamrr` 512 (3 seed) | 0,864 ± 0,001 | 732 | 0,755 | 0,977–0,982 |
+| **RQ2 + RQ3 MaxP (3 seed)** | **0,854 ± 0,005** | 747 | 0,715 | 0,977–0,982 |
 
-- [ ] Bộ đổi HTML sang DOCX dùng được: lọc rác theo từng trang, ghi URL, ngày truy cập và hash vào metadata.
-- [ ] Cào thử vài trang (đếm số bài, độ dài token) trước khi chốt quy mô.
-- [ ] Dựng bộ dữ liệu doanh nghiệp ở định dạng 4 file; kiểm bằng `load`.
-- [ ] Soạn câu hỏi, rà nhãn, đo kappa; tập viết tay.
-- [ ] Chia dev/test theo tài liệu nguồn (code trong `rq4/`).
-- [ ] Runner 2×2 dùng lại `rq3/pools.py`, `rq3/rerank.py`, `eval/score.py` (chỉ thêm chọn embedding và gộp về cha).
-- [ ] Chạy thử trên dev bằng model công khai (chưa mở test).
-- [ ] Zalo 2×2 trên test (sau khi RQ2 chốt).
-- [ ] Bộ doanh nghiệp 2×2 trên test.
-- [ ] Đưa cấu hình chốt vào sản phẩm (model embedding, reranker, `DOCUMENT_CHUNKING_STRATEGY=structural`).
-- [ ] Bảng cuối và mục "Thay đổi sau khi chạy" (ghi mọi thay đổi so với README này, có ngày).
+RQ2 + RQ3 cao hơn `aiteam` + RQ3 ở cả 3 seed: +0,011, +0,012, +0,017. Chưa tính CI ghép cặp cho chênh lệch này. `aiteam` 0,832 và `aiteamrr` 0,852 khớp RQ1 và RQ3; `aiteam` + RQ3 0,840 khớp RQ3; RQ2 0,785–0,792 khớp RQ2 (sai khác ≤ 0,001).
+
+### So với dự đoán
+
+- **D1 (cả hai cao hơn từng thành phần, mức tăng thêm nhỏ hơn tổng hai mức tăng riêng):** đúng về hướng trên Zalo: RQ2 + RQ3 = 0,854 > aiteam + RQ3 = 0,840 và > RQ2 = 0,787. Không kiểm được phần "tổng hai mức tăng" vì RQ2 đơn lẻ kém baseline 0,045.
+- **D2 (mức tăng của model fine-tune ngoài Zalo nhỏ hơn trên Zalo):** không đúng cho RQ3. Trên Zalo RQ3 chỉ thêm +0,008 so với `aiteam`; ngoài Zalo thêm +0,014 đến +0,057 ở 5/7 bộ. RQ2 kém `aiteam` cả trên Zalo (−0,045) lẫn ở đa số bộ ngoài Zalo (−0,034 đến −0,061), nên không có chênh lệch rõ giữa Zalo và ngoài Zalo.
+
+## Hạn chế
+
+- Mỗi bộ chạy một lần với 3 seed. Chưa có hiệu chỉnh Holm trong họ, chưa có bootstrap độc lập để so mức chuyển miền giữa các bộ.
+- Không tách được RQ2 kém do fine-tune hay do model nhỏ hơn `aiteam` khoảng 5 lần: chưa chạy e5-small gốc làm đối chứng.
+- Ba dòng ALQAC không độc lập (câu hỏi trùng nhau giữa các năm). ALQAC ViRE là tập con 530 câu, gần trần.
+- CSConDa chỉ lấy mẫu 1.000/8.349 câu. ViHealthQA có nhiều câu trả lời gần trùng nhau.
+- Tác giả đoạn ngữ cảnh của CSConDa và EduCoQA chưa kiểm hết.
+- Mọi model chỉ đọc tối đa 512 token mỗi cửa sổ; `aiteam` được train với 2.048.
+- Dữ liệu ngoài Zalo chưa có giấy phép tái sử dụng rõ cho ViRE (CC BY-NC) và ViHealthQA; không phân phối lại.
 
 ## Thay đổi sau khi chạy
 
-(Chưa có.)
+- **14/12, trước khi chạy:** bỏ bộ web công ty luật, theo quyết định của An. Kế hoạch crawl cũ trong README này không còn hiệu lực. Thêm CSConDa, EduCoQA, ALQAC ViRE và ViHealthQA; bỏ ViDAR vì câu hỏi do LLM sinh.
+- **15/12:** ALQAC 2023–2025 đầy đủ thay ALQAC ViRE làm bộ chính; ViRE giữ làm đối chiếu. Chạy 3 seed thay vì 1 seed.
+- **15/12:** cùng một bộ test được chấm nhiều lần (14/12 và 15/12) với cùng seed 42 cho số giống nhau. Test không dùng để chọn cấu hình.
+- **16/12:** ô RQ2 + RQ3 trên Zalo test được chạy như kế hoạch. Test Zalo đã được RQ2 và RQ3 mở trước đó; lần này chạy lại cùng cấu hình.
+- **Chưa làm theo kế hoạch:** phép so không ghép cặp giữa hai bộ (chuyển miền), hiệu chỉnh Holm trong họ, và tập viết tay 40–50 câu. Kế hoạch về chấm nhãn bằng 3 thành viên và kappa chỉ áp dụng cho bộ tự dựng, nay không dùng.
+
+## Còn lại
+
+1. Chạy e5-small gốc làm đối chứng cho RQ2 trên các bộ ngoài Zalo.
+2. Bootstrap độc lập và Holm cho so sánh chuyển miền, nếu cần báo cáo chính thức.
+3. Kiểm giấy phép ViHealthQA trước khi nộp.

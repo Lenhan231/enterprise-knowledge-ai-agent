@@ -476,3 +476,23 @@ Câu hỏi: BM25 có bù được phần model nhỏ kém AITeamVN không? Khôn
 | hit@1 hybrid/dense (McNemar p) | 16/32 (0,029) | 15/31 (0,026) | 12/31 (0,005) |
 
 FE@5 gần như không đổi (211–212 so với 211–214). BM25 tốn thêm khoảng 294 ms/câu (CPU máy cá nhân, Python thuần), gấp khoảng 10 lần G trên CPU. Kết luận: BM25 **làm G kém đi** trên dev (cùng hướng với AITeamVN: hybrid 0,735 so với dense 0,783), chủ yếu đẩy điều đúng khỏi hạng 1. Không mở test cho phần này. Giới hạn: danh sách dense chỉ có top 100 (RQ1 gộp toàn bộ xếp hạng); phần bị cắt nhiều nhất 1/161 điểm RRF, không đảo được kết luận này. Kết quả: `zalo-rq2-out/hybrid-g/dev/`.
+
+### Kết quả dev thêm: cộng có trọng số, và dự đoán ghi trước khi mở test (2026-12-16)
+
+RRF chia đều tiếng nói giữa BM25 và G nên kéo G xuống. Thử cách thứ hai (`hybrid_g.py --weights`): điểm = w × BM25 + (1 − w) × G, mỗi bên min-max về 0–1 trên top 100 của chính nó, điều thiếu ở một bên tính 0 ở bên đó.
+
+| Dev (240), nDCG@10 | s42 | s43 | s44 |
+|---|---|---|---|
+| G (c) dense | 0,8024 | 0,8021 | 0,8052 |
+| RRF | 0,7706 | 0,7692 | 0,7667 |
+| w = 0,1 | 0,8095 | 0,8131 | 0,8115 |
+| w = 0,2 | 0,8136 | 0,8158 | 0,8132 |
+| **w = 0,3** | **0,8175** | **0,8217** | **0,8165** |
+| w = 0,5 | 0,8154 | 0,8201 | 0,8141 |
+
+w = 0,3 so với G dense: +0,015 [−0,000; +0,031], +0,020 [+0,003; +0,036], +0,011 [−0,002; +0,026]; recall@30 giảm 0,956/0,965/0,954 → 0,940/0,944/0,944. w được chọn trên chính dev này nên số dev lạc quan.
+
+**Khoá trước khi mở test (phân tích thêm, chỉ mô tả, không thuộc họ 1–6, không Holm):**
+- H1. `w = 0,3` (chọn trên dev, cả ba seed cùng chọn). Dự đoán: trên test, hybrid hơn G (c) dense +0,005 đến +0,02 nDCG@10 ở cả ba seed, và **vẫn kém** AITeamVN 512 (0,832) ở cả ba seed. recall@30 không tăng.
+- H2. `a_base` (e5-small gốc, MaxP 512) trên test, một lần (model không train nên không có seed). Dự đoán: thấp hơn G (c) từ 0,07 trở lên (dev: 0,700 so với 0,802).
+- Chạy: Colab, `posthoc_test_g.py` (a_base) rồi `hybrid_g.py --weights 0.3` trên test 788 câu, dùng các run test của G đã có (`test-g/s4x_c/test/`). Không chạy lại gì của G.

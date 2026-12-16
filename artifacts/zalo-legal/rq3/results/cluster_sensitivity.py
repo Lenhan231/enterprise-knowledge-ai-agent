@@ -15,6 +15,11 @@ with (data / 'qrels.tsv').open() as stream:
             gold[row['query_id']].add(row['corpus_id'])
 queries = sorted(gold)
 assert len(queries) == 788
+decree = '100/2019/nđ-cp'
+without_decree = np.array([
+    all(doc.split('+', 1)[0] != decree for doc in gold[q]) for q in queries
+])
+assert np.count_nonzero(~without_decree) == 206
 
 # Keep questions linked by any shared gold article together, including transitive links.
 groups = []
@@ -51,7 +56,8 @@ def report(label, a, b):
     lo, hi = np.percentile(bootstrap, [2.5, 97.5])
     without_largest = delta[np.asarray(index) != sizes.argmax()].mean()
     print(f"Without largest: {without_largest:+.5f}", end="  ")
-    print(f'{label}: {delta.mean():+.5f} [{lo:+.5f}, {hi:+.5f}]')
+    print(f'{label}: {delta.mean():+.5f} [{lo:+.5f}, {hi:+.5f}]', end='  ')
+    print(f'Without {decree} (n={without_decree.sum()}): {delta[without_decree].mean():+.5f}')
 
 baseline = score('1_norerank')
 report('teacher512 - baseline', score('2_aiteamrr'), baseline)

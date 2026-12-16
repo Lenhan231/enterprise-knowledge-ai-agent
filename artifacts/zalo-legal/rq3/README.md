@@ -74,16 +74,16 @@ Ghi chú khi đọc bảng: p hoán vị ghi "0" nghĩa là 0/10.000 lần hoán
 
 Nhiều câu hỏi có chung điều luật đúng nên sai số của chúng có thể liên quan. Gom các câu có chung ít nhất một ID điều luật đúng, kể cả liên kết bắc cầu, thu được 442 cụm trên 788 câu. Có 346 cụm chỉ gồm một câu. Cụm lớn nhất có 83 câu.
 
-Bảng dưới báo hiệu nDCG@10 của cấu hình bên trái trừ bên phải. Với các mô hình đã train, lấy trung bình điểm từng câu trên ba seed trước khi so. Mỗi lượt bootstrap lấy 442 cụm có hoàn lại, dùng cùng mẫu cho hai hệ thống và tính trung bình theo câu. CI95 là phân vị 2,5% và 97,5% của 10.000 lượt (seed 42). Cột cuối thử bỏ cụm lớn nhất để đo ảnh hưởng của riêng cụm này.
+Bảng dưới báo hiệu nDCG@10 của cấu hình bên trái trừ bên phải. Với các mô hình đã train, lấy trung bình điểm từng câu trên ba seed trước khi so. Mỗi lượt bootstrap lấy 442 cụm có hoàn lại, dùng cùng mẫu cho hai hệ thống và tính trung bình theo câu. CI95 là phân vị 2,5% và 97,5% của 10.000 lượt (seed 42). Hai cột cuối lần lượt bỏ cụm lớn nhất và bỏ 206 câu có ít nhất một điều đúng thuộc Nghị định 100/2019/NĐ-CP. Hai cột này báo hiệu trung bình trên tập câu còn lại.
 
-| So sánh | Hiệu trên 788 câu | CI95 theo cụm | Hiệu trên 705 câu còn lại |
-|---|---:|---:|---:|
-| aiteamrr 512 − aiteam | +0,0202 | [+0,0029, +0,0377] | +0,0233 |
-| Chưng cất MaxP − aiteam | +0,0080 | [−0,0324, +0,0559] | +0,0264 |
-| Chưng cất MaxP − BCE MaxP | +0,0279 | [+0,0139, +0,0415] | +0,0277 |
-| Chưng cất MaxP − mMiniLM công khai MaxP | +0,0875 | [+0,0647, +0,1112] | +0,0898 |
-| Chưng cất MaxP − aiteamrr 1024 | −0,0436 | [−0,0761, −0,0096] | −0,0258 |
-| Chưng cất MaxP − aiteamrr MaxP | −0,0286 | [−0,0452, −0,0110] | −0,0262 |
+| So sánh | Hiệu trên 788 câu | CI95 theo cụm | Hiệu trên 705 câu còn lại | Hiệu trên 582 câu ngoài NĐ 100 |
+|---|---:|---:|---:|---:|
+| aiteamrr 512 − aiteam | +0,0202 | [+0,0029, +0,0377] | +0,0233 | +0,01478 |
+| Chưng cất MaxP − aiteam | +0,0080 | [−0,0324, +0,0559] | +0,0264 | +0,02199 |
+| Chưng cất MaxP − BCE MaxP | +0,0279 | [+0,0139, +0,0415] | +0,0277 | +0,02167 |
+| Chưng cất MaxP − mMiniLM công khai MaxP | +0,0875 | [+0,0647, +0,1112] | +0,0898 | +0,08341 |
+| Chưng cất MaxP − aiteamrr 1024 | −0,0436 | [−0,0761, −0,0096] | −0,0258 | −0,01450 |
+| Chưng cất MaxP − aiteamrr MaxP | −0,0286 | [−0,0452, −0,0110] | −0,0262 | −0,01578 |
 
 Lợi thế của cấu hình chưng cất so với BCE mặc định khá ổn định khi bỏ cụm lớn nhất. So với `aiteam` chưa rerank, CI95 chứa 0 nên chưa đủ cơ sở kết luận mô hình nhỏ cải thiện truy hồi. Đây là phân tích thăm dò với CI riêng từng cặp, chưa hiệu chỉnh đa so sánh. Các kết luận Holm và TOST đã chốt dùng đủ 788 câu theo quy trình ban đầu.
 
@@ -112,7 +112,7 @@ Lưới chưng cất (seed 42, dev 240): lr 1e-5 × skip {0, 3}; lr {2e-5, 3e-5}
 - **Điểm sau khi gộp trùng.** File xếp hạng lưu logit của 5 vị trí đầu. Với `aiteamrr` 1024, sau khi gộp, 44/788 câu thiếu ít nhất một logit trong top-5 mới, gồm 14 câu thiếu từ hai logit. Hàm tính MRR@5 và nDCG@5 gán giá trị mặc định 0 cho vị trí thiếu, có thể tạo hòa điểm giả. Cột nDCG@10 gộp trùng trong bảng chính dùng trực tiếp thứ tự xếp hạng.
 - **Độ ổn định.** Lưới dùng một seed trên 240 câu dev. Với seed 42, LR 3e-5 và skip 2, nDCG@10 dev ở 512 token đạt 0,7929 trong lần dò và 0,7902 khi huấn luyện lại trong notebook test (cùng epoch 3). Mức lệch 0,0027 lớn hơn khoảng cách 0,0010 giữa hai ô dẫn đầu. Log Kaggle cảnh báo thuật toán attention khi lan truyền ngược có thể cho kết quả khác nhau giữa các lần chạy. PyTorch dùng `warn_only=True`. Chưa xác định nguyên nhân cụ thể của mức lệch này. Ô thắng là lựa chọn theo quy tắc đã chốt, chưa đủ bằng chứng để khẳng định tối ưu ổn định.
 - Độ trễ đo trên một loại GPU (T4) với batch 30 cặp; số CPU chỉ có ở phụ lục sau đóng băng (mục 9).
-- **Nhãn của thầy chỉ đọc 512 token.** Điểm thầy dùng làm nhãn mềm tính ở 512 token đầu mỗi điều (`RERANK_MAX_LENGTH=512`), trong khi trò được chấm bằng MaxP. Với điều luật dài, nhãn có thể bỏ sót phần chứa đáp án; nếu có ảnh hưởng thì làm trò yếu đi, không thổi phồng kết quả. Thầy đọc toàn văn khi chấm nhãn là hướng cho RQ4.
+- **Nhãn của thầy chỉ đọc 512 token.** Điểm thầy dùng làm nhãn mềm tính ở 512 token đầu mỗi điều (`RERANK_MAX_LENGTH=512`), trong khi trò được chấm bằng MaxP. Với điều luật dài, nhãn có thể bỏ sót phần chứa đáp án. Trong [`train.py`](train.py), đích của loss chưng cất gồm 100% nhãn mềm từ thầy bị cắt ở 512 token với nhiệt độ `T = 1` và 0% nhãn vàng, trong khi cấu hình G của [RQ2](../rq2/README.md) cộng thêm MNRL dùng nhãn vàng. Nếu đáp án nằm sau giới hạn 512 token và thầy chấm điều đúng quá thấp, loss trực tiếp đẩy xác suất của điều đúng xuống khi trò đang gán xác suất cao hơn thầy, đồng thời khuyến khích trò bắt chước thứ hạng sai. Thầy đọc toàn văn khi chấm nhãn là hướng cho RQ4.
 - Biên Δ = 0,03 do nhóm tự đặt (có lý do ghi trước, nhưng lý do dựa trên số dev của pool hybrid cũ; xem phần Thống kê), không phải chuẩn chung của ngành.
 
 ## 7. Nén model trò: cắt từ vựng (`trim_vocab.py`)

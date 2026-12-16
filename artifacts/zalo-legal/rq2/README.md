@@ -463,3 +463,16 @@ Báo cáo gộp chính thức (Holm theo seed trên họ 1–6): `final_test.py 
 | F | đọc dài vs 512 (mô tả) | MaxP +0,022 [+0,010; +0,035]; 2.048 +0,040 [+0,030; +0,051] | tăng | **Đúng** (nhỏ hơn trên dev: +0,05/+0,06) |
 
 Kết luận RQ2 (test): (1) fine-tune trên 2.153 câu **làm AITeamVN kém đi** khoảng 0,02–0,03 nDCG@10 (dev không thấy được vì dev chỉ 240 câu; trên test AITeamVN gốc mạnh hơn hẳn dev: 0,832 so với 0,783); fine-tune chỉ có ích cho model chưa được tune miền này (bge-m3 +0,04–0,06), và vẫn không đuổi kịp AITeamVN. (2) Tăng tốc không train: int8 phía câu hỏi giữ độ chính xác (tương đương) và nhanh hơn khoảng 3,8 lần trên CPU. Model nhỏ chưng cất nhanh hơn khoảng 10 lần nhưng kém 0,04; chưng cất giúp model nhỏ rõ rệt. (3) Phát hiện phụ lớn nhất: cấu hình 512 token làm yếu AITeamVN; đọc 2.048 token tăng +0,040 trên test (+0,061 trên dev) không tốn thêm mỗi câu. Kernel đo độ trễ `zalo-rq2-latency` lỗi ở bước `latency.py --encode-corpus` (chưa sửa; số tốc độ dùng số đo trên Colab ở C và G).
+
+## Phân tích thêm (2026-12-16, sau khi đã mở test): G (c) + BM25 (hybrid RRF)
+
+Câu hỏi: BM25 có bù được phần model nhỏ kém AITeamVN không? Không train lại; [`hybrid_g.py`](hybrid_g.py) gộp xếp hạng G đã lưu (top 100, MaxP 512, epoch 3) với BM25 của RQ1 bằng `fusion.rrf_rank` (k = 60), chấm bằng `score.py`. Chạy trên dev trước; test chỉ mở nếu dev thấy lợi.
+
+| Dev (240) | s42 | s43 | s44 |
+|---|---|---|---|
+| G (c) dense | 0,8024 | 0,8021 | 0,8052 |
+| G (c) + BM25 | 0,7706 | 0,7692 | 0,7667 |
+| Hiệu so với G dense [CI95] | −0,032 [−0,065; 0,000] | −0,033 [−0,066; −0,001] | −0,039 [−0,070; −0,007] |
+| hit@1 hybrid/dense (McNemar p) | 16/32 (0,029) | 15/31 (0,026) | 12/31 (0,005) |
+
+FE@5 gần như không đổi (211–212 so với 211–214). BM25 tốn thêm khoảng 294 ms/câu (CPU máy cá nhân, Python thuần), gấp khoảng 10 lần G trên CPU. Kết luận: BM25 **làm G kém đi** trên dev (cùng hướng với AITeamVN: hybrid 0,735 so với dense 0,783), chủ yếu đẩy điều đúng khỏi hạng 1. Không mở test cho phần này. Giới hạn: danh sách dense chỉ có top 100 (RQ1 gộp toàn bộ xếp hạng); phần bị cắt nhiều nhất 1/161 điểm RRF, không đảo được kết luận này. Kết quả: `zalo-rq2-out/hybrid-g/dev/`.

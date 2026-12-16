@@ -462,7 +462,7 @@ Báo cáo gộp chính thức (Holm theo seed trên họ 1–6): `final_test.py 
 | 6 | G (c) vs G (b) | +0,051 / +0,061 / +0,052 | (c) hơn | **Đúng** |
 | F | đọc dài vs 512 (mô tả) | MaxP +0,022 [+0,010; +0,035]; 2.048 +0,040 [+0,030; +0,051] | tăng | **Đúng** (nhỏ hơn trên dev: +0,05/+0,06) |
 
-Kết luận RQ2 (test): (1) fine-tune trên 2.153 câu **làm AITeamVN kém đi** khoảng 0,02–0,03 nDCG@10 (dev không thấy được vì dev chỉ 240 câu; trên test AITeamVN gốc mạnh hơn hẳn dev: 0,832 so với 0,783); fine-tune chỉ có ích cho model chưa được tune miền này (bge-m3 +0,04–0,06), và vẫn không đuổi kịp AITeamVN. (2) Tăng tốc không train: int8 phía câu hỏi giữ độ chính xác (tương đương) và nhanh hơn khoảng 3,8 lần trên CPU. Model nhỏ chưng cất nhanh hơn khoảng 10 lần nhưng kém 0,04; chưng cất giúp model nhỏ rõ rệt. (3) Phát hiện phụ lớn nhất: cấu hình 512 token làm yếu AITeamVN; đọc 2.048 token tăng +0,040 trên test (+0,061 trên dev) không tốn thêm mỗi câu. Kernel đo độ trễ `zalo-rq2-latency` lỗi ở bước `latency.py --encode-corpus` (chưa sửa; số tốc độ dùng số đo trên Colab ở C và G).
+Kết luận RQ2 (test): (1) fine-tune trên 2.153 câu **làm AITeamVN kém đi** khoảng 0,02–0,03 nDCG@10 trên cả tập test, nhưng mức kém này **gần như toàn bộ đến từ 206 câu thuộc Nghị định 100/2019/NĐ-CP** (−0,12 đến −0,15 trên nhóm đó); bỏ nhóm này thì fine-tune hơn nhẹ (+0,009 đến +0,012), và khi bootstrap theo cụm điều luật thì CI95 chứa 0, nên "kém hơn" **không vững** (mục "Độ vững của kết quả test" bên dưới). Dev không thấy được vì dev chỉ có 23/240 câu Nghị định này (test 206/788). Nguyên nhân chưa xác định: bản gốc cũng đọc 512 token, nên không thể quy riêng cho việc cắt 512; fine-tune chỉ có ích cho model chưa được tune miền này (bge-m3 +0,04–0,06), và vẫn không đuổi kịp AITeamVN. (2) Tăng tốc không train: int8 phía câu hỏi giữ độ chính xác (tương đương) và nhanh hơn khoảng 3,8 lần trên CPU. Model nhỏ chưng cất nhanh hơn khoảng 10 lần nhưng kém 0,04; chưng cất giúp model nhỏ rõ rệt. (3) Phát hiện phụ lớn nhất: cấu hình 512 token làm yếu AITeamVN; đọc 2.048 token tăng +0,040 trên test (+0,061 trên dev) không tốn thêm mỗi câu. Kernel đo độ trễ `zalo-rq2-latency` lỗi ở bước `latency.py --encode-corpus` (không sửa; số tốc độ dùng bảng "Thời gian: đo trên cùng một máy").
 
 ## Phân tích thêm (2026-12-16, sau khi đã mở test): G (c) + BM25 (hybrid RRF)
 
@@ -547,3 +547,29 @@ BM25 (cài đặt Python của RQ1, CPU): dựng chỉ mục 11,6 s (một lần
 - BM25 tốn gấp khoảng 18 lần chính e5 (c) trên CPU, nên hybrid làm mất lợi thế tốc độ của model nhỏ.
 
 Giới hạn: thời gian nạp model lần đầu trên GPU có cả tải model (25–26 s cho model gốc tải lần đầu), nên cột nạp dùng số CPU (lúc đó model đã có trong cache). RAM đỉnh ở `latency-all/*_cpu.json` gồm cả bước tách cửa sổ MaxP và bản int8 (dòng AITeamVN 512 và e5 (c)), nên không so trực tiếp giữa các dòng. Các dòng không-MaxP cũng đi qua cùng hàm tìm như MaxP (thêm bước lấy max trên chỉ số đơn vị, dưới 0,3 ms) để mọi dòng dùng chung một đoạn code. Mục "Đo độ trễ lại cho sạch" ở trên: kernel Kaggle lỗi và không được sửa; bảng này thay cho nó.
+
+## Độ vững của kết quả test (2026-12-16, sau khi đã mở test)
+
+Kiểm theo gợi ý của một bản rà soát bên ngoài. Không chạy model: chấm lại các file xếp hạng test đã lưu bằng `eval/score.py` (nDCG@10 từng câu), [`robust_test.py`](robust_test.py). Lý do: 788 câu test không độc lập. Gom các câu có chung ít nhất một điều đúng (bắc cầu) được **442 cụm**; cụm lớn nhất 83 câu (Điều 5 Nghị định 100/2019/NĐ-CP); bốn cụm lớn nhất đều thuộc Nghị định này, tổng **206/788 câu (26,1%)**, so với 23/240 ở dev (9,6%) và 183/2.153 ở train (8,5%). Điều 5 và Điều 6 của Nghị định dài 4.150 và 3.308 token (tokenizer AITeamVN).
+
+Mỗi phép so: CI95 bootstrap theo câu (như các bảng trên), CI95 bootstrap theo cụm (lấy lại cả cụm, 10.000 lần, seed 42, như `rq3/results/cluster_sensitivity.py`), hiệu khi bỏ cụm lớn nhất, hiệu khi bỏ cả 206 câu Nghị định 100 (CI95 bootstrap theo câu trên 582 câu còn lại). Kết quả đầy đủ: `zalo-rq2-out/robust-test/`.
+
+| Họ | So sánh | Hiệu (s42 / s43 / s44) | CI95 theo cụm chứa 0? | Bỏ Nghị định 100 | Còn vững? |
+|---|---|---|---|---|---|
+| 1 | `aiteam` FT − gốc | −0,032 / −0,024 / −0,023 | **có**, cả ba seed | **+0,009 / +0,011 / +0,012** (s43, s44 CI95 > 0) | **không** |
+| 2 | `bgem3` FT − gốc | +0,056 / +0,037 / +0,062 | không | +0,070 / +0,067 / +0,072 | có |
+| 3 | `bgem3` FT − `aiteam` gốc | −0,063 / −0,083 / −0,058 | không | −0,023 / −0,026 / −0,022 | có |
+| 4 | int8 − `aiteam` gốc | −0,0065 | CI95 cụm [−0,015; +0,001], trong ±0,03 | −0,011 [−0,020; −0,002], trong ±0,03 | có (tương đương) |
+| 5 | G (c) − `aiteam` 512 | −0,046 / −0,040 / −0,046 | **có**, cả ba seed | −0,031 / −0,024 / −0,033 (CI95 < 0) | kém hơn vẫn đúng khi bỏ Nghị định, nhưng yếu hơn khi tính theo cụm |
+| 6 | G (c) − G (b) | +0,051 / +0,061 / +0,052 | không | +0,028 / +0,033 / +0,023 | có |
+| F | MaxP 512 − 512 | +0,022 | **có** | +0,013 [+0,005; +0,022] | một phần |
+| F | 2.048 − 512 | +0,040 | không | +0,013 [+0,004; +0,022] | có |
+| H1 | w 0,3 − G dense | +0,003 / −0,001 / +0,008 | có | gần 0 | (vốn không có hiệu) |
+| H2 | G (c) − e5-small gốc | +0,085 / +0,091 / +0,085 | không | +0,097 / +0,104 / +0,095 | có |
+
+Trên riêng 206 câu Nghị định 100: `aiteam` FT − gốc −0,147 / −0,120 / −0,124; G (c) − `aiteam` 512 khoảng −0,085; đọc 2.048 − 512 +0,117. Tức là Nghị định này kéo mạnh cả kết luận họ 1 lẫn mức lợi của đọc dài. Nguyên nhân của họ 1 chưa xác định (cả bản gốc và bản FT đều đọc 512 token; Điều 5 và Điều 6 rất giống nhau về nội dung, có thể fine-tune làm hai điều này khó tách hơn — chưa kiểm).
+
+Ghi chú khác từ cùng lượt rà soát:
+- Holm trong `final_test.py` chia nhóm theo seed nên họ 4 (không có seed) đứng riêng một nhóm cỡ 1. Kết luận họ 4 dựa trên TOST (CI90), không dựa vào p, nên không đổi.
+- `eval/score.py` dùng chung code chỉ số với RQ1: `mrr@5`/`ndcg@5` chia hạng khi hoà điểm, còn `hit@1`/`mrr@10`/`ndcg@10` phá hoà theo thứ tự danh sách, nên đôi khi MRR@5 > MRR@10. Mọi kết luận RQ2 dựa trên nDCG@10, không dùng chỉ số @5.
+- Khi đo thời gian trên GPU, ma trận vector ngẫu nhiên để float32 (không đổi sang FP16): làm số tìm kiếm trên GPU chậm hơn thực tế chút ít (dưới 1 ms), không đổi kết luận.

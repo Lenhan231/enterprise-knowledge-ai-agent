@@ -496,3 +496,26 @@ w = 0,3 so với G dense: +0,015 [−0,000; +0,031], +0,020 [+0,003; +0,036], +0
 - H1. `w = 0,3` (chọn trên dev, cả ba seed cùng chọn). Dự đoán: trên test, hybrid hơn G (c) dense +0,005 đến +0,02 nDCG@10 ở cả ba seed, và **vẫn kém** AITeamVN 512 (0,832) ở cả ba seed. recall@30 không tăng.
 - H2. `a_base` (e5-small gốc, MaxP 512) trên test, một lần (model không train nên không có seed). Dự đoán: thấp hơn G (c) từ 0,07 trở lên (dev: 0,700 so với 0,802).
 - Chạy: Colab, `posthoc_test_g.py` (a_base) rồi `hybrid_g.py --weights 0.3` trên test 788 câu, dùng các run test của G đã có (`test-g/s4x_c/test/`). Không chạy lại gì của G.
+
+### Kết quả test của phần phân tích thêm (Colab T4, 2026-12-16)
+
+Lần chạy Colab đầu dừng trước khi chấm (thiếu thư mục cache, `b820ea4`), chưa tính điểm nào; đây là lần chấm duy nhất. Kết quả: `zalo-rq2-out/posthoc-test-g/`.
+
+| Test (788), nDCG@10 | s42 | s43 | s44 |
+|---|---|---|---|
+| e5-small gốc (`a_base`, không seed) | 0,701 | | |
+| G (c) dense | 0,786 | 0,792 | 0,785 |
+| G (c) + BM25 RRF | 0,759 | 0,757 | 0,757 |
+| G (c) + BM25 w = 0,3 | 0,789 | 0,790 | 0,793 |
+| AITeamVN 512 | 0,832 | | |
+
+| So sánh (test) | s42 | s43 | s44 | Dự đoán | Kết quả |
+|---|---|---|---|---|---|
+| H2: G (c) − e5-small gốc | +0,085 [+0,067; +0,102] | +0,091 [+0,073; +0,109] | +0,085 [+0,067; +0,101] | ≥ 0,07 | **Đúng** |
+| H1: w 0,3 − G dense | +0,003 [−0,005; +0,011] | −0,001 [−0,010; +0,007] | +0,008 [−0,001; +0,016] | +0,005 đến +0,02, cả ba seed | **Sai**: gần 0, không seed nào có ý nghĩa |
+| H1: w 0,3 − AITeamVN 512 | −0,043 | −0,041 | −0,039 | vẫn kém | **Đúng** |
+| RRF − G dense (không dự đoán) | −0,027 | −0,034 | −0,028 | – | kém, như trên dev |
+
+recall@30: w 0,3 giảm (0,979/0,977/0,982 → 0,953/0,954/0,956, đúng H1); RRF lại tăng nhẹ (→ 0,985/0,985/0,984), nên RRF có thể có ích làm nguồn ứng viên cho reranker (chưa thử). BM25 trên CPU Colab: 571 ms/câu.
+
+Kết luận: BM25 **không** bù được phần G kém AITeamVN. Mức tăng của cộng có trọng số trên dev (+0,011 đến +0,020) phần lớn là do chọn w trên chính dev; trên test còn khoảng 0. Train + chưng cất là phần làm e5-small tốt lên: +0,085 đến +0,091 so với bản gốc trên test.

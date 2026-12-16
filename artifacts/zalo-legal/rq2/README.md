@@ -519,3 +519,31 @@ Lần chạy Colab đầu dừng trước khi chấm (thiếu thư mục cache, 
 recall@30: w 0,3 giảm (0,979/0,977/0,982 → 0,953/0,954/0,956, đúng H1); RRF lại tăng nhẹ (→ 0,985/0,985/0,984; khoảng 5/788 câu), nhưng trên dev không tăng (0,956/0,956/0,952 so với 0,956/0,965/0,954), nên không dùng làm căn cứ chọn RRF. BM25 trên CPU Colab: 571 ms/câu (cùng cách đo như dev: gồm cả dựng chỉ mục, Python thuần; không so trực tiếp với số độ trễ của G).
 
 Kết luận: BM25 **không** bù được phần G kém AITeamVN. Mức tăng của cộng có trọng số trên dev (+0,011 đến +0,020) phần lớn là do chọn w trên chính dev; trên test còn khoảng 0. Train + chưng cất là phần làm e5-small tốt lên: +0,085 đến +0,091 so với bản gốc trên test.
+
+## Thời gian: đo trên cùng một máy (2026-12-16)
+
+Một phiên Colab duy nhất: GPU NVIDIA L4, CPU Intel Xeon 2,2 GHz (12 nhân), torch 2.14.1, sentence-transformers 5.7.0. [`latency_all.py`](latency_all.py), mỗi cấu hình một tiến trình riêng. Chỉ bấm giờ, không chấm điểm, không dùng câu test: 103 câu dev, 3 câu khởi động, 100 câu tính giờ, từng câu một. ms/câu = mã hoá câu hỏi + tìm top 100 (cosine với ma trận kho, MaxP thêm bước lấy max theo điều), trung vị. Model fine-tune lấy seed 42 (seed không đổi kiến trúc). Bảng này **thay cho mọi số thời gian ở các mục trên** (các mục đó đo trên nhiều máy khác nhau). Kết quả: `zalo-rq2-out/latency-all/`.
+
+| Cấu hình | GPU L4 FP16 | CPU FP32 4 luồng | CPU FP32 1 luồng | CPU int8 4 / 1 luồng | Mã hoá cả kho (GPU, s) | Kho FP16 | Tham số | Nạp model (CPU, s) |
+|---|---|---|---|---|---|---|---|---|
+| AITeamVN gốc 512 (baseline) | 22,6 ms | 224,9 ms | 479,6 ms | **57,2 / 113,0 ms** | 349 | 120 MB | 568M | 8,3 |
+| AITeamVN fine-tune | 23,4 | 222,0 | 456,2 | – | 352 | 120 MB | 568M | 8,0 |
+| bge-m3 gốc | 23,6 | 222,3 | 459,2 | – | 350 | 120 MB | 568M | 9,0 |
+| bge-m3 fine-tune | 22,9 | 221,1 | 454,4 | – | 351 | 120 MB | 568M | 8,1 |
+| AITeamVN MaxP 512 | 22,4 | 228,7 | 487,1 | – | 631 | 170 MB | 568M | 7,1 |
+| AITeamVN 1.024 token | 22,7 | 223,0 | 476,0 | – | 443 | 120 MB | 568M | 8,2 |
+| AITeamVN 2.048 token | 22,8 | 225,2 | 478,7 | – | 496 | 120 MB | 568M | 8,4 |
+| e5-small gốc (MaxP) | 12,1 | 28,3 | 49,3 | – | 103 | 64 MB | 118M | 8,3 |
+| e5-small fine-tune (b) | 12,2 | 28,5 | 49,0 | – | 103 | 64 MB | 118M | 6,2 |
+| **e5-small chưng cất (c)** | **11,9** | **28,4** | **50,1** | **21,3 / 34,8** | 103 | 64 MB | 118M | 6,2 |
+
+BM25 (cài đặt Python của RQ1, CPU): dựng chỉ mục 11,6 s (một lần), tìm **502,9 ms/câu**, RAM 1,9 GB. Gộp với e5 (c) mỗi câu: RRF 65,2 ms (`rrf_rank` duyệt và sắp toàn bộ danh sách BM25 có điểm > 0), cộng có trọng số 0,24 ms (chỉ top 100 mỗi bên). Tổng một câu hybrid trên CPU 4 luồng khoảng 28 + 503 + 65 ≈ **596 ms** (RRF) hoặc ≈ **532 ms** (cộng có trọng số), cộng các trung vị nên chỉ là ước lượng.
+
+Đọc bảng:
+- Fine-tune **không đổi tốc độ** (cùng kiến trúc): mọi model 568M đều khoảng 22–24 ms trên GPU và 221–229 ms trên CPU 4 luồng.
+- Đọc dài **không đổi tốc độ mỗi câu** (câu hỏi ngắn, một vector mỗi điều); chỉ dựng kho lâu hơn: 1.024 token +27%, 2.048 token +42%, MaxP 512 +81% và kho lớn hơn 42%.
+- int8 phía câu hỏi: AITeamVN trên CPU 225 → 57 ms (nhanh 3,9 lần).
+- Model nhỏ e5 (c): CPU 28 ms, nhanh 7,9 lần so với AITeamVN FP32 và 2,0 lần so với AITeamVN int8; thêm int8 còn 21 ms. Dựng kho nhanh 3,4 lần, kho nhỏ hơn một nửa.
+- BM25 tốn gấp khoảng 18 lần chính e5 (c) trên CPU, nên hybrid làm mất lợi thế tốc độ của model nhỏ.
+
+Giới hạn: thời gian nạp model lần đầu trên GPU có cả tải model (25–26 s cho model gốc tải lần đầu), nên cột nạp dùng số CPU (lúc đó model đã có trong cache). RAM đỉnh ở `latency-all/*_cpu.json` gồm cả bước tách cửa sổ MaxP và bản int8 (dòng AITeamVN 512 và e5 (c)), nên không so trực tiếp giữa các dòng. Các dòng không-MaxP cũng đi qua cùng hàm tìm như MaxP (thêm bước lấy max trên chỉ số đơn vị, dưới 0,3 ms) để mọi dòng dùng chung một đoạn code. Mục "Đo độ trễ lại cho sạch" ở trên: kernel Kaggle lỗi và không được sửa; bảng này thay cho nó.

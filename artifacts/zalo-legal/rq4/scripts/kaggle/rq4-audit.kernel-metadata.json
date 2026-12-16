@@ -1,0 +1,1 @@
+{"id": "anquocc/rq4-audit", "title": "rq4-audit", "code_file": "rq4_audit.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": true, "dataset_sources": [], "competition_sources": [], "kernel_sources": ["anquocc/crossdomain-eval-2x2", "anquocc/zalo-rq2rq3-test", "anquocc/crossdomain-data-prep"]}

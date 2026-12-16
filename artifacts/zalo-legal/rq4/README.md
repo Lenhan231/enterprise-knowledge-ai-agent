@@ -1,6 +1,6 @@
 # RQ4: cấu hình chốt trên Zalo Legal có chuyển sang tri thức doanh nghiệp luật không?
 
-Trạng thái: **đã chạy** (15–16/12/2026; xem [Kết quả](#kết-quả)). Mọi quyết định dưới đây được chốt trước khi xem số test; mọi thay đổi sau đó ghi ở [Thay đổi sau khi chạy](#thay-đổi-sau-khi-chạy).
+Trạng thái: **đã chạy, đóng băng 16/12/2026** (xem [Kết quả](#kết-quả) và [Kiểm định](#kiểm-định-theo-kế-hoạch-audit-16-12)). Mọi quyết định dưới đây được chốt trước khi xem số test; mọi thay đổi sau đó ghi ở [Thay đổi sau khi chạy](#thay-đổi-sau-khi-chạy).
 
 Thay kế hoạch ghi ngày 2026-12-12 (Zalo + Trung Lâm A/B). Lý do: doanh nghiệp của đề tài là doanh nghiệp luật, vừa trả lời câu hỏi pháp luật vừa trả lời tri thức nội bộ, nên bộ "enterprise" phải là tài liệu của đơn vị pháp lý. Trung Lâm không còn dùng ở RQ4; `artifacts/trunglam/` vẫn đóng băng như cũ.
 
@@ -127,22 +127,68 @@ Recall@30 của `aiteam` là 0,47–0,73 ở CSConDa, EduCoQA, ViHealthQA và 0,
 | RQ2 + `aiteamrr` 512 (3 seed) | 0,864 ± 0,001 | 732 | 0,755 | 0,977–0,982 |
 | **RQ2 + RQ3 MaxP (3 seed)** | **0,854 ± 0,005** | 747 | 0,715 | 0,977–0,982 |
 
-RQ2 + RQ3 cao hơn `aiteam` + RQ3 ở cả 3 seed: +0,011, +0,012, +0,017. Chưa tính CI ghép cặp cho chênh lệch này. `aiteam` 0,832 và `aiteamrr` 0,852 khớp RQ1 và RQ3; `aiteam` + RQ3 0,840 khớp RQ3; RQ2 0,785–0,792 khớp RQ2 (sai khác ≤ 0,001).
+`aiteam` 0,832 và `aiteamrr` 0,852 khớp RQ1 và RQ3; `aiteam` + RQ3 0,840 khớp RQ3; RQ2 0,785–0,792 khớp RQ2 (sai khác ≤ 0,001). Gộp điều trùng (`--collapse-duplicates`): `aiteam` 0,841, `aiteamrr` 0,863, `aiteam` + RQ3 0,845–0,853, RQ2 0,792–0,799, RQ2 + RQ3 0,857–0,868; kết luận không đổi.
+
+### Kiểm định theo kế hoạch (audit 16/12)
+
+Kernel [anquocc/rq4-audit](https://www.kaggle.com/code/anquocc/rq4-audit), script [scripts/rq4_audit.py](scripts/rq4_audit.py), log [results/rq4-audit-20261216.md](results/rq4-audit-20261216.md). Chấm lại đúng các run đã lưu, không chạy lại model (trừ e5-small gốc). "Cả hai" = RQ2 seed s + RQ3 seed s.
+
+**Họ so sánh của "cả hai", Holm trên 9 phép/bộ (3 đối thủ × 3 seed).** Có ý nghĩa sau Holm:
+
+| Bộ | Cả hai − `aiteam`+`aiteamrr` | Cả hai − RQ2+`aiteamrr` | Cả hai − `aiteam`+RQ3 |
+|---|---|---|---|
+| Zalo test | ns (−0,004 đến +0,006) | ns | +0,011 / +0,012 / +0,017; chỉ s44 qua Holm |
+| ALQAC 2023, 2024, 2025, ViRE | ns | ns (s44 ALQAC 2023 p=0,014, mất sau Holm) | ns |
+| CSConDa | **−0,047 đến −0,065** | ns (s44 −0,015) | **−0,040 đến −0,055** |
+| EduCoQA | **+0,052 đến +0,058** | **+0,052 đến +0,059** | ns |
+| ViHealthQA | ns | ns | −0,010 đến −0,013; chỉ s43 qua Holm |
+
+**RQ3 so với `aiteamrr` (cùng pool `aiteam`), TOST ±0,03, CI90.** Tương đương ở cả 3 seed trên Zalo, ALQAC 2024, ALQAC 2025, ViRE, CSConDa, ViHealthQA. ALQAC 2023: RQ3 cao hơn +0,018 và +0,023 (s42, s44; không tương đương), s43 tương đương. EduCoQA: RQ3 cao hơn +0,047 đến +0,052 (CI90 không chạm 0). Trên Zalo RQ3 thấp hơn `aiteamrr` 0,009–0,016, vẫn trong biên.
+
+**Chuyển miền (mức tăng trên bộ − mức tăng trên Zalo, bootstrap không ghép cặp, CI95).**
+- RQ2 − `aiteam`: không khác Zalo ở ALQAC 2023–2025, CSConDa, ViHealthQA; tốt hơn ở EduCoQA (+0,09) và ViRE (+0,04).
+- RQ3 − `aiteamrr`: lớn hơn Zalo ở ALQAC 2023 (+0,03), EduCoQA (+0,06), ViRE (+0,02 ở 2/3 seed); các bộ khác ns.
+- Cả hai − `aiteam`+`aiteamrr`: kém hơn Zalo ở CSConDa (−0,04 đến −0,07), tốt hơn ở EduCoQA (+0,05); còn lại ns (ViHealthQA s44 −0,024, sát 0).
+
+**Đối chứng e5-small gốc (post-hoc, không có trong kế hoạch).** `intfloat/multilingual-e5-small` rev `614241f6`, MaxP 512, tiền tố `query: `/`passage: ` giống RQ2.
+
+| Bộ | e5-small gốc nDCG@10 | RQ2 − gốc (s42 / s43 / s44) |
+|---|---:|---|
+| Zalo test | 0,701 | +0,086 / +0,090 / +0,084 |
+| ALQAC 2023 | 0,834 | +0,040 / +0,045 / +0,044 |
+| ALQAC 2024 | 0,826 | +0,038 / +0,043 / +0,042 |
+| ALQAC 2025 | 0,812 | +0,044 / +0,049 / +0,047 |
+| ViRE | 0,951 | ns (+0,001 đến +0,004) |
+| CSConDa | 0,179 | +0,024 / +0,026 / +0,023 |
+| EduCoQA | 0,364 | +0,010 / +0,018 / +0,014 (chỉ s43 có ý nghĩa) |
+| ViHealthQA | 0,480 | ns (−0,002 đến −0,007) |
+
+e5-small gốc trên Zalo test khớp số của RQ2 (0,701). Distill giúp e5-small cả ngoài Zalo, nhưng ít hơn trên Zalo; RQ2 kém `aiteam` chủ yếu vì model nhỏ hơn, không phải vì fine-tune làm hỏng.
+
+### Kết luận RQ4
+
+1. **Reranker quyết định nhiều hơn embedding.** Sau rerank, khoảng cách giữa RQ2 và `aiteam` gần như biến mất ở ALQAC và Zalo.
+2. **RQ3 tương đương `aiteamrr`, không hơn,** trên 6/8 bộ (TOST ±0,03), kể cả Zalo. RQ3 chỉ hơn rõ ở EduCoQA và ALQAC 2023 (2/3 seed). Lợi thế thực tế của RQ3 là model nhỏ hơn, không phải chất lượng.
+3. **RQ2 + RQ3 không hơn `aiteam` + `aiteamrr`** ở Zalo và ALQAC; hơn ở EduCoQA, kém ở CSConDa. Cấu hình nào tốt nhất phụ thuộc miền.
+4. **Fine-tune có chuyển miền**, đo trên e5-small gốc: +0,04 ở ALQAC, +0,02 ở CSConDa, ~0 ở ViRE và ViHealthQA, so với +0,09 trên Zalo.
 
 ### So với dự đoán
 
-- **D1 (cả hai cao hơn từng thành phần, mức tăng thêm nhỏ hơn tổng hai mức tăng riêng):** đúng về hướng trên Zalo: RQ2 + RQ3 = 0,854 > aiteam + RQ3 = 0,840 và > RQ2 = 0,787. Không kiểm được phần "tổng hai mức tăng" vì RQ2 đơn lẻ kém baseline 0,045.
-- **D2 (mức tăng của model fine-tune ngoài Zalo nhỏ hơn trên Zalo):** không đúng cho RQ3. Trên Zalo RQ3 chỉ thêm +0,008 so với `aiteam`; ngoài Zalo thêm +0,014 đến +0,057 ở 5/7 bộ. RQ2 kém `aiteam` cả trên Zalo (−0,045) lẫn ở đa số bộ ngoài Zalo (−0,034 đến −0,061), nên không có chênh lệch rõ giữa Zalo và ngoài Zalo.
+- **D1 (cả hai cao hơn từng thành phần, mức tăng thêm nhỏ hơn tổng hai mức tăng riêng):** đúng một phần trên Zalo: cả hai > `aiteam` + RQ3 (+0,011 đến +0,017, chỉ s44 qua Holm) và > RQ2. Không hơn `aiteam` + `aiteamrr` hay RQ2 + `aiteamrr`. Không kiểm được phần "tổng hai mức tăng" vì RQ2 đơn lẻ kém baseline 0,045.
+- **D2 (mức tăng của model fine-tune ngoài Zalo nhỏ hơn trên Zalo):** đúng cho RQ2 khi so với e5-small gốc (+0,09 trên Zalo, 0 đến +0,05 ngoài Zalo). Sai cho RQ3 so với `aiteamrr`: mức tăng ngoài Zalo bằng hoặc lớn hơn Zalo (lớn hơn có ý nghĩa ở ALQAC 2023, EduCoQA, ViRE). So với `aiteam`, RQ2 kém ở cả Zalo lẫn ngoài Zalo với mức tương đương, trừ EduCoQA.
 
 ## Hạn chế
 
-- Mỗi bộ chạy một lần với 3 seed. Chưa có hiệu chỉnh Holm trong họ, chưa có bootstrap độc lập để so mức chuyển miền giữa các bộ.
-- Không tách được RQ2 kém do fine-tune hay do model nhỏ hơn `aiteam` khoảng 5 lần: chưa chạy e5-small gốc làm đối chứng.
-- Ba dòng ALQAC không độc lập (câu hỏi trùng nhau giữa các năm). ALQAC ViRE là tập con 530 câu, gần trần.
+- Mỗi cấu hình chạy một lần cho mỗi seed (3 seed). Holm áp dụng trong từng bộ, không áp dụng xuyên 8 bộ.
+- Đối chứng e5-small gốc là post-hoc, chỉ một lần chạy, không có trong kế hoạch.
+- Pool `aiteam` chỉ đọc 512 token đầu mỗi điều, còn RQ2 dùng MaxP (cửa sổ 512, bước 256). So sánh RQ2 với `aiteam` vì vậy nghiêng về RQ2 ở bộ có đơn vị dài; `aiteam` được train với 2.048 token.
+- RQ4 không đo độ trễ hay bộ nhớ; RQ3 nhỏ hơn `aiteamrr` nhưng chưa có số đo trên cùng máy.
+- ALQAC 2025 bỏ 1 câu (`train_alqac25_520`) vì gold `Luật Trồng trọt` Điều 64 không có trong `law.json`.
+- Ba bộ ALQAC không độc lập (câu hỏi trùng nhau giữa các năm). ALQAC ViRE là tập con 530 câu, gần trần (e5-small gốc đã 0,951).
 - CSConDa chỉ lấy mẫu 1.000/8.349 câu. ViHealthQA có nhiều câu trả lời gần trùng nhau.
 - Tác giả đoạn ngữ cảnh của CSConDa và EduCoQA chưa kiểm hết.
-- Mọi model chỉ đọc tối đa 512 token mỗi cửa sổ; `aiteam` được train với 2.048.
-- Dữ liệu ngoài Zalo chưa có giấy phép tái sử dụng rõ cho ViRE (CC BY-NC) và ViHealthQA; không phân phối lại.
+- Test Zalo đã được RQ1, RQ2, RQ3 mở nhiều lần trước RQ4.
+- Giấy phép: ViRE CC BY-NC, ViHealthQA chưa rõ; không phân phối lại dữ liệu.
 
 ## Thay đổi sau khi chạy
 
@@ -150,10 +196,9 @@ RQ2 + RQ3 cao hơn `aiteam` + RQ3 ở cả 3 seed: +0,011, +0,012, +0,017. Chưa
 - **15/12:** ALQAC 2023–2025 đầy đủ thay ALQAC ViRE làm bộ chính; ViRE giữ làm đối chiếu. Chạy 3 seed thay vì 1 seed.
 - **15/12:** cùng một bộ test được chấm nhiều lần (14/12 và 15/12) với cùng seed 42 cho số giống nhau. Test không dùng để chọn cấu hình.
 - **16/12:** ô RQ2 + RQ3 trên Zalo test được chạy như kế hoạch. Test Zalo đã được RQ2 và RQ3 mở trước đó; lần này chạy lại cùng cấu hình.
-- **Chưa làm theo kế hoạch:** phép so không ghép cặp giữa hai bộ (chuyển miền), hiệu chỉnh Holm trong họ, và tập viết tay 40–50 câu. Kế hoạch về chấm nhãn bằng 3 thành viên và kappa chỉ áp dụng cho bộ tự dựng, nay không dùng.
+- **16/12, audit:** thêm Holm trong họ, TOST RQ3 vs `aiteamrr`, bootstrap không ghép cặp cho chuyển miền, Zalo gộp điều trùng (đều theo kế hoạch, làm sau khi đã thấy số). Thêm đối chứng e5-small gốc (ngoài kế hoạch). Sửa kết luận cũ "RQ3 tăng rõ ở 5/7 bộ": con số đó so với `aiteam` không rerank; so với `aiteamrr` thì RQ3 tương đương ở đa số bộ. Đưa script dựng dữ liệu ([scripts/crossdomain_data_prep.py](scripts/crossdomain_data_prep.py)) và metadata kernel ([scripts/kaggle/](scripts/kaggle/)) vào repo; script đọc HF token qua Kaggle Secret, không có token trong file.
+- **Không làm:** tập viết tay 40–50 câu. Kế hoạch về chấm nhãn bằng 3 thành viên và kappa chỉ áp dụng cho bộ tự dựng, nay không dùng.
 
-## Còn lại
+## Trạng thái
 
-1. Chạy e5-small gốc làm đối chứng cho RQ2 trên các bộ ngoài Zalo.
-2. Bootstrap độc lập và Holm cho so sánh chuyển miền, nếu cần báo cáo chính thức.
-3. Kiểm giấy phép ViHealthQA trước khi nộp.
+**Đóng băng 16/12/2026.** Không chạy thêm thí nghiệm RQ4; mọi số trong báo cáo lấy từ README này và [results/](results/). Việc ngoài phạm vi, nếu có thời gian sau bảo vệ: đo độ trễ RQ3 vs `aiteamrr` trên cùng máy, chạy `aiteam` với MaxP, kiểm giấy phép ViHealthQA.

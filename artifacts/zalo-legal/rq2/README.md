@@ -475,7 +475,7 @@ Câu hỏi: BM25 có bù được phần model nhỏ kém AITeamVN không? Khôn
 | Hiệu so với G dense [CI95] | −0,032 [−0,065; 0,000] | −0,033 [−0,066; −0,001] | −0,039 [−0,070; −0,007] |
 | hit@1 hybrid/dense (McNemar p) | 16/32 (0,029) | 15/31 (0,026) | 12/31 (0,005) |
 
-FE@5 gần như không đổi (211–212 so với 211–214). BM25 tốn thêm khoảng 294 ms/câu (CPU máy cá nhân, Python thuần), gấp khoảng 10 lần G trên CPU. Kết luận: BM25 **làm G kém đi** trên dev (cùng hướng với AITeamVN: hybrid 0,735 so với dense 0,783), chủ yếu đẩy điều đúng khỏi hạng 1. Không mở test cho phần này. Giới hạn: danh sách dense chỉ có top 100 (RQ1 gộp toàn bộ xếp hạng); phần bị cắt nhiều nhất 1/161 điểm RRF, không đảo được kết luận này. Kết quả: `zalo-rq2-out/hybrid-g/dev/`.
+FE@5 gần như không đổi (211–212 so với 211–214). BM25 (cài đặt Python thuần của RQ1) đo được khoảng 294 ms/câu trên CPU máy cá nhân; số này chia đều cả bước dựng chỉ mục cho 240 câu, nên thời gian tìm thật mỗi câu thấp hơn, và không đo cùng máy với G. Chưa đo pipeline hybrid hoàn chỉnh hay bản BM25 tối ưu. Kết luận: BM25 **làm G kém đi** trên dev (cùng hướng với AITeamVN: hybrid 0,735 so với dense 0,783), chủ yếu đẩy điều đúng khỏi hạng 1. Không mở test cho phần này. Giới hạn: danh sách dense chỉ có top 100 (RQ1 gộp toàn bộ xếp hạng); phần bị cắt nhiều nhất 1/161 điểm RRF, không đảo được kết luận này. Kết quả: `zalo-rq2-out/hybrid-g/dev/`.
 
 ### Kết quả dev thêm: cộng có trọng số, và dự đoán ghi trước khi mở test (2026-12-16)
 
@@ -516,6 +516,6 @@ Lần chạy Colab đầu dừng trước khi chấm (thiếu thư mục cache, 
 | H1: w 0,3 − AITeamVN 512 | −0,043 | −0,041 | −0,039 | vẫn kém | **Đúng** |
 | RRF − G dense (không dự đoán) | −0,027 | −0,034 | −0,028 | – | kém, như trên dev |
 
-recall@30: w 0,3 giảm (0,979/0,977/0,982 → 0,953/0,954/0,956, đúng H1); RRF lại tăng nhẹ (→ 0,985/0,985/0,984), nên RRF có thể có ích làm nguồn ứng viên cho reranker (chưa thử). BM25 trên CPU Colab: 571 ms/câu.
+recall@30: w 0,3 giảm (0,979/0,977/0,982 → 0,953/0,954/0,956, đúng H1); RRF lại tăng nhẹ (→ 0,985/0,985/0,984; khoảng 5/788 câu), nhưng trên dev không tăng (0,956/0,956/0,952 so với 0,956/0,965/0,954), nên không dùng làm căn cứ chọn RRF. BM25 trên CPU Colab: 571 ms/câu (cùng cách đo như dev: gồm cả dựng chỉ mục, Python thuần; không so trực tiếp với số độ trễ của G).
 
 Kết luận: BM25 **không** bù được phần G kém AITeamVN. Mức tăng của cộng có trọng số trên dev (+0,011 đến +0,020) phần lớn là do chọn w trên chính dev; trên test còn khoảng 0. Train + chưng cất là phần làm e5-small tốt lên: +0,085 đến +0,091 so với bản gốc trên test.

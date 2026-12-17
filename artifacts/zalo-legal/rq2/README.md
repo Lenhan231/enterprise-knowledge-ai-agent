@@ -573,3 +573,14 @@ Ghi chú khác từ cùng lượt rà soát:
 - Holm trong `final_test.py` chia nhóm theo seed nên họ 4 (không có seed) đứng riêng một nhóm cỡ 1. Kết luận họ 4 dựa trên TOST (CI90), không dựa vào p, nên không đổi.
 - `eval/score.py` dùng chung code chỉ số với RQ1: `mrr@5`/`ndcg@5` chia hạng khi hoà điểm, còn `hit@1`/`mrr@10`/`ndcg@10` phá hoà theo thứ tự danh sách, nên đôi khi MRR@5 > MRR@10. Mọi kết luận RQ2 dựa trên nDCG@10, không dùng chỉ số @5.
 - Khi đo thời gian trên GPU, ma trận vector ngẫu nhiên để float32 (không đổi sang FP16): làm số tìm kiếm trên GPU chậm hơn thực tế chút ít (dưới 1 ms), không đổi kết luận.
+
+## Đối chứng chưng cất cùng cấu hình (ghi 2026-12-17, TRƯỚC khi chạy)
+
+Lý do (bản phân công rà soát 17/12): G (c) và G (b) khác nhau ba chỗ (chưng cất, lr 5e-5 so với 2e-5, skip-top 2 so với 0), nên họ 6 (+0,051 / +0,061 / +0,052 trên test) chỉ cho biết **cấu hình (c) tốt nhất hơn cấu hình (b) tốt nhất**, chưa tách được phần của chưng cất. Bằng chứng một phần có sẵn: grid dev seed 42 cùng lr 5e-5, skip 0: (b) 0,7715, (c) trọng số 1 0,8006 (+0,029).
+
+Chạy: `small_g.py --rows skip --cells b:5e-5 --skip-top 2 --no-latency --test-root ...`, seed 42/43/44, Colab. Cùng dữ liệu train, cùng cửa sổ MaxP, cùng 4 negative đầu như nhánh MNRL của (c) (cùng `skip-top 2`), cùng luật chọn epoch trên dev; chỉ bỏ phần chưng cất. Gọi là `b_m` (b khớp cấu hình). (c) không train lại: dùng run test đã có (`test-g/s4x_c/test/`). Đây là lần chấm test thứ ba của G (sau lần test khoá và phần phân tích thêm 16/12), chỉ mô tả, không thuộc họ 1–6.
+
+Dự đoán (khoá tại đây):
+- H3. (c) − `b_m` trên test dương ở cả ba seed, trong khoảng +0,015 đến +0,05 nDCG@10 (tức nhỏ hơn hoặc bằng mức họ 6), CI95 theo câu không chứa 0 ở ít nhất hai seed.
+- `b_m` trên dev không hơn (b) lr 2e-5 skip 0 (0,773 / 0,778 / 0,780) quá 0,01.
+Báo thêm: CI95 theo cụm và hiệu khi bỏ Nghị định 100 (`robust_test.py`).

@@ -1,0 +1,1 @@
+{"id": "anquocc/rq4-fix", "title": "rq4-fix", "code_file": "rq4_fix.py", "language": "python", "kernel_type": "script", "is_private": false, "enable_gpu": true, "enable_internet": true, "dataset_sources": [], "competition_sources": [], "kernel_sources": ["anquocc/crossdomain-eval-2x2", "anquocc/zalo-rq2rq3-test", "anquocc/crossdomain-data-prep", "ltrngnhn/zalo-rq3-test"]}

@@ -24,7 +24,9 @@ Thư mục `../trunglam/` giữ nguyên, phần RQ1 ở đó đã đóng băng. 
 
 ## Chia train/dev chung cho RQ2 và RQ3
 
-[`split.py`](split.py) (seed 42, chạy lại cho cùng kết quả): bỏ 24 + 15 câu trên, gom các câu train dùng chung điều luật thành nhóm, rồi đưa nguyên nhóm vào dev đến khi dev đủ 10%. Kết quả: **2.153 train, 240 dev**, dev không chung điều luật nào với train, giống quan hệ giữa train và test. Test 788 câu chỉ mở một lần lúc cuối mỗi RQ.
+[`split.py`](split.py) (seed 42, chạy lại cho cùng kết quả): bỏ 24 + 15 câu trên, gom các câu train dùng chung điều luật thành nhóm, rồi đưa nguyên nhóm vào dev đến khi dev đủ 10%. Kết quả: **2.153 train, 240 dev**, dev không chung điều luật nào với train, giống quan hệ giữa train và test. Cả bốn RQ dùng lại cùng 788 câu test Zalo.
+
+**Lịch sử chọn baseline RQ1.** [V1](rq1/results/metrics.json) so 33 cấu hình trên test và chọn `hyb_aiteam+aiteamrr` (731/788 FE@5). Sau khi đã xem kết quả đó, [V2](rq1/results/v2-dev-selection/metrics.json) chọn `aiteam` trên dev (211/240, so với 207/240 của hybrid có reranker). Trong [51 cấu hình V2 trên test](rq1/results/v2-test/metrics.json), hai hệ thống lần lượt đạt 715 và 731/788. Trường `selection` của bảng test chỉ mô tả thứ hạng. V2 tách bước chọn baseline sang dev, nhưng 788 câu này đã được xem ở V1 nên không thể coi là tập kiểm chứng độc lập cho thiết kế V2.
 
 ```bash
 python artifacts/zalo-legal/split.py split.json   # chỉ ghi ID câu hỏi
@@ -40,7 +42,7 @@ Ba điều cần biết khi đọc kết quả (kiểm 16/12 trên đúng revisi
 
 RQ2 và RQ3 làm song song, hai người. Người làm được tự chọn model nền, cách lấy hard negative, loss, siêu tham số và số epoch. Năm điều dưới đây phải giữ chung, để bảng 2×2 (embedding × reranker) và RQ4 ghép được:
 
-1. **Dữ liệu.** Chỉ train trên 2.153 câu train và chỉ chọn mọi thứ (checkpoint, siêu tham số, cách lấy negative) trên 240 câu dev, theo [`split.py`](split.py). Hard negative chỉ lấy từ câu train. Không đụng 788 câu test cho tới lần chạy cuối, và chỉ mở test **một lần**.
+1. **Dữ liệu.** Chỉ train trên 2.153 câu train và chỉ chọn mọi thứ (checkpoint, siêu tham số, cách lấy negative) trên 240 câu dev, theo [`split.py`](split.py). Hard negative chỉ lấy từ câu train. Khóa cấu hình của từng RQ trước khi chấm test. Ghi riêng các phân tích sau khi đã xem test.
 2. **Model nền.** Phải công khai và không rò rỉ: **không dùng bkai** (đã train trên Zalo, xem mục dưới).
 3. **Chấm.** Dùng [`eval/score.py`](eval/), so với baseline RQ1 bằng `--reference`. Không tự viết code chấm khác.
 4. **Ghi trước khi mở test.** Viết cấu hình cuối và dự đoán kết quả vào README của `rq2/` hoặc `rq3/` (có ngày), commit, rồi mới chạy test. Chạy 3 seed.

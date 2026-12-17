@@ -8,12 +8,12 @@ Trên cùng top-30 của baseline RQ1 (`aiteam`, dense riêng, 512 token), test 
 
 | Câu hỏi | Trả lời | Số chính (test) |
 |---|---|---|
-| **1. Có nên thêm reranker không?** | **Có.** | `aiteamrr` 512 hơn không rerank +0,020, CI95 [+0,007; +0,034], p Holm 0,016. Tốt nhất: `aiteamrr` 1024 (0,884). |
+| **1. Có nên thêm reranker không?** | Có bằng chứng cho `aiteamrr` 512. Với trò MaxP, chưa đủ bằng chứng. | `aiteamrr` 512 hơn không rerank +0,020, CI95 [+0,007; +0,034], p Holm 0,016. Tốt nhất: `aiteamrr` 1024 (0,884). |
 | **2a. Cấu hình chưng cất đã dò trên dev có hơn BCE mặc định không?** | **Có**, ở cả 3 seed, cả 512 và MaxP. | Trò hơn `mminilm` công khai +0,08 đến +0,11 và hơn `mminilm` BCE mặc định +0,02 đến +0,10 (p Holm < 0,01). |
 | **2b. Model nhỏ có thay được reranker lớn không?** | **Chưa đạt tiêu chí tương đương** (TOST ±0,03). | Trò + MaxP (0,840) kém `aiteamrr` 1024 −0,041 đến −0,048, kém `aiteamrr` MaxP −0,026 đến −0,033; CI90 không nằm trong ±0,03 ở seed nào. |
 | **Đổi lại được gì?** | Nhanh và nhỏ hơn nhiều. | 225 so với 1258–1555 ms/câu trên T4 (5,6–7 lần); bản cắt từ vựng 25,1M so với 568M tham số, metric bằng hệt bản đầy đủ (top-5 trùng hoàn toàn). |
 
-Câu chốt: *chưng cất đưa model nhỏ tới gần model lớn (kém 0,03–0,05 nDCG@10) với tốc độ gấp khoảng 6 lần và kích thước nhỏ hơn khoảng 23 lần; cần chất lượng tối đa thì dùng `aiteamrr` 1024.*
+**Kết luận theo đối chứng.** Trên test, lấy trung bình ba seed theo câu rồi bootstrap 442 cụm điều luật, trò MaxP hơn BCE MaxP +0,0279 nDCG@10 (CI95 [+0,0139, +0,0415]). So với giữ nguyên thứ hạng truy hồi, hiệu chỉ +0,0080 [−0,0324, +0,0559]. So với thầy MaxP, hiệu là −0,0286 [−0,0452, −0,0110]. Các CI thăm dò này áp dụng cho từng cặp cấu hình. Bảng test chưa tách riêng tác động của loss.
 
 ## 2. Bằng chứng
 
@@ -209,7 +209,49 @@ BCE đã dò so với chưng cất (lr 3e-5, skip 2), 3 seed, nDCG@10 dev 512 c�
 | 44 | 0,7877 | 0,7953 |
 | Trung bình | 0,7906 | 0,7906 |
 
-Trên dev ở 512 hai cách **hòa**. Không trái với test: dev chỉ có 14,2% câu có điều đúng dài hơn 1024 token (test 30,3%), và khoảng cách chưng cất − BCE trên test dồn ở điều dài. Chưng cất seed 42 lần này được 0,7874, so với 0,7929 khi dò và 0,7902 trong notebook test: thêm bằng chứng cho mức dao động giữa các lần chạy ghi ở mục 6. Bảng so MaxP kèm CI95 chỉ có trong output render của notebook; chưa chép vào đây.
+Trên dev ở 512 hai cách **hòa**. Không trái với test: dev chỉ có 14,2% câu có điều đúng dài hơn 1024 token (test 30,3%), và khoảng cách chưng cất − BCE trên test dồn ở điều dài. Chưng cất seed 42 lần này được 0,7874, so với 0,7929 khi dò và 0,7902 trong notebook test: thêm bằng chứng cho mức dao động giữa các lần chạy ghi ở mục 6.
+
+#### Chấm lại MaxP trên dev ngày 17/12/2026
+
+Dùng 12 ranking từ ba kernel dev. Đã kiểm tra cả 240 ID và tập 30 ứng viên của từng câu khớp giữa các lượt. KD luôn dùng LR 3e-5, skip 2. Điểm là nDCG@10 trên dev, dùng lại dữ liệu đã chọn cấu hình.
+
+| BCE (LR, skip) | Seed | BCE | KD | KD − BCE | CI95 theo cụm |
+|---|---|---:|---:|---:|---|
+| 2e-5, 0 | 42 | 0,8083 | 0,8201 | +0,0119 | |
+| 2e-5, 0 | 43 | 0,8199 | 0,8235 | +0,0036 | |
+| 2e-5, 0 | 44 | 0,8042 | 0,8199 | +0,0157 | |
+| 2e-5, 0 | Trung bình 3 seed | 0,8108 | 0,8212 | +0,0104 | [−0,0094, +0,0285] |
+| 3e-5, 2 | 42 | 0,8141 | 0,8201 | +0,0060 | |
+| 3e-5, 2 | 43 | 0,8088 | 0,8235 | +0,0147 | |
+| 3e-5, 2 | 44 | 0,7910 | 0,8199 | +0,0289 | |
+| **3e-5, 2** | **Trung bình 3 seed** | 0,8046 | 0,8212 | **+0,0165** | [−0,0046, +0,0365] |
+
+Khi khớp LR và skip, KD cao hơn BCE ở cả ba seed. CI95 vẫn chứa 0 nên chưa đủ bằng chứng quy lợi thế trên test cho riêng loss. Các CI dưới đây và ở bảng trên dùng hiệu ghép cặp trung bình ba seed cho từng câu rồi lấy mẫu lại theo cụm điều luật 10.000 lần (seed 42). CI phản ánh biến động theo cụm trên các lần train đã có.
+
+#### Thay cách sinh nhãn mềm của thầy
+
+Giữ cách chấm trò bằng MaxP, LR 3e-5 và skip 2. Thầy MaxP dùng logit cao nhất qua các cửa sổ và cache riêng. Nhóm dài có ít nhất một điều đúng trên 1.024 token theo tokenizer của thầy. Δ là nDCG@10 của trò học từ thầy MaxP trừ trò học từ thầy 512.
+
+| Nhóm | Câu / cụm | Δ seed 42 / 43 / 44 | Δ trung bình | CI95 theo cụm |
+|---|---:|---|---:|---|
+| Toàn dev | 240 / 167 | −0,0164 / +0,0026 / +0,0020 | −0,0039 | [−0,0140, +0,0066] |
+| Điều dài | 34 / 17 | 0,0000 / +0,0145 / −0,0033 | +0,0037 | [−0,0166, +0,0205] |
+| Còn lại | 206 / 150 | −0,0191 / +0,0007 / +0,0029 | −0,0052 | [−0,0163, +0,0067] |
+
+Chưa thấy lợi ích rõ của việc đổi nhãn thầy sang MaxP. Nhóm dài chỉ có 17 cụm và hiệu đổi dấu giữa các seed. Giữ nguyên cấu hình đã đóng băng. Đây là phân tích bổ sung trên dev, không chấm lại test.
+
+Nguồn bổ sung gồm [BCE seed 43 và 44, v2](https://www.kaggle.com/code/ltrngnhn/zalo-rq3-bce-matched-dev) và [thầy MaxP ba seed, v2](https://www.kaggle.com/code/ltrngnhn/zalo-rq3-teacher-maxp-dev). Seed 42 của BCE và đối chứng KD thầy 512 lấy từ kernel lưới ở mục 9.2.
+
+Tái lập từ thư mục `artifacts/zalo-legal` với [script chấm dev](results/dev_bce_maxp.py) và môi trường Python của dự án.
+
+```bash
+out=$(mktemp -d)
+kaggle kernels output ltrngnhn/zalo-rq3-bce-grid-dev -p "$out" --page-size 200 --file-pattern 'dev-.*(lr3e-05-skip2|lr2e-05-skip0).*maxp.jsonl'
+kaggle kernels output ltrngnhn/zalo-rq3-bce-matched-dev/2 -p "$out" --file-pattern 'dev-.*-maxp.jsonl'
+kaggle kernels output ltrngnhn/zalo-rq3-teacher-maxp-dev/2 -p "$out" --file-pattern 'dev-(.*-maxp.jsonl|long-ids.json)'
+curl -fsSL https://huggingface.co/datasets/GreenNode/zalo-ai-legal-text-retrieval-vn/resolve/12d76d4d04b94ceada970fcfbe7fec20bfa97389/qrels/train.jsonl -o "$out/train.jsonl"
+python rq3/results/dev_bce_maxp.py "$out"
+```
 
 
 ### 9.3 So các reranker lớn có sẵn ([ltrngnhn/zalo-rq3-big-rerankers](https://www.kaggle.com/code/ltrngnhn/zalo-rq3-big-rerankers))

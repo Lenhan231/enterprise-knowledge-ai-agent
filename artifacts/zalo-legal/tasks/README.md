@@ -12,8 +12,8 @@ Giữ nguyên kết quả đóng băng. Ghi riêng mọi phân tích bổ sung s
 
 ## [RQ2 · Embedding](../rq2/README.md) — Huy
 
-- [ ] **P0 · Tách tác dụng của chưng cất.** Dùng [small_g.py](../rq2/small_g.py) chạy đối chứng FT không KD với `--cells b:5e-5 --skip-top 2`, seed 42/43/44. Giữ nguyên dữ liệu, cách chọn cửa sổ, negative của nhánh MNRL và luật chọn epoch như G(c). Báo Δ nDCG@10 của G(c) so với đối chứng theo seed và CI95 theo cụm. Trước khi có kết quả, chỉ quy mức tăng G(c) so với G(b) cho toàn bộ thay đổi cấu hình.
-- [ ] **P0 · Sửa kết luận về AITeamVN.** Đặt kết quả cả test, CI theo cụm và kết quả bỏ NĐ 100 cạnh nhau. Nêu rõ hiệu ứng FT đổi dấu khi bỏ nhóm này.
+- [x] **P0 · Tách tác dụng của chưng cất.** Dùng [small_g.py](../rq2/small_g.py) chạy đối chứng FT không KD với `--cells b:5e-5 --skip-top 2`, seed 42/43/44. Giữ nguyên dữ liệu, cách chọn cửa sổ, negative của nhánh MNRL và luật chọn epoch như G(c). Báo Δ nDCG@10 của G(c) so với đối chứng theo seed và CI95 theo cụm. Trước khi có kết quả, chỉ quy mức tăng G(c) so với G(b) cho toàn bộ thay đổi cấu hình.
+- [x] **P0 · Sửa kết luận về AITeamVN.** Đặt kết quả cả test, CI theo cụm và kết quả bỏ NĐ 100 cạnh nhau. Nêu rõ hiệu ứng FT đổi dấu khi bỏ nhóm này.
 
 ## [RQ3 · Reranker](../rq3/README.md) — Nhân
 

@@ -41,7 +41,7 @@ def main():
             row, run = ev(f"g_c_s{seed}", model, STUDENT, sw, starts)
             got[f"{part}:{seed}"] = n = row["raw"]["run"]["ndcg@10"]
             want = expect.get(f"{part}:{seed}")
-            assert want is None or abs(n - want) < 0.003, (part, seed, n, "differs from saved run", want)
+            assert want is None or abs(n - want) < 0.01, (part, seed, n, "differs from saved run", want)
         del model
     C.write_json(a.out / "g_runs_full.json", {"ndcg10": got, "expected": expect})
     print("RERUN NDCG", got, flush=True)

@@ -1,12 +1,15 @@
 """Extract page text for the upload-to-chunks path."""
 
 from functools import lru_cache
+import logging
 import os
+import subprocess
 
 import fitz
 
 
 FAST_PDF_ENGINE = "fast_pdf"
+logger = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=1)
@@ -24,7 +27,7 @@ def _reader():
     })
 
 
-def _ocr_page(page):
+def _rapidocr_page(page):
     import cv2
     import numpy as np
 
@@ -33,6 +36,22 @@ def _ocr_page(page):
     image = np.frombuffer(pixels.samples_mv, dtype=np.uint8).reshape(pixels.height, pixels.width, 3)
     result = _reader()(cv2.cvtColor(image, cv2.COLOR_RGB2BGR), use_cls=True)
     return "\n".join(result.txts or ())
+
+
+def _tesseract_page(page, language):
+    scale = min(150 / 72, 2200 / max(page.rect.width, page.rect.height))
+    pixels = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY, alpha=False)
+    dpi = max(1, round(scale * 72))
+    pixels.set_dpi(dpi, dpi)
+    result = subprocess.run(
+        ["tesseract", "stdin", "stdout", "-l", language, "--psm", "3"],
+        input=pixels.tobytes("png"),
+        capture_output=True,
+        check=True,
+        timeout=25,
+        env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+    )
+    return result.stdout.decode("utf-8").strip()
 
 
 def parse_fast_pdf(content, metadata, language):
@@ -49,12 +68,15 @@ def parse_fast_pdf(content, metadata, language):
                 for image in page.get_image_info()
             )
             if scanned:
-                text = _ocr_page(page).strip()
-                method = "rapidocr.latin"
+                try:
+                    text = _tesseract_page(page, language)
+                except (OSError, subprocess.SubprocessError) as error:
+                    logger.warning("Tesseract failed on PDF page %s: %s", page_number, type(error).__name__)
+                    text = ""
+                method = "tesseract"
                 if not text:
-                    textpage = page.get_textpage_ocr(language=language, dpi=120, full=True)
-                    text = page.get_text(textpage=textpage, sort=True).strip()
-                    method = "tesseract"
+                    text = _rapidocr_page(page).strip()
+                    method = "rapidocr.latin"
                 if not text and native:
                     text, method = native, "pymupdf"
             else:

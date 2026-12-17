@@ -49,7 +49,8 @@ For the next stage, read the [chunking guide](../../core/chunking/README.md).
 ## Quick PDF chunks
 
 In Upload, **Quick PDF chunks** extracts page text for passage review. It reads
-embedded PDF text and applies Latin-script RapidOCR to scanned pages. After the
+embedded PDF text and applies Vietnamese/English Tesseract to scanned pages,
+with Latin-script RapidOCR as a fallback when a page returns no text. After the
 first checkpoint with text, Upload can show up to three preview chunks. It saves
 page one independently, then processes the remaining pages in batches of three.
 The existing chunking worker saves the complete set after all pages finish.

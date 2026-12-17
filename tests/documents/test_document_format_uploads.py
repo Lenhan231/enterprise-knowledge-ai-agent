@@ -59,7 +59,7 @@ class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
             source = pdf.tobytes()
         with (
             patch.dict("os.environ", {"DOCUMENT_PROCESSING_URL": ""}),
-            patch("document_processing.fast_pdf._ocr_page", return_value="OCR text from the scan.") as ocr,
+            patch("document_processing.fast_pdf._tesseract_page", return_value="OCR text from the scan.") as ocr,
         ):
             parsed = DocumentProcessor({"parser_engine": "fast_pdf"}).process("report.pdf", source, {})
         self.assertEqual(ocr.call_count, 1)
@@ -67,6 +67,13 @@ class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
         chunks = ChunkingProcessor().process(parsed)["chunks"]
         self.assertEqual([chunk["metadata"]["page_number"] for chunk in chunks], [1, 2])
         self.assertEqual([chunk["text"] for chunk in chunks], ["Native text stays intact.", "OCR text from the scan."])
+        with (
+            patch.dict("os.environ", {"DOCUMENT_PROCESSING_URL": ""}),
+            patch("document_processing.fast_pdf._tesseract_page", return_value=""),
+            patch("document_processing.fast_pdf._rapidocr_page", return_value="Fallback scan text."),
+        ):
+            parsed = DocumentProcessor({"parser_engine": "fast_pdf"}).process("report.pdf", source, {})
+        self.assertEqual(parsed["elements"][1]["text"], "Fallback scan text.")
 
     async def test_quick_pdf_preview_preserves_original_page_number(self):
         with patch.object(main, "pdf_jobs") as jobs_context:

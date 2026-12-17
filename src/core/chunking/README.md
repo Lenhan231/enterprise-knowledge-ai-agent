@@ -103,7 +103,7 @@ PYTHONPATH=src .venv/bin/python -m core.chunking.worker --once
 
 `--once` processes at most one document, returns 1 on processing/database
 failure, and returns 0 on success or an empty queue. Without it the worker
-polls continuously; `CHUNKING_POLL_INTERVAL_SECONDS` defaults to 5. It uses
+polls continuously; `CHUNKING_POLL_INTERVAL_SECONDS` defaults to 1. It uses
 `DATABASE_URL` and the existing `DOCUMENT_CHUNKING_STRATEGY` setting. SIGTERM
 stops polling and lets the current transaction finish; forced termination
 rolls back uncommitted work. Failures are logged with document ID, marked

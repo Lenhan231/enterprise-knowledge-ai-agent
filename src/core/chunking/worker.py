@@ -92,7 +92,7 @@ def main() -> int:
     parser.add_argument("--once", action="store_true", help="Process at most one eligible document and exit")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    interval = float(os.getenv("CHUNKING_POLL_INTERVAL_SECONDS", "5"))
+    interval = float(os.getenv("CHUNKING_POLL_INTERVAL_SECONDS", "1"))
     if not math.isfinite(interval) or interval <= 0:
         parser.error("CHUNKING_POLL_INTERVAL_SECONDS must be positive and finite")
     processor = ChunkingProcessor({"chunking_strategy": os.getenv("DOCUMENT_CHUNKING_STRATEGY", "sentence")})

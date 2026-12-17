@@ -260,6 +260,7 @@ class VietOcrModel(BaseOcrModel):
             recognition_batches = 0
             orientation_batches = 0
 
+            debug_logging = _LOGGER.isEnabledFor(logging.DEBUG)
             with TimeRecorder(conv_res, "ocr"):
                 region_discovery_started = time.perf_counter()
                 layout = page.predictions.layout
@@ -274,15 +275,6 @@ class VietOcrModel(BaseOcrModel):
                 else:
                     ocr_regions = [(rect, "page") for rect in self.get_ocr_rects(page)]
                 component_seconds["region_discovery"] = time.perf_counter() - region_discovery_started
-                print(
-                    "OCR regions before line detection:",
-                    page_number,
-                    [
-                        [round(rect.l, 1), round(rect.t, 1), round(rect.r, 1), round(rect.b, 1)]
-                        for rect, _label in ocr_regions
-                    ],
-                    flush=True,
-                )
                 cells: list[TextCell] = []
                 cell_region_indices: list[int] = []
                 page_lines = []
@@ -316,10 +308,11 @@ class VietOcrModel(BaseOcrModel):
                         })
                     orientation_diagnostic["correction_clockwise"] = doc_orientation
                     self.orientation_diagnostics.append(orientation_diagnostic)
-                    _LOGGER.info(
-                        "OCR_REGION_ORIENTATION %s",
-                        json.dumps(orientation_diagnostic, separators=(",", ":")),
-                    )
+                    if debug_logging:
+                        _LOGGER.debug(
+                            "OCR_REGION_ORIENTATION %s",
+                            json.dumps(orientation_diagnostic, separators=(",", ":")),
+                        )
                     region_index = self._orientation_counts.get(page_number, 0) + 1
                     self._orientation_counts[page_number] = region_index
                     if doc_orientation:
@@ -447,7 +440,8 @@ class VietOcrModel(BaseOcrModel):
                     }
                     self._save_crop_debug(line, diagnostic, text, region_label)
                     self.routing_diagnostics.append(diagnostic)
-                    _LOGGER.info("OCR_LINE_ROUTE %s", json.dumps(diagnostic, separators=(",", ":")))
+                    if debug_logging:
+                        _LOGGER.debug("OCR_LINE_ROUTE %s", json.dumps(diagnostic, separators=(",", ":")))
                     line_orientation_diagnostic = {
                         "scope": "text_line",
                         "page_number": page_number,
@@ -463,10 +457,11 @@ class VietOcrModel(BaseOcrModel):
                         "bbox_coordinate_origin": diagnostic["bbox_coordinate_origin"],
                     }
                     self.orientation_diagnostics.append(line_orientation_diagnostic)
-                    _LOGGER.info(
-                        "OCR_LINE_ORIENTATION %s",
-                        json.dumps(line_orientation_diagnostic, separators=(",", ":")),
-                    )
+                    if debug_logging:
+                        _LOGGER.debug(
+                            "OCR_LINE_ORIENTATION %s",
+                            json.dumps(line_orientation_diagnostic, separators=(",", ":")),
+                        )
                     if not text:
                         continue
                     cells.append(

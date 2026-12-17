@@ -196,7 +196,10 @@ class DoclingProcessor:
         if profile:
             logger.info(
                 "DOCLING_PIPELINE_PROFILE %s",
-                json.dumps({"invoice_id": invoice_id, "source_format": source_format, "components": profile}, separators=(",", ":")),
+                json.dumps(
+                    {"invoice_id": invoice_id, **log_context, "components": profile},
+                    separators=(",", ":"),
+                ),
             )
 
         docling_status = getattr(result.status, "value", str(result.status))

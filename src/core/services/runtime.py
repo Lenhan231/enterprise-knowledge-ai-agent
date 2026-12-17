@@ -285,6 +285,7 @@ def parse(body: Parse):
             json.dumps(
                 {
                     "invoice_id": invoice_id,
+                    "document_id": log_context.get("document_id"),
                     "filename_extension": source_format,
                     "content_bytes": len(content) if "content" in locals() else None,
                     "status": result_status,

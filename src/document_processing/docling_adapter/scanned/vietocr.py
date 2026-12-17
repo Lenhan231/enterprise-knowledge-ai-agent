@@ -207,17 +207,15 @@ class VietOcrModel(BaseOcrModel):
     ) -> list[TextCell]:
         """Drop exact repeated OCR lines from overlapping Docling text regions."""
         kept: list[TextCell] = []
-        kept_regions: list[int] = []
+        boxes_by_text: dict[str, list[tuple[int, tuple[float, float, float, float]]]] = {}
         for cell, region_index in zip(cells, region_indices):
             text = re.sub(r"\s+", " ", unicodedata.normalize("NFC", cell.text).casefold()).strip()
             box = cls._cell_bbox(cell)
+            matching_boxes = boxes_by_text.setdefault(text, [])
             duplicate = False
-            for previous, previous_region in zip(kept, kept_regions):
-                if region_index == previous_region or text != re.sub(
-                    r"\s+", " ", unicodedata.normalize("NFC", previous.text).casefold()
-                ).strip():
+            for previous_region, previous_box in matching_boxes:
+                if region_index == previous_region:
                     continue
-                previous_box = cls._cell_bbox(previous)
                 left, top = max(box[0], previous_box[0]), max(box[1], previous_box[1])
                 right, bottom = min(box[2], previous_box[2]), min(box[3], previous_box[3])
                 intersection = max(0.0, right - left) * max(0.0, bottom - top)
@@ -228,7 +226,7 @@ class VietOcrModel(BaseOcrModel):
                     break
             if not duplicate:
                 kept.append(cell)
-                kept_regions.append(region_index)
+                matching_boxes.append((region_index, box))
         return kept
 
     @classmethod

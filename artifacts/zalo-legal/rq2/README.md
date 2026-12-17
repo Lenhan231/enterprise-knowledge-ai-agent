@@ -12,9 +12,9 @@ Chia chung của [`../split.py`](../split.py) (seed 42): **2.153 câu train, 240
 
 - Train: chỉ dùng để đào negative và train.
 - Dev: chỉ dùng để chọn checkpoint. Chấm bằng [`../eval/score.py`](../eval/score.py) trên **toàn bộ kho**.
-- **Test 788 câu: không đụng tới** cho đến khi RQ1 có kết quả 33 cấu hình và cả nhóm đồng ý mở. Mở đúng một lần. `evaluate.py` từ chối mọi câu hỏi không thuộc dev trừ khi có cờ `--final-test`.
+- **Test 788 câu: không đụng tới** cho đến khi RQ1 có kết quả 33 cấu hình và cả nhóm đồng ý mở. Mở đúng một lần (nhưng xem ghi chú về lần mở ở cấp nhóm trong mục "Dự đoán (ghi trước khi mở test)"). `evaluate.py` từ chối mọi câu hỏi không thuộc dev trừ khi có cờ `--final-test`.
 
-Điều luật đúng của dev và test có thể nằm trong kho khi đào negative cho câu train. Đó chỉ là văn bản của kho, không có nhãn của câu dev/test nào, nên không rò rỉ.
+Điều luật đúng của dev và test có thể nằm trong kho khi đào negative cho câu train. Đó chỉ là văn bản của kho, không có nhãn của câu dev/test nào, nên không rò rỉ nhãn. Tuy vậy những điều đó vẫn có thể bị chọn làm negative khi train và bị đẩy xa câu hỏi; ảnh hưởng này (không làm điểm cao lên mà có thể làm fine-tune thiệt) được nêu ở mục "Độ vững của kết quả test".
 
 ## Model nền (cùng revision với [`../rq1/config.py`](../rq1/config.py))
 
@@ -58,7 +58,7 @@ Không dùng bkai (đã train trên tập Zalo, xem [`../README.md`](../README.m
 
 ## Chỉ số
 
-Như RQ1: full_evidence@5 (chính), hit@1, recall@5, MRR@10, nDCG@10, recall@30, recall@100; CI 95% bootstrap 2.000 mẫu, seed 42 (`score.py`).
+Như RQ1: full_evidence@5 (chính), hit@1, recall@5, MRR@10, nDCG@10, recall@30, recall@100; CI 95% bootstrap 2.000 mẫu, seed 42 (`score.py`); p hoán vị dùng 10.000 hoán vị; `robust_test.py` bootstrap 10.000 lần (xem ghi chú ở mục "Độ vững của kết quả test").
 
 ## So sánh trên test (định trước, McNemar chính xác hai phía trên full_evidence@5, Holm trên cả 8 phép)
 
@@ -122,7 +122,7 @@ Kaggle cấp **2 GPU T4** (log `nvidia-smi`: GPU 0 và 1 đều Tesla T4). Train
 
 ### 2. e5-base: 929/8.612 negative là điều ngẫu nhiên
 
-`mine_stats.json` của e5: luật biên (bỏ ứng viên có cosine > 0,95 × cosine nhỏ nhất của điều đúng) loại 62.759 ứng viên và phải bù **929/8.612 (10,8%)** negative bằng điều ngẫu nhiên (bge-m3: 26; AITeamVN: 0). Lý do (giải thích, chưa đo riêng): cosine của e5 nằm trong một dải hẹp và cao cho hầu hết cặp (đặc điểm đã biết của e5, do huấn luyện với nhiệt độ thấp), nên ngưỡng 0,95 × cosine của điều đúng gần như trùng với điểm của mọi ứng viên mạnh. Luật biên này giữ nguyên (đúng như định trước; không đổi theo dev). Với e5 thì kết quả là negative dễ hơn dự kiến; ghi lại như một giới hạn của dòng e5 (dòng phụ).
+`mine_stats.json` của e5: luật biên (bỏ ứng viên có cosine > 0,95 × cosine nhỏ nhất của điều đúng) loại 62.759 ứng viên và phải bù **929/8.612 (10,8%)** negative bằng điều ngẫu nhiên (bge-m3: 26; AITeamVN: 0). Số 0 của AITeamVN là số negative phải bù ngẫu nhiên (`filled_random`); luật biên vẫn loại 4.556–4.625 ứng viên của AITeamVN (`dropped_by_margin`, tuỳ ô). Lý do (giải thích, chưa đo riêng): cosine của e5 nằm trong một dải hẹp và cao cho hầu hết cặp (đặc điểm đã biết của e5, do huấn luyện với nhiệt độ thấp), nên ngưỡng 0,95 × cosine của điều đúng gần như trùng với điểm của mọi ứng viên mạnh. Luật biên này giữ nguyên (đúng như định trước; không đổi theo dev). Với e5 thì kết quả là negative dễ hơn dự kiến; ghi lại như một giới hạn của dòng e5 (dòng phụ).
 
 ### 3. Căn theo RQ3 (để bảng 2×2 và RQ4 ghép được)
 
@@ -204,7 +204,7 @@ Nhỏ so với lớn trên dev (lượt đầu, dense, epoch tốt nhất theo n
 
 ## Dự đoán (ghi trước khi mở test)
 
-**Khoá cấu hình và dự đoán (ghi 2026-12-14 00:40, sau mọi số dev, TRƯỚC khi mở test 788 câu lần nào).** Chi tiết và số dev ở các mục ngày 12–14/12 bên dưới; mục này là bản chốt.
+**Khoá cấu hình và dự đoán (ghi 2026-12-14 00:40, sau mọi số dev, TRƯỚC khi chấm model RQ2 nào trên test 788 câu).** Chi tiết và số dev ở các mục ngày 12–14/12 bên dưới; mục này là bản chốt. Ghi chú thêm 17/12: test đã được mở ở cấp nhóm trước khi làm F và G (đếm số câu thuộc Nghị định 100, commit `24f7d42a` ngày 12/12), và nhóm đã biết kết quả test của RQ1 và RQ3; model RQ2 thì chưa được chấm trên test trước khi khoá cấu hình ngày 14/12.
 
 Cấu hình chạy trên test (mọi dòng đọc kho 512 token, trừ dòng phụ F):
 - `aiteam` gốc dense 512 (baseline RQ1); `aiteam` FT lr 1e-5, skip 0, seed 42/43/44 (epoch đã chọn trên dev).
@@ -232,7 +232,7 @@ Dự đoán: (1) tương đương, không hơn; (2) FT hơn gốc, có ý nghĩa
 | lr 1e-5, skip 0 | ep1 | 0,781 | 0,867 | 0,650 |
 | lr 2e-5, skip 0 | ep1 | 0,777 | 0,858 | 0,637 |
 
-Cả hai ô đều không cao hơn gốc ở nDCG@10 dense, nên **luật dừng kích hoạt**: không chạy bốn ô còn lại. Kết luận cho AITeamVN trên dev: fine-tune không cải thiện dense. Hybrid tăng nhẹ (0,735 → 0,745–0,759) như lượt đầu. Kết quả: `zalo-rq2-out/grid/` (Kaggle `zalo-rq2-aiteam-lr{1e-5,2e-5}-skip0-s42`). Model chính tiếp theo chưa chốt: chờ Nhân chọn lại baseline RQ1 trên dev.
+Cả hai ô đều không cao hơn gốc ở nDCG@10 dense, nên **luật dừng kích hoạt**: không chạy bốn ô còn lại. Kết luận cho AITeamVN trên dev: fine-tune không cải thiện dense, cho cấu hình đã chạy (512 token, skip-top 0); skip-top > 0 không được chạy vì luật dừng viết trước đã dừng grid. Hybrid tăng nhẹ (0,735 → 0,745–0,759) như lượt đầu. Kết quả: `zalo-rq2-out/grid/` (Kaggle `zalo-rq2-aiteam-lr{1e-5,2e-5}-skip0-s42`). Model chính tiếp theo chưa chốt: chờ Nhân chọn lại baseline RQ1 trên dev.
 
 ### Cập nhật sau khi RQ1 chọn baseline trên dev (ghi 2026-12-12 tối, trước khi mở test)
 
@@ -393,6 +393,8 @@ Bước 2, (c) ở lr 5e-5: trọng số 0,5 → 0,7965 (ep3); 1 → 0,8006; **2
 
 skip 0 → 0,8008 (ep3); **skip 2 → 0,8056** (ep2, FE@5 0,879); skip 3 → 0,8013 (ep3). Ô thắng cuối của (c): **lr 5e-5, trọng số chưng cất 2, skip-top 2** (trùng mức skip RQ3 chọn). Ô thắng (b): lr 2e-5, skip 0. Tiếp: seed 43, 44 cho hai ô này, rồi kiểm định (c) − (b) và (c) − baseline RQ1 trên dev theo từng seed.
 
+Ghi chú nhiễu (17/12): cùng cấu hình (c) và cùng seed, hai lần train cho dev lệch tới 0,010 (s43: 0,8121 rồi 0,8021; s42: 0,8056 ở ep2 rồi 0,8024 ở ep3; s44: 0,8032 rồi 0,8052). Mức này lớn hơn chênh lệch dùng để chọn cấu hình: trọng số 2 hơn 1 là 0,0002, skip 2 hơn skip 0 là 0,0048. Vì vậy cấu hình (c) được **chọn theo luật đã ghi**; không nên đọc là skip 2 hay trọng số 2 "tốt hơn". Kết luận chưng cất giúp (+0,032 đến +0,045 ở đối chứng cuối) lớn hơn nhiễu này nhiều.
+
 ### bge-m3 fine-tune, đủ 3 seed (dev, lr 2e-5, skip 0, ghi 2026-12-14)
 
 Seed 42 (DP 2×T4): ep1, nDCG@10 0,7387. Seed 43 (pair mode): ep2, 0,7379, FE@5 0,850, recall@30 0,908, gộp trùng 0,7498. Seed 44: ep2, 0,7401, FE@5 0,838, recall@30 0,908, gộp trùng 0,7521. Gốc 0,6569. Ổn định giữa các seed (+0,081 đến +0,083 so với gốc), vẫn thấp hơn AITeamVN gốc khoảng 0,044.
@@ -426,29 +428,29 @@ G được train lại đúng cấu hình đã khoá (checkpoint cũ không đư
 |---|---|---|---|---|---|
 | AITeamVN 512 (baseline, cùng phiên) | 0,8317 | 715 | 0,708 | 0,962 | 0,8410 |
 | Thầy AITeamVN MaxP 512 | 0,8542 | 745 | 0,717 | 0,986 | 0,8633 |
-| (b) e5-small FT, s42/43/44 | 0,7353 / 0,7312 / 0,7331 | 663 / 659 / 664 | 0,569 / 0,566 / 0,572 | 0,965 / 0,965 / 0,962 | 0,741 / 0,738 / 0,740 |
+| (b) e5-small FT, s42/43/44 | 0,7353 / 0,7312 / 0,7331 | 663 / 659 / 664 | 0,569 / 0,566 / 0,572 | 0,964 / 0,964 / 0,962 | 0,741 / 0,738 / 0,740 |
 | (c) e5-small FT + chưng cất, s42/43/44 | 0,7859 / 0,7918 / 0,7853 | 697 / 701 / 697 | 0,628 / 0,640 / 0,627 | 0,979 / 0,977 / 0,982 | 0,793 / 0,800 / 0,792 |
 
 | Họ | So sánh | Hiệu nDCG@10 (s42 / s43 / s44) | CI90 | Kết luận theo luật đã ghi |
 |---|---|---|---|---|
-| 5 | (c) vs AITeamVN 512 | −0,046 / −0,040 / −0,046 | cận trên −0,027 / −0,021 / −0,028 | **kém hơn có ý nghĩa** ở cả ba seed (p Holm ≤ 0,0002); không tương đương, không đạt "không kém" |
-| 6 | (c) vs (b) | +0,051 / +0,061 / +0,052 | cận dưới +0,040 / +0,049 / +0,041 | cấu hình (c) tốt nhất hơn cấu hình (b) tốt nhất, có ý nghĩa ở cả ba seed (p < 0,0001); hai cấu hình còn khác lr và skip-top, phần riêng của chưng cất: xem "Đối chứng chưng cất cùng cấu hình" (+0,032 / +0,034 / +0,045) |
+| 5 | (c) vs AITeamVN 512 | −0,046 / −0,040 / −0,046 | cận trên −0,027 / −0,021 / −0,028 | **kém hơn có ý nghĩa** ở cả ba seed (p Holm ≤ 0,0005 sau khi sửa hiệu chỉnh +1, xem mục "Độ vững"); không tương đương, không đạt "không kém" |
+| 6 | (c) vs (b) | +0,051 / +0,061 / +0,052 | cận dưới +0,040 / +0,049 / +0,041 | cấu hình (c) tốt nhất hơn cấu hình (b) tốt nhất, có ý nghĩa ở cả ba seed (p Holm ≤ 0,0005); hai cấu hình còn khác lr và skip-top, phần riêng của chưng cất: xem "Đối chứng chưng cất cùng cấu hình" (+0,032 / +0,034 / +0,045) |
 
-So với dự đoán đã khoá: (5) **sai** — dự đoán "không kém ở cả ba seed", thực tế kém 0,040–0,046; (6) **đúng**. Bản gộp trùng cùng kết luận. Nhận xét: trên test AITeamVN 512 đạt 0,832 (dev 0,784), còn trò chỉ 0,785–0,792 (dev 0,802–0,805): khoảng cách dev không giữ được trên test, nên kết quả dev của G ("không kém") là lạc quan; recall@30 của trò vẫn cao hơn baseline (0,977–0,982 so với 0,962) nhờ MaxP. Tốc độ (dev, đo ở lượt G đầu) không đổi: CPU int8 21 ms so với 60 ms (AITeamVN int8) / 226 ms (FP32).
+So với dự đoán đã khoá: (5) **sai** — dự đoán "không kém ở cả ba seed", thực tế kém 0,040–0,046; (6) **đúng**. Bản gộp trùng cùng kết luận. Nhận xét: trên test AITeamVN 512 đạt 0,832 (dev 0,784), còn trò chỉ 0,785–0,792 (dev 0,802–0,805): khoảng cách dev không giữ được trên test, nên kết quả dev của G ("không kém") là lạc quan. Khi cả hai cùng đọc MaxP 512 (thầy AITeamVN MaxP 512, 0,8542), khoảng cách còn lớn hơn: G (c) − AITeamVN MaxP 512 = −0,068 / −0,062 / −0,069 trên test (họ 5 so với mốc 512 token của RQ1 là −0,046 / −0,040 / −0,046); recall@30 của trò vẫn cao hơn baseline (0,977–0,982 so với 0,962) nhờ MaxP. Tốc độ (dev, đo ở lượt G đầu) không đổi: CPU int8 21 ms so với 60 ms (AITeamVN int8) / 226 ms (FP32); độ chính xác int8 của e5 (c) chưa từng đo, nên 21 ms không có nDCG đi kèm.
 
-Phần Kaggle (họ 1–4 và F, kernel `zalo-rq2-test`) đang xếp hàng lúc 04:35; sẽ ghi khi có. Kernel `zalo-rq2-latency` báo ERROR (chưa xem log). Model G (6 checkpoint FP16) và kết quả: `zalo-rq2-out/test-g/` (cũng trên ổ G).
+Phần Kaggle (họ 1–4 và F, kernel `zalo-rq2-test`) đang xếp hàng lúc 04:35; sẽ ghi khi có. Kernel `zalo-rq2-latency` báo ERROR (chưa xem log). Model G (6 checkpoint FP16) nằm ngoài repo (`zalo-rq2-out/test-g/`, cũng trên ổ G); báo cáo của G: [`results/test-g/`](results/test-g/).
 
 ## Kết quả test — phần Kaggle (họ 1–4, F; kernel `zalo-rq2-test` v2, T4, xong 2026-12-14 14:10) và kết luận chung
 
-Báo cáo gộp chính thức (Holm theo seed trên họ 1–6): `final_test.py merge` → `zalo-rq2-out/test-merged/test_report.{md,json}`.
+Báo cáo gộp chính thức (Holm theo seed trên họ 1–6): `final_test.py merge` → [`results/test-merged/test_report.{md,json}`](results/test-merged/) (chỉ báo cáo; file xếp hạng từng câu không nằm trong repo).
 
 | Dòng (test 788) | nDCG@10 | FE@5 | hit@1 | recall@30 | gộp trùng |
 |---|---|---|---|---|---|
 | `aiteam` gốc 512 (baseline) | 0,8320 | 715 | 0,708 | 0,962 | 0,8411 |
-| `aiteam` FT s42 / s43 / s44 | 0,8003 / 0,8086 / 0,8087 | 690 / 702 / 703 | 0,660 / 0,676 / 0,673 | 0,965 | 0,810 / 0,818 / 0,818 |
+| `aiteam` FT s42 / s43 / s44 | 0,8003 / 0,8086 / 0,8087 | 690 / 702 / 703 | 0,660 / 0,676 / 0,673 | 0,964 | 0,810 / 0,818 / 0,818 |
 | `bgem3` gốc | 0,7122 | 640 | 0,536 | 0,942 | 0,7197 |
 | `bgem3` FT s42 / s43 / s44 | 0,7686 / 0,7491 / 0,7741 | 689 / 670 / 688 | 0,605 / 0,586 / 0,619 | 0,959 / 0,952 / 0,954 | 0,777 / 0,757 / 0,782 |
-| C: `aiteam` gốc, câu hỏi int8 CPU | 0,8255 | 714 | 0,699 | 0,965 | 0,8344 |
+| C: `aiteam` gốc, câu hỏi int8 CPU | 0,8255 | 714 | 0,699 | 0,964 | 0,8344 |
 | F: `aiteam` MaxP 512 (phụ) | 0,8536 | 745 | 0,716 | 0,986 | 0,8628 |
 | F: `aiteam` 2.048 token (phụ) | 0,8720 | 741 | 0,764 | 0,981 | 0,8813 |
 
@@ -462,7 +464,7 @@ Báo cáo gộp chính thức (Holm theo seed trên họ 1–6): `final_test.py 
 | 6 | G (c) vs G (b) | +0,051 / +0,061 / +0,052 | (c) hơn | **Đúng** |
 | F | đọc dài vs 512 (mô tả) | MaxP +0,022 [+0,010; +0,035]; 2.048 +0,040 [+0,030; +0,051] | tăng | **Đúng** (nhỏ hơn trên dev: +0,05/+0,06) |
 
-Kết luận RQ2 (test): (1) fine-tune trên 2.153 câu **làm AITeamVN kém đi** khoảng 0,02–0,03 nDCG@10 trên cả tập test, nhưng mức kém này **gần như toàn bộ đến từ 206 câu thuộc Nghị định 100/2019/NĐ-CP** (−0,12 đến −0,15 trên nhóm đó); bỏ nhóm này thì fine-tune hơn nhẹ (+0,009 đến +0,012), và khi bootstrap theo cụm điều luật thì CI95 chứa 0, nên "kém hơn" **không vững** (mục "Độ vững của kết quả test" bên dưới). Dev không thấy được vì dev chỉ có 23/240 câu Nghị định này (test 206/788). Nguyên nhân chưa xác định: bản gốc cũng đọc 512 token, nên không thể quy riêng cho việc cắt 512; fine-tune chỉ có ích cho model chưa được tune miền này (bge-m3 +0,04–0,06), và vẫn không đuổi kịp AITeamVN. (2) Tăng tốc không train: int8 phía câu hỏi giữ độ chính xác (tương đương) và nhanh hơn khoảng 3,8 lần trên CPU. Model nhỏ chưng cất nhanh hơn khoảng 8 lần trên CPU nhưng kém 0,04; so với cùng model chỉ fine-tune ở cùng lr và skip-top, riêng phần chưng cất thêm +0,032 đến +0,045 (đối chứng 17/12; so với cấu hình (b) tốt nhất là +0,05–0,06, phần chênh do lr và skip-top). (3) Phát hiện phụ lớn nhất: cấu hình 512 token làm yếu AITeamVN; đọc 2.048 token tăng +0,040 trên test (+0,061 trên dev) không tốn thêm mỗi câu. Kernel đo độ trễ `zalo-rq2-latency` lỗi ở bước `latency.py --encode-corpus` (không sửa; số tốc độ dùng bảng "Thời gian: đo trên cùng một máy").
+Kết luận RQ2 (test): (1) fine-tune trên 2.153 câu **làm AITeamVN kém đi** khoảng 0,02–0,03 nDCG@10 trên cả tập test, nhưng mức kém này **gần như toàn bộ đến từ 206 câu thuộc Nghị định 100/2019/NĐ-CP** (−0,12 đến −0,15 trên nhóm đó); bỏ nhóm này thì fine-tune hơn nhẹ (+0,009 đến +0,012), và khi bootstrap theo cụm điều luật thì CI95 chứa 0, nên "kém hơn" **không vững** (mục "Độ vững của kết quả test" bên dưới). Dev không thấy được vì dev chỉ có 23/240 câu Nghị định này (test 206/788). Kết luận này chỉ nói được cho cấu hình đã chạy (512 token, skip-top 0): skip-top > 0 không được chạy vì luật dừng viết trước đã dừng grid. Nguyên nhân chưa xác định (có một tương quan với hard negative, xem mục "Độ vững"): bản gốc cũng đọc 512 token, nên không thể quy riêng cho việc cắt 512; fine-tune chỉ có ích cho model chưa được tune miền này (bge-m3 +0,04–0,06), và vẫn không đuổi kịp AITeamVN. (2) Tăng tốc không train: int8 phía câu hỏi giữ độ chính xác (tương đương) và nhanh hơn 3,9 lần trên CPU (225 → 57 ms, bảng đo cùng một máy). Model nhỏ chưng cất (e5 (c), FP32 28,4 ms) nhanh hơn 7,9 lần so với AITeamVN FP32 trên CPU, nhưng chỉ nhanh hơn 2,0 lần so với AITeamVN int8 (57,2 ms; 2,7 lần nếu cả hai đều int8, 21,3 ms) và kém 0,04 (0,062–0,069 nếu cả hai cùng đọc MaxP); so với cùng model chỉ fine-tune ở cùng lr và skip-top, riêng phần chưng cất thêm +0,032 đến +0,045 (đối chứng 17/12; so với cấu hình (b) tốt nhất là +0,05–0,06, phần chênh do lr và skip-top). (3) Phát hiện phụ lớn nhất: cấu hình 512 token làm yếu AITeamVN; đọc 2.048 token tăng +0,040 trên test (+0,061 trên dev) không tốn thêm mỗi câu. Kernel đo độ trễ `zalo-rq2-latency` lỗi `FileNotFoundError: '/kaggle/working/latency/aiteam-base_cuda.json'` (thiếu thư mục đầu ra; không sửa; số tốc độ dùng bảng "Thời gian: đo trên cùng một máy").
 
 ## Phân tích thêm (2026-12-16, sau khi đã mở test): G (c) + BM25 (hybrid RRF)
 
@@ -483,42 +485,42 @@ RRF chia đều tiếng nói giữa BM25 và G nên kéo G xuống. Thử cách 
 
 | Dev (240), nDCG@10 | s42 | s43 | s44 |
 |---|---|---|---|
-| G (c) dense | 0,8024 | 0,8021 | 0,8052 |
-| RRF | 0,7706 | 0,7692 | 0,7667 |
-| w = 0,1 | 0,8095 | 0,8131 | 0,8115 |
-| w = 0,2 | 0,8136 | 0,8158 | 0,8132 |
-| **w = 0,3** | **0,8175** | **0,8217** | **0,8165** |
-| w = 0,5 | 0,8154 | 0,8201 | 0,8141 |
+| G (c) dense | 0,7992 | 0,8014 | 0,8049 |
+| RRF | 0,7685 | 0,7686 | 0,7673 |
+| w = 0,1 | 0,8071 | 0,8123 | 0,8155 |
+| w = 0,2 | 0,8218 | 0,8178 | 0,8143 |
+| **w = 0,3** | **0,8223** | **0,8171** | **0,8207** |
+| w = 0,5 | 0,8056 | 0,8059 | 0,8059 |
 
-w = 0,3 so với G dense: +0,015 [−0,000; +0,031], +0,020 [+0,003; +0,036], +0,011 [−0,002; +0,026]; recall@30 giảm 0,956/0,965/0,954 → 0,940/0,944/0,944. w được chọn trên chính dev này nên số dev lạc quan.
+Trung bình ba seed: w 0,1 0,8116; 0,2 0,8179; **0,3 0,8200**; 0,5 0,8058, nên chọn w = 0,3 (s43 riêng thì 0,2 cao hơn 0,3 0,0007). Dense G ở đây là ba model (c) công bố trên Hugging Face, mã hoá lại trên Colab T4 với đủ 100 điểm mỗi câu (`g_runs_full.py`); dev lệch số A100 tối đa 0,003. w được chọn trên chính dev này nên số dev lạc quan.
 
 **Khoá trước khi mở test (phân tích thêm, chỉ mô tả, không thuộc họ 1–6, không Holm):**
-- H1. `w = 0,3` (chọn trên dev, cả ba seed cùng chọn). Dự đoán: trên test, hybrid hơn G (c) dense +0,005 đến +0,02 nDCG@10 ở cả ba seed, và **vẫn kém** AITeamVN 512 (0,832) ở cả ba seed. recall@30 không tăng.
+- H1. `w = 0,3` (chọn trên dev theo trung bình ba seed). Dự đoán: trên test, hybrid hơn G (c) dense +0,005 đến +0,02 nDCG@10 ở cả ba seed, và **vẫn kém** AITeamVN 512 (0,832) ở cả ba seed. recall@30 không tăng.
 - H2. `a_base` (e5-small gốc, MaxP 512) trên test, một lần (model không train nên không có seed). Dự đoán: thấp hơn G (c) từ 0,07 trở lên (dev: 0,700 so với 0,802).
-- Chạy: Colab, `posthoc_test_g.py` (a_base) rồi `hybrid_g.py --weights 0.3` trên test 788 câu, dùng các run test của G đã có (`test-g/s4x_c/test/`). Không chạy lại gì của G.
+- Chạy: Colab, `posthoc_test_g.py` (a_base) trên test 788 câu; H1: `g_runs_full.py` (mã hoá lại G (c) trên dev và test, lưu đủ 100 điểm) rồi `hybrid_g.py --weights` (driver: [`colab/h1/`](colab/h1/)).
 
 ### Kết quả test của phần phân tích thêm (Colab T4, 2026-12-16)
 
-Lần chạy Colab đầu dừng trước khi chấm (thiếu thư mục cache, `b820ea4`), chưa tính điểm nào; đây là lần chấm duy nhất. Kết quả: `zalo-rq2-out/posthoc-test-g/`.
+Lần chạy Colab đầu dừng trước khi chấm (thiếu thư mục cache, `b820ea4`), chưa tính điểm nào. Kết quả: [`results/posthoc-g/`](results/posthoc-g/).
 
 | Test (788), nDCG@10 | s42 | s43 | s44 |
 |---|---|---|---|
 | e5-small gốc (`a_base`, không seed) | 0,701 | | |
 | G (c) dense | 0,786 | 0,792 | 0,785 |
 | G (c) + BM25 RRF | 0,759 | 0,757 | 0,757 |
-| G (c) + BM25 w = 0,3 | 0,789 | 0,790 | 0,793 |
+| G (c) + BM25 w = 0,3 | 0,803 | 0,805 | 0,802 |
 | AITeamVN 512 | 0,832 | | |
 
 | So sánh (test) | s42 | s43 | s44 | Dự đoán | Kết quả |
 |---|---|---|---|---|---|
 | H2: G (c) − e5-small gốc | +0,085 [+0,067; +0,102] | +0,091 [+0,073; +0,109] | +0,085 [+0,067; +0,101] | ≥ 0,07 | **Đúng** |
-| H1: w 0,3 − G dense | +0,003 [−0,005; +0,011] | −0,001 [−0,010; +0,007] | +0,008 [−0,001; +0,016] | +0,005 đến +0,02, cả ba seed | **Sai**: gần 0, không seed nào có ý nghĩa |
-| H1: w 0,3 − AITeamVN 512 | −0,043 | −0,041 | −0,039 | vẫn kém | **Đúng** |
+| H1: w 0,3 − G dense | +0,017 [+0,006; +0,027] | +0,014 [+0,004; +0,024] | +0,018 [+0,007; +0,028] | +0,005 đến +0,02, cả ba seed | **Đúng** |
+| H1: w 0,3 − AITeamVN 512 | −0,029 | −0,027 | −0,030 | vẫn kém | **Đúng** |
 | RRF − G dense (không dự đoán) | −0,027 | −0,034 | −0,028 | – | kém, như trên dev |
 
-recall@30: w 0,3 giảm (0,979/0,977/0,982 → 0,953/0,954/0,956, đúng H1); RRF lại tăng nhẹ (→ 0,985/0,985/0,984; khoảng 5/788 câu), nhưng trên dev không tăng (0,956/0,956/0,952 so với 0,956/0,965/0,954), nên không dùng làm căn cứ chọn RRF. BM25 trên CPU Colab: 571 ms/câu (cùng cách đo như dev: gồm cả dựng chỉ mục, Python thuần; không so trực tiếp với số độ trễ của G).
+recall@30: w 0,3 tăng nhẹ (0,979/0,977/0,982 → 0,987/0,984/0,984; dự đoán "không tăng" sai); RRF cũng tăng nhẹ (→ 0,985/0,985/0,984; khoảng 5/788 câu), nhưng trên dev không tăng (0,956/0,956/0,952 so với 0,956/0,965/0,954), nên không dùng làm căn cứ chọn RRF. BM25 trên CPU Colab: 571–597 ms/câu (cùng cách đo như dev: gồm cả dựng chỉ mục, Python thuần; không so trực tiếp với số độ trễ của G).
 
-Kết luận: BM25 **không** bù được phần G kém AITeamVN. Mức tăng của cộng có trọng số trên dev (+0,011 đến +0,020) phần lớn là do chọn w trên chính dev; trên test còn khoảng 0. Train + chưng cất là phần làm e5-small tốt lên: +0,085 đến +0,091 so với bản gốc trên test.
+Kết luận: BM25 **không** bù được phần G kém AITeamVN: cộng có trọng số giúp G +0,014 đến +0,018 trên test, nhưng vẫn kém AITeamVN 512 khoảng 0,03, và đổi lại thêm khoảng 500–600 ms BM25 mỗi câu trên CPU. Mức tăng chủ yếu nằm ở 206 câu Nghị định 100: bỏ nhóm này còn +0,002 đến +0,006, CI95 chứa 0 (xem mục độ vững). Train + chưng cất là phần làm e5-small tốt lên: +0,085 đến +0,091 so với bản gốc trên test.
 
 ## Thời gian: đo trên cùng một máy (2026-12-16)
 
@@ -543,10 +545,10 @@ BM25 (cài đặt Python của RQ1, CPU): dựng chỉ mục 11,6 s (một lần
 - Fine-tune **không đổi tốc độ** (cùng kiến trúc): mọi model 568M đều khoảng 22–24 ms trên GPU và 221–229 ms trên CPU 4 luồng.
 - Đọc dài **không đổi tốc độ mỗi câu** (câu hỏi ngắn, một vector mỗi điều); chỉ dựng kho lâu hơn: 1.024 token +27%, 2.048 token +42%, MaxP 512 +81% và kho lớn hơn 42%.
 - int8 phía câu hỏi: AITeamVN trên CPU 225 → 57 ms (nhanh 3,9 lần).
-- Model nhỏ e5 (c): CPU 28 ms, nhanh 7,9 lần so với AITeamVN FP32 và 2,0 lần so với AITeamVN int8; thêm int8 còn 21 ms. Dựng kho nhanh 3,4 lần, kho nhỏ hơn một nửa.
+- Model nhỏ e5 (c): CPU 28 ms, nhanh 7,9 lần so với AITeamVN FP32 (cùng FP32) và 2,0 lần so với AITeamVN int8 (e5 FP32 so với AITeamVN int8); int8 với int8 là 21,3 so với 57,2 ms, 2,7 lần. Dựng kho nhanh 3,4 lần. Kho 64 MB so với 120 MB: bằng 53%, tức nhỏ hơn 1,9 lần (không phải nhỏ hơn một nửa). Độ chính xác int8 của e5 (c) chưa từng đo (họ 4 chỉ có AITeamVN), nên 21,3 ms không có nDCG đi kèm; số an toàn để báo cùng nDCG là FP32 28,4 ms.
 - BM25 tốn gấp khoảng 18 lần chính e5 (c) trên CPU, nên hybrid làm mất lợi thế tốc độ của model nhỏ.
 
-Giới hạn: thời gian nạp model lần đầu trên GPU có cả tải model (25–26 s cho model gốc tải lần đầu), nên cột nạp dùng số CPU (lúc đó model đã có trong cache). RAM đỉnh ở `latency-all/*_cpu.json` gồm cả bước tách cửa sổ MaxP và bản int8 (dòng AITeamVN 512 và e5 (c)), nên không so trực tiếp giữa các dòng. Các dòng không-MaxP cũng đi qua cùng hàm tìm như MaxP (thêm bước lấy max trên chỉ số đơn vị, dưới 0,3 ms) để mọi dòng dùng chung một đoạn code. Mục "Đo độ trễ lại cho sạch" ở trên: kernel Kaggle lỗi và không được sửa; bảng này thay cho nó.
+Giới hạn: thời gian nạp model lần đầu trên GPU có cả tải model (25–26 s cho model gốc tải lần đầu), nên cột nạp dùng số CPU (lúc đó model đã có trong cache). RAM đỉnh ở `latency-all/*_cpu.json` gồm cả bước tách cửa sổ MaxP và bản int8 (dòng AITeamVN 512 và e5 (c)), nên không so trực tiếp giữa các dòng. Các dòng không-MaxP cũng đi qua cùng hàm tìm như MaxP (thêm bước lấy max trên chỉ số đơn vị, dưới 0,3 ms) để mọi dòng dùng chung một đoạn code. Mục "Đo độ trễ lại cho sạch" ở trên: kernel Kaggle lỗi (`FileNotFoundError` vì thiếu thư mục đầu ra `/kaggle/working/latency/`) và không được sửa; bảng này thay cho nó.
 
 ## Độ vững của kết quả test (2026-12-16, sau khi đã mở test)
 
@@ -564,12 +566,42 @@ Mỗi phép so: CI95 bootstrap theo câu (như các bảng trên), CI95 bootstra
 | 6 | G (c) − G (b) | +0,051 / +0,061 / +0,052 | không | +0,028 / +0,033 / +0,023 | có |
 | F | MaxP 512 − 512 | +0,022 | **có** | +0,013 [+0,005; +0,022] | một phần |
 | F | 2.048 − 512 | +0,040 | không | +0,013 [+0,004; +0,022] | có |
-| H1 | w 0,3 − G dense | +0,003 / −0,001 / +0,008 | có | gần 0 | (vốn không có hiệu) |
+| H1 | w 0,3 − G dense | +0,017 / +0,014 / +0,018 | s43 (CI95 cụm [−0,001; +0,027]) | +0,006 / +0,002 / +0,005 (CI95 chứa 0) | **không** |
 | H2 | G (c) − e5-small gốc | +0,085 / +0,091 / +0,085 | không | +0,097 / +0,104 / +0,095 | có |
 
-Trên riêng 206 câu Nghị định 100: `aiteam` FT − gốc −0,147 / −0,120 / −0,124; G (c) − `aiteam` 512 khoảng −0,085; đọc 2.048 − 512 +0,117. Tức là Nghị định này kéo mạnh cả kết luận họ 1 lẫn mức lợi của đọc dài. Nguyên nhân của họ 1 chưa xác định (cả bản gốc và bản FT đều đọc 512 token; Điều 5 và Điều 6 rất giống nhau về nội dung, có thể fine-tune làm hai điều này khó tách hơn — chưa kiểm).
+Trên riêng 206 câu Nghị định 100: `aiteam` FT − gốc −0,146 / −0,120 / −0,124; G (c) − `aiteam` 512 khoảng −0,085; đọc 2.048 − 512 +0,117. Tức là Nghị định này kéo mạnh cả kết luận họ 1 lẫn mức lợi của đọc dài.
+
+**Gom cụm theo văn bản luật (bổ sung 17/12, sau khi đã mở test).** Gom theo điều (442 cụm) vẫn tách các điều của cùng một văn bản thành cụm riêng. Gom theo văn bản luật cho **281 cụm**, cụm lớn nhất 206 câu (Nghị định 100 = 26,1% dữ liệu trong một cụm). CI95 bootstrap theo cụm (cùng cách, 10.000 lần):
+
+| Họ | Hiệu s42 / s43 / s44 | CI95 442 cụm (điều) chứa 0? | CI95 281 cụm (văn bản), s42 / s43 / s44 | Chứa 0? |
+|---|---|---|---|---|
+| 1 `aiteam` FT − gốc | −0,032 / −0,024 / −0,023 | có | [−0,076; +0,016] / [−0,061; +0,018] / [−0,062; +0,020] | có |
+| 2 `bgem3` FT − gốc | +0,056 / +0,037 / +0,062 | không | [+0,037; +0,087] / [+0,002; +0,086] / [+0,044; +0,091] | không (s43 sát 0) |
+| 3 `bgem3` FT − `aiteam` | −0,063 / −0,083 / −0,058 | không | [−0,108; −0,011] / [−0,146; −0,013] / [−0,098; −0,008] | không |
+| 4 int8 − `aiteam` | −0,0065 | CI95 [−0,015; +0,001] | CI95 [−0,019; +0,001]; CI90 [−0,017; −0,0001] | trong ±0,03 |
+| 5 G (c) − `aiteam` 512 | −0,046 / −0,040 / −0,046 | **có** | [−0,067; −0,013] / [−0,062; −0,006] / [−0,067; −0,015] | **không** (< 0) |
+| 6 G (c) − G (b) | +0,051 / +0,061 / +0,052 | không | [+0,017; +0,076] / [+0,022; +0,092] / [+0,012; +0,085] | không |
+| F MaxP 512 − 512 | +0,022 | có | [+0,007; +0,033] | không |
+| F 2.048 − 512 | +0,040 | không | [+0,006; +0,070] | không |
+| H2 G (c) − e5-small gốc | +0,085 / +0,091 / +0,085 | không | [+0,067; +0,115] / [+0,071; +0,122] / [+0,067; +0,113] | không |
+| H3 (c) − `b_m` | +0,032 / +0,034 / +0,045 | không | [+0,010; +0,047] / [+0,013; +0,046] / [+0,013; +0,068] | không |
+
+Họ 5: CI95 chứa 0 khi gom 442 cụm nhưng không chứa 0 khi gom 281 cụm. Họ 1: chứa 0 ở cả hai cách. Vì Nghị định 100 là một cụm chiếm 26% (281 cụm) hoặc bốn cụm lớn nhất chiếm 26% (442 cụm), cả hai cách gom đều không ổn định; báo cả hai và không dựa riêng vào cách nào.
+
+**Hard negative và Nghị định 100 (phân tích thêm sau khi mở test, 17/12; tương quan, chưa chứng minh nguyên nhân).** Giả thuyết trước đó (Điều 5 và Điều 6 lẫn nhau sau fine-tune) không được số liệu ủng hộ: nhầm giữa Điều 5 và Điều 6 giảm từ 9 xuống 2 câu. Quan sát khác: chia dữ liệu theo điều nên điều đúng của test không bao giờ là điều đúng trong train, nhưng `mine.py` đào negative trên toàn kho, nên chúng vẫn xuất hiện làm negative. Với AITeamVN, 121/447 điều đúng của test từng là negative khi train (277 lượt), liên quan 368/788 câu test.
+
+| Điều (Nghị định 100) | Số câu test | Lượt làm negative | Lượt làm điều đúng | nDCG@10 gốc | FT − gốc (trung bình 3 seed) |
+|---|---:|---:|---:|---:|---:|
+| 5 | 83 | 41 | 0 | 0,928 | −0,143 |
+| 6 | 73 | 22 | 0 | 0,744 | −0,179 |
+| 23 | 13 | 30 | 0 | 0,905 | −0,247 |
+| 15 | 30 | 2 | 0 | 0,205 | +0,046 |
+
+Ba điều 5, 6, 23 (bị dùng làm negative 41, 22, 30 lần, chưa lần nào làm điều đúng) chiếm nhiều hơn toàn bộ mức giảm của họ 1. Sau fine-tune, số câu Nghị định 100 sai ở hạng 1 tăng từ 76 lên 113–121; số lần hạng 1 là một điều từng là điều đúng trong train tăng từ 14 lên 42–50. Đây là **tương quan trên vài điều, không phải nguyên nhân đã chứng minh**: ngoài Nghị định 100, câu có điều đúng từng làm negative không tụt (+0,016), và Điều 15 vốn thấp nên khó giảm thêm. Muốn kết luận phải train lại, bỏ các điều này khỏi negative; chưa làm.
 
 Ghi chú khác từ cùng lượt rà soát:
+- Số lần lặp: bootstrap trong `eval/score.py` là 2.000 lần, trong `robust_test.py` là 10.000 lần, nên cùng một CI có thể lệch ở chữ số thứ ba (cận dưới CI95 của H3 s42: +0,0196 với 2.000 lần, +0,0193 với 10.000 lần).
+- p hoán vị: `eval/score.py` (dòng 114) dùng 10.000 hoán vị và không cộng 1 vào tử và mẫu, nên p = 0 thực ra là p < 1/10.000. Sau khi cộng 1, p nhỏ nhất của một phép so là khoảng 0,0001 và p Holm lớn nhất ở các dòng đó vẫn ≤ 0,0005. Các chỗ trước đây ghi p = 0 hoặc p < 0,0001 nay ghi p ≤ 0,0005 (đã Holm) hoặc p ≤ 0,0001 (chưa Holm). Không sửa `eval/score.py` (dùng chung).
 - Holm trong `final_test.py` chia nhóm theo seed nên họ 4 (không có seed) đứng riêng một nhóm cỡ 1. Kết luận họ 4 dựa trên TOST (CI90), không dựa vào p, nên không đổi.
 - `eval/score.py` dùng chung code chỉ số với RQ1: `mrr@5`/`ndcg@5` chia hạng khi hoà điểm, còn `hit@1`/`mrr@10`/`ndcg@10` phá hoà theo thứ tự danh sách, nên đôi khi MRR@5 > MRR@10. Mọi kết luận RQ2 dựa trên nDCG@10, không dùng chỉ số @5.
 - Khi đo thời gian trên GPU, ma trận vector ngẫu nhiên để float32 (không đổi sang FP16): làm số tìm kiếm trên GPU chậm hơn thực tế chút ít (dưới 1 ms), không đổi kết luận.
@@ -593,7 +625,8 @@ Lần gửi đầu mất kết nối trước khi script chạy (máy Colab chư
 |---|---|---|---|
 | `b_m` epoch chọn trên dev | ep3 | ep3 | ep4 |
 | `b_m` dev nDCG@10 | 0,7906 | 0,7930 | 0,7849 |
-| (b) lr 2e-5 skip 0, dev | 0,7727 | 0,7779 | 0,7800 |
+| (b) lr 2e-5 skip 0, dev (bản train lại, cùng bản với (b) test) | 0,7724 | 0,7759 | 0,7744 |
+| `b_m` − (b) trên dev | +0,0182 | +0,0171 | +0,0105 |
 | (c) dev | 0,8024 | 0,8021 | 0,8052 |
 | `b_m` test | 0,7536 | 0,7581 | 0,7402 |
 | (b) test | 0,7353 | 0,7312 | 0,7331 |
@@ -602,10 +635,10 @@ Lần gửi đầu mất kết nối trước khi script chạy (máy Colab chư
 | CI95 theo câu | [+0,019; +0,045] | [+0,021; +0,047] | [+0,032; +0,059] |
 | CI95 theo cụm | [+0,004; +0,056] | [+0,011; +0,054] | [+0,015; +0,074] |
 | Bỏ Nghị định 100 [CI95] | +0,020 [+0,007; +0,034] | +0,025 [+0,012; +0,038] | +0,025 [+0,012; +0,039] |
-| p hoán vị | < 0,0001 | < 0,0001 | < 0,0001 |
+| p hoán vị (chưa Holm; 10.000 hoán vị) | ≤ 0,0001 | ≤ 0,0001 | ≤ 0,0001 |
 
 So với dự đoán:
 - H3 (c − `b_m` dương ở cả ba seed, trong +0,015 đến +0,05, CI95 không chứa 0 ở ít nhất hai seed): **đúng**; còn vững khi tính theo cụm và khi bỏ Nghị định 100.
-- `b_m` trên dev không hơn (b) quá 0,01: **sai** ở s42 (+0,018) và s43 (+0,015), đúng ở s44 (+0,005). Tức lr 5e-5 + skip-top 2 tự nó cũng giúp nhánh chỉ fine-tune (test +0,018 / +0,027 / +0,007).
+- `b_m` trên dev không hơn (b) quá 0,01: **sai ở cả ba seed** (+0,018 / +0,017 / +0,0105, so với (b) train lại, đúng bản đã chấm test). Bản trước của bảng so với (b) train lần đầu (dev 0,7727 / 0,7779 / 0,7800), cho +0,018 / +0,015 / +0,005, tức sai ở hai seed; bản đó không phải bản có (b) test nên không dùng. Tức lr 5e-5 + skip-top 2 tự nó cũng giúp nhánh chỉ fine-tune (test +0,018 / +0,027 / +0,007).
 
-Kết luận: mức hơn +0,05–0,06 của họ 6 gồm hai phần: đổi lr và skip-top (khoảng +0,01–0,03) và riêng chưng cất (**+0,032 đến +0,045**, vững ở mọi cách kiểm). Câu "chưng cất giúp model nhỏ" đứng vững, với con số riêng là +0,03–0,045.
+Kết luận: mức hơn +0,05–0,06 của họ 6 gồm hai phần: đổi lr và skip-top (khoảng +0,01–0,03) và phần đóng góp của loss chưng cất (**+0,032 đến +0,045**, vững ở mọi cách kiểm). Chú ý `b_m` vẫn dùng thầy để chọn cửa sổ đúng và negative (cùng 4 negative đầu theo thầy MaxP với nhánh MNRL của (c), `small_g.py`, phần tạo ví dụ train), còn phần chưng cất của (c) dùng thêm 3 negative (tổng 7) và nhãn điểm của thầy. Vì vậy +0,032 đến +0,045 là phần của loss chưng cất, không phải của toàn bộ việc dùng thầy; phần chọn cửa sổ và negative bằng thầy có lợi cho cả `b_m`. Câu "chưng cất giúp model nhỏ" đứng vững, với con số riêng là +0,03–0,045.

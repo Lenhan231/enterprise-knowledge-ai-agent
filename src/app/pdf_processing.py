@@ -13,6 +13,7 @@ from core.database.pdf_job_repository import pdf_jobs
 from core.services.client import post
 
 PDF_BATCH_SIZE = 20
+FAST_PDF_BATCH_SIZE = 3
 logger = logging.getLogger("uvicorn.error").getChild(__name__)
 
 
@@ -46,13 +47,22 @@ def _shift_page(item, offset):
         item["page_number"] += offset
 
 
-def merge_checkpoints(checkpoints, page_count, batch_size):
+def _pdf_batches(page_count, batch_size, fast_pdf):
+    start = 1
+    if fast_pdf:
+        yield 1, 1
+        start = 2
+    for first_page in range(start, page_count + 1, batch_size):
+        yield first_page, min(first_page + batch_size - 1, page_count)
+
+
+def merge_checkpoints(checkpoints, page_count, batch_size, fast_pdf=False):
     """Restore original page numbers, references, and reading order."""
     elements, tables = [], []
     page_sizes, metadata = {}, {}
     section_path = []
     diagnostic_lists = ("ocr_cleanup", "ocr_routing_diagnostics", "ocr_orientation_diagnostics")
-    expected_starts = list(range(1, page_count + 1, batch_size))
+    expected_starts = [first_page for first_page, _ in _pdf_batches(page_count, batch_size, fast_pdf)]
     if [row["first_page"] for row in checkpoints] != expected_starts:
         raise ValueError("PDF checkpoint sequence is incomplete")
     for row in checkpoints:
@@ -109,6 +119,7 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload):
             batch_started = None
             try:
                 page_count, batch_size = job["page_count"], job["batch_size"]
+                fast_pdf = job["parser_config"].get("parser_engine") == "fast_pdf"
                 if job["pages_processed"] < page_count:
                     first_page = job["pages_processed"] + 1
                     url = os.environ["DOCUMENT_PROCESSING_URL"]
@@ -116,8 +127,9 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload):
                     if hashlib.sha256(content).hexdigest() != job["source_sha256"]:
                         raise ValueError("The stored PDF differs from the original upload")
                     with fitz.open(stream=content, filetype="pdf") as source:
-                        for first_page in range(first_page, page_count + 1, batch_size):
-                            last_page = min(first_page + batch_size - 1, page_count)
+                        for first_page, last_page in _pdf_batches(page_count, batch_size, fast_pdf):
+                            if last_page <= job["pages_processed"]:
+                                continue
                             batch_started = time.perf_counter()
                             batch_context = {
                                 "document_id": document_id,
@@ -143,7 +155,7 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload):
                             batch_started = None
                 first_page = None
                 last_page = None
-                parsed = merge_checkpoints(jobs.checkpoints(document_id), page_count, batch_size)
+                parsed = merge_checkpoints(jobs.checkpoints(document_id), page_count, batch_size, fast_pdf)
                 result = finish_upload(job, parsed, jobs.connection)
                 jobs.complete(document_id, result)
             except Exception:

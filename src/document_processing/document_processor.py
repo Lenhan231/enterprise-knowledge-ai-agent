@@ -99,6 +99,11 @@ class DocumentProcessor:
                 }
             return result
         parser_suffix = suffix
+        if suffix == ".pdf" and intent == "document" and self.config.get("parser_engine") == "fast_pdf":
+            from document_processing.fast_pdf import parse_fast_pdf
+
+            with component_errors(_LOGGER, "fast_pdf", **log_context):
+                return parse_fast_pdf(content, common, self.config.get("ocr_language", "vie+eng"))
         if intent == "invoice":
             provider = str(
                 self.config.get("invoice_provider")

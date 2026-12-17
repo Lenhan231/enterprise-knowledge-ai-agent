@@ -10,16 +10,100 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from fastapi import HTTPException, UploadFile
+import fitz
+from fastapi import BackgroundTasks, HTTPException, UploadFile
 from PIL import Image
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from app import main, upload_test
+from app.pdf_processing import _pdf_batches, merge_checkpoints
+from core.chunking.processor import ChunkingProcessor
+from document_processing.document_processor import DocumentProcessor
 
 
 class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
+    async def test_quick_pdf_handoff_queues_small_batches(self):
+        with fitz.open() as pdf:
+            pdf.new_page().insert_text((70, 70), "A source paragraph for chunk review.")
+            source = pdf.tobytes()
+        request = SimpleNamespace(url=SimpleNamespace(path="/api/documents/parser-handoff"))
+        background = BackgroundTasks()
+        with (
+            patch.object(main, "_require_same_origin"),
+            patch.object(main, "DocumentRepository"),
+            patch.object(main, "_storage_client", return_value=(MagicMock(), "private")),
+            patch.object(main, "PdfJobRepository") as jobs,
+        ):
+            response = await main.upload_document(
+                request=request, file=UploadFile(filename="report.pdf", file=BytesIO(source)),
+                title="Report", document_type="internal_report", domain="operations", fiscal_year=None,
+                allowed_roles=["finance_analyst"], ocr_language="eng", fast_pdf=True,
+                background_tasks=background, user={"sub": "owner"},
+            )
+        self.assertEqual(response.status_code, 202)
+        queued = jobs.return_value.enqueue.call_args.args
+        self.assertEqual(queued[3]["parser_engine"], "fast_pdf")
+        self.assertEqual(queued[-3:], (True, 1, 3))
+        self.assertEqual(background.tasks[0].func, main.process_pdf_job)
+
+    async def test_quick_pdf_reads_native_and_scan_text_before_chunking(self):
+        image = BytesIO()
+        Image.new("RGB", (200, 200), "white").save(image, format="PNG")
+        with fitz.open() as pdf:
+            pdf.new_page().insert_text((70, 70), "Native text stays intact.")
+            scan = pdf.new_page()
+            scan.insert_image(scan.rect, stream=image.getvalue(), keep_proportion=False)
+            scan.insert_text((70, 70), "Scan footer.")
+            source = pdf.tobytes()
+        with (
+            patch.dict("os.environ", {"DOCUMENT_PROCESSING_URL": ""}),
+            patch("document_processing.fast_pdf._ocr_page", return_value="OCR text from the scan.") as ocr,
+        ):
+            parsed = DocumentProcessor({"parser_engine": "fast_pdf"}).process("report.pdf", source, {})
+        self.assertEqual(ocr.call_count, 1)
+        self.assertEqual(list(parsed["page_sizes"]), ["1", "2"])
+        chunks = ChunkingProcessor().process(parsed)["chunks"]
+        self.assertEqual([chunk["metadata"]["page_number"] for chunk in chunks], [1, 2])
+        self.assertEqual([chunk["text"] for chunk in chunks], ["Native text stays intact.", "OCR text from the scan."])
+
+    async def test_quick_pdf_preview_preserves_original_page_number(self):
+        with patch.object(main, "pdf_jobs") as jobs_context:
+            jobs = jobs_context.return_value.__enter__.return_value
+            jobs.get.return_value = {
+                "processing_status": "processing", "result": None, "page_count": 12,
+                "pages_processed": 6, "failed_page": None, "parser_config": {"parser_engine": "fast_pdf"},
+            }
+            jobs.first_text_checkpoint.return_value = {
+                "first_page": 4, "output": {"elements": [
+                    {"text": "This is the first passage available for review.", "metadata": {"page_number": 2}},
+                ]},
+            }
+            result = main.get_pdf_job("upload-1", include_preview=True, user={"sub": "owner", "role": "reader"})
+            self.assertEqual(result["preview_chunks"], [
+                {"text": "This is the first passage available for review.", "page_number": 5},
+            ])
+            jobs.get.assert_called_once_with("upload-1", "owner", False)
+
+    async def test_quick_pdf_saves_first_page_separately_and_merges_remaining_batches(self):
+        batches = list(_pdf_batches(5, 3, True))
+        self.assertEqual(batches, [(1, 1), (2, 4), (5, 5)])
+        checkpoints = []
+        for first, last in batches:
+            checkpoints.append({
+                "first_page": first,
+                "output": {
+                    "page_sizes": {str(page): {} for page in range(1, last - first + 2)},
+                    "metadata": {},
+                    "elements": [{"text": "First paragraph", "metadata": {"page_number": 1}}],
+                    "tables": [],
+                },
+            })
+        merged = merge_checkpoints(checkpoints, 5, 3, fast_pdf=True)
+        self.assertEqual(list(merged["page_sizes"]), ["1", "2", "3", "4", "5"])
+        self.assertEqual([e["metadata"]["page_number"] for e in merged["elements"]], [1, 2, 5])
+
     async def upload(self, suffix, content, parsed):
         request = SimpleNamespace(url=SimpleNamespace(path="/api/documents/parser-handoff"))
         storage = MagicMock()

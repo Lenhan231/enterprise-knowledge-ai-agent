@@ -35,7 +35,7 @@ from app.agents import router as agents_router
 from app.dashboards import router as dashboards_router
 from app.reports import router as reports_router
 from app.retrieval import router as retrieval_router
-from app.pdf_processing import PDF_BATCH_SIZE, pdf_page_count, process_pdf_job
+from app.pdf_processing import FAST_PDF_BATCH_SIZE, PDF_BATCH_SIZE, pdf_page_count, process_pdf_job
 from core.database.pdf_job_repository import PdfJobRepository, pdf_jobs
 from app.upload_test import (
     create_upload_test, get_upload_test_preview, inspect_upload_test,
@@ -650,6 +650,7 @@ async def upload_document(
     synthetic_company_policy: Annotated[bool, Form()] = False,
     allowed_roles: list[str] = Form(default=[]),
     ocr_language: str = Form(default="vie+eng"),
+    fast_pdf: Annotated[bool, Form()] = False,
     background_tasks: BackgroundTasks = None,
     user: dict = Depends(require_permission("upload_documents")),
 ):
@@ -666,6 +667,8 @@ async def upload_document(
     extension = Path(filename).suffix.lower()
     if not filename or extension not in SUPPORTED_FORMATS:
         raise HTTPException(415, "Unsupported document format")
+    if fast_pdf and (not parser_handoff or extension != ".pdf"):
+        raise HTTPException(422, "Quick chunks are available for PDF parser handoffs")
     if not title.strip() or not document_type.strip() or not domain.strip():
         raise HTTPException(422, "Title, document type, and domain are required")
     if ocr_language not in OCR_LANGUAGES:
@@ -765,7 +768,7 @@ async def upload_document(
             metadata["source_type"] = "synthetic_demo_policy"
         try:
             parser_config = {
-                "parser_engine": "docling",
+                "parser_engine": "fast_pdf" if fast_pdf else "docling",
                 "chunking_strategy": os.getenv("DOCUMENT_CHUNKING_STRATEGY", "sentence"),
                 "paddle_layout": os.getenv("DOCUMENT_PADDLE_LAYOUT", "false").strip().lower() == "true",
                 "paddle_chart_recognition": os.getenv(
@@ -780,10 +783,11 @@ async def upload_document(
             if extension == ".pdf" and background_tasks is not None:
                 stage = "queue_pdf"
                 page_count = pdf_page_count(content)
-                if page_count > PDF_BATCH_SIZE:
+                if page_count and (fast_pdf or page_count > PDF_BATCH_SIZE):
+                    batch_size = FAST_PDF_BATCH_SIZE if fast_pdf else PDF_BATCH_SIZE
                     PdfJobRepository(repository.conn).enqueue(
                         document_id, filename, source_hash, parser_config, metadata,
-                        parser_handoff, page_count, PDF_BATCH_SIZE,
+                        parser_handoff, page_count, batch_size,
                     )
                     background_tasks.add_task(
                         process_pdf_job, document_id, 1, _stored_pdf, _finish_pdf_upload,
@@ -894,15 +898,32 @@ def list_pdf_jobs(user: dict = Depends(require_permission("upload_documents"))):
 
 
 @app.get("/api/documents/pdf-jobs/{document_id}")
-def get_pdf_job(document_id: str, user: dict = Depends(require_permission("upload_documents"))):
+def get_pdf_job(
+    document_id: str,
+    include_preview: bool = False,
+    user: dict = Depends(require_permission("upload_documents")),
+):
     with pdf_jobs() as jobs:
         job = jobs.get(document_id, user["sub"], user["role"] == "admin")
+        checkpoint = jobs.first_text_checkpoint(document_id) if job and include_preview and (
+            job["parser_config"].get("parser_engine") == "fast_pdf" and job["pages_processed"]
+        ) else None
     if job is None:
         raise HTTPException(404, "PDF job not found")
+    preview = {}
+    if checkpoint:
+        from core.chunking.processor import ChunkingProcessor
+
+        chunks = ChunkingProcessor(job["parser_config"]).process(checkpoint["output"])["chunks"]
+        preview["preview_chunks"] = [
+            {"text": chunk["text"], "page_number": checkpoint["first_page"] + chunk["metadata"]["page_number"] - 1}
+            for chunk in chunks[:3]
+        ]
     return {
         **(job["result"] or {}),
+        **preview,
         "document_id": document_id,
-        "processing_status": (job["result"] or {}).get("processing_status", job["processing_status"]),
+        "processing_status": job["processing_status"],
         "page_count": job["page_count"],
         "pages_processed": job["pages_processed"],
         "failed_page": job["failed_page"],

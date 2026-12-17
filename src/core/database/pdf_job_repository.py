@@ -124,6 +124,16 @@ class PdfJobRepository:
             """, (document_id,))
             return cursor.fetchall()
 
+    def first_text_checkpoint(self, document_id):
+        with self.connection.cursor() as cursor:
+            cursor.execute(
+                """SELECT first_page, output FROM public.document_pdf_checkpoints
+                   WHERE document_id = %s AND jsonb_array_length(output->'elements') > 0
+                   ORDER BY first_page LIMIT 1""",
+                (document_id,),
+            )
+            return cursor.fetchone()
+
     def set_status(self, document_id, status):
         with self.connection.cursor() as cursor:
             cursor.execute("UPDATE public.documents SET processing_status = %s WHERE document_id = %s",

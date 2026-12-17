@@ -43,6 +43,8 @@ RUN python -m venv /opt/images \
     && /opt/images/bin/pip install --no-cache-dir "pillow==12.3.0" "pillow-heif==1.8.0"
 
 ENV DOCUMENT_PROCESSING_IMAGE_PYTHON=/opt/images/bin/python
+ENV FAST_PDF_OCR_MODEL_PATH=/opt/document-models/latin_PP-OCRv5_rec_mobile.onnx
+ADD --checksum=sha256:b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile.onnx /opt/document-models/latin_PP-OCRv5_rec_mobile.onnx
 COPY src ./src
 
 EXPOSE 8000

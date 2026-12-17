@@ -365,6 +365,7 @@
 
           <div class="upload-actions" style="display:flex;gap:10px;flex-wrap:wrap">
             <button id="upload-button" type="submit" class="primary-button" data-upload-mode="production">Upload</button>
+            <button id="quick-pdf-button" type="submit" class="secondary-button" data-upload-mode="quick-pdf" hidden>Quick PDF chunks</button>
             <button id="parser-handoff-button" type="submit" class="secondary-button" data-upload-mode="parser-handoff" hidden>Save parser output to public</button>
           </div>
           <div id="upload-status-wrap" class="upload-status-wrap" hidden>
@@ -373,6 +374,10 @@
             </div>
             <p id="upload-status" class="corpus-note" aria-live="polite"></p>
             <small id="upload-elapsed" class="upload-elapsed" aria-live="off" hidden></small>
+            <section id="quick-pdf-preview" hidden>
+              <h3>First chunks</h3>
+              <ol id="quick-pdf-chunks"></ol>
+            </section>
           </div>
         </form>
         <div id="pdf-jobs" class="upload-status-wrap" hidden>
@@ -580,7 +585,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=20261223-toast2-route-menu-20261129" defer></script>
+  <script src="/static/app.js?v=quick-pdf-20261218" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

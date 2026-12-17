@@ -499,7 +499,7 @@ w = 0,3 so với G dense: +0,015 [−0,000; +0,031], +0,020 [+0,003; +0,036], +0
 
 ### Kết quả test của phần phân tích thêm (Colab T4, 2026-12-16)
 
-Lần chạy Colab đầu dừng trước khi chấm (thiếu thư mục cache, `b820ea4`), chưa tính điểm nào; đây là lần chấm duy nhất. Kết quả: `zalo-rq2-out/posthoc-test-g/`.
+Lần chạy Colab đầu dừng trước khi chấm (thiếu thư mục cache, `b820ea4`), chưa tính điểm nào; đây là lần chấm duy nhất. Kết quả: [`results/posthoc-g/`](results/posthoc-g/) (driver: [`colab/posthoc-g/`](colab/posthoc-g/)).
 
 | Test (788), nDCG@10 | s42 | s43 | s44 |
 |---|---|---|---|
@@ -522,7 +522,7 @@ Kết luận: BM25 **không** bù được phần G kém AITeamVN. Mức tăng c
 
 ## Thời gian: đo trên cùng một máy (2026-12-16)
 
-Một phiên Colab duy nhất: GPU NVIDIA L4, CPU Intel Xeon 2,2 GHz (12 nhân), torch 2.14.1, sentence-transformers 5.7.0. [`latency_all.py`](latency_all.py), mỗi cấu hình một tiến trình riêng. Chỉ bấm giờ, không chấm điểm, không dùng câu test: 103 câu dev, 3 câu khởi động, 100 câu tính giờ, từng câu một. ms/câu = mã hoá câu hỏi + tìm top 100 (cosine với ma trận kho, MaxP thêm bước lấy max theo điều), trung vị. Model fine-tune lấy seed 42 (seed không đổi kiến trúc). Bảng này **thay cho mọi số thời gian ở các mục trên** (các mục đó đo trên nhiều máy khác nhau). Kết quả: `zalo-rq2-out/latency-all/`.
+Một phiên Colab duy nhất: GPU NVIDIA L4, CPU Intel Xeon 2,2 GHz (12 nhân), torch 2.14.1, sentence-transformers 5.7.0. [`latency_all.py`](latency_all.py), mỗi cấu hình một tiến trình riêng. Chỉ bấm giờ, không chấm điểm, không dùng câu test: 103 câu dev, 3 câu khởi động, 100 câu tính giờ, từng câu một. ms/câu = mã hoá câu hỏi + tìm top 100 (cosine với ma trận kho, MaxP thêm bước lấy max theo điều), trung vị. Model fine-tune lấy seed 42 (seed không đổi kiến trúc). Bảng này **thay cho mọi số thời gian ở các mục trên** (các mục đó đo trên nhiều máy khác nhau). Kết quả: [`results/latency-all/`](results/latency-all/) (driver: [`colab/latency/`](colab/latency/)).
 
 | Cấu hình | GPU L4 FP16 | CPU FP32 4 luồng | CPU FP32 1 luồng | CPU int8 4 / 1 luồng | Mã hoá cả kho (GPU, s) | Kho FP16 | Tham số | Nạp model (CPU, s) |
 |---|---|---|---|---|---|---|---|---|
@@ -552,7 +552,7 @@ Giới hạn: thời gian nạp model lần đầu trên GPU có cả tải mode
 
 Kiểm theo gợi ý của một bản rà soát bên ngoài. Không chạy model: chấm lại các file xếp hạng test đã lưu bằng `eval/score.py` (nDCG@10 từng câu), [`robust_test.py`](robust_test.py). Lý do: 788 câu test không độc lập. Gom các câu có chung ít nhất một điều đúng (bắc cầu) được **442 cụm**; cụm lớn nhất 83 câu (Điều 5 Nghị định 100/2019/NĐ-CP); bốn cụm lớn nhất đều thuộc Nghị định này, tổng **206/788 câu (26,1%)**, so với 23/240 ở dev (9,6%) và 183/2.153 ở train (8,5%). Điều 5 và Điều 6 của Nghị định dài 4.150 và 3.308 token (tokenizer AITeamVN).
 
-Mỗi phép so: CI95 bootstrap theo câu (như các bảng trên), CI95 bootstrap theo cụm (lấy lại cả cụm, 10.000 lần, seed 42, như `rq3/results/cluster_sensitivity.py`), hiệu khi bỏ cụm lớn nhất, hiệu khi bỏ cả 206 câu Nghị định 100 (CI95 bootstrap theo câu trên 582 câu còn lại). Kết quả đầy đủ: `zalo-rq2-out/robust-test/`.
+Mỗi phép so: CI95 bootstrap theo câu (như các bảng trên), CI95 bootstrap theo cụm (lấy lại cả cụm, 10.000 lần, seed 42, như `rq3/results/cluster_sensitivity.py`), hiệu khi bỏ cụm lớn nhất, hiệu khi bỏ cả 206 câu Nghị định 100 (CI95 bootstrap theo câu trên 582 câu còn lại). Kết quả đầy đủ: [`results/robust-test/`](results/robust-test/).
 
 | Họ | So sánh | Hiệu (s42 / s43 / s44) | CI95 theo cụm chứa 0? | Bỏ Nghị định 100 | Còn vững? |
 |---|---|---|---|---|---|
@@ -587,7 +587,7 @@ Báo thêm: CI95 theo cụm và hiệu khi bỏ Nghị định 100 (`robust_test
 
 ### Kết quả đối chứng chưng cất (Colab L4, 2026-12-17)
 
-Lần gửi đầu mất kết nối trước khi script chạy (máy Colab chưa tạo dữ liệu, chưa chấm gì); chạy lại trên cùng máy, script chạy nền trên Colab. Kết quả và 3 model FP16: `zalo-rq2-out/ctrl-g/` (`bm_test.tgz`, `bm_models.tgz`).
+Lần gửi đầu mất kết nối trước khi script chạy (máy Colab chưa tạo dữ liệu, chưa chấm gì); chạy lại trên cùng máy, script chạy nền trên Colab. Kết quả: [`results/ctrl-g/`](results/ctrl-g/) (driver: [`colab/ctrl-g/`](colab/ctrl-g/)); 3 model FP16 b_m lưu ngoài repo.
 
 | | s42 | s43 | s44 |
 |---|---|---|---|

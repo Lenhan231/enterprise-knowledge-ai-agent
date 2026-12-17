@@ -208,6 +208,34 @@ python artifacts/trunglam/rq1/tools/zalo.py /tmp/zalo          # tải dữ li�
 python artifacts/zalo-legal/rq1/run.py --dataset-root /tmp/zalo --output-root runs
 ```
 
+## Lịch sử dùng test
+
+Không thể nói RQ1 "mở test một lần" (tóm tắt ở [README chung](../README.md#chia-traindev-chung-cho-rq2-và-rq3)). Thứ tự thực tế:
+
+1. **Bản 1 (11/12):** 33 cấu hình chạy trên 788 câu test và baseline được **chọn trên test** (`hyb_aiteam+aiteamrr`, 731/788).
+2. **Bản 2 (12/12):** sửa lỗi (logit, thêm rerank trên dense, gộp trùng) rồi chọn lại baseline **trên dev** (`aiteam`, 211/240). Quy tắc chọn và tập cấu hình bản 2 được viết **sau khi đã xem số test của bản 1**, nên dev-selection của bản 2 không độc lập hoàn toàn với test. 51 cấu hình được chấm lại trên test chỉ để báo bảng.
+3. **Sau RQ1:** RQ2, RQ3, RQ4 và các kiểm tra hậu kiểm (bỏ NĐ 100, CI theo cụm) tiếp tục chấm trên cùng 788 câu.
+
+Cách đọc: thứ hạng giữa các cấu hình đầu bảng (cách nhau 2–3 câu) có thể lạc quan; chênh lệch lớn (dense mạnh so với pipeline cũ, so với BM25) không phụ thuộc vào việc chọn. Kết luận "chọn `aiteam` làm baseline" dựa trên dev, nhưng dev chỉ có 240 câu và đã được thiết kế sau khi thấy test.
+
+## CI95 theo cụm điều luật (hậu kiểm 17/12)
+
+Các câu dùng chung điều đúng không độc lập (788 câu gom thành 442 cụm, cùng cách gom với RQ3). Kernel [anquocc/rq-cluster-check](https://www.kaggle.com/code/anquocc/rq-cluster-check), bảng đầy đủ [results/v2-test/cluster-ci.md](results/v2-test/cluster-ci.md). Làm sau khi đã xem test.
+
+| So sánh | Δ FE@5 (788) | CI95 theo cụm | Δ FE@5 bỏ NĐ 100 (582) | CI95 theo cụm | Δ nDCG@10 (788) | CI95 theo cụm |
+|---|---:|---|---:|---|---:|---|
+| `aiteam+aiteamrr` − `aiteam` | +0,014 | [−0,004; +0,031] | +0,005 | [−0,012; +0,023] | +0,020 | [+0,003; +0,038] |
+| `hyb_aiteam+aiteamrr` − `aiteam` | +0,020 | [−0,002; +0,043] | +0,005 | [−0,013; +0,024] | +0,030 | [+0,009; +0,054] |
+| `aiteam` − `hyb_aiteam` | +0,038 | [0,000; +0,078] | +0,072 | [+0,044; +0,101] | +0,058 | [+0,025; +0,089] |
+| `aiteam` − `hyb_minilm+mminilm` (pipeline cũ) | +0,107 | [+0,040; +0,164] | +0,098 | [+0,067; +0,131] | +0,139 | [+0,061; +0,199] |
+| `aiteam` − `bm25` | +0,151 | [+0,091; +0,205] | +0,189 | [+0,151; +0,230] | +0,196 | [+0,135; +0,240] |
+| `hyb_aiteam+aiteamrr` − `aiteam+aiteamrr` | +0,006 | [−0,003; +0,016] | 0,000 | [−0,009; +0,009] | +0,010 | [+0,002; +0,020] |
+
+Cách đọc:
+- Kết luận chính đứng vững: `aiteam` hơn pipeline cũ và BM25 rõ ràng, cả khi tính cụm và khi bỏ NĐ 100.
+- `aiteam` hơn `hyb_aiteam` trên FE@5: CI theo cụm trên 788 câu chạm 0 (do một cụm lớn của NĐ 100/2019), nhưng rõ ràng khi bỏ NĐ 100 và trên nDCG@10. Nên viết "hybrid không giúp", không viết mạnh hơn.
+- Thêm reranker vào `aiteam`: FE@5 không có ý nghĩa theo cụm; nDCG@10 có. Khớp với lý do RQ3/RQ4 đổi chỉ số chính sang nDCG@10.
+
 ## Thay đổi sau khi chạy
 
 Ghi ngày 2026-12-12, sau khi đã xem kết quả bản 1 trên test.
@@ -248,7 +276,7 @@ Kết luận RQ1 không đổi: ba cấu hình đầu (không tính bkai) vẫn 
 
 ## Đọc tay các câu trượt (câu con 1c)
 
-Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), xuất bằng [`failures.py`](failures.py): [`results/v2-test/failures-aiteam.md`](results/v2-test/failures-aiteam.md). Người đọc là Claude (2026-12-13), mỗi câu xếp vào một nhóm chính. Thiết kế ở câu con 1c ghi "người đọc tay 50 câu": đến 16/12 chưa có thành viên nào đọc lại, nên bảng dưới là phân loại do AI làm, cần một thành viên đọc lại (ít nhất 7 câu nhóm C) trước khi đưa vào luận văn.
+Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), xuất bằng [`failures.py`](failures.py): [`results/v2-test/failures-aiteam.md`](results/v2-test/failures-aiteam.md). Người đọc là Claude (2026-12-13), mỗi câu xếp vào một nhóm chính. **Chưa có người đọc lại:** phiếu đọc mù cho thành viên (không kèm nhãn AI, có script Cohen's κ) ở [results/v2-test/human-read/](results/v2-test/human-read/); bảng dưới chỉ được thay khi có số của người. Thiết kế ở câu con 1c ghi "người đọc tay 50 câu": đến 16/12 chưa có thành viên nào đọc lại, nên bảng dưới là phân loại do AI làm, cần một thành viên đọc lại (ít nhất 7 câu nhóm C) trước khi đưa vào luận văn.
 
 | Nhóm | Số câu | Điều đúng nằm trong top 30 | Ví dụ |
 |---|---|---|---|

@@ -6,9 +6,9 @@ Giữ nguyên kết quả đóng băng. Ghi riêng mọi phân tích bổ sung s
 
 ## [RQ1 · Truy hồi công khai](../rq1/README.md) — Quốc An phụ trách V2, Nhân đối chiếu V1
 
-- [ ] **P0 · Kiểm tra lỗi bằng người đọc.** Đọc lại [50 câu trượt](../rq1/results/v2-test/failures-aiteam.md) trước khi xem phân loại của AI. Lưu nhóm lỗi và lý do theo ID, rà kỹ 7 câu nghi ngờ nhãn, cập nhật bảng đếm. Nếu có hai người đọc độc lập, báo Cohen’s κ trước khi thống nhất. Giữ nguyên qrels gốc.
+- [ ] **P0 · Kiểm tra lỗi bằng người đọc.** _Chờ thành viên đọc: phiếu đọc mù và script κ ở [human-read/](../rq1/results/v2-test/human-read/)._ Đọc lại [50 câu trượt](../rq1/results/v2-test/failures-aiteam.md) trước khi xem phân loại của AI. Lưu nhóm lỗi và lý do theo ID, rà kỹ 7 câu nghi ngờ nhãn, cập nhật bảng đếm. Nếu có hai người đọc độc lập, báo Cohen’s κ trước khi thống nhất. Giữ nguyên qrels gốc.
 - [x] **P0 · [Mô tả lịch sử dùng test](../README.md).** Phân biệt V1 chọn trên test và V2 chọn trên dev sau khi đã xem cùng 788 câu. Sửa phát biểu “mở test một lần” trong báo cáo chung và nêu giới hạn khi diễn giải V2.
-- [ ] **P1 · Kiểm tra theo cụm.** Từ ranking V2, báo Δ FE@5 và CI95 ghép cặp theo cụm câu chung điều luật cho các so sánh chính. Đối chiếu với [kết quả bỏ NĐ 100](../rq1/results/v2-test/nd100-sensitivity.md).
+- [x] **P1 · [Kiểm tra theo cụm](../rq1/README.md#ci95-theo-cụm-điều-luật-hậu-kiểm-1712).** Từ ranking V2, báo Δ FE@5 và CI95 ghép cặp theo cụm câu chung điều luật cho các so sánh chính. Đối chiếu với [kết quả bỏ NĐ 100](../rq1/results/v2-test/nd100-sensitivity.md).
 
 ## [RQ2 · Embedding](../rq2/README.md) — Huy
 
@@ -23,8 +23,8 @@ Giữ nguyên kết quả đóng băng. Ghi riêng mọi phân tích bổ sung s
 
 ## [RQ4 · Kết hợp và chuyển miền](../rq4/README.md) — Quốc An
 
-- [ ] **P0 · Kiểm định tương tác.** Dùng ranking từng câu của [bảng 17/12](../rq4/results/rq4-fix-20261217.md). Với chỉ số thứ nhất là thay embedding và thứ hai là thay reranker, tính `I = Y11 − Y10 − Y01 + Y00` trên nDCG@10 từng câu, lấy trung bình ba seed rồi bootstrap ghép cặp theo cụm điều luật. Đối chiếu I ≈ +0,0023 từ bảng làm tròn. Báo CI95 cho I và ba so sánh chính, kiểm tra lại kết luận +0,014 theo cụm. Một hiệu ứng riêng âm vẫn tính được I.
-- [ ] **P0 · Hoàn thiện bảng 2×2 cùng MaxP nếu mở lại.** Chạy ô còn thiếu RQ2 MaxP + AITeamRR MaxP trên Zalo cho ba seed, dùng đúng top-30 của RQ2. Báo đủ bốn ô, interaction và CI95. Nếu giữ đóng băng, ghi rõ bảng hiện tại còn khác ngân sách đọc.
-- [ ] **P0 · Kiểm tra chuyển miền.** Từ ranking đã lưu, chấm lại từng bộ ALQAC sau khi bỏ câu có gold trùng Zalo train ở ngưỡng Jaccard ≥ 0,8. Dùng qrels multi-gold đã sửa cho ViRE. Báo số câu trước/sau, Δ nDCG@10 và CI95. Thống kê câu trùng giữa các năm trước khi tổng hợp.
-- [ ] **P1 · Đo chi phí toàn pipeline nếu mở lại.** So RQ2 + RQ3 với AITeam MaxP có và không có AITeamRR MaxP trên cùng máy, cùng truy vấn và batch. Báo p50/p95 từ mã hóa truy vấn đến top-5, VRAM đỉnh và dung lượng index.
-- [ ] **P2 · Kiểm chứng độc lập.** Nếu có tập mới chưa dùng để ra quyết định, khóa cấu hình và tiêu chí trước khi chấm. Ghi rõ phạm vi suy rộng đối với dữ liệu doanh nghiệp.
+- [x] **P0 · [Kiểm định tương tác](../rq4/README.md#hậu-kiểm-theo-cụm-điều-luật-1712-sau-rà-soát-học-thuật).** I = +0,0023, CI95 theo cụm [−0,012; +0,024]; +0,014 không còn ý nghĩa theo cụm. Dùng ranking từng câu của [bảng 17/12](../rq4/results/rq4-fix-20261217.md). Với chỉ số thứ nhất là thay embedding và thứ hai là thay reranker, tính `I = Y11 − Y10 − Y01 + Y00` trên nDCG@10 từng câu, lấy trung bình ba seed rồi bootstrap ghép cặp theo cụm điều luật. Đối chiếu I ≈ +0,0023 từ bảng làm tròn. Báo CI95 cho I và ba so sánh chính, kiểm tra lại kết luận +0,014 theo cụm. Một hiệu ứng riêng âm vẫn tính được I.
+- [x] **P0 · [Hoàn thiện bảng 2×2 cùng MaxP nếu mở lại](../rq4/README.md#hạn-chế).** Giữ đóng băng; đã ghi rõ bảng hiện tại khác ngân sách đọc và thiếu ô RQ2 + AITeamRR MaxP. Chạy ô còn thiếu RQ2 MaxP + AITeamRR MaxP trên Zalo cho ba seed, dùng đúng top-30 của RQ2. Báo đủ bốn ô, interaction và CI95. Nếu giữ đóng băng, ghi rõ bảng hiện tại còn khác ngân sách đọc.
+- [x] **P0 · [Kiểm tra chuyển miền](../rq4/README.md#hậu-kiểm-theo-cụm-điều-luật-1712-sau-rà-soát-học-thuật).** Bỏ câu rò rỉ không đổi kết luận; 2023 nằm trọn trong 2025, ba năm chỉ 908 câu khác nhau. Từ ranking đã lưu, chấm lại từng bộ ALQAC sau khi bỏ câu có gold trùng Zalo train ở ngưỡng Jaccard ≥ 0,8. Dùng qrels multi-gold đã sửa cho ViRE. Báo số câu trước/sau, Δ nDCG@10 và CI95. Thống kê câu trùng giữa các năm trước khi tổng hợp.
+- [ ] **P1 · Đo chi phí toàn pipeline nếu mở lại.** _Không mở lại; ghi ở [Hạn chế](../rq4/README.md#hạn-chế)._ So RQ2 + RQ3 với AITeam MaxP có và không có AITeamRR MaxP trên cùng máy, cùng truy vấn và batch. Báo p50/p95 từ mã hóa truy vấn đến top-5, VRAM đỉnh và dung lượng index.
+- [ ] **P2 · Kiểm chứng độc lập.** _Ghi vào việc sau bảo vệ ở [Trạng thái](../rq4/README.md#trạng-thái)._ Nếu có tập mới chưa dùng để ra quyết định, khóa cấu hình và tiêu chí trước khi chấm. Ghi rõ phạm vi suy rộng đối với dữ liệu doanh nghiệp.

@@ -1,0 +1,50 @@
+[
+ {
+  "family": "5",
+  "seed": 42,
+  "a": "g_c_s42",
+  "a_run": "/content/s42_c/test/run_c_lr5e-5_kd2.jsonl",
+  "b": "g_teacher_trunc512_s42c",
+  "b_run": "/content/s42_c/test/run_teacher_trunc512.jsonl"
+ },
+ {
+  "family": "6",
+  "seed": 42,
+  "a": "g_c_s42",
+  "a_run": "/content/s42_c/test/run_c_lr5e-5_kd2.jsonl",
+  "b": "g_b_s42",
+  "b_run": "/content/s42_b/test/run_b_lr2e-5.jsonl"
+ },
+ {
+  "family": "5",
+  "seed": 43,
+  "a": "g_c_s43",
+  "a_run": "/content/s43_c/test/run_c_lr5e-5_kd2.jsonl",
+  "b": "g_teacher_trunc512_s43c",
+  "b_run": "/content/s43_c/test/run_teacher_trunc512.jsonl"
+ },
+ {
+  "family": "6",
+  "seed": 43,
+  "a": "g_c_s43",
+  "a_run": "/content/s43_c/test/run_c_lr5e-5_kd2.jsonl",
+  "b": "g_b_s43",
+  "b_run": "/content/s43_b/test/run_b_lr2e-5.jsonl"
+ },
+ {
+  "family": "5",
+  "seed": 44,
+  "a": "g_c_s44",
+  "a_run": "/content/s44_c/test/run_c_lr5e-5_kd2.jsonl",
+  "b": "g_teacher_trunc512_s44c",
+  "b_run": "/content/s44_c/test/run_teacher_trunc512.jsonl"
+ },
+ {
+  "family": "6",
+  "seed": 44,
+  "a": "g_c_s44",
+  "a_run": "/content/s44_c/test/run_c_lr5e-5_kd2.jsonl",
+  "b": "g_b_s44",
+  "b_run": "/content/s44_b/test/run_b_lr2e-5.jsonl"
+ }
+]

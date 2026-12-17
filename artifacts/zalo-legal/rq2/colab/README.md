@@ -12,3 +12,7 @@ Each folder holds the `driver.py` that was uploaded to a Colab VM, together with
 `ctrl-g/` has three extra files. `launch.py` starts the driver with nohup so it survives a lost `colab exec` connection. `status.py` and `peek.py` are used to poll it, and `getlog.py` fetches the log tail.
 
 `results/robust-test/` comes from `robust_test.py` (cluster bootstrap and the without-Decree-100 analysis), which runs locally on the downloaded runs.
+
+Reproducibility notes:
+- Models loaded by the repo code (`common.py`, `small_g.py`) are pinned to a revision. The HF downloads in `latency/driver.py` (`snapshot_download` of the three fine-tuned checkpoint repos) are not pinned and take the default branch at run time.
+- `runs.tgz` (used by `posthoc-g/` and `ctrl-g/`) and `e5_b.tgz` (used by `latency/`) are inputs that are not in this repo. They were built from the saved test runs and the e5-small (b) checkpoint kept outside the repo, so these drivers cannot be rerun from the repo alone. The small result reports are in `../results/` (`test-merged/`, `test-g/`, `ctrl-g/`, `posthoc-g/`, `latency-all/`, `robust-test/`).

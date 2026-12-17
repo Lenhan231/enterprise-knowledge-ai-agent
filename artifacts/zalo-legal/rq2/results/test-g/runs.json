@@ -1,0 +1,14 @@
+{
+ "g_b_s42": "/content/s42_b/test/run_b_lr2e-5.jsonl",
+ "g_c_s42": "/content/s42_c/test/run_c_lr5e-5_kd2.jsonl",
+ "g_teacher_trunc512_s42c": "/content/s42_c/test/run_teacher_trunc512.jsonl",
+ "g_teacher_maxp512_s42c": "/content/s42_c/test/run_teacher_maxp512.jsonl",
+ "g_b_s43": "/content/s43_b/test/run_b_lr2e-5.jsonl",
+ "g_c_s43": "/content/s43_c/test/run_c_lr5e-5_kd2.jsonl",
+ "g_teacher_trunc512_s43c": "/content/s43_c/test/run_teacher_trunc512.jsonl",
+ "g_teacher_maxp512_s43c": "/content/s43_c/test/run_teacher_maxp512.jsonl",
+ "g_b_s44": "/content/s44_b/test/run_b_lr2e-5.jsonl",
+ "g_c_s44": "/content/s44_c/test/run_c_lr5e-5_kd2.jsonl",
+ "g_teacher_trunc512_s44c": "/content/s44_c/test/run_teacher_trunc512.jsonl",
+ "g_teacher_maxp512_s44c": "/content/s44_c/test/run_teacher_maxp512.jsonl"
+}

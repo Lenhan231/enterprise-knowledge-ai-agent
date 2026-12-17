@@ -1,0 +1,15 @@
+{
+ "id": "anquocc/rq1-fulltext-review",
+ "title": "rq1-fulltext-review",
+ "code_file": "../fulltext_review.py",
+ "language": "python",
+ "kernel_type": "script",
+ "is_private": false,
+ "enable_gpu": false,
+ "enable_internet": true,
+ "dataset_sources": [],
+ "competition_sources": [],
+ "kernel_sources": [
+  "anquocc/commit-6e30506"
+ ]
+}

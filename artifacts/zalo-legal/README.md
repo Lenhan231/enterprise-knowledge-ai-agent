@@ -21,7 +21,7 @@ Thư mục `../trunglam/` giữ nguyên, phần RQ1 ở đó đã đóng băng. 
 - `queries.jsonl` có 3.196 câu, đúng bằng số câu có nhãn của tập train Zalo AI 2021. Nghĩa là cả train lẫn test của GreenNode đều cắt từ tập train gốc của cuộc thi.
 - `qrels/test.jsonl`: 788 câu có nhãn dương (793 cặp). Đây là tập test của RQ1–RQ3.
 - `qrels/train.jsonl`: 2.432 câu (2.505 cặp).
-- GreenNode chia theo điều luật: không điều luật đúng nào của test là điều luật đúng của câu train nào (0/447). Model fine-tune vì vậy không thể học thuộc đáp án test.
+- GreenNode chia theo điều luật: không điều luật đúng nào của test là điều luật đúng của câu train nào (0/447). Điều đã kiểm chỉ là: 0/447 ID điều đúng của test trùng ID điều đúng của train. Như vậy model fine-tune không thấy cặp (câu, điều đúng) của test lúc train, nhưng vẫn còn đường lộ chưa loại trừ: model gốc có thể đã thấy văn bản luật khi pretrain; cùng nội dung có thể nằm ở điều khác ID (kho có 715 nhóm điều trùng chữ khác ID, xem [rq1/README.md](rq1/README.md)); điều đúng của test có thể xuất hiện làm negative khi đào hard negative; và câu hỏi train/test có thể chung khuôn mẫu (ghi chú 17/12, sau audit ngoài; câu cũ "không thể học thuộc đáp án test" nói quá).
 - **24 câu có mặt ở cả train và test** (cùng ID, cùng chữ, nhưng gán điều luật khác nhau). Thêm 15 câu train gần trùng chữ với một câu test (Jaccard tập từ ≥ 0,8). RQ1 không train nên không bị ảnh hưởng.
 
 ## Chia train/dev chung cho RQ2 và RQ3

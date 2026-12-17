@@ -35,6 +35,16 @@ flowchart TD
 
 **Stack:** Python, FastAPI, Docling, PP-DocLayoutV3, RapidOCR, VietOCR, TableFormer, multilingual E5, MiniLM, PostgreSQL/pgvector, Supabase, Docker Compose and external LLM APIs.
 
+## Thesis study: Vietnamese legal retrieval (Zalo Legal)
+
+After the 2 Dec 2026 review, the thesis evaluation moved to a public benchmark. The current experiments live on branch `dataset/trunglam-eval` in [artifacts/zalo-legal/](artifacts/zalo-legal/):
+
+- **RQ1** public retrieval methods, **RQ2** fine-tuned (distilled) embedding, **RQ3** fine-tuned (distilled) reranker, **RQ4** the pipeline on data from other sources and domains.
+- Data: GreenNode/zalo-ai-legal-text-retrieval-vn, 61,425 law articles, 788 test questions; 7 off-Zalo sets for RQ4 (ALQAC 2023/2024/2025, ALQAC ViRE subset, CSConDa, EduCoQA, ViHealthQA).
+- Results are frozen as of commit `87c86af` (17 Dec 2026); see the freeze note at the top of [artifacts/zalo-legal/README.md](artifacts/zalo-legal/README.md).
+
+The table below is the earlier capstone benchmark (53-question retrieval test, synthetic policy corpus). It has a different scope and is kept for history.
+
 ## Evaluation
 
 Selected results from the final capstone evaluation:

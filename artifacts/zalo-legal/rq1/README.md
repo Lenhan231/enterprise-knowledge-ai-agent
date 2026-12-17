@@ -289,6 +289,6 @@ Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), x
 | G. Câu hỏi chung chung, nhiều văn bản có điều gần như giống hệt | 1 | 1 | "Nguồn kinh phí của ngân sách trung ương ..." |
 
 Nhận xét:
-- Nhóm A lớn nhất (25/50) và gắn với giới hạn 512 token: phần nói đúng hành vi thường nằm sau token 512 nên bị cắt. Riêng Nghị định 100/2019 chiếm 19/50 câu; tập test có nhiều câu sinh từ từng điểm của cùng một điều dài.
+- Nhóm A lớn nhất (25/50) và gắn với giới hạn 512 token: phần nói đúng hành vi thường nằm sau token 512 nên bị cắt. _Ghi chú 17/12 (sau audit ngoài): đây là phân loại của Claude trên bản cắt 700 ký tự (45/53 điều đúng bị cắt, ở 42/50 câu), chưa có bằng chứng vị trí token. Đã đếm: 29/50 câu có điều đúng dài hơn 510 token ([gold-token-length.md](results/v2-test/human-read/gold-token-length.md), kernel [anquocc/rq1-fulltext-review](https://www.kaggle.com/code/anquocc/rq1-fulltext-review)); điều bị cắt chưa có nghĩa đoạn trả lời nằm sau token 512. Con số 25/50 chờ người đọc xác nhận trên [bản toàn văn](results/v2-test/human-read/failures-aiteam-fulltext.md)._ Riêng Nghị định 100/2019 chiếm 19/50 câu; tập test có nhiều câu sinh từ từng điểm của cùng một điều dài.
 - 29/50 câu có mọi điều đúng nằm trong top 30, nên một reranker đọc được nội dung có thể cứu; khớp với việc rerank bằng `aiteamrr` tăng điểm trên test.
 - Nhóm C (7/50) và E (1/50) cho thấy 8/50 câu trượt có thể không phải lỗi của model mà do nhãn chỉ có một điều đúng hoặc do bản trùng.

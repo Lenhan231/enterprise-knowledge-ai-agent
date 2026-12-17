@@ -2,7 +2,8 @@
 
 Mục P0 của rà soát 17/12: phân loại lỗi do người đọc, không dựa vào phân loại của Claude. Phiếu này **chưa có nhãn của AI**; đừng mở bảng nhóm lỗi trong [`../../../README.md`](../../../README.md#đọc-tay-các-câu-trượt-câu-con-1c) trước khi đọc xong.
 
-1. Mở [`../failures-aiteam.md`](../failures-aiteam.md), đọc từng câu theo `stt` (câu hỏi, điều có nhãn kèm hạng, top 5 của `aiteam`).
+1. Mở [`failures-aiteam-fulltext.md`](failures-aiteam-fulltext.md), đọc từng câu theo `stt` (câu hỏi, điều có nhãn kèm hạng, top 5 của `aiteam`), **toàn văn**. Bản cũ [`../failures-aiteam.md`](../failures-aiteam.md) cắt mỗi điều ở 700 ký tự: 45/53 điều đúng bị cắt, ở 42/50 câu, nên không đủ để đọc. Hai file cùng 50 câu, cùng thứ tự, seed 42 và qrels. Độ dài token của từng điều đúng: [`gold-token-length.md`](gold-token-length.md).
+   - Với câu xếp nhóm `A`, ghi vào lý do đoạn trả lời câu hỏi nằm ở khoản/điểm nào và có nằm sau token 512 không (dò bằng bảng độ dài; điều ≤ 510 token thì không thể là do cắt).
 2. Điền vào [`phieu-doc.csv`](phieu-doc.csv): mã nhóm và một câu lý do. Hai người đọc độc lập thì mỗi người điền cột của mình, không xem cột kia.
 3. Mã nhóm:
    - `A` đáp án nằm sâu trong điều dài dạng liệt kê

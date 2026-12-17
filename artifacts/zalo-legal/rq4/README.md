@@ -1,13 +1,13 @@
 # RQ4: pipeline nhỏ sau chưng cất có giữ chất lượng khi chuyển sang văn bản luật khác nguồn và miền ngoài luật không?
 
-Trạng thái: **đã chạy, đóng băng 16/12/2026** (xem [Kết quả](#kết-quả) và [Kiểm định](#kiểm-định-theo-kế-hoạch-audit-16-12)). Mọi quyết định dưới đây được chốt trước khi xem số test; mọi thay đổi sau đó ghi ở [Thay đổi sau khi chạy](#thay-đổi-sau-khi-chạy).
+Trạng thái: **đã chạy, đóng băng 16/12/2026** (xem [Kết quả](#kết-quả) và [Kiểm định](#kiểm-định-theo-kế-hoạch-audit-16-12)). Cấu hình model được khoá trước đánh giá chính. Các mục ghi "sau audit", "hậu kiểm" là phân tích bổ sung sau đánh giá, làm khi đã thấy số test; mọi thay đổi ghi ở [Thay đổi sau khi chạy](#thay-đổi-sau-khi-chạy).
 
 Thay kế hoạch ghi ngày 2026-12-12 (Zalo + Trung Lâm A/B). Lý do: doanh nghiệp của đề tài là doanh nghiệp luật, vừa trả lời câu hỏi pháp luật vừa trả lời tri thức nội bộ, nên bộ "enterprise" phải là tài liệu của đơn vị pháp lý. Trung Lâm không còn dùng ở RQ4; `artifacts/trunglam/` vẫn đóng băng như cũ.
 
 ## Vai trò của từng phần
 
-- **Zalo Legal** là nơi chọn và chốt. RQ1 chọn baseline, RQ2 fine-tune embedding, RQ3 reranker, tất cả chọn trên dev và mở test một lần. Zalo là baseline của đề tài.
-- **Bộ ngoài Zalo** (mục "Dữ liệu ngoài Zalo") là phép thử ngoài miền. Không train, không chỉnh siêu tham số trên nó. Cấu hình đã đóng băng chạy một lần.
+- **Zalo Legal** là nơi chọn và chốt. RQ1 chọn baseline, RQ2 fine-tune embedding, RQ3 reranker. Cấu hình khoá trước đánh giá chính, nhưng test Zalo không còn sạch: RQ1 V1 chọn baseline trên test (V2 chọn lại trên dev sau khi đã thấy test), RQ2 chấm test thêm một lần cho đối chứng, RQ3 dùng benchmark RQ1 đã xem, RQ4 có nhiều phân tích bổ sung sau đánh giá (xem [Lịch sử dùng test](../rq1/README.md#lịch-sử-dùng-test)). Zalo là baseline của đề tài.
+- **Bộ ngoài Zalo** (mục "Dữ liệu ngoài Zalo") là phép thử ngoài miền. Không train, không chỉnh siêu tham số trên nó. Các lần chấm lại (thêm seed, multi-gold, đối chứng MaxP) ghi ở [Thay đổi sau khi chạy](#thay-đổi-sau-khi-chạy).
 - Hệ thống sản phẩm đã có truy hồi top 5 và LLM sinh câu trả lời. RQ4 **chỉ đo truy hồi**, không đo chất lượng câu trả lời do LLM sinh.
 
 ## Câu hỏi
@@ -36,7 +36,7 @@ Chạy bảng này hai lần:
 | Bộ | Model | Ghi chú |
 |---|---|---|
 | **Zalo** (test 788) | model RQ2/RQ3 như đã chốt | không train gì thêm; ô baseline và ô RQ3 tái dùng kết quả đã đóng băng |
-| **Doanh nghiệp luật** (test của bộ mới) | dùng nguyên model đã train trên Zalo | không train gì trên bộ này; chạy một lần |
+| **Doanh nghiệp luật** (test của bộ mới) | dùng nguyên model đã train trên Zalo | không train gì trên bộ này (đã chấm lại khi sửa lỗi, xem Thay đổi sau khi chạy) |
 
 Đã bỏ phương án fine-tune tiếp trên dữ liệu doanh nghiệp (Trung Lâm B cũ): bộ mới sẽ nhỏ, và train trên nhãn nhiễu làm kết quả khó diễn giải.
 
@@ -167,7 +167,7 @@ Kernel [anquocc/rq4-audit](https://www.kaggle.com/code/anquocc/rq4-audit), scrip
 | EduCoQA | 0,364 | +0,010 / +0,018 / +0,014 (chỉ s43 có ý nghĩa) |
 | ViHealthQA | 0,480 | ns (−0,002 đến −0,007) |
 
-e5-small gốc trên Zalo test khớp số của RQ2 (0,701). Distill giúp e5-small cả ngoài Zalo, nhưng ít hơn trên Zalo; RQ2 kém `aiteam` chủ yếu vì model nhỏ hơn, không phải vì fine-tune làm hỏng.
+e5-small gốc trên Zalo test khớp số của RQ2 (0,701). Quy trình fine-tune kết hợp chưng cất cải thiện e5-small trên một số miền ngoài Zalo, ít hơn trên Zalo. Đóng góp riêng của chưng cất khi chuyển miền chưa được xác định: đối chứng này so e5-small gốc với model đã qua cả fine-tune lẫn chưng cất, còn đối chứng tách riêng chưng cất của RQ2 chỉ chạy trên Zalo. Khoảng cách RQ2 với `aiteam` phù hợp với giả thuyết model nhỏ hơn, chưa phải kết luận nhân quả.
 
 ### Sửa sau audit ngoài (rq4-fix, 17/12)
 
@@ -182,7 +182,7 @@ Kernel [anquocc/rq4-fix](https://www.kaggle.com/code/anquocc/rq4-fix) (v3, publi
 
 Số tăng đều khoảng 0,02 ở CSConDa; thứ tự giữa các cấu hình giữ nguyên. RQ3 trimmed thấp hơn bản đủ vocab 0,0125 ở CSConDa (văn bản hỗ trợ khách hàng nhiều từ tiếng Anh, ký hiệu), bằng nhau ở các bộ khác.
 
-**2. Kiểm rò rỉ ALQAC → Zalo train làm lại.** Kiểm cũ ghi "0 trùng" là do lỗi băm. Kiểm mới: Jaccard trên tập từ, bỏ tiền tố "Điều N.", so gold ALQAC với gold của Zalo train. Câu có gold trùng (≥ 0,8, và cũng ≥ 0,95): ALQAC 2023 26/305, 2024 31/402, 2025 33/809, ViRE 19/530 (4–9%). Các câu này không bị bỏ; số ALQAC vì vậy có thể hơi lạc quan cho RQ2/RQ3, vốn train trên Zalo.
+**2. Kiểm rò rỉ ALQAC → Zalo train làm lại.** Kiểm cũ ghi "0 trùng" là do lỗi băm. Kiểm mới: Jaccard trên tập từ, bỏ tiền tố "Điều N.", so gold ALQAC với gold của Zalo train. Câu có gold trùng (≥ 0,8, và cũng ≥ 0,95): ALQAC 2023 26/305, 2024 31/402, 2025 33/809, ViRE 19/530 (4–9%). Đây là kiểm tra gần trùng dựa trên tập ứng viên: với mỗi gold, script chỉ tính Jaccard trên 20 điều Zalo train có nhiều từ chung nhất (`most_common(20)`), nên không bảo đảm tìm được điều có Jaccard lớn nhất; số trên là cận dưới, không phải loại bỏ rò rỉ hoàn toàn. Các câu này không bị bỏ; số ALQAC vì vậy có thể hơi lạc quan cho RQ2/RQ3, vốn train trên Zalo.
 
 **3. Đối chứng MaxP.** RQ3 chạy MaxP còn `aiteamrr` ở audit chỉ đọc 512 token đầu, nên so sánh chưa công bằng. Thêm `aiteamrr` MaxP (cùng cửa sổ 510, bước 256) trên pool `aiteam`, và pool `aiteam` MaxP.
 
@@ -199,7 +199,7 @@ Zalo test (788 câu):
 | `aiteam` MaxP + RQ3 MaxP (3 seed) | 0,857 | 0,948 | 0,716 | 0,986 |
 | **`aiteam` MaxP + `aiteamrr` MaxP** | **0,887** | **0,968** | **0,767** | 0,986 |
 
-Riêng việc cho `aiteam` đọc hết điều (MaxP) đã đưa nDCG@10 từ 0,832 lên 0,854, ngang RQ2 + RQ3. Nghĩa là RQ2 + RQ3 hơn `aiteam` + RQ3 (+0,014) chủ yếu nhờ recall@30 cao hơn của MaxP, không phải nhờ embedding nhỏ. Ngoài Zalo, MaxP gần như không đổi gì: đoạn của CSConDa, EduCoQA, ViHealthQA ngắn hơn 512 token; ALQAC tăng 0,003–0,009 ở pool, ≤ 0,002 sau rerank.
+Riêng việc cho `aiteam` đọc hết điều (MaxP) đã đưa nDCG@10 từ 0,832 lên 0,854, ngang RQ2 + RQ3. Khi áp dụng MaxP cho cả hai embedding, lợi thế quan sát được của RQ2 biến mất. Kết quả cho thấy khác biệt về ngân sách đọc là một yếu tố gây nhiễu quan trọng; phần đóng góp riêng của recall, của thứ hạng ứng viên và của chất lượng embedding chưa được tách (ghi chú 17/12 sau audit ngoài). Ngoài Zalo, MaxP gần như không đổi gì: đoạn của CSConDa, EduCoQA, ViHealthQA ngắn hơn 512 token; ALQAC tăng 0,003–0,009 ở pool, ≤ 0,002 sau rerank.
 
 **RQ3 so với `aiteamrr`, TOST ±0,03 trên trung bình 3 seed (CI90).**
 
@@ -245,7 +245,7 @@ Kernel [anquocc/rq-cluster-check](https://www.kaggle.com/code/anquocc/rq-cluster
 | EduCoQA | 0,339 | 0,388 | 0,338 | 0,395 | +0,007 | [−0,006; +0,021] |
 | ViHealthQA | 0,510 | 0,511 | 0,503 | 0,499 | −0,005 | [−0,012; +0,002] |
 
-Không bộ nào có tương tác: hai model fine-tune cộng gần như đúng bằng tổng hai hiệu ứng riêng (I ≈ +0,0023 trên Zalo, khớp ước lượng từ bảng làm tròn). Bảng này trộn hai ngân sách đọc (`aiteamrr` 512, RQ3 MaxP); bảng 2×2 cùng MaxP thiếu ô RQ2 + `aiteamrr` MaxP (xem Hạn chế).
+Chưa phát hiện bằng chứng thống kê về tương tác giữa hai thành phần trên cả tám bộ dữ liệu. Các ước lượng điểm gần 0 (I ≈ +0,0023 trên Zalo), nhưng khoảng tin cậy vẫn cho phép tồn tại hiệu ứng tương tác nhỏ (ghi chú 17/12: câu cũ "không bộ nào có tương tác" đã nói quá). Bảng này trộn hai ngân sách đọc (`aiteamrr` 512, RQ3 MaxP); bảng 2×2 cùng MaxP thiếu ô RQ2 + `aiteamrr` MaxP (xem Hạn chế).
 
 **Ba so sánh chính với CI theo cụm (Zalo test).** Cả hai − `aiteam`+`aiteamrr`: +0,002 [−0,047; +0,070]. Cả hai − RQ2+`aiteamrr`: −0,010 [−0,056; +0,050]. Cả hai − `aiteam`+RQ3: **+0,014 [−0,006; +0,047]**, có ý nghĩa theo câu nhưng **không còn ý nghĩa theo cụm**; kết luận "+0,014" ở rq4-fix không đứng vững khi tính câu chung điều luật. RQ3 − `aiteamrr` MaxP: −0,029 [−0,045; −0,010], vẫn có ý nghĩa. Ngoài Zalo, CI theo cụm gần CI theo câu và không đổi kết luận nào (CSConDa mỗi câu là một cụm).
 
@@ -268,19 +268,20 @@ Theo số sau rq4-fix (17/12):
 
 1. **Reranker quyết định nhiều hơn embedding.** Sau rerank, khoảng cách giữa RQ2 và `aiteam` gần như biến mất ở ALQAC và Zalo.
 2. **RQ3 gần bằng `aiteamrr` chứ không hơn.** Khi cả hai đọc MaxP, RQ3 kém `aiteamrr` 0,029 trên Zalo (không tương đương), tương đương ở ALQAC, CSConDa, ViHealthQA, hơn ở EduCoQA (+0,043). Không viết "RQ3 ≥ `aiteamrr`". Lợi thế thực tế của RQ3 là model nhỏ hơn (chưa đo độ trễ).
-3. **Đọc hết điều quan trọng hơn đổi embedding trên Zalo.** `aiteam` MaxP + `aiteamrr` MaxP cho 0,887, cao nhất trong mọi cấu hình đã chạy; `aiteam` MaxP không rerank (0,854) đã ngang RQ2 + RQ3.
-4. **RQ2 + RQ3 không hơn `aiteam` + `aiteamrr`** ở Zalo và ALQAC; hơn ở EduCoQA, kém ở CSConDa. Cấu hình nào tốt nhất phụ thuộc miền. Hai model fine-tune không tương tác (I ≈ 0 ở mọi bộ). Mức hơn +0,014 của RQ2 + RQ3 so với `aiteam` + RQ3 trên Zalo không còn ý nghĩa khi bootstrap theo cụm điều luật.
-5. **Fine-tune có chuyển miền**, đo trên e5-small gốc: +0,04 ở ALQAC, +0,02 ở CSConDa, ~0 ở ViRE và ViHealthQA, so với +0,09 trên Zalo. RQ3 tụt so với `aiteamrr` trên Zalo nhiều hơn ngoài Zalo.
+3. **Ngân sách đọc là yếu tố gây nhiễu lớn trên Zalo.** `aiteam` MaxP + `aiteamrr` MaxP cho 0,887, cao nhất trong mọi cấu hình đã chạy; `aiteam` MaxP không rerank (0,854) đã ngang RQ2 + RQ3, nên khi cả hai embedding cùng MaxP thì lợi thế của RQ2 biến mất. Chưa tách được phần do recall, thứ hạng ứng viên hay chất lượng embedding.
+4. **RQ2 + RQ3 không hơn `aiteam` + `aiteamrr`** ở Zalo và ALQAC; hơn ở EduCoQA, kém ở CSConDa. Cấu hình nào tốt nhất phụ thuộc miền. Chưa thấy bằng chứng tương tác giữa hai model fine-tune (I gần 0 ở mọi bộ, nhưng CI vẫn cho phép tương tác nhỏ). Mức hơn +0,014 của RQ2 + RQ3 so với `aiteam` + RQ3 trên Zalo không còn ý nghĩa khi bootstrap theo cụm điều luật.
+5. **Quy trình fine-tune kết hợp chưng cất cải thiện e5-small trên một số miền ngoài Zalo**, so với e5-small gốc: +0,04 ở ALQAC, +0,02 ở CSConDa, ~0 ở ViRE và ViHealthQA, so với +0,09 trên Zalo. Đóng góp riêng của chưng cất khi chuyển miền chưa được xác định (đối chứng gộp fine-tune và chưng cất). RQ3 tụt so với `aiteamrr` trên Zalo nhiều hơn ngoài Zalo.
 
 ### So với dự đoán
 
-- **D1 (cả hai cao hơn từng thành phần, mức tăng thêm nhỏ hơn tổng hai mức tăng riêng):** đúng một phần trên Zalo: cả hai > `aiteam` + RQ3 (+0,014, có ý nghĩa theo câu nhưng không theo cụm) và > RQ2. Không hơn `aiteam` + `aiteamrr` hay RQ2 + `aiteamrr`. Không kiểm được phần "tổng hai mức tăng" vì RQ2 đơn lẻ kém baseline 0,045.
-- **D2 (mức tăng của model fine-tune ngoài Zalo nhỏ hơn trên Zalo):** đúng cho RQ2 khi so với e5-small gốc (+0,09 trên Zalo, 0 đến +0,05 ngoài Zalo). Sai cho RQ3 so với `aiteamrr` MaxP: trên Zalo RQ3 kém 0,029, ngoài Zalo khoảng cách nhỏ hơn hoặc đảo chiều (có ý nghĩa ở ALQAC 2023, 2025, ViRE, EduCoQA, ViHealthQA). So với `aiteam`, RQ2 kém ở cả Zalo lẫn ngoài Zalo với mức tương đương, trừ EduCoQA.
+- **D1 (cả hai cao hơn từng thành phần, mức tăng thêm nhỏ hơn tổng hai mức tăng riêng):** chưa được ủng hộ đầy đủ. Phân rã 2×2 trên Zalo, so với `aiteam` + `aiteamrr` 512 (Y00 0,8522): đổi embedding sang RQ2 +0,0113 (Y10 0,8635), đổi reranker sang RQ3 −0,0121 (Y01 0,8401), tổng hai mức −0,0008; đổi cả hai +0,0015 (Y11 0,8537); I = +0,0023. Pipeline kết hợp không hơn cả hai cấu hình chỉ đổi một thành phần (kém RQ2 + `aiteamrr`), và không phát hiện tương tác âm như dự đoán. (Câu cũ "không kiểm được vì RQ2 đơn lẻ kém baseline 0,045" sai: phép kiểm dùng bảng 2×2 sau rerank, ghi chú 17/12.)
+- **D2 (mức tăng của model fine-tune ngoài Zalo nhỏ hơn trên Zalo):** đúng cho RQ2 khi so với e5-small gốc (+0,09 trên Zalo, 0 đến +0,05 ngoài Zalo); mức tăng này gộp fine-tune và chưng cất, không tách được phần của chưng cất. Sai cho RQ3 so với `aiteamrr` MaxP: trên Zalo RQ3 kém 0,029, ngoài Zalo khoảng cách nhỏ hơn hoặc đảo chiều (có ý nghĩa ở ALQAC 2023, 2025, ViRE, EduCoQA, ViHealthQA). So với `aiteam`, RQ2 kém ở cả Zalo lẫn ngoài Zalo với mức tương đương, trừ EduCoQA.
 
 ## Hạn chế
 
 - Mỗi cấu hình chạy một lần cho mỗi seed (3 seed). Holm áp dụng trong từng bộ (3 phép trên trung bình seed), không áp dụng xuyên 8 bộ.
-- Đối chứng e5-small gốc là post-hoc, chỉ một lần chạy, không có trong kế hoạch.
+- Đối chứng e5-small gốc là post-hoc, chỉ một lần chạy, không có trong kế hoạch, và gộp fine-tune với chưng cất (đối chứng tách chưng cất chỉ có trên Zalo).
+- Kiểm rò rỉ ALQAC → Zalo train là kiểm tra gần trùng dựa trên tập ứng viên (20 điều nhiều từ chung nhất), không bảo đảm tìm hết điều trùng; không kiểm trùng ý với văn bản khác ID.
 - Bảng 2×2 chính dùng pool `aiteam` 512 token, còn RQ2 dùng MaxP; so sánh đó nghiêng về RQ2 ở bộ có đơn vị dài. Đối chứng MaxP (17/12) cho thấy điều này trên Zalo; không chạy `aiteam` với ngữ cảnh 2.048 token gốc.
 - Bảng 2×2 cùng ngân sách đọc MaxP chưa đủ: thiếu ô RQ2 + `aiteamrr` MaxP (cùng top 30 của RQ2, 3 seed). Interaction ở trên vì vậy trộn `aiteamrr` 512 với RQ3 MaxP. Ô này cần GPU; không chạy vì RQ4 đã đóng băng.
 - RQ4 không đo độ trễ hay bộ nhớ toàn pipeline (p50/p95 từ mã hoá truy vấn đến top 5, VRAM đỉnh, dung lượng index); RQ3 nhỏ hơn `aiteamrr` nhưng chưa có số đo trên cùng máy. Không được viết pipeline nhỏ "nhanh hơn" khi chưa đo.
@@ -300,6 +301,7 @@ Theo số sau rq4-fix (17/12):
 - **16/12, audit:** thêm Holm trong họ, TOST RQ3 vs `aiteamrr`, bootstrap không ghép cặp cho chuyển miền, Zalo gộp điều trùng (đều theo kế hoạch, làm sau khi đã thấy số). Thêm đối chứng e5-small gốc (ngoài kế hoạch). Sửa kết luận cũ "RQ3 tăng rõ ở 5/7 bộ": con số đó so với `aiteam` không rerank; so với `aiteamrr` thì RQ3 tương đương ở đa số bộ. Đưa script dựng dữ liệu ([scripts/crossdomain_data_prep.py](scripts/crossdomain_data_prep.py)) và metadata kernel ([scripts/kaggle/](scripts/kaggle/)) vào repo; script đọc HF token qua Kaggle Secret, không có token trong file.
 - **17/12, sau audit ngoài:** qrels multi-gold cho CSConDa/EduCoQA/ViRE; kiểm rò rỉ ALQAC làm lại (kiểm cũ có lỗi băm); thêm đối chứng `aiteamrr` MaxP và `aiteam` MaxP; kiểm định chuyển sang trung bình seed. Sửa kết luận "RQ3 tương đương `aiteamrr` trên 6/8 bộ, kể cả Zalo": điều đó chỉ đúng khi `aiteamrr` đọc 512 token. Kernel [anquocc/rq4-fix](https://www.kaggle.com/code/anquocc/rq4-fix).
 - **17/12, rà soát học thuật:** interaction 2×2, CI theo cụm điều luật, ALQAC bỏ câu rò rỉ, đếm câu trùng giữa các năm ALQAC (kernel [anquocc/rq-cluster-check](https://www.kaggle.com/code/anquocc/rq-cluster-check), chỉ chấm lại). Hạ kết luận "RQ2 + RQ3 hơn `aiteam` + RQ3" xuống "không có ý nghĩa theo cụm".
+- **17/12, sau audit ngoài lần hai (chỉ sửa chữ, không đổi số):** "không có tương tác" → "chưa thấy bằng chứng tương tác"; viết lại D1 bằng phân rã 2×2 (câu cũ "không kiểm được" sai); bỏ khẳng định nhân quả "+0,014 nhờ recall@30 của MaxP", thay bằng "ngân sách đọc là yếu tố gây nhiễu"; giới hạn kết luận chuyển miền của chưng cất (đối chứng gộp fine-tune và chưng cất); ghi rõ kiểm rò rỉ chỉ trên tập ứng viên; sửa câu "chọn trên dev, mở test một lần" thành "khoá cấu hình trước đánh giá chính / phân tích bổ sung sau đánh giá".
 - **Không làm:** tập viết tay 40–50 câu. Kế hoạch về chấm nhãn bằng 3 thành viên và kappa chỉ áp dụng cho bộ tự dựng, nay không dùng.
 
 ## Trạng thái

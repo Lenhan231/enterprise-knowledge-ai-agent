@@ -28,3 +28,17 @@ Giữ nguyên kết quả đóng băng. Ghi riêng mọi phân tích bổ sung s
 - [x] **P0 · [Kiểm tra chuyển miền](../rq4/README.md#hậu-kiểm-theo-cụm-điều-luật-1712-sau-rà-soát-học-thuật).** Bỏ câu rò rỉ không đổi kết luận; 2023 nằm trọn trong 2025, ba năm chỉ 908 câu khác nhau. Từ ranking đã lưu, chấm lại từng bộ ALQAC sau khi bỏ câu có gold trùng Zalo train ở ngưỡng Jaccard ≥ 0,8. Dùng qrels multi-gold đã sửa cho ViRE. Báo số câu trước/sau, Δ nDCG@10 và CI95. Thống kê câu trùng giữa các năm trước khi tổng hợp.
 - [ ] **P1 · Đo chi phí toàn pipeline nếu mở lại.** _Không mở lại; ghi ở [Hạn chế](../rq4/README.md#hạn-chế)._ So RQ2 + RQ3 với AITeam MaxP có và không có AITeamRR MaxP trên cùng máy, cùng truy vấn và batch. Báo p50/p95 từ mã hóa truy vấn đến top-5, VRAM đỉnh và dung lượng index.
 - [ ] **P2 · Kiểm chứng độc lập.** _Ghi vào việc sau bảo vệ ở [Trạng thái](../rq4/README.md#trạng-thái)._ Nếu có tập mới chưa dùng để ra quyết định, khóa cấu hình và tiêu chí trước khi chấm. Ghi rõ phạm vi suy rộng đối với dữ liệu doanh nghiệp.
+
+## Audit ngoài lần hai (17/12 tối) — phần của Quốc An và cả nhóm
+
+Chỉ sửa chữ, README và ghi chú; không chạy GPU, không đổi số (đúng luật đóng băng).
+
+- [x] **P0 An · [Diễn đạt tương tác](../rq4/README.md#hậu-kiểm-theo-cụm-điều-luật-1712-sau-rà-soát-học-thuật).** "Không bộ nào có tương tác" → "chưa phát hiện bằng chứng thống kê về tương tác; CI vẫn cho phép tương tác nhỏ". Sửa cả Kết luận 4.
+- [x] **P0 An · [Viết lại D1](../rq4/README.md#so-với-dự-đoán).** Phân rã 2×2: embedding +0,0113, reranker −0,0121, tổng −0,0008, cả hai +0,0015, I +0,0023. D1 chưa được ủng hộ đầy đủ.
+- [x] **P0 An · [Bỏ khẳng định nhân quả MaxP](../rq4/README.md#sửa-sau-audit-ngoài-rq4-fix-1712).** Thay bằng "khi cả hai embedding cùng MaxP thì lợi thế của RQ2 biến mất; ngân sách đọc là yếu tố gây nhiễu"; chưa tách recall, thứ hạng, chất lượng embedding. Sửa cả Kết luận 3.
+- [x] **P0 An · [Giới hạn chuyển miền của chưng cất](../rq4/README.md#kết-luận-rq4).** Đối chứng e5-small gốc gộp FT và KD; đóng góp riêng của KD ngoài Zalo chưa xác định. Sửa đoạn đối chứng, Kết luận 5, D2, Hạn chế.
+- [x] **P0 An · [Lịch sử dùng test trong RQ4](../rq4/README.md#vai-trò-của-từng-phần).** Bỏ "chọn trên dev, mở test một lần", "chốt trước khi xem số test", "chạy một lần"; dùng "khoá cấu hình trước đánh giá chính / phân tích bổ sung sau đánh giá".
+- [x] **P0 An · [Toàn văn cho đọc tay](../rq1/results/v2-test/human-read/failures-aiteam-fulltext.md).** Cùng 50 câu, thứ tự, seed, qrels; bản cũ cắt 700 ký tự (45/53 điều đúng, 42/50 câu). [Độ dài token](../rq1/results/v2-test/human-read/gold-token-length.md): 29/50 câu có điều đúng > 510 token. Câu "25/50 do nội dung sau token 512" ghi là chưa kiểm chứng, chờ người đọc.
+- [ ] **P0 Nhóm · Đọc tay 50 câu.** Cần người: [phiếu và hướng dẫn](../rq1/results/v2-test/human-read/README.md) đã sẵn, chưa điền.
+- [x] **P1 An · [Giới hạn kiểm rò rỉ](../rq4/README.md#hạn-chế).** Ghi rõ là kiểm gần trùng trên tập 20 ứng viên (`most_common(20)`), số là cận dưới, không phải loại rò rỉ hoàn toàn.
+- [x] **P1 Nhóm · Đồng bộ README.** [README gốc](../../../README.md) thêm mục Zalo Legal (RQ1–RQ4, 788 câu test, 61.425 điều, 7 bộ ngoài Zalo, đóng băng `87c86af`) và ghi bảng cũ 53 câu là phạm vi khác. [README zalo-legal](../README.md#dữ-liệu) giới hạn câu "không thể học thuộc đáp án test" về đúng điều đã kiểm (0/447 ID điều đúng trùng) và liệt kê đường lộ còn lại.

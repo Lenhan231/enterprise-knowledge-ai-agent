@@ -1,5 +1,7 @@
 # Zalo Legal: truy hồi nhỏ, fine-tune embedding và reranker
 
+> **ĐÓNG BĂNG 17/12/2026 (FREEZE).** Mọi thí nghiệm RQ1–RQ4 đã dừng; số trong báo cáo lấy từ thư mục này ở trạng thái commit `87c86af` (tag `zalo-legal-freeze-2026-12-17`). Không chạy thêm, không sửa kết quả. Chỉ được thêm ghi chú hoặc sửa lỗi chữ, và phải ghi ngày. Việc còn mở, không đổi số: đọc tay 50 câu trượt của RQ1 ([phiếu](rq1/results/v2-test/human-read/)); các mục "nếu mở lại" trong [tasks/README.md](tasks/README.md) chỉ ghi là hạn chế.
+
 Ba câu đầu dùng dữ liệu công khai Zalo Legal. RQ4 kết hợp hai thành phần đã fine-tune, đánh giá trên Zalo Legal, rồi kiểm tra cấu hình đã chốt đó trên 7 bộ dữ liệu công khai khác nguồn: văn bản luật ALQAC và ba miền ngoài luật (chăm sóc khách hàng, giáo dục, y tế). Không train thêm trên các bộ này.
 
 | RQ | Câu hỏi | Thư mục |

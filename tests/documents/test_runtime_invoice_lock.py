@@ -2,12 +2,13 @@ import base64
 import os
 import sys
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from core.services.runtime import LOCK, Parse, _invoice_provider_is_remote, parse
+from core.services.runtime import FAST_PDF_LOCK, LOCK, Parse, _invoice_provider_is_remote, parse
 
 
 class InvoiceRuntimeLockTest(unittest.TestCase):
@@ -71,6 +72,30 @@ class InvoiceRuntimeLockTest(unittest.TestCase):
 
         self.assertEqual(result["elements"], [])
         self.assertFalse(LOCK.locked())
+
+    def test_quick_pdf_completes_while_the_standard_pdf_lock_is_held(self):
+        body = Parse(
+            filename="scanned.pdf",
+            content=base64.b64encode(b"%PDF test").decode("ascii"),
+            config={"parser_engine": "fast_pdf"},
+        )
+        processor = Mock()
+
+        def process(*args):
+            self.assertTrue(LOCK.locked())
+            self.assertTrue(FAST_PDF_LOCK.locked())
+            return {"elements": [{"text": "First quick chunk"}]}
+
+        processor.process.side_effect = process
+        with (
+            patch.dict(os.environ, {"SERVICE_KIND": "document-processing"}),
+            patch("document_processing.document_processor.DocumentProcessor", return_value=processor),
+            ThreadPoolExecutor(max_workers=1) as executor,
+        ):
+            with LOCK:
+                result = executor.submit(parse, body).result(timeout=2)
+        self.assertEqual(result["elements"], [{"text": "First quick chunk"}])
+        self.assertFalse(FAST_PDF_LOCK.locked())
 
 
 if __name__ == "__main__":

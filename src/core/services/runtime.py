@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from document_processing.diagnostics import PageLimitExceeded, component_errors, document_log_context
 
 LOCK = Lock()
+FAST_PDF_LOCK = Lock()
 logger = logging.getLogger(__name__)
 
 
@@ -236,9 +237,9 @@ def parse(body: Parse):
             raise HTTPException(413, "Document exceeds 50 MiB")
         from document_processing.document_processor import DocumentProcessor
         processor = DocumentProcessor(body.config)
+        intent = str(body.config.get("intent", "document")).strip().lower()
         remote_invoice = (
-            str(body.config.get("intent", "document")).strip().lower() == "invoice"
-            and _invoice_provider_is_remote(body.config)
+            intent == "invoice" and _invoice_provider_is_remote(body.config)
         )
         if remote_invoice:
             timings_ms["queue_lock_wait"] = 0.0
@@ -256,17 +257,18 @@ def parse(body: Parse):
             finally:
                 timings_ms["document_processor"] = round((time.perf_counter() - stage_started) * 1000, 2)
         else:
+            parser_lock = FAST_PDF_LOCK if (
+                intent == "document" and Path(body.filename).suffix.lower() == ".pdf"
+                and body.config.get("parser_engine") == "fast_pdf"
+            ) else LOCK
             lock_started = time.perf_counter()
-            LOCK.acquire()
-            timings_ms["queue_lock_wait"] = round((time.perf_counter() - lock_started) * 1000, 2)
-            try:
+            with parser_lock:
+                timings_ms["queue_lock_wait"] = round((time.perf_counter() - lock_started) * 1000, 2)
                 stage_started = time.perf_counter()
                 try:
                     result = processor.process(body.filename, content, body.metadata)
                 finally:
                     timings_ms["document_processor"] = round((time.perf_counter() - stage_started) * 1000, 2)
-            finally:
-                LOCK.release()
         if "page_previews" in result:
             stage_started = time.perf_counter()
             with component_errors(logger, "preview_base64_encode", **log_context):

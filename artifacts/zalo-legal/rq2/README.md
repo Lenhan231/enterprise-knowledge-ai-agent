@@ -432,7 +432,7 @@ G được train lại đúng cấu hình đã khoá (checkpoint cũ không đư
 | Họ | So sánh | Hiệu nDCG@10 (s42 / s43 / s44) | CI90 | Kết luận theo luật đã ghi |
 |---|---|---|---|---|
 | 5 | (c) vs AITeamVN 512 | −0,046 / −0,040 / −0,046 | cận trên −0,027 / −0,021 / −0,028 | **kém hơn có ý nghĩa** ở cả ba seed (p Holm ≤ 0,0002); không tương đương, không đạt "không kém" |
-| 6 | (c) vs (b) | +0,051 / +0,061 / +0,052 | cận dưới +0,040 / +0,049 / +0,041 | **chưng cất giúp**, có ý nghĩa ở cả ba seed (p < 0,0001) |
+| 6 | (c) vs (b) | +0,051 / +0,061 / +0,052 | cận dưới +0,040 / +0,049 / +0,041 | cấu hình (c) tốt nhất hơn cấu hình (b) tốt nhất, có ý nghĩa ở cả ba seed (p < 0,0001); hai cấu hình còn khác lr và skip-top, phần riêng của chưng cất: xem "Đối chứng chưng cất cùng cấu hình" (+0,032 / +0,034 / +0,045) |
 
 So với dự đoán đã khoá: (5) **sai** — dự đoán "không kém ở cả ba seed", thực tế kém 0,040–0,046; (6) **đúng**. Bản gộp trùng cùng kết luận. Nhận xét: trên test AITeamVN 512 đạt 0,832 (dev 0,784), còn trò chỉ 0,785–0,792 (dev 0,802–0,805): khoảng cách dev không giữ được trên test, nên kết quả dev của G ("không kém") là lạc quan; recall@30 của trò vẫn cao hơn baseline (0,977–0,982 so với 0,962) nhờ MaxP. Tốc độ (dev, đo ở lượt G đầu) không đổi: CPU int8 21 ms so với 60 ms (AITeamVN int8) / 226 ms (FP32).
 
@@ -462,7 +462,7 @@ Báo cáo gộp chính thức (Holm theo seed trên họ 1–6): `final_test.py 
 | 6 | G (c) vs G (b) | +0,051 / +0,061 / +0,052 | (c) hơn | **Đúng** |
 | F | đọc dài vs 512 (mô tả) | MaxP +0,022 [+0,010; +0,035]; 2.048 +0,040 [+0,030; +0,051] | tăng | **Đúng** (nhỏ hơn trên dev: +0,05/+0,06) |
 
-Kết luận RQ2 (test): (1) fine-tune trên 2.153 câu **làm AITeamVN kém đi** khoảng 0,02–0,03 nDCG@10 trên cả tập test, nhưng mức kém này **gần như toàn bộ đến từ 206 câu thuộc Nghị định 100/2019/NĐ-CP** (−0,12 đến −0,15 trên nhóm đó); bỏ nhóm này thì fine-tune hơn nhẹ (+0,009 đến +0,012), và khi bootstrap theo cụm điều luật thì CI95 chứa 0, nên "kém hơn" **không vững** (mục "Độ vững của kết quả test" bên dưới). Dev không thấy được vì dev chỉ có 23/240 câu Nghị định này (test 206/788). Nguyên nhân chưa xác định: bản gốc cũng đọc 512 token, nên không thể quy riêng cho việc cắt 512; fine-tune chỉ có ích cho model chưa được tune miền này (bge-m3 +0,04–0,06), và vẫn không đuổi kịp AITeamVN. (2) Tăng tốc không train: int8 phía câu hỏi giữ độ chính xác (tương đương) và nhanh hơn khoảng 3,8 lần trên CPU. Model nhỏ chưng cất nhanh hơn khoảng 10 lần nhưng kém 0,04; chưng cất giúp model nhỏ rõ rệt. (3) Phát hiện phụ lớn nhất: cấu hình 512 token làm yếu AITeamVN; đọc 2.048 token tăng +0,040 trên test (+0,061 trên dev) không tốn thêm mỗi câu. Kernel đo độ trễ `zalo-rq2-latency` lỗi ở bước `latency.py --encode-corpus` (không sửa; số tốc độ dùng bảng "Thời gian: đo trên cùng một máy").
+Kết luận RQ2 (test): (1) fine-tune trên 2.153 câu **làm AITeamVN kém đi** khoảng 0,02–0,03 nDCG@10 trên cả tập test, nhưng mức kém này **gần như toàn bộ đến từ 206 câu thuộc Nghị định 100/2019/NĐ-CP** (−0,12 đến −0,15 trên nhóm đó); bỏ nhóm này thì fine-tune hơn nhẹ (+0,009 đến +0,012), và khi bootstrap theo cụm điều luật thì CI95 chứa 0, nên "kém hơn" **không vững** (mục "Độ vững của kết quả test" bên dưới). Dev không thấy được vì dev chỉ có 23/240 câu Nghị định này (test 206/788). Nguyên nhân chưa xác định: bản gốc cũng đọc 512 token, nên không thể quy riêng cho việc cắt 512; fine-tune chỉ có ích cho model chưa được tune miền này (bge-m3 +0,04–0,06), và vẫn không đuổi kịp AITeamVN. (2) Tăng tốc không train: int8 phía câu hỏi giữ độ chính xác (tương đương) và nhanh hơn khoảng 3,8 lần trên CPU. Model nhỏ chưng cất nhanh hơn khoảng 8 lần trên CPU nhưng kém 0,04; so với cùng model chỉ fine-tune ở cùng lr và skip-top, riêng phần chưng cất thêm +0,032 đến +0,045 (đối chứng 17/12; so với cấu hình (b) tốt nhất là +0,05–0,06, phần chênh do lr và skip-top). (3) Phát hiện phụ lớn nhất: cấu hình 512 token làm yếu AITeamVN; đọc 2.048 token tăng +0,040 trên test (+0,061 trên dev) không tốn thêm mỗi câu. Kernel đo độ trễ `zalo-rq2-latency` lỗi ở bước `latency.py --encode-corpus` (không sửa; số tốc độ dùng bảng "Thời gian: đo trên cùng một máy").
 
 ## Phân tích thêm (2026-12-16, sau khi đã mở test): G (c) + BM25 (hybrid RRF)
 
@@ -584,3 +584,28 @@ Dự đoán (khoá tại đây):
 - H3. (c) − `b_m` trên test dương ở cả ba seed, trong khoảng +0,015 đến +0,05 nDCG@10 (tức nhỏ hơn hoặc bằng mức họ 6), CI95 theo câu không chứa 0 ở ít nhất hai seed.
 - `b_m` trên dev không hơn (b) lr 2e-5 skip 0 (0,773 / 0,778 / 0,780) quá 0,01.
 Báo thêm: CI95 theo cụm và hiệu khi bỏ Nghị định 100 (`robust_test.py`).
+
+### Kết quả đối chứng chưng cất (Colab L4, 2026-12-17)
+
+Lần gửi đầu mất kết nối trước khi script chạy (máy Colab chưa tạo dữ liệu, chưa chấm gì); chạy lại trên cùng máy, script chạy nền trên Colab. Kết quả và 3 model FP16: `zalo-rq2-out/ctrl-g/` (`bm_test.tgz`, `bm_models.tgz`).
+
+| | s42 | s43 | s44 |
+|---|---|---|---|
+| `b_m` epoch chọn trên dev | ep3 | ep3 | ep4 |
+| `b_m` dev nDCG@10 | 0,7906 | 0,7930 | 0,7849 |
+| (b) lr 2e-5 skip 0, dev | 0,7727 | 0,7779 | 0,7800 |
+| (c) dev | 0,8024 | 0,8021 | 0,8052 |
+| `b_m` test | 0,7536 | 0,7581 | 0,7402 |
+| (b) test | 0,7353 | 0,7312 | 0,7331 |
+| (c) test | 0,7859 | 0,7918 | 0,7853 |
+| **(c) − `b_m` test** | **+0,0323** | **+0,0337** | **+0,0451** |
+| CI95 theo câu | [+0,019; +0,045] | [+0,021; +0,047] | [+0,032; +0,059] |
+| CI95 theo cụm | [+0,004; +0,056] | [+0,011; +0,054] | [+0,015; +0,074] |
+| Bỏ Nghị định 100 [CI95] | +0,020 [+0,007; +0,034] | +0,025 [+0,012; +0,038] | +0,025 [+0,012; +0,039] |
+| p hoán vị | < 0,0001 | < 0,0001 | < 0,0001 |
+
+So với dự đoán:
+- H3 (c − `b_m` dương ở cả ba seed, trong +0,015 đến +0,05, CI95 không chứa 0 ở ít nhất hai seed): **đúng**; còn vững khi tính theo cụm và khi bỏ Nghị định 100.
+- `b_m` trên dev không hơn (b) quá 0,01: **sai** ở s42 (+0,018) và s43 (+0,015), đúng ở s44 (+0,005). Tức lr 5e-5 + skip-top 2 tự nó cũng giúp nhánh chỉ fine-tune (test +0,018 / +0,027 / +0,007).
+
+Kết luận: mức hơn +0,05–0,06 của họ 6 gồm hai phần: đổi lr và skip-top (khoảng +0,01–0,03) và riêng chưng cất (**+0,032 đến +0,045**, vững ở mọi cách kiểm). Câu "chưng cất giúp model nhỏ" đứng vững, với con số riêng là +0,03–0,045.

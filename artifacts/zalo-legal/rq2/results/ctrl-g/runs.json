@@ -1,0 +1,8 @@
+{
+ "g_c_s42": "/content/runs/g_c_s42.jsonl",
+ "g_bm_s42": "/content/s42_bm/test/run_b_lr5e-5.jsonl",
+ "g_c_s43": "/content/runs/g_c_s43.jsonl",
+ "g_bm_s43": "/content/s43_bm/test/run_b_lr5e-5.jsonl",
+ "g_c_s44": "/content/runs/g_c_s44.jsonl",
+ "g_bm_s44": "/content/s44_bm/test/run_b_lr5e-5.jsonl"
+}

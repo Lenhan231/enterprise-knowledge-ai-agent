@@ -1,0 +1,15 @@
+{
+ "bm25_index_build_s": 11.6,
+ "bm25_search_ms_per_question": 502.9,
+ "bm25_ram_mb": 1933.5,
+ "rrf_fusion": {
+  "median_ms": 65.16845199985255,
+  "p95_ms": 74.58003600004304,
+  "mean_ms": 61.78819467997528
+ },
+ "weighted_fusion": {
+  "median_ms": 0.2446345001771988,
+  "p95_ms": 0.2747230000750278,
+  "mean_ms": 0.24418142999820702
+ }
+}

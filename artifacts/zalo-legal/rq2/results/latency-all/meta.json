@@ -1,0 +1,8 @@
+{
+ "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+ "cpu_count": 12,
+ "python": "3.13.18",
+ "gpu": "NVIDIA L4",
+ "torch": "2.14.1+cu130",
+ "sentence_transformers": "5.7.0"
+}

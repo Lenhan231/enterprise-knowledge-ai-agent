@@ -18,12 +18,20 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from app import main, upload_test
-from app.pdf_processing import _pdf_batches, merge_checkpoints
+from app.pdf_processing import _pdf_batches, document_processing_url, merge_checkpoints
 from core.chunking.processor import ChunkingProcessor
 from document_processing.document_processor import DocumentProcessor
 
 
 class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
+    def test_quick_pdf_uses_its_own_service_when_configured(self):
+        with patch.dict("os.environ", {
+            "FAST_PDF_PROCESSING_URL": "http://fast-pdf.test",
+            "DOCUMENT_PROCESSING_URL": "http://docling.test",
+        }):
+            self.assertEqual(document_processing_url(fast_pdf=True), "http://fast-pdf.test")
+            self.assertEqual(document_processing_url(), "http://docling.test")
+
     async def test_quick_pdf_handoff_queues_small_batches(self):
         with fitz.open() as pdf:
             pdf.new_page().insert_text((70, 70), "A source paragraph for chunk review.")

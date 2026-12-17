@@ -5,6 +5,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock, patch
+from fastapi import HTTPException
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
@@ -96,6 +97,12 @@ class InvoiceRuntimeLockTest(unittest.TestCase):
                 result = executor.submit(parse, body).result(timeout=2)
         self.assertEqual(result["elements"], [{"text": "First quick chunk"}])
         self.assertFalse(FAST_PDF_LOCK.locked())
+
+    def test_dedicated_fast_pdf_service_rejects_regular_parsing(self):
+        with patch.dict(os.environ, {"SERVICE_KIND": "fast-pdf"}):
+            with self.assertRaises(HTTPException) as error:
+                parse(self._body("gemini"))
+        self.assertEqual(error.exception.status_code, 404)
 
 
 if __name__ == "__main__":

@@ -35,7 +35,9 @@ from app.agents import router as agents_router
 from app.dashboards import router as dashboards_router
 from app.reports import router as reports_router
 from app.retrieval import router as retrieval_router
-from app.pdf_processing import FAST_PDF_BATCH_SIZE, PDF_BATCH_SIZE, pdf_page_count, process_pdf_job
+from app.pdf_processing import (
+    FAST_PDF_BATCH_SIZE, PDF_BATCH_SIZE, document_processing_url, pdf_page_count, process_pdf_job,
+)
 from core.database.pdf_job_repository import PdfJobRepository, pdf_jobs
 from app.upload_test import (
     create_upload_test, get_upload_test_preview, inspect_upload_test,
@@ -801,7 +803,7 @@ async def upload_document(
 
             stage = "mark_processing"
             repository.update_processing_status(document_id, "processing")
-            processing_url = os.environ.get("DOCUMENT_PROCESSING_URL")
+            processing_url = document_processing_url(fast_pdf)
             if not processing_url:
                 raise RuntimeError("DOCUMENT_PROCESSING_URL is required")
             stage = "parse_document"

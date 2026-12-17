@@ -55,4 +55,6 @@ first checkpoint with text, Upload can show up to three preview chunks. It saves
 page one independently, then processes the remaining pages in batches of three.
 The existing chunking worker saves the complete set after all pages finish.
 Uploaders with classification permission can review their own chunks in Upload.
+In Compose, the private `fast-pdf` service runs separately from Docling and
+reuses the document-processing image.
 Use the standard upload route for structured tables and search indexing.

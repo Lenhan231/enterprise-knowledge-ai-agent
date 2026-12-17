@@ -30,6 +30,7 @@ services:
       RETRIEVAL_SERVICE_AUTH: internal
       RETRIEVAL_SERVICE_TIMEOUT_SECONDS: ${RETRIEVAL_SERVICE_TIMEOUT_SECONDS:-90}
       DOCUMENT_PROCESSING_URL: http://document-processing:8000
+      FAST_PDF_PROCESSING_URL: http://fast-pdf:8000
       DOCUMENT_PROCESSING_INVOICE_TIMEOUT_SECONDS: ${DOCUMENT_PROCESSING_INVOICE_TIMEOUT_SECONDS:-1200}
     ports: ["127.0.0.1:8000:8000"]
     extra_hosts: ["host.docker.internal:host-gateway"]
@@ -40,6 +41,7 @@ services:
       embeddings: {condition: service_healthy}
       retrieval-api: {condition: service_healthy}
       document-processing: {condition: service_healthy}
+      fast-pdf: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health',timeout=5)"]
       interval: 15s
@@ -76,6 +78,14 @@ services:
       DOCUMENT_PROCESSING_INVOICE_ADAPTER: ${DOCUMENT_PROCESSING_INVOICE_ADAPTER:-lenhanm1/qwen3-0.6b-invoice-lora-900}
       DOCUMENT_PROCESSING_INVOICE_ADAPTER_REVISION: ${DOCUMENT_PROCESSING_INVOICE_ADAPTER_REVISION:-7e062bb552f77af64b1c3bc9e205fa107c68c3d3}
     volumes: ["document_model_cache:/models"]
+
+  fast-pdf:
+    <<: *private
+    image: enterprise-knowledge-document-processing:local
+    pull_policy: never
+    environment:
+      <<: *internal-env
+      SERVICE_KIND: fast-pdf
 
   retrieval-api:
     <<: *private

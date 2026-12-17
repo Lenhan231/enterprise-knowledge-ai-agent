@@ -66,7 +66,7 @@ async def lifespan(app):
         from core.retrieval.retrieval_service import RetrievalService
         retrieval_service = RetrievalService()
         app.state.retrieval_service = retrieval_service
-    else:
+    elif kind != "fast-pdf":
         raise RuntimeError("Unsupported SERVICE_KIND")
     logger.info("%s models ready", kind)
     try:
@@ -220,7 +220,13 @@ def docx_preview(body: Parse):
 
 @app.post("/parse")
 def parse(body: Parse):
-    if os.getenv("SERVICE_KIND") != "document-processing":
+    service_kind = os.getenv("SERVICE_KIND")
+    intent = str(body.config.get("intent", "document")).strip().lower()
+    fast_pdf = (
+        intent == "document" and Path(body.filename).suffix.lower() == ".pdf"
+        and body.config.get("parser_engine") == "fast_pdf"
+    )
+    if service_kind != "document-processing" and not (service_kind == "fast-pdf" and fast_pdf):
         raise HTTPException(404)
     request_started = time.perf_counter()
     timings_ms = {}
@@ -237,7 +243,6 @@ def parse(body: Parse):
             raise HTTPException(413, "Document exceeds 50 MiB")
         from document_processing.document_processor import DocumentProcessor
         processor = DocumentProcessor(body.config)
-        intent = str(body.config.get("intent", "document")).strip().lower()
         remote_invoice = (
             intent == "invoice" and _invoice_provider_is_remote(body.config)
         )
@@ -257,10 +262,7 @@ def parse(body: Parse):
             finally:
                 timings_ms["document_processor"] = round((time.perf_counter() - stage_started) * 1000, 2)
         else:
-            parser_lock = FAST_PDF_LOCK if (
-                intent == "document" and Path(body.filename).suffix.lower() == ".pdf"
-                and body.config.get("parser_engine") == "fast_pdf"
-            ) else LOCK
+            parser_lock = FAST_PDF_LOCK if fast_pdf else LOCK
             lock_started = time.perf_counter()
             with parser_lock:
                 timings_ms["queue_lock_wait"] = round((time.perf_counter() - lock_started) * 1000, 2)

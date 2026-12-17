@@ -81,7 +81,7 @@ fi
 
 say "Building and restarting changed services"
 
-all_services=(backend-api document-processing retrieval-api chunking embeddings reranker)
+all_services=(backend-api document-processing fast-pdf retrieval-api chunking embeddings reranker)
 build_services=()
 deploy_services=()
 add_service() {
@@ -92,6 +92,13 @@ add_service() {
 add_build_service() {
   local target=$1 service
   add_service "$target"
+  # Fast PDF runs the document-processing image in its own process.
+  if [ "$target" = fast-pdf ]; then
+    return
+  fi
+  if [ "$target" = document-processing ]; then
+    add_service fast-pdf
+  fi
   for service in "${build_services[@]}"; do [ "$service" = "$target" ] && return; done
   build_services+=("$target")
 }

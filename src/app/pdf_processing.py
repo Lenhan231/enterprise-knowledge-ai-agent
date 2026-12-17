@@ -17,6 +17,11 @@ FAST_PDF_BATCH_SIZE = 3
 logger = logging.getLogger("uvicorn.error").getChild(__name__)
 
 
+def document_processing_url(fast_pdf=False):
+    quick_url = os.getenv("FAST_PDF_PROCESSING_URL") if fast_pdf else None
+    return quick_url or os.getenv("DOCUMENT_PROCESSING_URL")
+
+
 def pdf_page_count(content: bytes) -> int:
     try:
         with fitz.open(stream=content, filetype="pdf") as source:
@@ -122,7 +127,9 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload):
                 fast_pdf = job["parser_config"].get("parser_engine") == "fast_pdf"
                 if job["pages_processed"] < page_count:
                     first_page = job["pages_processed"] + 1
-                    url = os.environ["DOCUMENT_PROCESSING_URL"]
+                    url = document_processing_url(fast_pdf)
+                    if not url:
+                        raise RuntimeError("DOCUMENT_PROCESSING_URL is required")
                     content = read_source(job["storage_path"])
                     if hashlib.sha256(content).hexdigest() != job["source_sha256"]:
                         raise ValueError("The stored PDF differs from the original upload")

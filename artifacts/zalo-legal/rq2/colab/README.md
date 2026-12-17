@@ -5,9 +5,10 @@ Each folder holds the `driver.py` that was uploaded to a Colab VM, together with
 | Folder | Date | What it runs | Output |
 |---|---|---|---|
 | `test-g/` | 14/12 | G on test (the locked test run) | see README, section G |
-| `posthoc-g/` | 16/12 | e5-small base and G + BM25 hybrid on test | `results/posthoc-g/` |
+| `posthoc-g/` | 16/12 | e5-small base on test | `results/posthoc-g/a_base/` |
 | `latency/` | 16/12 | per-question timing of all models on one machine (L4 + Xeon) | `results/latency-all/` |
 | `ctrl-g/` | 17/12 | matched-config distillation control b_m | `results/ctrl-g/` |
+| `h1/` | 18/12 | G (c) re-encoded with all top-100 scores, then G + BM25 hybrid (RRF, weighted; w chosen on dev) on test | `results/posthoc-g/hybrid/` |
 
 `ctrl-g/` has three extra files. `launch.py` starts the driver with nohup so it survives a lost `colab exec` connection. `status.py` and `peek.py` are used to poll it, and `getlog.py` fetches the log tail.
 

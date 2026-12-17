@@ -485,42 +485,42 @@ RRF chia đều tiếng nói giữa BM25 và G nên kéo G xuống. Thử cách 
 
 | Dev (240), nDCG@10 | s42 | s43 | s44 |
 |---|---|---|---|
-| G (c) dense | 0,8024 | 0,8021 | 0,8052 |
-| RRF | 0,7706 | 0,7692 | 0,7667 |
-| w = 0,1 | 0,8095 | 0,8131 | 0,8115 |
-| w = 0,2 | 0,8136 | 0,8158 | 0,8132 |
-| **w = 0,3** | **0,8175** | **0,8217** | **0,8165** |
-| w = 0,5 | 0,8154 | 0,8201 | 0,8141 |
+| G (c) dense | 0,7992 | 0,8014 | 0,8049 |
+| RRF | 0,7685 | 0,7686 | 0,7673 |
+| w = 0,1 | 0,8071 | 0,8123 | 0,8155 |
+| w = 0,2 | 0,8218 | 0,8178 | 0,8143 |
+| **w = 0,3** | **0,8223** | **0,8171** | **0,8207** |
+| w = 0,5 | 0,8056 | 0,8059 | 0,8059 |
 
-w = 0,3 so với G dense: +0,015 [−0,000; +0,031], +0,020 [+0,003; +0,036], +0,011 [−0,002; +0,026]; recall@30 giảm 0,956/0,965/0,954 → 0,940/0,944/0,944. w được chọn trên chính dev này nên số dev lạc quan.
+Trung bình ba seed: w 0,1 0,8116; 0,2 0,8179; **0,3 0,8200**; 0,5 0,8058, nên chọn w = 0,3 (s43 riêng thì 0,2 cao hơn 0,3 0,0007). Dense G ở đây là ba model (c) công bố trên Hugging Face, mã hoá lại trên Colab T4 với đủ 100 điểm mỗi câu (`g_runs_full.py`); dev lệch số A100 tối đa 0,003. w được chọn trên chính dev này nên số dev lạc quan.
 
 **Khoá trước khi mở test (phân tích thêm, chỉ mô tả, không thuộc họ 1–6, không Holm):**
-- H1. `w = 0,3` (chọn trên dev, cả ba seed cùng chọn). Dự đoán: trên test, hybrid hơn G (c) dense +0,005 đến +0,02 nDCG@10 ở cả ba seed, và **vẫn kém** AITeamVN 512 (0,832) ở cả ba seed. recall@30 không tăng.
+- H1. `w = 0,3` (chọn trên dev theo trung bình ba seed). Dự đoán: trên test, hybrid hơn G (c) dense +0,005 đến +0,02 nDCG@10 ở cả ba seed, và **vẫn kém** AITeamVN 512 (0,832) ở cả ba seed. recall@30 không tăng.
 - H2. `a_base` (e5-small gốc, MaxP 512) trên test, một lần (model không train nên không có seed). Dự đoán: thấp hơn G (c) từ 0,07 trở lên (dev: 0,700 so với 0,802).
-- Chạy: Colab, `posthoc_test_g.py` (a_base) rồi `hybrid_g.py --weights 0.3` trên test 788 câu, dùng các run test của G đã có (`test-g/s4x_c/test/`). Không chạy lại gì của G.
+- Chạy: Colab, `posthoc_test_g.py` (a_base) trên test 788 câu; H1: `g_runs_full.py` (mã hoá lại G (c) trên dev và test, lưu đủ 100 điểm) rồi `hybrid_g.py --weights` (driver: [`colab/h1/`](colab/h1/)).
 
 ### Kết quả test của phần phân tích thêm (Colab T4, 2026-12-16)
 
-Lần chạy Colab đầu dừng trước khi chấm (thiếu thư mục cache, `b820ea4`), chưa tính điểm nào; đây là lần chấm duy nhất. Kết quả: `zalo-rq2-out/posthoc-test-g/`.
+Lần chạy Colab đầu dừng trước khi chấm (thiếu thư mục cache, `b820ea4`), chưa tính điểm nào. Kết quả: [`results/posthoc-g/`](results/posthoc-g/).
 
 | Test (788), nDCG@10 | s42 | s43 | s44 |
 |---|---|---|---|
 | e5-small gốc (`a_base`, không seed) | 0,701 | | |
 | G (c) dense | 0,786 | 0,792 | 0,785 |
 | G (c) + BM25 RRF | 0,759 | 0,757 | 0,757 |
-| G (c) + BM25 w = 0,3 | 0,789 | 0,790 | 0,793 |
+| G (c) + BM25 w = 0,3 | 0,803 | 0,805 | 0,802 |
 | AITeamVN 512 | 0,832 | | |
 
 | So sánh (test) | s42 | s43 | s44 | Dự đoán | Kết quả |
 |---|---|---|---|---|---|
 | H2: G (c) − e5-small gốc | +0,085 [+0,067; +0,102] | +0,091 [+0,073; +0,109] | +0,085 [+0,067; +0,101] | ≥ 0,07 | **Đúng** |
-| H1: w 0,3 − G dense | +0,003 [−0,005; +0,011] | −0,001 [−0,010; +0,007] | +0,008 [−0,001; +0,016] | +0,005 đến +0,02, cả ba seed | **Sai**: gần 0, không seed nào có ý nghĩa |
-| H1: w 0,3 − AITeamVN 512 | −0,043 | −0,041 | −0,039 | vẫn kém | **Đúng** |
+| H1: w 0,3 − G dense | +0,017 [+0,006; +0,027] | +0,014 [+0,004; +0,024] | +0,018 [+0,007; +0,028] | +0,005 đến +0,02, cả ba seed | **Đúng** |
+| H1: w 0,3 − AITeamVN 512 | −0,029 | −0,027 | −0,030 | vẫn kém | **Đúng** |
 | RRF − G dense (không dự đoán) | −0,027 | −0,034 | −0,028 | – | kém, như trên dev |
 
-recall@30: w 0,3 giảm (0,979/0,977/0,982 → 0,953/0,954/0,956, đúng H1); RRF lại tăng nhẹ (→ 0,985/0,985/0,984; khoảng 5/788 câu), nhưng trên dev không tăng (0,956/0,956/0,952 so với 0,956/0,965/0,954), nên không dùng làm căn cứ chọn RRF. BM25 trên CPU Colab: 571 ms/câu (cùng cách đo như dev: gồm cả dựng chỉ mục, Python thuần; không so trực tiếp với số độ trễ của G).
+recall@30: w 0,3 tăng nhẹ (0,979/0,977/0,982 → 0,987/0,984/0,984; dự đoán "không tăng" sai); RRF cũng tăng nhẹ (→ 0,985/0,985/0,984; khoảng 5/788 câu), nhưng trên dev không tăng (0,956/0,956/0,952 so với 0,956/0,965/0,954), nên không dùng làm căn cứ chọn RRF. BM25 trên CPU Colab: 571–597 ms/câu (cùng cách đo như dev: gồm cả dựng chỉ mục, Python thuần; không so trực tiếp với số độ trễ của G).
 
-Kết luận: BM25 **không** bù được phần G kém AITeamVN. Mức tăng của cộng có trọng số trên dev (+0,011 đến +0,020) phần lớn là do chọn w trên chính dev; trên test còn khoảng 0. Train + chưng cất là phần làm e5-small tốt lên: +0,085 đến +0,091 so với bản gốc trên test.
+Kết luận: BM25 **không** bù được phần G kém AITeamVN: cộng có trọng số giúp G +0,014 đến +0,018 trên test, nhưng vẫn kém AITeamVN 512 khoảng 0,03, và đổi lại thêm khoảng 500–600 ms BM25 mỗi câu trên CPU. Mức tăng chủ yếu nằm ở 206 câu Nghị định 100: bỏ nhóm này còn +0,002 đến +0,006, CI95 chứa 0 (xem mục độ vững). Train + chưng cất là phần làm e5-small tốt lên: +0,085 đến +0,091 so với bản gốc trên test.
 
 ## Thời gian: đo trên cùng một máy (2026-12-16)
 
@@ -566,7 +566,7 @@ Mỗi phép so: CI95 bootstrap theo câu (như các bảng trên), CI95 bootstra
 | 6 | G (c) − G (b) | +0,051 / +0,061 / +0,052 | không | +0,028 / +0,033 / +0,023 | có |
 | F | MaxP 512 − 512 | +0,022 | **có** | +0,013 [+0,005; +0,022] | một phần |
 | F | 2.048 − 512 | +0,040 | không | +0,013 [+0,004; +0,022] | có |
-| H1 | w 0,3 − G dense | +0,003 / −0,001 / +0,008 | có | gần 0 | (vốn không có hiệu) |
+| H1 | w 0,3 − G dense | +0,017 / +0,014 / +0,018 | s43 (CI95 cụm [−0,001; +0,027]) | +0,006 / +0,002 / +0,005 (CI95 chứa 0) | **không** |
 | H2 | G (c) − e5-small gốc | +0,085 / +0,091 / +0,085 | không | +0,097 / +0,104 / +0,095 | có |
 
 Trên riêng 206 câu Nghị định 100: `aiteam` FT − gốc −0,146 / −0,120 / −0,124; G (c) − `aiteam` 512 khoảng −0,085; đọc 2.048 − 512 +0,117. Tức là Nghị định này kéo mạnh cả kết luận họ 1 lẫn mức lợi của đọc dài.

@@ -28,7 +28,7 @@ class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
         with fitz.open() as pdf:
             pdf.new_page().insert_text((70, 70), "A source paragraph for chunk review.")
             source = pdf.tobytes()
-        request = SimpleNamespace(url=SimpleNamespace(path="/api/documents/parser-handoff"))
+        request = SimpleNamespace(url=SimpleNamespace(path="/api/documents/quick-pdf"))
         background = BackgroundTasks()
         with (
             patch.object(main, "_require_same_origin"),
@@ -39,8 +39,8 @@ class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
             response = await main.upload_document(
                 request=request, file=UploadFile(filename="report.pdf", file=BytesIO(source)),
                 title="Report", document_type="internal_report", domain="operations", fiscal_year=None,
-                allowed_roles=["finance_analyst"], ocr_language="eng", fast_pdf=True,
-                background_tasks=background, user={"sub": "owner"},
+                allowed_roles=["finance_analyst"], ocr_language="eng",
+                background_tasks=background, user={"sub": "owner", "permissions": {"upload_documents", "classify_documents"}},
             )
         self.assertEqual(response.status_code, 202)
         queued = jobs.return_value.enqueue.call_args.args
@@ -73,18 +73,34 @@ class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
             jobs = jobs_context.return_value.__enter__.return_value
             jobs.get.return_value = {
                 "processing_status": "processing", "result": None, "page_count": 12,
-                "pages_processed": 6, "failed_page": None, "parser_config": {"parser_engine": "fast_pdf"},
+                "pages_processed": 6, "failed_page": None, "uploaded_by": "owner",
+                "parser_config": {"parser_engine": "fast_pdf"},
             }
             jobs.first_text_checkpoint.return_value = {
                 "first_page": 4, "output": {"elements": [
                     {"text": "This is the first passage available for review.", "metadata": {"page_number": 2}},
                 ]},
             }
-            result = main.get_pdf_job("upload-1", include_preview=True, user={"sub": "owner", "role": "reader"})
+            result = main.get_pdf_job(
+                "upload-1", include_preview=True,
+                user={"sub": "owner", "role": "reader", "permissions": {"classify_documents"}},
+            )
             self.assertEqual(result["preview_chunks"], [
                 {"text": "This is the first passage available for review.", "page_number": 5},
             ])
             jobs.get.assert_called_once_with("upload-1", "owner", False)
+
+    async def test_quick_pdf_chunks_require_ownership_even_for_an_admin(self):
+        with patch.object(main, "pdf_jobs") as jobs_context:
+            jobs = jobs_context.return_value.__enter__.return_value
+            jobs.get.return_value = None
+            with self.assertRaises(HTTPException) as error:
+                main.get_quick_pdf_chunks(
+                    "someone-elses-upload",
+                    user={"sub": "demo-admin", "role": "admin", "permissions": {"classify_documents"}},
+                )
+            self.assertEqual(error.exception.status_code, 404)
+            jobs.get.assert_called_once_with("someone-elses-upload", "demo-admin", is_admin=False)
 
     async def test_quick_pdf_saves_first_page_separately_and_merges_remaining_batches(self):
         batches = list(_pdf_batches(5, 3, True))

@@ -3298,7 +3298,7 @@ function validateUploadFile(file, invoiceMode = false) {
 function updateQuickPdfButton() {
   const file = $("#upload-file").files[0];
   $("#quick-pdf-button").hidden = $("#upload-kind").value === "invoice"
-    || !hasPermission(currentUser, "process_documents") || !/\.pdf$/i.test(file?.name || "");
+    || !hasPermission(currentUser, "classify_documents") || !/\.pdf$/i.test(file?.name || "");
 }
 
 function updateUploadKind() {
@@ -3428,6 +3428,42 @@ async function waitForPdfJob(job, onProgress = () => {}, quickPdf = false) {
   return job;
 }
 
+function renderQuickPdfChunks(chunks, append = false) {
+  const list = $("#quick-pdf-chunks");
+  if (!append) list.replaceChildren();
+  for (const chunk of chunks) {
+    const item = document.createElement("li");
+    item.textContent = `Page ${chunk.page_number} · ${chunk.text}`;
+    list.append(item);
+  }
+  $("#quick-pdf-preview").hidden = list.childElementCount === 0;
+}
+
+async function loadQuickPdfChunks(documentId, offset = 0) {
+  const generation = sessionGeneration;
+  const result = await api(`/api/documents/pdf-jobs/${encodeURIComponent(documentId)}/chunks?offset=${offset}`);
+  if (generation !== sessionGeneration) return;
+  $("#quick-pdf-heading").textContent = "Text chunks";
+  renderQuickPdfChunks(result.chunks, offset > 0);
+  const more = $("#quick-pdf-more");
+  more.hidden = result.next_offset === null;
+  more.dataset.documentId = documentId;
+  more.dataset.offset = result.next_offset;
+}
+
+$("#quick-pdf-more").addEventListener("click", async (event) => {
+  const more = event.currentTarget;
+  const generation = sessionGeneration;
+  more.disabled = true;
+  try {
+    await loadQuickPdfChunks(more.dataset.documentId, Number(more.dataset.offset));
+  } catch (error) {
+    if (generation === sessionGeneration) $("#upload-status").textContent = error.message;
+  } finally {
+    more.disabled = false;
+  }
+});
+
 $("#pdf-job-list").addEventListener("click", async (event) => {
   const button = event.target.closest("[data-retry-pdf]");
   if (!button) return;
@@ -3493,7 +3529,6 @@ $("#upload-form").addEventListener("submit", async (event) => {
     body.append("document_type", "knowledge_document");
     body.append("domain", "general_knowledge");
     roles.forEach((role) => body.append("allowed_roles", role));
-    if (quickPdf) body.append("fast_pdf", "true");
   }
   const controls = [...form.querySelectorAll("input, select, textarea, button")];
   const controlsWereDisabled = controls.map((control) => control.disabled);
@@ -3504,6 +3539,8 @@ $("#upload-form").addEventListener("submit", async (event) => {
   const elapsedLabel = $("#upload-elapsed");
   $("#quick-pdf-preview").hidden = true;
   $("#quick-pdf-chunks").replaceChildren();
+  $("#quick-pdf-heading").textContent = "First chunks";
+  $("#quick-pdf-more").hidden = true;
   $("#upload-status-wrap").hidden = false;
   progress.hidden = false;
   elapsedLabel.hidden = false;
@@ -3526,7 +3563,10 @@ $("#upload-form").addEventListener("submit", async (event) => {
   const processingTimer = window.setInterval(updateProcessingTime, 1000);
   let result;
   try {
-    result = await api(invoiceMode ? "/api/invoices/upload" : parserHandoff ? "/api/documents/parser-handoff" : "/api/documents/upload", { method: "POST", body, headers: {} });
+    const endpoint = invoiceMode ? "/api/invoices/upload"
+      : quickPdf ? "/api/documents/quick-pdf"
+      : parserHandoff ? "/api/documents/parser-handoff" : "/api/documents/upload";
+    result = await api(endpoint, { method: "POST", body, headers: {} });
     if (generation !== sessionGeneration) return;
     if (invoiceMode) {
       while (result.processing_status === "processing") {
@@ -3560,13 +3600,7 @@ $("#upload-form").addEventListener("submit", async (event) => {
       result = await waitForPdfJob(result, (job) => {
         status.textContent = `PDF ${job.document_id} · ${pdfJobProgress(job)}. You can return to Upload to check progress.`;
         if (quickPdf && job.preview_chunks?.length) {
-          const items = job.preview_chunks.map((chunk) => {
-            const item = document.createElement("li");
-            item.textContent = `Page ${chunk.page_number} · ${chunk.text}`;
-            return item;
-          });
-          $("#quick-pdf-chunks").replaceChildren(...items);
-          $("#quick-pdf-preview").hidden = false;
+          renderQuickPdfChunks(job.preview_chunks);
         }
       }, quickPdf);
       if (result.processing_status === "failed") {
@@ -3595,8 +3629,12 @@ $("#upload-form").addEventListener("submit", async (event) => {
     updateQuickPdfButton();
       $("#upload-file-info").textContent = "Choose one file. Scanned PDFs and images use OCR; Admins can review extracted text and tables in Document Processing.";
     $("#upload-file-info").setAttribute("role", "status");
+    if (quickPdf) {
+      if (result.processing_status === "chunked") await loadQuickPdfChunks(result.document_id);
+      return;
+    }
     try {
-      if (!quickPdf && (hasPermission(currentUser, "manage_knowledge") || hasPermission(currentUser, "list_processing_documents"))) await refreshKnowledgeDocuments();
+      if (hasPermission(currentUser, "manage_knowledge") || hasPermission(currentUser, "list_processing_documents")) await refreshKnowledgeDocuments();
     } catch (error) {
       status.dataset.state = "warning";
       status.textContent = `The file was processed successfully as ${result.document_id}, but the admin document list could not refresh: ${error.message}`;

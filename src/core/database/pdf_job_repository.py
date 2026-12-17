@@ -64,7 +64,7 @@ class PdfJobRepository:
     def get(self, document_id, uploader=None, is_admin=False):
         with self.connection.cursor() as cursor:
             cursor.execute(f"""
-                SELECT j.*, d.title, d.storage_path, {_JOB_STATUS} AS processing_status
+                SELECT j.*, d.title, d.storage_path, d.uploaded_by, {_JOB_STATUS} AS processing_status
                 FROM public.document_pdf_jobs j
                 JOIN public.documents d USING (document_id)
                 WHERE j.document_id = %s AND (%s OR d.uploaded_by = %s)

@@ -634,6 +634,7 @@ def _finish_document_upload(
 
 
 @app.post("/api/documents/parser-handoff")
+@app.post("/api/documents/quick-pdf")
 @app.post("/api/documents/upload")
 async def upload_document(
     request: Request,
@@ -650,25 +651,26 @@ async def upload_document(
     synthetic_company_policy: Annotated[bool, Form()] = False,
     allowed_roles: list[str] = Form(default=[]),
     ocr_language: str = Form(default="vie+eng"),
-    fast_pdf: Annotated[bool, Form()] = False,
     background_tasks: BackgroundTasks = None,
     user: dict = Depends(require_permission("upload_documents")),
 ):
     """Keep original bytes in private Storage; persist parsed evidence in PostgreSQL."""
     _require_same_origin(request)
-    parser_handoff = request is not None and request.url.path == "/api/documents/parser-handoff"
+    upload_path = request.url.path if request is not None else "/api/documents/upload"
+    fast_pdf = upload_path == "/api/documents/quick-pdf"
+    parser_handoff = fast_pdf or upload_path == "/api/documents/parser-handoff"
     permissions = user.get("permissions")
     if permissions is not None:
-        if parser_handoff and "process_documents" not in permissions:
+        if parser_handoff and not fast_pdf and "process_documents" not in permissions:
             raise HTTPException(403, "Document processing permission is required for parser handoff")
-        if not parser_handoff and "classify_documents" not in permissions:
+        if (not parser_handoff or fast_pdf) and "classify_documents" not in permissions:
             raise HTTPException(403, "Document classification permission is required for upload")
     filename = Path((file.filename or "").replace("\\", "/")).name
     extension = Path(filename).suffix.lower()
     if not filename or extension not in SUPPORTED_FORMATS:
         raise HTTPException(415, "Unsupported document format")
-    if fast_pdf and (not parser_handoff or extension != ".pdf"):
-        raise HTTPException(422, "Quick chunks are available for PDF parser handoffs")
+    if fast_pdf and extension != ".pdf":
+        raise HTTPException(415, "Quick PDF chunks require a PDF")
     if not title.strip() or not document_type.strip() or not domain.strip():
         raise HTTPException(422, "Title, document type, and domain are required")
     if ocr_language not in OCR_LANGUAGES:
@@ -906,7 +908,10 @@ def get_pdf_job(
     with pdf_jobs() as jobs:
         job = jobs.get(document_id, user["sub"], user["role"] == "admin")
         checkpoint = jobs.first_text_checkpoint(document_id) if job and include_preview and (
-            job["parser_config"].get("parser_engine") == "fast_pdf" and job["pages_processed"]
+            job["parser_config"].get("parser_engine") == "fast_pdf"
+            and job["uploaded_by"] == user["sub"]
+            and job["pages_processed"]
+            and "classify_documents" in user["permissions"]
         ) else None
     if job is None:
         raise HTTPException(404, "PDF job not found")
@@ -927,6 +932,39 @@ def get_pdf_job(
         "page_count": job["page_count"],
         "pages_processed": job["pages_processed"],
         "failed_page": job["failed_page"],
+    }
+
+
+@app.get("/api/documents/pdf-jobs/{document_id}/chunks")
+def get_quick_pdf_chunks(
+    document_id: str, offset: int = 0,
+    user: dict = Depends(require_permission("upload_documents")),
+):
+    if "classify_documents" not in user["permissions"]:
+        raise HTTPException(403, "Document classification permission is required for quick PDF chunks")
+    with pdf_jobs() as jobs:
+        job = jobs.get(document_id, user["sub"], is_admin=False)
+    if not job or job["parser_config"].get("parser_engine") != "fast_pdf":
+        raise HTTPException(404, "Quick PDF job not found")
+    if job["processing_status"] != "chunked":
+        raise HTTPException(409, "PDF chunks are still processing")
+
+    from core.database.parser_chunks_repository import ParserChunksRepository
+
+    limit = 25
+    repository = ParserChunksRepository()
+    try:
+        rows = repository.get_document(document_id, limit=limit + 1, offset=offset, company=CORPUS_COMPANY)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    finally:
+        repository.close()
+    return {
+        "chunks": [
+            {"text": row["content"], "page_number": row["metadata"].get("page_number")}
+            for row in rows[:limit]
+        ],
+        "next_offset": offset + limit if len(rows) > limit else None,
     }
 
 

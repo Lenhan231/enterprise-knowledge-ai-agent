@@ -1,0 +1,30 @@
+{
+ "load_s": 8.1,
+ "corpus_encode_s": 630.7,
+ "peak_gpu_mb": 1507.6,
+ "n_vectors": 87214,
+ "dim": 1024,
+ "index_fp16_mb": 170.3,
+ "index_fp32_mb": 340.7,
+ "params_m": 567.8,
+ "latency": {
+  "total": {
+   "median_ms": 22.384630000033212,
+   "p95_ms": 23.206514999856154,
+   "mean_ms": 22.86094242999752
+  },
+  "query_encode": {
+   "median_ms": 20.733412000026874,
+   "p95_ms": 21.541375999731827,
+   "mean_ms": 21.21868589001224
+  },
+  "maxp_top100_search": {
+   "median_ms": 1.6406694999204774,
+   "p95_ms": 1.6625440002826508,
+   "mean_ms": 1.6422565399852829
+  },
+  "n_windows": 87214,
+  "torch_threads": 6
+ },
+ "gpu": "NVIDIA L4"
+}

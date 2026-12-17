@@ -1,0 +1,26 @@
+[
+ {
+  "family": "H3",
+  "seed": 42,
+  "a": "g_c_s42",
+  "a_run": "/content/runs/g_c_s42.jsonl",
+  "b": "g_bm_s42",
+  "b_run": "/content/s42_bm/test/run_b_lr5e-5.jsonl"
+ },
+ {
+  "family": "H3",
+  "seed": 43,
+  "a": "g_c_s43",
+  "a_run": "/content/runs/g_c_s43.jsonl",
+  "b": "g_bm_s43",
+  "b_run": "/content/s43_bm/test/run_b_lr5e-5.jsonl"
+ },
+ {
+  "family": "H3",
+  "seed": 44,
+  "a": "g_c_s44",
+  "a_run": "/content/runs/g_c_s44.jsonl",
+  "b": "g_bm_s44",
+  "b_run": "/content/s44_bm/test/run_b_lr5e-5.jsonl"
+ }
+]

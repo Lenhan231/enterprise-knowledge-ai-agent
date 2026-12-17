@@ -1,6 +1,6 @@
 # Đọc tay 50 câu `aiteam` trượt (phiếu cho người đọc)
 
-**Trạng thái 17/12/2026:** người đọc 1 = Nhân, đã điền đủ 50 câu ([phieu-doc.csv](phieu-doc.csv)); kết quả và so sánh với bản của Claude ở [rq1/README.md](../../../README.md#đọc-tay-các-câu-trượt-câu-con-1c). Chưa có người đọc 2, nên chưa chạy `kappa.py`. Trang điền phiếu trên claude.ai (bản toàn văn, tự lưu, xuất CSV đúng định dạng) dùng được cho người đọc 2.
+**Trạng thái 17/12/2026:** người đọc 1 = Nhân, người đọc 2 = Huy, đều điền đủ 50 câu ([phieu-doc.csv](phieu-doc.csv)). `python kappa.py` → đồng ý 0,760, κ 0,698. Chưa điền `nhom_thong_nhat` (12 câu lệch chưa thống nhất). Kết quả và so sánh với bản của Claude ở [rq1/README.md](../../../README.md#đọc-tay-các-câu-trượt-câu-con-1c).
 
 Mục P0 của rà soát 17/12: phân loại lỗi do người đọc, không dựa vào phân loại của Claude. Phiếu này **chưa có nhãn của AI**; đừng mở bảng nhóm lỗi trong [`../../../README.md`](../../../README.md#đọc-tay-các-câu-trượt-câu-con-1c) trước khi đọc xong.
 

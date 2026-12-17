@@ -276,22 +276,25 @@ Kết luận RQ1 không đổi: ba cấu hình đầu (không tính bkai) vẫn 
 
 ## Đọc tay các câu trượt (câu con 1c)
 
-Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), xuất bằng [`failures.py`](failures.py): [`results/v2-test/failures-aiteam.md`](results/v2-test/failures-aiteam.md). Bản đọc đầu là của Claude (2026-12-13); **ngày 17/12 Nhân đọc lại cả 50 câu** (bảng ngay dưới). Ghi chú cũ, trước khi có người đọc: phiếu đọc mù cho thành viên (không kèm nhãn AI, có script Cohen's κ) ở [results/v2-test/human-read/](results/v2-test/human-read/); bảng dưới chỉ được thay khi có số của người. Thiết kế ở câu con 1c ghi "người đọc tay 50 câu": đến 16/12 chưa có thành viên nào đọc lại, nên bảng dưới là phân loại do AI làm, cần một thành viên đọc lại (ít nhất 7 câu nhóm C) trước khi đưa vào luận văn.
+Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), xuất bằng [`failures.py`](failures.py): [`results/v2-test/failures-aiteam.md`](results/v2-test/failures-aiteam.md). Bản đọc đầu là của Claude (2026-12-13); **ngày 17/12 Nhân và Huy đọc độc lập cả 50 câu** (bảng ngay dưới). Ghi chú cũ, trước khi có người đọc: phiếu đọc mù cho thành viên (không kèm nhãn AI, có script Cohen's κ) ở [results/v2-test/human-read/](results/v2-test/human-read/); bảng dưới chỉ được thay khi có số của người. Thiết kế ở câu con 1c ghi "người đọc tay 50 câu": đến 16/12 chưa có thành viên nào đọc lại, nên bảng dưới là phân loại do AI làm, cần một thành viên đọc lại (ít nhất 7 câu nhóm C) trước khi đưa vào luận văn.
 
-**Người đọc (17/12/2026).** Nhân đọc cả 50 câu trên [bản toàn văn](results/v2-test/human-read/failures-aiteam-fulltext.md), kết quả ở [phiếu đọc](results/v2-test/human-read/phieu-doc.csv) (cột người đọc 1). Chỉ có một người đọc nên chưa có Cohen's κ; ô "nhãn gốc sai" không được đánh dấu ở câu nào. Bảng này thay bảng của Claude khi đưa vào luận văn.
+**Hai người đọc (17/12/2026).** Nhân (người đọc 1) và Huy (người đọc 2) đọc độc lập cả 50 câu trên [bản toàn văn](results/v2-test/human-read/failures-aiteam-fulltext.md); kết quả ở [phiếu đọc](results/v2-test/human-read/phieu-doc.csv). **Đồng ý 38/50 câu (76%), Cohen's κ = 0,698** (`kappa.py`). Không ai đánh dấu "nhãn gốc sai". Cột `nhom_thong_nhat` để trống: hai người chưa ngồi thống nhất 12 câu lệch. Bảng này thay bảng của Claude khi đưa vào luận văn.
 
-| Nhóm (người đọc) | Số câu | Có điều đúng > 510 token | Mọi điều đúng trong top 30 | Thuộc NĐ 100/2019 |
+| Nhóm | Nhân | Huy | Cả hai cùng xếp | Ít nhất một người xếp |
 |---|---:|---:|---:|---:|
-| A. Đáp án nằm sâu trong điều dài dạng liệt kê | 15 | 15 | 11 | 12 |
-| B. Đúng văn bản, sai điều | 9 | 4 | 6 | 3 |
-| C. Nhãn đáng ngờ | 7 | 3 | 4 | 0 |
-| D. Câu hỏi đời thường, phải suy luận | 8 | 3 | 1 | 2 |
-| M. Nhiều điều đúng, chỉ tìm được một phần | 3 | 1 | 1 | 0 |
-| E. Bản trùng chữ của điều đúng đứng trên | 1 | 1 | 1 | 0 |
-| K. Khác (lệch ngữ cảnh, câu hỏi rộng hơn điều gán) | 7 | 2 | 5 | 2 |
-| **Tổng** | **50** | **29** | **29** | **19** |
+| A. Đáp án nằm sâu trong điều dài dạng liệt kê | 15 | 21 | 15 | 21 |
+| B. Đúng văn bản, sai điều | 9 | 2 | 2 | 9 |
+| C. Nhãn đáng ngờ | 7 | 9 | 7 | 9 |
+| D. Câu hỏi đời thường, phải suy luận | 8 | 8 | 5 | 11 |
+| M. Nhiều điều đúng, chỉ tìm được một phần | 3 | 3 | 3 | 3 |
+| E. Bản trùng chữ của điều đúng đứng trên | 1 | 1 | 1 | 1 |
+| K. Khác (lệch ngữ cảnh, câu hỏi rộng hoặc thiếu chủ thể) | 7 | 6 | 5 | 8 |
+| **Tổng** | **50** | **50** | **38** | |
 
-So với phân loại của Claude (bảng dưới, 13/12, trên bản cắt 700 ký tự): nhóm A giảm từ 25 xuống 15; B tăng 6 → 9, D 7 → 8; C, M, E giữ nguyên số câu; người đọc thêm nhóm K (7 câu, ví dụ "nhầm báo hiệu đường bộ với hàng hải", "nhầm công ty quản lý quỹ với quỹ"), không dùng nhóm G. Phân loại theo từng câu của Claude không được lưu, nên chỉ so được số đếm, không tính được độ đồng ý theo câu. Cả 15 câu nhóm A đều có điều đúng dài hơn 510 token, nhưng người đọc không ghi vị trí đoạn trả lời, nên "đáp án nằm sau token 512" vẫn là suy luận, chưa đo từng câu.
+- **Nhóm A lớn nhất với cả hai người: 15 đến 21 câu trên 50.** Cả 21 câu từng được xếp A đều có điều đúng dài hơn 510 token; 15 câu cả hai cùng xếp A thì 12 câu thuộc Nghị định 100/2019. Người đọc không ghi vị trí đoạn trả lời, nên "đáp án nằm sau token 512" vẫn là suy luận, chưa đo từng câu.
+- **Nhãn đáng ngờ: 7 câu cả hai cùng xếp C** (stt 8, 11, 24, 28, 30, 35, 48), Huy thêm 2 câu (21, 40).
+- **Chỗ lệch chủ yếu quanh nhóm B:** 9/12 câu lệch có một người chọn B (Nhân B, Huy A ở 3 câu; Huy D ở 3 câu; Huy K ở 1 câu). Ranh giới "đúng văn bản, sai điều" với "điều dài" và "cần suy luận" là chỗ phiếu mô tả chưa đủ rõ.
+- So với phân loại của Claude (bảng dưới, 13/12, trên bản cắt 700 ký tự): Claude xếp 25 câu vào A, nhiều hơn cả hai người; C, M, E gần như trùng số; hai người dùng nhóm K thay cho G. Phân loại từng câu của Claude không được lưu, nên chỉ so được số đếm.
 
 Phân loại của Claude (13/12, giữ để đối chiếu):
 
@@ -306,7 +309,7 @@ Phân loại của Claude (13/12, giữ để đối chiếu):
 | G. Câu hỏi chung chung, nhiều văn bản có điều gần như giống hệt | 1 | 1 | "Nguồn kinh phí của ngân sách trung ương ..." |
 
 Nhận xét:
-- **Theo người đọc (17/12): nhóm A vẫn lớn nhất nhưng là 15/50, không phải 25/50**; cả 15 câu có điều đúng dài hơn 510 token, 12 câu thuộc Nghị định 100/2019. Nhóm B (9) và D (8) đứng sau; 7 câu nhãn đáng ngờ (C) khớp số của Claude. Các nhận xét dưới đây là của bản đọc bằng Claude.
+- **Theo hai người đọc (17/12, κ = 0,698): nhóm A lớn nhất nhưng là 15–21/50, không phải 25/50**; 7 câu nhãn đáng ngờ cả hai cùng xếp. Các nhận xét dưới đây là của bản đọc bằng Claude.
 - Nhóm A lớn nhất (25/50) và gắn với giới hạn 512 token: phần nói đúng hành vi thường nằm sau token 512 nên bị cắt. _Ghi chú 17/12 (sau audit ngoài): đây là phân loại của Claude trên bản cắt 700 ký tự (45/53 điều đúng bị cắt, ở 42/50 câu), chưa có bằng chứng vị trí token. Đã đếm: 29/50 câu có điều đúng dài hơn 510 token ([gold-token-length.md](results/v2-test/human-read/gold-token-length.md), kernel [anquocc/rq1-fulltext-review](https://www.kaggle.com/code/anquocc/rq1-fulltext-review)); điều bị cắt chưa có nghĩa đoạn trả lời nằm sau token 512. Con số 25/50 chờ người đọc xác nhận trên [bản toàn văn](results/v2-test/human-read/failures-aiteam-fulltext.md)._ Riêng Nghị định 100/2019 chiếm 19/50 câu; tập test có nhiều câu sinh từ từng điểm của cùng một điều dài.
 - 29/50 câu có mọi điều đúng nằm trong top 30, nên một reranker đọc được nội dung có thể cứu; khớp với việc rerank bằng `aiteamrr` tăng điểm trên test.
 - Nhóm C (7/50) và E (1/50) cho thấy 8/50 câu trượt có thể không phải lỗi của model mà do nhãn chỉ có một điều đúng hoặc do bản trùng.

@@ -1,14 +1,14 @@
 # Zalo Legal: truy hồi nhỏ, fine-tune embedding và reranker
 
-> **ĐÓNG BĂNG 17/12/2026 (FREEZE).** Mọi thí nghiệm RQ1–RQ4 đã dừng; số trong báo cáo lấy từ thư mục này ở trạng thái commit `87c86af`; ghi chú đóng băng thêm ở commit `3628773`. Không chạy thêm, không sửa kết quả. Chỉ được thêm ghi chú hoặc sửa lỗi chữ, và phải ghi ngày. Việc còn mở, không đổi số: đọc tay 50 câu trượt của RQ1 ([phiếu](rq1/results/v2-test/human-read/)); các mục "nếu mở lại" trong [tasks/README.md](tasks/README.md) chỉ ghi là hạn chế.
+> **ĐÓNG BĂNG 17/12/2026 (FREEZE).** Mọi thí nghiệm RQ1–RQ4 đã dừng. Số trong báo cáo lấy từ thư mục này ở trạng thái commit `9207ca3` (18/12/2026); mốc đóng băng gốc là `3628773`. Sau mốc đó chỉ có hai nhóm thay đổi, không đổi số chính của RQ1, RQ3, RQ4: (1) 17/12, người đọc thứ hai (Huy) hoàn tất phiếu đọc tay 50 câu trượt của RQ1, đồng ý 38/50, κ = 0,698; (2) RQ2 chấm lại G + BM25 hybrid với đủ top-100 điểm dense (w = 0,3 chọn trên dev), thêm báo cáo test đã khoá ([rq2/README.md](rq2/README.md)). Không chạy thêm, không sửa kết quả; chỉ được thêm ghi chú hoặc sửa lỗi chữ, và phải ghi ngày. Việc còn mở: 12 câu hai người đọc lệch nhau chưa được thống nhất nhóm lỗi (cột `nhom_thong_nhat` của [phiếu](rq1/results/v2-test/human-read/) còn trống). Các mục "nếu mở lại" trong [tasks/README.md](tasks/README.md) chỉ ghi là hạn chế.
 
 Ba câu đầu dùng dữ liệu công khai Zalo Legal. RQ4 kết hợp hai thành phần đã fine-tune, đánh giá trên Zalo Legal, rồi kiểm tra cấu hình đã chốt đó trên 7 bộ dữ liệu công khai khác nguồn: văn bản luật ALQAC và ba miền ngoài luật (chăm sóc khách hàng, giáo dục, y tế). Không train thêm trên các bộ này.
 
 | RQ | Câu hỏi | Thư mục |
 |---|---|---|
 | RQ1 | Với một GPU T4, các phương pháp truy hồi công khai đánh đổi chất lượng và chi phí ra sao trên văn bản luật tiếng Việt, và hỏng ở loại câu nào? | [`rq1/`](rq1/) |
-| RQ2 | Fine-tune embedding trên tập train Zalo có hơn dense và hybrid công khai tốt nhất của RQ1 không? | [`rq2/`](rq2/README.md) |
-| RQ3 | Thêm reranker có cải thiện truy hồi trên cùng pool `aiteam` không? Reranker nhỏ sau chưng cất gần tới mức nào so với reranker lớn về chất lượng và độ trễ? | [`rq3/`](rq3/README.md) (đóng băng 2026-12-13) |
+| RQ2 | Fine-tune embedding trên tập train Zalo có hơn dense và hybrid công khai tốt nhất của RQ1 không? | [`rq2/`](rq2/README.md) (đóng băng 17/12; G + BM25 hybrid chấm lại sau mốc đóng băng) |
+| RQ3 | Thêm reranker có cải thiện truy hồi trên cùng pool `aiteam` không? Reranker nhỏ sau chưng cất gần tới mức nào so với reranker lớn về chất lượng và độ trễ? | [`rq3/`](rq3/README.md) (đóng băng 2026-12-13; chấm lại MaxP trên dev ngày 17/12) |
 | RQ4 | Embedding RQ2 và reranker RQ3 có cộng dồn không, và pipeline nhỏ sau chưng cất có giữ được chất lượng khi chuyển sang văn bản luật khác nguồn (ALQAC) và các miền ngoài luật không? | [`rq4/`](rq4/README.md) (đã chạy 15–16/12, audit và đóng băng 16/12; ngoài Zalo: 7 bộ công khai, 3 seed) |
 
 Thư mục `../trunglam/` giữ nguyên, phần RQ1 ở đó đã đóng băng. Code ở đây chỉ import lại các hàm của `../trunglam/rq1/` (BM25, RRF, rerank, chấm điểm), không sửa chúng.

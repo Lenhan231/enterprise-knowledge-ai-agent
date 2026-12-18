@@ -163,17 +163,71 @@ if "q" not in st.session_state:
 if st.button("🎲 Lấy một câu hỏi mẫu từ tập test Zalo"):
     st.session_state.q = random.choice(queries)["text"]
 query = st.text_area("Câu hỏi", key="q", height=80, placeholder="Ví dụ: Người lao động được nghỉ phép năm bao nhiêu ngày?")
+tab_one, tab_cmp = st.tabs(["🔎 Tra cứu", "⚖️ So sánh cấu hình"])
 
-if st.button("Tra cứu", type="primary") and query.strip():
-    rows, ms_dense, ms_rr = search(query.strip(), emb_label, RERANKERS[rr_label], top_k)
-    qid = next((q["query_id"] for q in queries if q["text"] == query.strip()), None)
-    labels = gold.get(qid, set())
-    st.caption(f"Embedding: {emb_label} · Reranker: {rr_label}")
-    st.caption(f"Truy hồi: {ms_dense:.0f} ms · Xếp lại: {ms_rr:.0f} ms" + (f" · Câu này có trong tập test Zalo, nhãn đúng: {', '.join(sorted(labels))}" if labels else ""))
+SHORT_EMB = {lbl: ("AITeamVN" if c == "aiteam" else "RQ2 Huy") for lbl, (c, _, _) in EMBEDDERS.items()}
+SHORT_RR = {lbl: {"aiteamrr": "+ rerank AITeamVN", "rq3": "+ rerank RQ3", None: "không rerank"}[c] for lbl, c in RERANKERS.items()}
+CONFIGS = {f"{SHORT_EMB[e]} {SHORT_RR[r]}": (e, r) for e in EMBEDDERS for r in RERANKERS}
+
+
+def labels_of(text):
+    qid = next((q["query_id"] for q in queries if q["text"] == text), None)
+    return gold.get(qid, set())
+
+
+def show_rows(rows, labels, expand_first=True):
     for r, row in enumerate(rows, 1):
         d = row["doc"]
         mark = " ✅ khớp nhãn" if d["_id"] in labels else ""
         score = f"điểm embedding {row['dense']:.3f}" + ("" if row["rerank"] is None else f" · điểm reranker {row['rerank']:.2f}")
-        with st.expander(f"**#{r} · {cite(d)}**{mark} — {d['title'][:120]}", expanded=r == 1):
+        with st.expander(f"**#{r} · {cite(d)}**{mark} — {d['title'][:120]}", expanded=expand_first and r == 1):
             st.caption(f"Mã: `{d['_id']}` · {score}")
             st.write(d["text"])
+
+
+def ndcg10(ranked, labels):
+    dcg = sum(1 / np.log2(r + 2) for r, d in enumerate(ranked[:10]) if d in labels)
+    return dcg / sum(1 / np.log2(r + 2) for r in range(min(len(labels), 10)))
+
+
+with tab_one:
+    if st.button("Tra cứu", type="primary") and query.strip():
+        rows, ms_dense, ms_rr = search(query.strip(), emb_label, RERANKERS[rr_label], top_k)
+        labels = labels_of(query.strip())
+        st.caption(f"Embedding: {emb_label} · Reranker: {rr_label}")
+        st.caption(f"Truy hồi: {ms_dense:.0f} ms · Xếp lại: {ms_rr:.0f} ms" + (f" · Câu này có trong tập test Zalo, nhãn đúng: {', '.join(sorted(labels))}" if labels else ""))
+        show_rows(rows, labels)
+
+with tab_cmp:
+    st.markdown("Chạy cùng một câu hỏi qua nhiều cấu hình, mỗi cấu hình một cột. Embedding và reranker ghi rõ ở đầu cột.")
+    picked = st.multiselect("Cấu hình", list(CONFIGS), default=[k for k in CONFIGS if "rerank AITeamVN" in k or k == "AITeamVN không rerank"])
+    if st.button("So sánh câu hỏi này", type="primary") and query.strip() and picked:
+        labels = labels_of(query.strip())
+        if labels:
+            st.caption(f"Nhãn đúng (tập test Zalo): {', '.join(sorted(labels))}")
+        for name, col in zip(picked, st.columns(len(picked))):
+            e, r = CONFIGS[name]
+            rows, ms_dense, ms_rr = search(query.strip(), e, RERANKERS[r], top_k)
+            with col:
+                st.subheader(name)
+                st.caption(f"{e}  \n{r}  \nTruy hồi {ms_dense:.0f} ms · Xếp lại {ms_rr:.0f} ms")
+                show_rows(rows, labels, expand_first=False)
+
+    st.divider()
+    st.markdown("**Chấm nhanh trên một mẫu câu test Zalo.** Số này chỉ để minh hoạ trên máy; số chính thức của báo cáo là trên đủ 788 câu (thư mục `artifacts/zalo-legal`).")
+    n = st.slider("Số câu hỏi mẫu (chọn ngẫu nhiên, seed 0)", 10, 100, 30, step=10)
+    if st.button("Chấm các cấu hình đã chọn") and picked:
+        n = min(n, len(queries)); sample = random.Random(0).sample(queries, n)
+        table, bar = [], st.progress(0.0)
+        for k, name in enumerate(picked):
+            e, r = CONFIGS[name]
+            nd, fe, h1, ms = [], [], [], []
+            for q in sample:
+                rows, a, b = search(q["text"], e, RERANKERS[r], 10)
+                ranked, labels = [row["doc"]["_id"] for row in rows], gold[q["query_id"]]
+                nd.append(ndcg10(ranked, labels)); fe.append(labels <= set(ranked[:5])); h1.append(ranked[0] in labels); ms.append(a + b)
+            table.append({"Cấu hình": name, "nDCG@10": round(float(np.mean(nd)), 3), "Đủ điều đúng trong top 5": f"{sum(fe)}/{n}",
+                          "Hit@1": round(float(np.mean(h1)), 3), "ms/câu (trung vị)": round(float(np.median(ms)))})
+            bar.progress((k + 1) / len(picked), text=f"Xong {name}")
+        bar.empty()
+        st.dataframe(table, hide_index=True, width="stretch")

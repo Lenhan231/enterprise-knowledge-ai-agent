@@ -1514,9 +1514,7 @@ function renderAnswer(data, panel = $("#answer-panel"), shouldScroll = true) {
   // Auto-mode answers already end with "Limitations: ..." (core/agents/response.py); only show what the text lacks.
   const extraLimitations = Array.isArray(data.limitations)
     ? data.limitations.filter((item) => !String(data.answer || "").includes(item)) : [];
-  const limitations = extraLimitations.length
-    ? `<p class="analysis-caveat answer-provenance-note"><strong>Limits:</strong> ${extraLimitations.map(escapeHtml).join(" ")}</p>`
-    : "";
+  const limitations = "";  // limitations are hidden in the chat view (kept in the response data)
   const fallbackNotice = usedEvidenceFallback && !data.limitations?.length
     ? '<p class="analysis-caveat answer-provenance-note" role="note"><strong>Evidence fallback.</strong> This is not successful model synthesis.</p>'
     : "";
@@ -1557,7 +1555,7 @@ function renderAnswer(data, panel = $("#answer-panel"), shouldScroll = true) {
     ${limitations}
     ${fallbackNotice}
     ${sqlScope}
-    <div class="answer-text">${renderAnswerBody(data.answer)}</div>
+    <div class="answer-text">${renderAnswerBody(String(data.answer || "").replace(/\n*Limitations:[\s\S]*$/, ""))}</div>
     ${clarificationChoices}
     ${outcome.next}
     ${renderAgentRows(data.data)}

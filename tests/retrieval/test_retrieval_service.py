@@ -54,7 +54,7 @@ class FakeTranslator:
 
 
 class FakeReranker:
-    def rerank(self, query, items, k):
+    def rerank(self, query, items, k, maxp=False):
         return items[:k], {"reranker_model": "fake", "rerank_latency_ms": 0}
 
 
@@ -218,7 +218,7 @@ class NeighbourExpansionTest(unittest.TestCase):
         repository.parent_contexts = {("DOC", 5): self.window([4, 5, 6]), ("DOC", 6): self.window([5, 6, 7]),
                                       ("DOC", 9): self.window([8, 9, 10])}
         reranker = MagicMock()
-        reranker.rerank.side_effect = lambda query, items, k: (items[:k], {"reranker_model": "fake"})
+        reranker.rerank.side_effect = lambda query, items, k, maxp=False: (items[:k], {"reranker_model": "fake"})
         translator = MagicMock()
         translator.translate.return_value = {"vn": "mua khẩn", "en": "emergency purchase"}
         service = RetrievalService(FakeEmbeddingService(), repository, translator, reranker)

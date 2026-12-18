@@ -88,6 +88,7 @@ class Texts(BaseModel):
     texts: list[str] = Field(min_length=1, max_length=300)
     model_name: str | None = Field(default=None, max_length=255)
     query: str = Field(default="", max_length=32768)
+    maxp: bool = False
 
 
 class Retrieve(BaseModel):
@@ -185,11 +186,15 @@ def rerank(body: Texts):
     if any(len(text) > 131072 for text in body.texts):
         raise HTTPException(413, "Reranker text exceeds limit")
     import torch
+    from core.retrieval.reranker import MAX_LENGTH, MODEL_ID, REVISION, maxp_pairs, maxp_scores
+    pairs, owner = [(body.query, text) for text in body.texts], list(range(len(body.texts)))
+    if body.maxp:
+        pairs, owner = maxp_pairs(app.state.encoder.tokenizer, MAX_LENGTH, body.query, body.texts)
     with LOCK:
         scores = app.state.encoder.predict(
-            [(body.query, text) for text in body.texts], batch_size=4,
-            show_progress_bar=False, convert_to_numpy=True, activation_fn=torch.nn.Identity())
-    from core.retrieval.reranker import MAX_LENGTH, MODEL_ID, REVISION
+            pairs, batch_size=4, show_progress_bar=False, convert_to_numpy=True, activation_fn=torch.nn.Identity())
+    if body.maxp:
+        scores = maxp_scores(owner, scores, len(body.texts))
     # The caller's own env does not say which model this service loaded, so report it.
     return {"scores": [float(score) for score in scores], "model": MODEL_ID, "revision": REVISION,
             "max_pair_tokens": MAX_LENGTH, "quantize": os.getenv("RERANKER_QUANTIZE", "")}

@@ -36,22 +36,46 @@ def _load_model():
     return model
 
 
+def maxp_pairs(tokenizer, max_length, query, texts):
+    """MaxP as benchmarked in RQ3: a passage longer than the pair limit becomes windows that fit the limit and
+    overlap by half. Returns the (query, window) pairs and the index of the passage each one belongs to."""
+    budget = max_length - len(tokenizer(query, add_special_tokens=False)["input_ids"]) - 4
+    if budget < 16:
+        raise ValueError("Query leaves no room for passage tokens")
+    half = budget // 2
+    pairs, owner = [], []
+    for index, text in enumerate(texts):
+        ids = tokenizer(text, add_special_tokens=False)["input_ids"]
+        starts = range(0, len(ids) - budget + half, half) if len(ids) > budget else [0]
+        for start in starts:
+            pairs.append((query, tokenizer.decode(ids[start:start + budget]) if len(ids) > budget else text))
+            owner.append(index)
+    return pairs, owner
+
+
+def maxp_scores(owner, raw_scores, count):
+    best = [float("-inf")] * count
+    for index, value in zip(owner, raw_scores):
+        best[index] = max(best[index], float(value))
+    return best
+
+
 class BGEReranker:
     def __init__(self, model=None):
         self.model = model
 
     @measure("reranking")
-    def rerank(self, query, chunks, top_k):
+    def rerank(self, query, chunks, top_k, maxp=False):
         details = {"reranker_model": MODEL_ID, "reranker_revision": REVISION,
                    "reranker_candidate_count": len(chunks), "reranker_max_pair_tokens": MAX_LENGTH,
-                   "reranker_score_type": "raw_logit", "reranker_applied": False}
+                   "reranker_score_type": "raw_logit", "reranker_maxp": maxp, "reranker_applied": False}
         if not chunks:
             return [], details
         started = perf_counter()
         if self.model is None and os.getenv("RERANKER_URL"):
             from core.services.client import post
             response = post(os.environ["RERANKER_URL"], "/rerank", {
-                "query": query, "texts": [chunk.content for chunk in chunks],
+                "query": query, "texts": [chunk.content for chunk in chunks], "maxp": maxp,
             })
             scores = response["scores"]
             # This process's RERANKER_MODEL is not the service's; never label remote scores with it.
@@ -68,11 +92,15 @@ class BGEReranker:
                         raise RuntimeError(
                             "BGE reranker is not cached. Provision the pinned model first or explicitly "
                             "set RERANKER_ALLOW_DOWNLOAD=1 on the compute host.") from exc
+                pairs, owner = [(query, chunk.content) for chunk in chunks], list(range(len(chunks)))
+                if maxp:
+                    pairs, owner = maxp_pairs(self.model.tokenizer, MAX_LENGTH, query, [c.content for c in chunks])
                 scores = self.model.predict(
-                    [(query, chunk.content) for chunk in chunks], batch_size=4,
-                    show_progress_bar=False, convert_to_numpy=True,
+                    pairs, batch_size=4, show_progress_bar=False, convert_to_numpy=True,
                     activation_fn=torch.nn.Identity(),
                 )
+                if maxp:
+                    scores = maxp_scores(owner, scores, len(chunks))
         details["reranker_latency_ms"] = (perf_counter() - started) * 1000
         scores = [float(score) for score in scores]
         if len(scores) != len(chunks) or not all(math.isfinite(score) for score in scores):

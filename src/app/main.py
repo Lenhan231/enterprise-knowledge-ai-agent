@@ -616,7 +616,7 @@ def _finish_document_upload(
     chunks = parser_chunks
     on_stage("prepare_passages")
     if not chunks:
-        raise ValueError("No text could be extracted; check OCR availability or the source file")
+        raise ValueError("No readable text was found in this file. Images without text, blank pages and scans too faint for OCR cannot be indexed; try a clearer file.")
     page_count = next((
         int(chunk["metadata"]["page_count"])
         for chunk in parser_chunks
@@ -868,7 +868,7 @@ async def upload_document(
                 parser_handoff, parser_config, parsed, set_stage,
             )
         except ValueError as error:
-            if stage in {"parse_document", "save_parser_output", "chunk_document"}:
+            if stage in {"parse_document", "save_parser_output", "chunk_document", "prepare_passages"}:
                 raise HTTPException(422, str(error)) from error
             raise
         stage = "mark_parsed" if parser_handoff else "mark_ready"

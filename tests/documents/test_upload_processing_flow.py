@@ -472,6 +472,8 @@ class UploadProcessingFlowTest(unittest.TestCase):
             patch.object(DocumentProcessor, "process", return_value=processed),
             patch("core.embeddings.embedding_service.EmbeddingService", return_value=embedding),
             patch("core.tokenization.token_counter.TokenCounter") as counter_cls,
+            patch("core.tokenization.embedding_chunker.rq2_windows",
+                  return_value=[extracted_text[:18], extracted_text[18:]]),
             patch("core.database.document_chunks_repository.DocumentChunkRepository") as chunks_cls,
             patch("core.database.structured_store.StructuredDataStore"),
             patch("core.database.parser_chunks_repository.ParserChunksRepository", return_value=parsed_repo),

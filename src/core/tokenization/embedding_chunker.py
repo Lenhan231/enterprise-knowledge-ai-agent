@@ -52,7 +52,7 @@ def build_embedding_chunks(
         metadata = dict(parser_chunk.get("metadata") or {})
         prefix, body = _context_prefix(text)
         special_tokens = token_counter.tokenizer.num_special_tokens_to_add(pair=False)
-        if metadata.get("article_title"):
+        if metadata.get("article_title") or metadata.get("rq2_windows"):
             # Article passages: one text, windows as in RQ2 (512 - 2 specials - "passage: " tokens, stride 256).
             from core.embeddings.settings import E5_STYLE_MODELS
             passage_prefix = (len(token_counter.tokenizer("passage: ", add_special_tokens=False)["input_ids"])

@@ -28,17 +28,26 @@ class ChunkingProcessor:
         groups = list(self._text_groups(elements))
         text_config = self.chunking
         if text_config.strategy == "article":
+            # One pipeline for everything: article chunks (or plain section blocks when the text has no
+            # articles), with every table folded into the passage it belongs to. Token windows are cut at embedding
+            # time, exactly like the benchmarked pipeline; no sentence splitting.
             article_chunks = build_article_chunks(groups, text_config)
             if article_chunks is not None:
                 ordered_chunks.extend(article_chunks)
-                groups = []
-            # Text without article headings keeps the sentence strategy.
-            text_config = ChunkingConfig("sentence", text_config.size, text_config.overlap)
+            else:
+                for source_order, text, metadata in groups:
+                    ordered_chunks.append((source_order, 0, {"text": text, "metadata": {**metadata, "rq2_windows": True}}))
+            self._fold_tables(ordered_chunks, self._table_entries(elements, tables))
+            ordered_chunks.sort(key=lambda item: (item[0], item[1]))
+            groups = []
+            tables_done = True
+        else:
+            tables_done = False
         for source_order, text, metadata in groups:
             for index, chunk in enumerate(build_text_chunks(text, metadata, text_config)):
                 ordered_chunks.append((source_order, index, chunk))
 
-        for source_order, table, metadata in self._table_entries(elements, tables):
+        for source_order, table, metadata in ([] if tables_done else self._table_entries(elements, tables)):
             for index, chunk in enumerate(build_table_chunks(
                 table, self.chunking, metadata=metadata,
             )):
@@ -56,6 +65,23 @@ class ChunkingProcessor:
         output = dict(parsed)
         output["chunks"] = chunks
         return output
+
+    def _fold_tables(self, ordered_chunks: list, entries) -> None:
+        """Append each table's text to the passage just before it; a table with no passage before it stands alone."""
+        for source_order, table, metadata in entries:
+            text = "\n".join(
+                chunk["text"] for chunk in build_table_chunks(table, self.chunking, metadata=metadata)
+            ).strip()
+            if not text:
+                continue
+            owner = max((item for item in ordered_chunks if item[0] <= source_order),
+                        key=lambda item: (item[0], item[1]), default=None)
+            if owner is None:
+                ordered_chunks.append((source_order, 0, {"text": text, "metadata": {**metadata, "rq2_windows": True}}))
+                continue
+            chunk = owner[2]
+            chunk["text"] = f"{chunk['text'].rstrip()}\n\n{text}"
+            chunk["metadata"].setdefault("table_indices", []).append(metadata.get("table_index"))
 
     @staticmethod
     def _text_groups(elements: list[dict[str, Any]]):
@@ -193,8 +219,8 @@ class ChunkingProcessor:
             text = str(chunk.get("text") or "").strip()
             metadata = chunk.get("metadata") or {}
             element = str(metadata.get("element_type") or metadata.get("layout_type") or "text").lower()
-            if metadata.get("article_title"):
-                merged.append(chunk)  # one article stays one chunk, however short
+            if metadata.get("article_title") or metadata.get("rq2_windows"):
+                merged.append(chunk)  # one article or section block stays one chunk, however short
                 continue
             if index + 1 < len(chunks):
                 next_metadata = chunks[index + 1].get("metadata") or {}

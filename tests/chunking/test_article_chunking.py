@@ -28,9 +28,10 @@ def test_table_of_contents_lines_are_dropped():
 
 
 
-def test_text_without_articles_falls_back_to_sentence_chunks():
+def test_text_without_articles_stays_one_block_for_token_windowing():
     plain = "A plain paragraph. " * 5
-    assert [c["metadata"].get("chunk_strategy") for c in _chunks("article", plain)] == ["sentence"]
+    chunks = _chunks("article", plain)
+    assert len(chunks) == 1 and chunks[0]["metadata"]["rq2_windows"] is True
 
 
 
@@ -60,3 +61,23 @@ def test_a_long_article_stays_one_chunk_for_the_token_layer_to_window():
     long_chunks = [c for c in chunks if c["metadata"]["article_title"] == "Article 1. Long"]
     assert len(long_chunks) == 1 and len(long_chunks[0]["text"]) > 4000
     assert long_chunks[0]["metadata"]["parent_id"] == "article-1"
+
+
+def test_tables_are_folded_into_their_article_and_other_text_is_not_sentence_split():
+    from core.chunking.processor import ChunkingProcessor
+
+    elements = [
+        {"text": "Điều 1. Phạm vi\nÁp dụng cho mọi tổ chức.", "metadata": {"page_number": 1}},
+        {"table_ref": 0, "metadata": {"element_type": "table", "page_number": 1}},
+        {"text": "Điều 2. Mức phạt\nTheo bảng sau.", "metadata": {"page_number": 2}},
+    ]
+    tables = [{"columns": ["Hành vi", "Mức"], "rows": [{"Hành vi": "A", "Mức": "1"}, {"Hành vi": "B", "Mức": "2"}], "metadata": {"page_number": 1}}]
+    chunks = ChunkingProcessor({"chunking_strategy": "article"}).process(
+        {"elements": elements, "tables": tables})["chunks"]
+    assert len(chunks) == 2
+    assert "Hành vi" in chunks[0]["text"] and chunks[0]["metadata"]["table_indices"] == [0]
+    assert "Hành vi" not in chunks[1]["text"]
+
+    plain = [{"text": "Một đoạn dài. " * 80, "metadata": {"page_number": 1}}]
+    chunks = ChunkingProcessor({"chunking_strategy": "article"}).process({"elements": plain, "tables": []})["chunks"]
+    assert len(chunks) == 1 and chunks[0]["metadata"]["rq2_windows"] is True

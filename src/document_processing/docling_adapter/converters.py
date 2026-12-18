@@ -18,6 +18,7 @@ def get_converter(options):
         type(options.ocr_options),
         options.model_dump_json(),
         options.ocr_options.model_dump_json(),
+        options.layout_options.model_dump_json(),
     )
     with _lock:
         if key not in _converters:

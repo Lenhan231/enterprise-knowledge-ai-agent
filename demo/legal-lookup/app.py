@@ -172,7 +172,7 @@ if "q" not in st.session_state:
 if st.button("🎲 Lấy một câu hỏi mẫu từ tập test Zalo"):
     st.session_state.q = random.choice(queries)["text"]
 query = st.text_area("Câu hỏi", key="q", height=80, placeholder="Ví dụ: Người lao động được nghỉ phép năm bao nhiêu ngày?")
-tab_one, tab_cmp = st.tabs(["🔎 Tra cứu", "⚖️ So sánh cấu hình"])
+tab_one, tab_cmp, tab_corpus = st.tabs(["🔎 Tra cứu", "⚖️ So sánh cấu hình", "📚 Kho điều luật"])
 
 SHORT_EMB = {lbl: ("AITeamVN" if c == "aiteam" else "RQ2 Huy") for lbl, (c, _, _) in EMBEDDERS.items()}
 SHORT_RR = {lbl: {"aiteamrr": "+ rerank AITeamVN", "rq3": "+ rerank RQ3", None: "không rerank"}[c] for lbl, c in RERANKERS.items()}
@@ -240,3 +240,20 @@ with tab_cmp:
             bar.progress((k + 1) / len(picked), text=f"Xong {name}")
         bar.empty()
         st.dataframe(table, hide_index=True, width="stretch")
+
+with tab_corpus:
+    pages = sorted({d["_id"].partition("+")[0] for d in docs})
+    vn = lambda x: f"{x:,}".replace(",", ".")
+    st.markdown(f"Kho Zalo Legal (GreenNode, revision ghim trong `trunglam/rq1/tools/zalo.py`): **{vn(len(docs))} điều** thuộc **{vn(len(pages))} văn bản**. "
+                f"Tập test có {vn(len(queries))} câu hỏi gắn nhãn.")
+    c1, c2 = st.columns([2, 1])
+    needle = c1.text_input("Lọc theo chữ (mã, tiêu đề hoặc nội dung)", placeholder="Ví dụ: nghỉ hằng năm")
+    page = c2.selectbox("Văn bản", ["(tất cả)"] + pages)
+    hits = [d for d in docs if (page == "(tất cả)" or d["_id"].partition("+")[0] == page)
+            and (not needle or needle.lower() in d["text"].lower() or needle.lower() in d["_id"])]
+    st.caption(f"{len(hits):,} điều khớp".replace(",", ".") + (" · hiện 1.000 điều đầu" if len(hits) > 1000 else ""))
+    st.dataframe([{"Mã": d["_id"], "Trích dẫn": cite(d), "Tiêu đề": d["title"], "Số ký tự": len(d["text"])} for d in hits[:1000]],
+                 hide_index=True, width="stretch")
+    if hits:
+        pick = st.selectbox("Đọc toàn văn", hits[:1000], format_func=lambda d: f"{cite(d)} — {d['title'][:100]}")
+        st.write(pick["text"])

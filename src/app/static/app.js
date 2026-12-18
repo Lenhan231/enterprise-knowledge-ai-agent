@@ -1625,6 +1625,10 @@ function renderAnswer(data, panel = $("#answer-panel"), shouldScroll = true) {
       ${outcome.next ? "" : `<button type="button" class="action-btn copy-answer-btn" title="Copy response text" aria-label="Copy response">${ICONS.copy}<span class="action-label">Copy</span></button>`}
     </div>`;
 
+  // The SQL result belongs with the sources: move it into the Sources column, under the source cards.
+  const sourcesBox = panel.querySelector(".citations");
+  if (sourcesBox) panel.querySelectorAll(".agent-data-result").forEach((block) => sourcesBox.appendChild(block));
+
   // Inline [S1] chips scroll to and highlight their source card.
   panel.querySelectorAll(".cite-ref").forEach((ref) => ref.addEventListener("click", (event) => {
     event.preventDefault();

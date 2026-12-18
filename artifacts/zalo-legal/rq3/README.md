@@ -15,7 +15,9 @@ Trên cùng top-30 của baseline RQ1 (`aiteam`, dense riêng, 512 token), test 
 
 *Ghi chú 17/12/2026. Các tỷ lệ tốc độ ở trên chỉ tính bước rerank, theo [bảng đo trên T4](results/test-20261213.md).*
 
-**Kết luận theo đối chứng.** Trên test, lấy trung bình ba seed theo câu rồi bootstrap 442 cụm điều luật, trò MaxP hơn BCE MaxP +0,0279 nDCG@10 (CI95 [+0,0139, +0,0415]). So với giữ nguyên thứ hạng truy hồi, hiệu chỉ +0,0080 [−0,0324, +0,0559]. So với thầy MaxP, hiệu là −0,0286 [−0,0452, −0,0110]. Các CI thăm dò này áp dụng cho từng cặp cấu hình. Bảng test chưa tách riêng tác động của loss.
+**Kết luận theo đối chứng (18/12/2026).** Trên cùng top-30 của `aiteam`, trò MaxP hơn BCE MaxP mặc định +0,0279 nDCG@10 (CI95 [+0,0139, +0,0415]). So với giữ nguyên thứ hạng truy hồi, mức tăng +0,0080 (CI95 [−0,0324, +0,0559]) chưa đủ để kết luận thêm trò MaxP giúp cải thiện truy hồi. So với thầy MaxP, trò thấp hơn 0,0286 (CI95 của hiệu trò trừ thầy [−0,0452, −0,0110]). Các khoảng tin cậy thăm dò này được tính riêng cho từng cặp trên test, lấy trung bình ba seed theo câu rồi bootstrap 442 cụm điều luật.
+
+Kết quả test cho thấy lợi thế của **cấu hình chưng cất so với BCE mặc định**. [Đối chứng khớp LR và skip](#chấm-lại-maxp-trên-dev-ngày-17122026) chỉ có trên dev. Với LR 3e-5 và skip 2, hiệu KD trừ BCE là +0,0165 nDCG@10 (CI95 theo cụm [−0,0046, +0,0365]). Khoảng này chứa 0 nên chưa đủ bằng chứng quy mức tăng cho riêng hàm mất mát chưng cất.
 
 ## 2. Bằng chứng
 

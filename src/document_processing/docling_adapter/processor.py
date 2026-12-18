@@ -410,7 +410,7 @@ class DoclingProcessor:
             layout_threads
             if layout_threads is not None
             else self.config.get("docling_layout_num_threads", self.config.get(
-                "docling_num_threads", 4,
+                "docling_num_threads", 2 if device == AcceleratorDevice.CPU else 4,
             ))
         )
         return PdfPipelineOptions(

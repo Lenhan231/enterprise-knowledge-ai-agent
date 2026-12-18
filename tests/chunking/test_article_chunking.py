@@ -52,3 +52,22 @@ def test_single_very_long_line_is_split_by_sentences():
     one_line = " ".join("Sentence number %d of one scanned paragraph." % n for n in range(150))
     chunks = _chunks("article", f"Article 1. Long\n{one_line}\nArticle 2. Short\nx", chunk_size=1000)
     assert max(len(c["text"]) for c in chunks) < 1700
+
+
+VIETNAMESE = (
+    "MỤC LỤC\nĐiều 1. Phạm vi điều chỉnh ........ 2\nĐiều 2. Giải thích từ ngữ ........ 3\n"
+    "Chương I\nNHỮNG QUY ĐỊNH CHUNG\n"
+    "Điều 1. Phạm vi điều chỉnh\nQuy chế này quy định về tổ chức và hoạt động của Hội đồng quản trị.\n"
+    "Điều 2. Giải thích từ ngữ\nTrong quy chế này, các từ ngữ dưới đây được hiểu như sau:\n"
+    "1. Hội đồng quản trị là cơ quan quản lý công ty.\n2. Người quản lý gồm:\na) Chủ tịch Hội đồng quản trị;\nb) Tổng giám đốc.\n"
+    "Chương II\nHỌP HỘI ĐỒNG QUẢN TRỊ\nĐiều 3. Cuộc họp bất thường\nHội đồng họp bất thường khi có yêu cầu."
+)
+
+
+def test_vietnamese_dieu_chuong_structure():
+    chunks = _chunks("article", VIETNAMESE)
+    assert [c["metadata"]["article_title"] for c in chunks] == [
+        "Điều 1. Phạm vi điều chỉnh", "Điều 2. Giải thích từ ngữ", "Điều 3. Cuộc họp bất thường"]
+    assert chunks[0]["text"].startswith("Section: Chương I NHỮNG QUY ĐỊNH CHUNG > Điều 1. Phạm vi điều chỉnh\n")
+    assert chunks[2]["text"].startswith("Section: Chương II HỌP HỘI ĐỒNG QUẢN TRỊ > Điều 3.")
+    assert "a) Chủ tịch" in chunks[1]["text"] and "...." not in "".join(c["text"] for c in chunks)

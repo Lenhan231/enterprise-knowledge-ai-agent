@@ -12,6 +12,7 @@ from core.chunking.text.router import split_text
 _ARTICLE = re.compile(r"^\s*(?:Điều|Dieu|Article)\s+\d+[A-Za-z]?\s*[.:]\s*\S", re.IGNORECASE)
 _CHAPTER = re.compile(r"^\s*(?:Chương|Chapter)\s+[IVXLC\d]+\b", re.IGNORECASE)
 _CLAUSE = re.compile(r"^\s*(?:\d+|[a-zđ]|[ivx]+)[.)]\s+\S|^\s*\([a-zđ0-9]+\)\s+\S", re.IGNORECASE)
+_TOC_TITLE = re.compile(r"^\s*(?:MỤC LỤC|TABLE OF CONTENTS|CONTENTS)\s*$", re.IGNORECASE)
 _TOC_LINE = re.compile(r"(?:\.{4,}|…{2,}|(?:\.\s){4,})\s*\d*\s*$")
 MIN_ARTICLES = 2
 
@@ -46,19 +47,22 @@ def build_article_chunks(
     """Return (source_order, index, chunk) or None when the text has no article structure."""
     articles: list[dict[str, Any]] = []
     loose: list[tuple[int, str, dict[str, Any]]] = []
-    chapter = ""
+    chapter, chapter_open = "", False
     current: dict[str, Any] | None = None
     for order, text, metadata in entries:
         for raw in text.splitlines():
             line = raw.strip()
-            if not line or _TOC_LINE.search(line):
+            if not line or _TOC_LINE.search(line) or _TOC_TITLE.match(line):
                 continue
             if _CHAPTER.match(line):
-                chapter, current = line[:80].rstrip(), None  # OCR can fuse a whole page into one heading
+                chapter, current, chapter_open = line, None, True
             elif _ARTICLE.match(line):
-                current = {"order": order, "title": line, "chapter": chapter,
+                chapter_open = False
+                current = {"order": order, "title": line, "chapter": chapter[:80].rstrip(),  # OCR can fuse a page into a heading
                            "lines": [], "metadata": metadata}
                 articles.append(current)
+            elif chapter_open and current is None:
+                chapter = f"{chapter} {line}"  # the chapter title often sits on the next line
             elif current is not None:
                 current["lines"].append(line)
             else:

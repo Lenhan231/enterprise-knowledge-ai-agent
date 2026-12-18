@@ -279,7 +279,7 @@ function renderKnowledgeDocuments() {
         <small><code>${escapeHtml(doc.document_id)}</code>${sourceLink}</small>
         <details class="knowledge-access-editor"><summary>Readers: ${escapeHtml(roles)}</summary>
           <form class="knowledge-access-form" data-document-id="${escapeHtml(doc.document_id)}">
-            <div class="knowledge-access-options">${Object.entries(UPLOAD_ROLE_LABELS).map(([role, [label]]) => `<label><input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}" ${(doc.allowed_roles || []).includes(role) ? "checked" : ""}><span>${escapeHtml(label)}</span></label>`).join("")}</div>
+            <div class="knowledge-access-options">${Object.entries(UPLOAD_ROLE_LABELS).map(([role, [label]]) => `<label${role === "admin" ? ' style="opacity:.5" title="Administrators can always read every active document"' : ""}><input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}" ${role === "admin" || (doc.allowed_roles || []).includes(role) ? "checked" : ""}${role === "admin" ? " disabled" : ""}><span>${escapeHtml(label)}</span></label>`).join("")}</div>
             <button class="secondary-button" type="submit">Save access</button>
             <small data-access-status aria-live="polite"></small>
           </form>
@@ -2462,7 +2462,8 @@ async function loadWorkspace(user) {
     if (canClassify) {
       $("#upload-role-options").innerHTML = roles.map((role) => {
         const [label, description] = UPLOAD_ROLE_LABELS[role];
-        return `<label class="upload-role-option"><input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}"><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(description)}</small></span></label>`;
+        const locked = role === "admin";
+        return `<label class="upload-role-option"${locked ? ' style="opacity:.5" title="Administrators can always read every active document"' : ""}><input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}"${locked ? " checked disabled" : ""}><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(description)}</small></span></label>`;
       }).join("");
       $("#upload-role-options").querySelectorAll('input[name="allowed_roles"]').forEach((input) => {
         input.addEventListener("change", updateUploadRoleSelection);
@@ -3297,11 +3298,12 @@ $("#report-agent-form").addEventListener("submit", (event) => {
 $("#monitoring-refresh").addEventListener("click", refreshAgentMonitoring);
 
 function updateUploadRoleSelection() {
-  const selectedRoles = [...$("#upload-role-options").querySelectorAll('input[name="allowed_roles"]:checked')];
+  const selectedRoles = [...$("#upload-role-options").querySelectorAll('input[name="allowed_roles"]:checked')]
+    .filter((input) => input.value !== "admin");  // administrators can always read, so they are not counted
   const summary = $("#upload-role-selection");
   summary.textContent = selectedRoles.length
-    ? `${selectedRoles.length} role${selectedRoles.length === 1 ? "" : "s"} can retrieve this document.`
-    : "No roles selected yet. Select at least one role to allow document Q&A access.";
+    ? `${selectedRoles.length} role${selectedRoles.length === 1 ? "" : "s"} plus administrators can retrieve this document.`
+    : "Only administrators can retrieve this document yet. Select a role to share it for document Q&A.";
 }
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;

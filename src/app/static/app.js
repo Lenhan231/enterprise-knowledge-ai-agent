@@ -1559,7 +1559,7 @@ function renderAnswer(data, panel = $("#answer-panel"), shouldScroll = true) {
       `<button class="clarification-option" type="button" data-clarification-choice-index="${index}">${escapeHtml(option)}</button>`
     ).join("")}</div>`
     : "";
-  const routeDetails = renderRunDetails(data);
+  const routeDetails = "";  // "Run details" is hidden in the chat view
   const terms = matchTerms(data.search);
   panel.innerHTML = `
     <div class="answer-header-wrap">

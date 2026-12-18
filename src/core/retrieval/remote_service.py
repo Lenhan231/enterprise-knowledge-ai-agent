@@ -97,7 +97,7 @@ class RemoteRetrievalService:
         request: RetrievalRequest,
         company: str | None = None,
         roles: list[str] | None = None,
-        method: str = "translated_hybrid_rerank",
+        method: str = "dense_rerank",
         dense_weight: float = 1.0,
         bm25_weight: float = 2.0,
         rrf_k: int = 60,

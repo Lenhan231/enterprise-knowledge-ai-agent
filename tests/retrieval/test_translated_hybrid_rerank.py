@@ -132,7 +132,7 @@ class RerankTest(unittest.IsolatedAsyncioTestCase):
         from core.agents.main import ChatRequest
         self.assertEqual(ChatRequest(question="question", retrieval_method="translated_hybrid_rerank").retrieval_method,
                          "translated_hybrid_rerank")
-        self.assertEqual(ChatRequest(question="question").retrieval_method, "translated_hybrid_rerank")
+        self.assertEqual(ChatRequest(question="question").retrieval_method, "dense_rerank")
 
 
 if __name__ == "__main__":

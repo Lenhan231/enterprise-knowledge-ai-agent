@@ -91,7 +91,7 @@ class ChatRequest(BaseModel):
 
     question: str = Field(min_length=1, max_length=2_000)
     agent_mode: Literal["auto", "knowledge", "sql", "dashboard", "agentic", "report", "decision_support"] = "auto"
-    retrieval_method: Literal["dense", "bm25", "hybrid", "parent", "translated_hybrid", "translated_hybrid_rerank"] = "translated_hybrid_rerank"
+    retrieval_method: Literal["dense", "bm25", "hybrid", "parent", "translated_hybrid", "translated_hybrid_rerank", "dense_rerank"] = "dense_rerank"
     conversation_id: str | None = Field(default=None, max_length=128)
     metadata: dict[str, Any] = Field(default_factory=dict)
 

@@ -75,7 +75,7 @@ class KnowledgeOutcomeTest(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(result.metadata["insufficient_context"])
                 self.assertEqual(result.evidence, [])
                 service.generate_answer.assert_called_once_with(
-                    "policy?", decompose=True, verify_claims=False, roles=["employee"], retrieval_method="translated_hybrid_rerank",
+                    "policy?", decompose=True, verify_claims=False, roles=["employee"], retrieval_method="dense_rerank",
                 )
 
     async def test_search_details_are_kept_even_when_nothing_is_cited(self):

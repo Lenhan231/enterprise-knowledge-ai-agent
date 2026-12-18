@@ -70,10 +70,10 @@ class RetrievalServiceTest(unittest.TestCase):
         result = self.service.retrieve(RetrievalRequest(query="What is required?", top_k=3))
 
         self.assertEqual(self.embeddings.questions, ["What is required?"])
-        self.assertEqual(self.repository.search_args, ([0.1, 0.2], 300, None, None, "What is required?", "dense", {}))
+        self.assertEqual(self.repository.search_args, ([0.1, 0.2], 100, None, None, "What is required?", "dense", {}))
         self.assertIsInstance(result, RetrievalResponse)
         self.assertEqual(result.query, "What is required?")
-        self.assertEqual(result.method, "translated_hybrid_rerank")
+        self.assertEqual(result.method, "dense_rerank")
         chunk = result.results[0]
         self.assertEqual(chunk.source, "policy.pdf")
         self.assertEqual(chunk.score, 0.81234)
@@ -83,7 +83,7 @@ class RetrievalServiceTest(unittest.TestCase):
         self.assertEqual(chunk.location.chunk_index, 7)
         self.assertIsNone(chunk.location.page_number)
         self.assertIsNone(chunk.location.section_title)
-        self.assertEqual(chunk.retrieval_method, "translated_hybrid_rerank")
+        self.assertEqual(chunk.retrieval_method, "dense_rerank")
 
     def test_full_text_metadata_location_and_tie_order_are_preserved(self):
         first = self.repository.results[0]
@@ -223,7 +223,7 @@ class NeighbourExpansionTest(unittest.TestCase):
         translator.translate.return_value = {"vn": "mua khẩn", "en": "emergency purchase"}
         service = RetrievalService(FakeEmbeddingService(), repository, translator, reranker)
         with patch.dict("os.environ", {"KNOWLEDGE_CONTEXT_RADIUS": radius}):
-            result = service.retrieve(RetrievalRequest(query="mua khan", top_k=3), roles=["employee"])
+            result = service.retrieve(RetrievalRequest(query="mua khan", top_k=3), roles=["employee"], method="translated_hybrid_rerank")
         return result, repository, reranker
 
     def test_off_by_default_and_reranks_with_normalized_query(self):

@@ -78,7 +78,7 @@ class ChatAPITest(unittest.TestCase):
                 "retrieval_method": "hybrid",
             })
 
-        self.assertEqual(default.json()["metadata"]["retrieval_method"], "translated_hybrid_rerank")
+        self.assertEqual(default.json()["metadata"]["retrieval_method"], "dense_rerank")
         self.assertEqual(hybrid.json()["metadata"]["retrieval_method"], "hybrid")
 
     def test_selected_modes_and_legacy_auto_routing(self):

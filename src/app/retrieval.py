@@ -15,7 +15,7 @@ class RetrievalProxyRequest(BaseModel):
 
     query: str = Field(min_length=1, max_length=4000)
     top_k: int = Field(default=5, ge=1, le=100)
-    method: Literal["dense", "bm25", "hybrid", "parent", "translated_hybrid", "translated_hybrid_rerank"] = "translated_hybrid_rerank"
+    method: Literal["dense", "bm25", "hybrid", "parent", "translated_hybrid", "translated_hybrid_rerank", "dense_rerank"] = "dense_rerank"
     dense_weight: float = Field(default=1.0, ge=0)
     bm25_weight: float = Field(default=2.0, ge=0)
     rrf_k: int = Field(default=60, ge=1)

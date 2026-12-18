@@ -67,7 +67,7 @@ class RetrievalCallersTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             answer = rag.generate_answer("question", limit=2, roles=["employee"])
         self.assertEqual(self.retrieval.calls, [
-            (RetrievalRequest(query="question", top_k=2), None, ["employee"], "translated_hybrid_rerank")
+            (RetrievalRequest(query="question", top_k=2), None, ["employee"], "dense_rerank")
         ])
         self.assertEqual(answer.answer, "answer [S1]")
         self.assertEqual(answer.source_ids, ["S1"])

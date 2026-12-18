@@ -19,6 +19,12 @@ from core.retrieval.retrieval import (
 RERANK_DENSE_EXTRA = 10
 
 
+def _parent_key(chunk):
+    """Windows of one article share a parent_id; other chunks stand alone."""
+    parent = chunk.metadata.get("parent_id")
+    return (chunk.document_id, parent) if parent else (chunk.document_id, "chunk", chunk.chunk_index)
+
+
 def _expand_neighbours(repository, chunks, radius, company, roles):
     """Attach same-page/section neighbours to reranked chunks; ACL is rechecked by the repository.
 
@@ -71,7 +77,7 @@ class RetrievalService:
     def retrieve(
         self, request: RetrievalRequest, company: str | None = None,
         roles: list[str] | None = None,
-        method: Literal["dense", "bm25", "hybrid", "parent", "translated_hybrid", "translated_hybrid_rerank"] = "translated_hybrid_rerank",
+        method: Literal["dense", "bm25", "hybrid", "parent", "translated_hybrid", "translated_hybrid_rerank", "dense_rerank"] = "dense_rerank",
         dense_weight: float = 1.0, bm25_weight: float = 2.0, rrf_k: int = 60,
         document_ids: list[str] | None = None,
         metadata_filter: dict | None = None,
@@ -81,8 +87,8 @@ class RetrievalService:
         """Run one selected retrieval method and map its chunks to the public contract."""
         if not isinstance(request, RetrievalRequest):
             raise TypeError("request must be a RetrievalRequest")
-        if method not in {"dense", "bm25", "hybrid", "parent", "translated_hybrid", "translated_hybrid_rerank"}:
-            raise ValueError("method must be dense, bm25, hybrid, parent, translated_hybrid, or translated_hybrid_rerank")
+        if method not in {"dense", "bm25", "hybrid", "parent", "translated_hybrid", "translated_hybrid_rerank", "dense_rerank"}:
+            raise ValueError("method must be dense, bm25, hybrid, parent, translated_hybrid, translated_hybrid_rerank, or dense_rerank")
         # Only the search query changes; answer generation and the claim check keep the user's own question.
         original_query = request.query
         search_query = normalize_amounts(request.query)
@@ -119,6 +125,18 @@ class RetrievalService:
                 embed=self.embedding_service.embed_query if self.embedding_service is not None else None,
                 dense_extra=RERANK_DENSE_EXTRA if method == "translated_hybrid_rerank" else 0,
             )
+        elif method == "dense_rerank":
+            # Benchmarked RQ4 pipeline: dense pool of 100 chunks -> top-30 articles (MaxP) -> rerank -> top-k.
+            pool = self.repository.similarity_search(
+                query_embedding, 100, query=request.query, method="dense", **options)
+            seen = {}
+            for chunk in pool:
+                seen.setdefault(_parent_key(chunk), []).append(chunk)
+            groups = list(seen.values())[:max(30, request.top_k)]
+            chunks = [chunk for group in groups for chunk in group]
+            retrieval_details = {"effective_method": "dense_rerank", "candidate_method": "dense",
+                                 "candidate_parents": len(groups), "candidate_chunks": len(chunks),
+                                 "normalized_query": request.query}
         elif method == "parent":
             chunks, parent_contexts = parent.search(
                 self.repository, query_embedding, request, **options,
@@ -133,17 +151,24 @@ class RetrievalService:
                 **fusion_options, **options,
             )
 
-        if method == "translated_hybrid_rerank":
+        if method in {"translated_hybrid_rerank", "dense_rerank"}:
             if self.reranker is None:
                 from core.retrieval.reranker import BGEReranker
                 self.reranker = BGEReranker()
             retrieval_details["candidate_method"] = retrieval_details["effective_method"]
             rerank_query = retrieval_details.get("normalized_query") or request.query
-            chunks, rerank_details = self.reranker.rerank(rerank_query, chunks, request.top_k)
+            chunks, rerank_details = self.reranker.rerank(
+                rerank_query, chunks, len(chunks) if method == "dense_rerank" else request.top_k)
             retrieval_details.update(rerank_details)
-            retrieval_details["effective_method"] = (
-                "dense_rerank" if retrieval_details.get("dense_fallback") else method
-            )
+            if method == "dense_rerank":
+                best = {}
+                for chunk in chunks:  # reranked best-first: MaxP keeps each article's best passage
+                    best.setdefault(_parent_key(chunk), chunk)
+                chunks = list(best.values())[:request.top_k]
+            else:
+                retrieval_details["effective_method"] = (
+                    "dense_rerank" if retrieval_details.get("dense_fallback") else method
+                )
             retrieval_details["embedding_model"] = getattr(self.embedding_service, "model_name", None)
             radius = int(os.getenv("KNOWLEDGE_CONTEXT_RADIUS", "0"))
             if radius and chunks:

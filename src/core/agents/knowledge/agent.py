@@ -42,7 +42,7 @@ class KnowledgeAgent(BaseAgent):
         contexts = await run_sync(
             self.rag.retrieve_contexts, request.question, limit=15 if options else 5,
             roles=sorted(identity.document_roles),
-            retrieval_method=request.metadata.get("retrieval_method", "translated_hybrid_rerank"),
+            retrieval_method=request.metadata.get("retrieval_method", "dense_rerank"),
             **options,
         )
         return [Evidence(source_type="document", source=item["document_name"],
@@ -58,7 +58,7 @@ class KnowledgeAgent(BaseAgent):
         return await run_sync(
             self.rag.retrieve_contexts, query, limit=5,
             roles=sorted(request.identity.document_roles),
-            retrieval_method=request.metadata.get("retrieval_method", "translated_hybrid_rerank"),
+            retrieval_method=request.metadata.get("retrieval_method", "dense_rerank"),
             _timeout=15,
         )
 
@@ -86,7 +86,7 @@ class KnowledgeAgent(BaseAgent):
                 verify_claims=os.getenv("KNOWLEDGE_CLAIM_VERIFICATION_ENABLED", "0") == "1",
                 _timeout=timeout,
                 roles=sorted(request.identity.document_roles) if request.identity and request.identity.document_roles else None,
-                retrieval_method=request.metadata.get("retrieval_method", "translated_hybrid_rerank"),
+                retrieval_method=request.metadata.get("retrieval_method", "dense_rerank"),
             )
         finally:
             deadline.reset(token)
@@ -104,7 +104,7 @@ class KnowledgeAgent(BaseAgent):
                     "similarity_score": (
                         context["similarity_score"]
                     ),
-                    "retrieval_method": context.get("retrieval_method", "translated_hybrid_rerank"),
+                    "retrieval_method": context.get("retrieval_method", "dense_rerank"),
                     "retrieval_details": context.get("retrieval_details", {}),
                 },
             )

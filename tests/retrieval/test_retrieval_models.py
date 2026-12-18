@@ -133,7 +133,7 @@ class RetrievalModelsTest(unittest.TestCase):
     def test_response_supports_no_results(self):
         result = RetrievalResponse(query="question", latency_ms=0, results=[])
         self.assertEqual(result.results, [])
-        self.assertEqual(result.method, "translated_hybrid_rerank")
+        self.assertEqual(result.method, "dense_rerank")
 
     def test_invalid_rank_method_latency_and_nonfinite_score(self):
         for field, value in (("rank", 0), ("retrieval_method", "sparse"), ("score", float("nan"))):

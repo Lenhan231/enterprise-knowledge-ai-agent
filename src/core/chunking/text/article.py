@@ -7,6 +7,7 @@ from typing import Any
 
 from core.chunking.config import ChunkingConfig
 from core.chunking.text.chunk_builder import build_text_chunk, build_text_chunks
+from core.chunking.text.router import split_text
 
 _ARTICLE = re.compile(r"^\s*(?:Điều|Dieu|Article)\s+\d+[A-Za-z]?\s*[.:]\s*\S", re.IGNORECASE)
 _CHAPTER = re.compile(r"^\s*(?:Chương|Chapter)\s+[IVXLC\d]+\b", re.IGNORECASE)
@@ -20,7 +21,13 @@ def _split_clauses(title: str, lines: list[str], size: int) -> list[list[str]]:
     groups: list[list[str]] = []
     current: list[str] = []
     length = len(title)
-    for line in lines:
+    pieces: list[str] = []
+    for line in lines:  # a scanned paragraph can arrive as one very long line
+        if len(line) > size * 3 // 2:
+            pieces.extend(split_text(line, size=size, overlap=0, strategy="sentence"))
+        else:
+            pieces.append(line)
+    for line in pieces:
         # Prefer clause/point starts; otherwise never let one chunk pass 1.5x the size.
         if current and length + len(line) > size and (_CLAUSE.match(line) or length + len(line) > size * 3 // 2):
             groups.append(current)

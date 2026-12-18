@@ -46,3 +46,9 @@ def test_unnumbered_long_article_is_still_bounded():
     chunks = _chunks("article", f"Article 1. Long\n{lines}\nArticle 2. Short\nx", chunk_size=1000)
     assert max(len(c["text"]) for c in chunks) < 1700
     assert len([c for c in chunks if c["metadata"]["article_title"] == "Article 1. Long"]) > 3
+
+
+def test_single_very_long_line_is_split_by_sentences():
+    one_line = " ".join("Sentence number %d of one scanned paragraph." % n for n in range(150))
+    chunks = _chunks("article", f"Article 1. Long\n{one_line}\nArticle 2. Short\nx", chunk_size=1000)
+    assert max(len(c["text"]) for c in chunks) < 1700

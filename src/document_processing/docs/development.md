@@ -71,7 +71,7 @@ and page range. Saved events include `parse_elapsed_ms`,
 `checkpoint_elapsed_ms`, and total `elapsed_ms`; failed events include elapsed
 time when a batch was active.
 
-Standard uploads over 20 pages use checkpoints of up to five pages. Retrying an
+Standard uploads over 20 pages use checkpoints of up to eight pages. Retrying an
 older job resumes after its saved pages and uses the smaller range for new
 checkpoints, including when earlier ranges were larger.
 

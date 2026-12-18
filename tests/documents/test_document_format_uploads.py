@@ -34,8 +34,11 @@ class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
         ):
             DocumentProcessor({}).process("report.pdf", b"%PDF", {})
             self.assertIsNone(parser.call_args.args[0]["docling_vietocr_batch_size"])
+            self.assertEqual(parser.call_args.args[0]["docling_layout_model_name"], "PP-DocLayout-M")
             DocumentProcessor({"docling_vietocr_batch_size": 16}).process("report.pdf", b"%PDF", {})
             self.assertEqual(parser.call_args.args[0]["docling_vietocr_batch_size"], 16)
+            DocumentProcessor({"docling_layout_model_name": "PP-DocLayoutV3"}).process("report.pdf", b"%PDF", {})
+            self.assertEqual(parser.call_args.args[0]["docling_layout_model_name"], "PP-DocLayoutV3")
             DocumentProcessor({"docling_device": "cuda"}).process("report.pdf", b"%PDF", {})
             self.assertNotIn("docling_vietocr_batch_size", parser.call_args.args[0])
 

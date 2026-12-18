@@ -147,7 +147,7 @@ class DoclingProcessor:
             **self.config,
             "docling_ocr": do_ocr,
             "docling_ocr_engine": ocr_engine,
-            "docling_layout_model": "PaddleOCR PP-DocLayoutV3",
+            "docling_layout_model": f"PaddleOCR {self.config.get('docling_layout_model_name', 'PP-DocLayoutV3')}",
             "docling_layout_score_threshold": float(
                 self.config.get("docling_layout_score_threshold", 0.25)
             ),

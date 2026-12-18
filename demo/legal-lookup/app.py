@@ -27,8 +27,8 @@ RQ3_KERNEL, RQ3_DIR = "ltrngnhn/zalo-rq3-test", "7_distill-seed42-trimmed"
 RQ3_FILES = ("config.json", "config_sentence_transformers.json", "model.safetensors", "modules.json",
              "sentence_bert_config.json", "tokenizer.json", "tokenizer_config.json")
 RERANKERS = {
-    "aiteamrr MaxP (568M, cấu hình đã chọn)": "aiteamrr",
-    "RQ3 chưng cất MaxP (25M, nhanh)": "rq3",
+    "AITeamVN/Vietnamese_Reranker MaxP (công khai, 568M, cấu hình đã chọn)": "aiteamrr",
+    "Reranker RQ3 của nhóm, chưng cất MaxP (25M, nhanh)": "rq3",
     "Không xếp lại (chỉ embedding)": None,
 }
 
@@ -136,7 +136,9 @@ with st.sidebar:
     st.header("Cấu hình")
     rr_label = st.radio("Bộ xếp lại (reranker)", list(RERANKERS))
     top_k = st.slider("Số điều luật hiển thị", 1, 10, 5)
-    st.markdown(f"**Pipeline:** AITeamVN/Vietnamese_Embedding đọc hết điều (MaxP, cửa sổ 510 token) → lấy top {CANDIDATE_K} → reranker MaxP → top {top_k}.")
+    st.markdown("**Embedding:** `AITeamVN/Vietnamese_Embedding`, model công khai của AITeamVN, dùng nguyên bản, không fine-tune. "
+                "Đây không phải embedding RQ2 của nhóm: khi cả hai đọc hết điều (MaxP), RQ2 không còn hơn model này.")
+    st.markdown(f"**Pipeline:** embedding trên đọc hết điều (MaxP, cửa sổ 510 token) → lấy top {CANDIDATE_K} → reranker MaxP → top {top_k}.")
     st.markdown("Trên 788 câu test Zalo: nDCG@10 **0,887** với aiteamrr MaxP; 0,857 với RQ3 (trung bình 3 seed); 0,854 không xếp lại.")
     st.caption(f"Thiết bị: {device()}")
 

@@ -4,10 +4,10 @@ Prototype của hệ thống trong đồ án: nhập câu hỏi pháp lý tiến
 
 Cấu hình giống cấu hình đã chọn trong `artifacts/zalo-legal` (đóng băng, demo không sửa gì ở đó):
 
-1. `AITeamVN/Vietnamese_Embedding` đọc hết từng điều theo cửa sổ 510 token, bước 256 (MaxP), lấy top 30.
+1. `AITeamVN/Vietnamese_Embedding` (model công khai của AITeamVN, dùng nguyên bản, không phải embedding RQ2 của nhóm) đọc hết từng điều theo cửa sổ 510 token, bước 256 (MaxP), lấy top 30.
 2. Xếp lại top 30 bằng một trong hai reranker (MaxP):
-   - `AITeamVN/Vietnamese_Reranker` (568M), nDCG@10 0,887 trên 788 câu test Zalo;
-   - reranker RQ3 chưng cất, bản cắt từ vựng (25M, seed 42), nhanh hơn khoảng 3 lần;
+   - `AITeamVN/Vietnamese_Reranker` (model công khai, 568M), nDCG@10 0,887 trên 788 câu test Zalo;
+   - reranker RQ3 do nhóm chưng cất từ `AITeamVN/Vietnamese_Reranker`, bản cắt từ vựng (25M, seed 42), nhanh hơn khoảng 3 lần;
    - hoặc không xếp lại (0,854).
 
 Model và revision lấy từ `artifacts/zalo-legal/rq1/config.py`; code cửa sổ chép từ `rq4/scripts/rq4_fix.py` và `rq3/rerank.py` (xem `core.py`).

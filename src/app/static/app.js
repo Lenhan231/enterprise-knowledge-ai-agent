@@ -604,7 +604,7 @@ function renderInvoiceReviewDetail(invoice, { sourcePromise = null } = {}) {
       ${editable ? `<div class="invoice-review-actions"><button class="secondary-button" type="button" data-add-invoice-item>Add line item</button><button class="${canApprove ? "secondary-button" : "primary-button"}" type="submit">Save corrections</button>${canApprove ? `<button class="primary-button" type="button" data-approve-invoice>Approve and publish</button>` : ""}${canReject ? `<button class="danger-button" type="button" data-reject-invoice>Reject invoice</button>` : ""}</div>` : `<p class="corpus-note">This invoice is ${escapeHtml(invoice.processing_status)} and read-only.</p>`}
       <p class="corpus-note" data-invoice-edit-status aria-live="polite"></p>
     </form>`}
-    <details class="invoice-ocr-evidence" data-invoice-id="${escapeHtml(invoice.invoice_id)}"><summary>OCR evidence · open to load</summary><div class="invoice-ocr-evidence-content" data-invoice-evidence-content>OCR evidence loads when expanded.</div></details>
+    <details class="invoice-ocr-evidence" hidden data-invoice-id="${escapeHtml(invoice.invoice_id)}"><summary>OCR evidence · open to load</summary><div class="invoice-ocr-evidence-content" data-invoice-evidence-content>OCR evidence loads when expanded.</div></details>
     </div></div>`;
   if (keepSource) {
     previousWorkspace.append(rendered.querySelector(".invoice-review-editor"));

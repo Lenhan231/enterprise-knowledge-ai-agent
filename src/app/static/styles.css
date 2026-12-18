@@ -746,3 +746,4 @@
 @media(prefers-reduced-motion:reduce){.general-chat-new,.general-chat-prompts button,.general-chat-composer,.general-chat-composer button{transition:none}}
 
 #invoice-upload-form{flex-wrap:wrap}#invoice-upload-status{flex-basis:100%;margin:0}#invoice-upload-status:empty{display:none}
+.invoice-ocr-evidence[hidden]{display:none}

@@ -1,0 +1,6 @@
+streamlit>=1.40
+sentence-transformers>=3.0
+torch
+numpy
+huggingface_hub
+kagglehub

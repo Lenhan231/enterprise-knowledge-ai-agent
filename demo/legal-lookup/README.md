@@ -1,0 +1,31 @@
+# Demo Streamlit: trợ lý tra cứu điều luật
+
+Prototype của hệ thống trong đồ án: nhập câu hỏi pháp lý tiếng Việt, trả về các điều luật liên quan nhất trong kho Zalo Legal (61.425 điều, 3.271 văn bản), kèm trích dẫn (văn bản, điều) và điểm.
+
+Cấu hình giống cấu hình đã chọn trong `artifacts/zalo-legal` (đóng băng, demo không sửa gì ở đó):
+
+1. `AITeamVN/Vietnamese_Embedding` đọc hết từng điều theo cửa sổ 510 token, bước 256 (MaxP), lấy top 30.
+2. Xếp lại top 30 bằng một trong hai reranker (MaxP):
+   - `AITeamVN/Vietnamese_Reranker` (568M), nDCG@10 0,887 trên 788 câu test Zalo;
+   - reranker RQ3 chưng cất, bản cắt từ vựng (25M, seed 42), nhanh hơn khoảng 3 lần;
+   - hoặc không xếp lại (0,854).
+
+Model và revision lấy từ `artifacts/zalo-legal/rq1/config.py`; code cửa sổ chép từ `rq4/scripts/rq4_fix.py` và `rq3/rerank.py` (xem `core.py`).
+
+## Chạy trên máy
+
+Cần Python 3.10+, khoảng 6 GB đĩa, nên có GPU NVIDIA. Từ thư mục gốc của repo:
+
+```bash
+python -m venv .venv-demo
+.venv-demo\Scripts\activate          # Windows; macOS/Linux: source .venv-demo/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cu121   # bỏ dòng này nếu không có GPU
+pip install -r demo/legal-lookup/requirements.txt
+streamlit run demo/legal-lookup/app.py
+```
+
+Lần chạy đầu tải kho Zalo từ Hugging Face và model, rồi mã hoá toàn bộ kho một lần (GPU khoảng 15–30 phút, CPU có thể vài giờ). Kết quả lưu ở `demo/legal-lookup/.cache/`, các lần sau mở ngay. Reranker RQ3 tải từ output công khai của kernel Kaggle `ltrngnhn/zalo-rq3-test` khi chọn lần đầu.
+
+Nút "Lấy một câu hỏi mẫu" chọn ngẫu nhiên một câu trong tập test Zalo; khi đó điều luật khớp nhãn được đánh dấu ✅.
+
+Kiểm tra nhanh phần tách cửa sổ: `cd demo/legal-lookup && python -m pytest -q test_core.py`.

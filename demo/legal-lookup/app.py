@@ -1,0 +1,161 @@
+"""Demo: trợ lý tra cứu điều luật (Zalo Legal, 61.425 điều). Chạy: streamlit run demo/legal-lookup/app.py"""
+import importlib.util
+import json
+import random
+import sys
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+import streamlit as st
+
+from core import CANDIDATE_K, maxp_dense, rerank_maxp, split_windows
+
+HERE = Path(__file__).resolve().parent
+ZL = HERE.parents[1] / "artifacts/zalo-legal"
+CACHE = HERE / ".cache"
+
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return mod
+
+
+Z = _load("zconfig", ZL / "rq1/config.py")  # pinned model names + revisions of the frozen runs
+RQ3_KERNEL, RQ3_DIR = "ltrngnhn/zalo-rq3-test", "7_distill-seed42-trimmed"
+RQ3_FILES = ("config.json", "config_sentence_transformers.json", "model.safetensors", "modules.json",
+             "sentence_bert_config.json", "tokenizer.json", "tokenizer_config.json")
+RERANKERS = {
+    "aiteamrr MaxP (568M, cấu hình đã chọn)": "aiteamrr",
+    "RQ3 chưng cất MaxP (25M, nhanh)": "rq3",
+    "Không xếp lại (chỉ embedding)": None,
+}
+
+
+def device():
+    import torch
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
+@st.cache_resource(show_spinner="Đang tải kho Zalo Legal (lần đầu)…")
+def load_data():
+    data = CACHE / "zalo"
+    if not (data / "corpus.jsonl").exists():
+        zalo = _load("zalo", ZL.parent / "trunglam/rq1/tools/zalo.py")
+        from huggingface_hub import snapshot_download
+        src = snapshot_download(zalo.REPO, repo_type="dataset", revision=zalo.REVISION, allow_patterns=list(zalo.FILES))
+        zalo.convert(Path(src), data)
+    read = lambda f: [json.loads(x) for x in (data / f).read_text(encoding="utf-8").splitlines() if x]
+    docs, queries = read("corpus.jsonl"), read("queries.jsonl")
+    gold = {}
+    for line in (data / "qrels.tsv").read_text(encoding="utf-8").splitlines()[1:]:
+        q, d, _ = line.split("\t"); gold.setdefault(q, set()).add(d)
+    return docs, queries, gold
+
+
+@st.cache_resource(show_spinner="Đang nạp AITeamVN/Vietnamese_Embedding…")
+def load_embedder():
+    from sentence_transformers import SentenceTransformer
+    pin, dev = Z.DENSE["aiteam"], device()
+    m = SentenceTransformer(pin["name"], revision=pin["revision"], device=dev)
+    if dev == "cuda":
+        m.half()
+    m.max_seq_length = 512
+    return m
+
+
+@st.cache_resource(show_spinner=False)
+def load_index(_m, n_docs):
+    """Window vectors of the whole corpus; built once (GPU ~15–30 phút, CPU vài giờ), then read from .cache."""
+    f = CACHE / "aiteam-maxp.npz"
+    if f.exists():
+        z = np.load(f)
+        return z["vecs"], z["owner"]
+    docs = load_data()[0]
+    wins, owner = split_windows([d["text"] for d in docs], _m.tokenizer)
+    bar, parts, step = st.progress(0.0, text=f"Lần đầu: mã hoá {len(wins):,} cửa sổ của {n_docs:,} điều luật…"), [], 2048
+    for i in range(0, len(wins), step):
+        parts.append(_m.encode(wins[i:i + step], batch_size=32, normalize_embeddings=True, convert_to_numpy=True).astype(np.float16))
+        bar.progress(min(1.0, (i + step) / len(wins)), text=f"Đang mã hoá {min(i + step, len(wins)):,}/{len(wins):,} cửa sổ…")
+    bar.empty()
+    vecs = np.concatenate(parts)
+    CACHE.mkdir(exist_ok=True); np.savez(f, vecs=vecs, owner=owner)
+    return vecs, owner
+
+
+@st.cache_resource(show_spinner="Đang nạp reranker…")
+def load_reranker(code):
+    import torch
+    from sentence_transformers import CrossEncoder
+    dev = device(); kw = dict(max_length=Z.RERANK_MAX_LENGTH, device=dev, activation_fn=torch.nn.Identity())
+    if code == "aiteamrr":
+        pin = Z.RERANKERS["aiteamrr"]; ce = CrossEncoder(pin["name"], revision=pin["revision"], **kw)
+    else:
+        import kagglehub
+        out = CACHE / RQ3_DIR
+        for f in RQ3_FILES:
+            if not (out / f).exists():
+                kagglehub.notebook_output_download(RQ3_KERNEL, path=f"{RQ3_DIR}/{f}", output_dir=str(out))
+        ce = CrossEncoder(str(out), **kw)
+    ce.model.eval()
+    if dev == "cuda":
+        ce.model.half()
+    return ce
+
+
+def search(query, rr_code, top_k):
+    docs = load_data()[0]; m = load_embedder(); vecs, owner = load_index(m, len(docs))
+    t0 = perf_counter()
+    qv = m.encode([query], normalize_embeddings=True, convert_to_numpy=True)[0].astype(np.float16)
+    dense = maxp_dense(vecs, owner, len(docs), qv).astype(np.float32)
+    cand = np.argsort(-dense, kind="stable")[:CANDIDATE_K]
+    t1 = perf_counter()
+    rr = None
+    if rr_code:
+        rr = rerank_maxp(load_reranker(rr_code), query, [docs[i]["text"] for i in cand], Z.RERANK_MAX_LENGTH)
+        cand = [cand[j] for j in sorted(range(len(cand)), key=lambda j: (-rr[j], j))]
+        rr = sorted(rr, reverse=True)
+    t2 = perf_counter()
+    rows = [dict(doc=docs[i], dense=float(dense[i]), rerank=None if rr is None else rr[r]) for r, i in enumerate(cand[:top_k])]
+    return rows, (t1 - t0) * 1000, (t2 - t1) * 1000
+
+
+def cite(doc):
+    """'59/2015/qh13+12' -> 'Văn bản 59/2015/QH13, Điều 12'."""
+    page, _, art = doc["_id"].partition("+")
+    return f"Văn bản {page.upper()}, Điều {art}" if art else doc["_id"]
+
+
+st.set_page_config(page_title="Tra cứu điều luật", page_icon="⚖️", layout="wide")
+st.title("⚖️ Trợ lý tra cứu điều luật")
+st.caption("Nhập câu hỏi pháp lý bằng tiếng Việt; hệ thống tìm các điều luật liên quan nhất trong kho Zalo Legal "
+           "(61.425 điều, 3.271 văn bản). Kết quả chỉ để tham khảo, không thay thế tư vấn pháp lý.")
+
+with st.sidebar:
+    st.header("Cấu hình")
+    rr_label = st.radio("Bộ xếp lại (reranker)", list(RERANKERS))
+    top_k = st.slider("Số điều luật hiển thị", 1, 10, 5)
+    st.markdown(f"**Pipeline:** AITeamVN/Vietnamese_Embedding đọc hết điều (MaxP, cửa sổ 510 token) → lấy top {CANDIDATE_K} → reranker MaxP → top {top_k}.")
+    st.markdown("Trên 788 câu test Zalo: nDCG@10 **0,887** với aiteamrr MaxP; 0,857 với RQ3 (trung bình 3 seed); 0,854 không xếp lại.")
+    st.caption(f"Thiết bị: {device()}")
+
+docs, queries, gold = load_data()
+if "q" not in st.session_state:
+    st.session_state.q = ""
+if st.button("🎲 Lấy một câu hỏi mẫu từ tập test Zalo"):
+    st.session_state.q = random.choice(queries)["text"]
+query = st.text_area("Câu hỏi", key="q", height=80, placeholder="Ví dụ: Người lao động được nghỉ phép năm bao nhiêu ngày?")
+
+if st.button("Tra cứu", type="primary") and query.strip():
+    rows, ms_dense, ms_rr = search(query.strip(), RERANKERS[rr_label], top_k)
+    qid = next((q["query_id"] for q in queries if q["text"] == query.strip()), None)
+    labels = gold.get(qid, set())
+    st.caption(f"Truy hồi: {ms_dense:.0f} ms · Xếp lại: {ms_rr:.0f} ms" + (f" · Câu này có trong tập test Zalo, nhãn đúng: {', '.join(sorted(labels))}" if labels else ""))
+    for r, row in enumerate(rows, 1):
+        d = row["doc"]
+        mark = " ✅ khớp nhãn" if d["_id"] in labels else ""
+        score = f"điểm embedding {row['dense']:.3f}" + ("" if row["rerank"] is None else f" · điểm reranker {row['rerank']:.2f}")
+        with st.expander(f"**#{r} · {cite(d)}**{mark} — {d['title'][:120]}", expanded=r == 1):
+            st.caption(f"Mã: `{d['_id']}` · {score}")
+            st.write(d["text"])

@@ -154,6 +154,11 @@ class InvoiceRepository:
             if cursor.rowcount != 1:
                 raise ValueError("Only completed, unapproved invoices can be edited")
 
+    def delete(self, invoice_id: str) -> None:
+        """Remove the extraction; its published analytics rows go with it (ON DELETE CASCADE)."""
+        with self.connection.transaction(), self.connection.cursor() as cursor:
+            cursor.execute("DELETE FROM public.invoice_extractions WHERE invoice_id = %s", (invoice_id,))
+
     def reject(self, invoice_id: str, reviewer: str) -> None:
         with self.connection.transaction(), self.connection.cursor() as cursor:
             cursor.execute(

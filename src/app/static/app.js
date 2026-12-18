@@ -545,7 +545,6 @@ function renderInvoiceReviewList() {
     const status = invoice.processing_status || "unknown";
     return `<button class="invoice-review-card ${selected ? "active" : ""}" type="button" data-invoice-review-id="${escapeHtml(invoice.invoice_id)}">
       <strong>${escapeHtml(invoice.source_filename || invoice.invoice_id)}</strong>
-      <span>${escapeHtml(data.invoice_no || "Invoice number not extracted")} · ${escapeHtml(data.seller || "Seller not extracted")}</span>
       <small><span class="invoice-status-badge is-${escapeHtml(({approved: "approved", review_required: "review", failed: "failed", processing: "processing", rejected: "rejected"})[status] || "unknown")}">${escapeHtml(({review_required: "Needs review", failed: "Extraction failed", processing: "Processing", approved: "Approved", rejected: "Rejected"})[status] || status)}</span> <time>${escapeHtml(formatShortDate(invoice.updated_at || invoice.created_at))}</time></small>
     </button>`;
   }).join("") || '<p class="analysis-empty">No invoices match this status.</p>';
@@ -588,6 +587,8 @@ function renderInvoiceReviewDetail(invoice, { sourcePromise = null } = {}) {
   const previousWorkspace = keepSource ? existingSource.parentElement : null;
   if (previousWorkspace) previousWorkspace.removeChild(previousWorkspace.querySelector(".invoice-review-editor"));
   const rendered = document.createElement("div");
+  const deleteButton = currentUser?.role === "admin" && !processing
+    ? `<div class="invoice-delete-row"><button type="button" data-delete-invoice="${escapeHtml(invoice.invoice_id)}">Delete invoice</button></div>` : "";
   rendered.innerHTML = `
     ${failed ? `<p role="status">Extraction failed${invoice.error_message ? `: ${escapeHtml(invoice.error_message)}` : "."}</p>` : ""}
     ${retry}
@@ -605,6 +606,7 @@ function renderInvoiceReviewDetail(invoice, { sourcePromise = null } = {}) {
       <p class="corpus-note" data-invoice-edit-status aria-live="polite"></p>
     </form>`}
     <details class="invoice-ocr-evidence" hidden data-invoice-id="${escapeHtml(invoice.invoice_id)}"><summary>OCR evidence · open to load</summary><div class="invoice-ocr-evidence-content" data-invoice-evidence-content>OCR evidence loads when expanded.</div></details>
+    ${deleteButton}
     </div></div>`;
   if (keepSource) {
     previousWorkspace.append(rendered.querySelector(".invoice-review-editor"));
@@ -801,7 +803,25 @@ $("#invoice-review-detail").addEventListener("submit", (event) => {
   event.preventDefault();
   saveInvoiceReview(event.target);
 });
+async function deleteInvoice(button) {
+  const invoiceId = button.dataset.deleteInvoice;
+  if (!(await confirmDialog({ title: "Delete this invoice?", message: "The invoice, its file and any published analytics rows are removed. This cannot be undone.", confirmLabel: "Delete invoice", danger: true }))) return;
+  button.disabled = true;
+  try {
+    await api(`/api/invoices/${encodeURIComponent(invoiceId)}`, { method: "DELETE" });
+    invoiceReviewEvidenceCache.delete(invoiceId);
+    activeInvoiceReview = null;
+    await refreshInvoiceReview();
+    $("#invoice-review-status").textContent = "Invoice deleted.";
+  } catch (error) {
+    button.disabled = false;
+    $("#invoice-review-status").textContent = `Could not delete the invoice: ${error.message}`;
+  }
+}
+
 $("#invoice-review-detail").addEventListener("click", (event) => {
+  const remove_ = event.target.closest("[data-delete-invoice]");
+  if (remove_) return deleteInvoice(remove_);
   const form = event.target.closest("#invoice-review-form");
   if (!form) return;
   if (event.target.closest("[data-approve-invoice]")) return saveInvoiceReview(form, true);

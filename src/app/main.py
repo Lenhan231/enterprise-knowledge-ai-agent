@@ -1493,6 +1493,34 @@ def reject_invoice_review(
         repository.close()
 
 
+@app.delete("/api/invoices/{invoice_id}")
+def delete_invoice(
+    invoice_id: str,
+    request: Request,
+    user: dict = Depends(require_permission("manage_knowledge")),
+):
+    _require_same_origin(request)
+    from core.database.invoice_repository import InvoiceRepository
+
+    repository = InvoiceRepository()
+    try:
+        invoice = repository.get_invoice(invoice_id, include_evidence=False)
+        if invoice is None:
+            raise HTTPException(404, "Invoice not found")
+        if invoice["processing_status"] == "processing":
+            raise HTTPException(409, "Wait for extraction to finish before deleting this invoice")
+        repository.delete(invoice_id)
+    finally:
+        repository.close()
+    if invoice.get("storage_path"):
+        try:
+            storage, bucket = _storage_client()
+            storage.storage.from_(bucket).remove([invoice["storage_path"]])
+        except Exception:  # the record is gone; a leftover private file must not fail the request
+            logger.exception("Could not remove the source file of invoice %s", invoice_id)
+    return {"invoice_id": invoice_id, "deleted": True}
+
+
 @app.get("/api/invoices/{invoice_id}/source")
 def invoice_source(
     invoice_id: str,

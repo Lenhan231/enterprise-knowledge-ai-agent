@@ -996,3 +996,7 @@
 :root .invoice-review-actions [data-reject-invoice]{order:-1;margin:0;border:1px solid var(--danger);background:transparent;color:var(--danger)}
 :root[data-theme="dark"] .invoice-review-actions [data-reject-invoice]{color:var(--danger)}
 :root .invoice-review-actions [data-reject-invoice]:hover:not(:disabled){background:var(--danger);color:#fff}
+
+:root .invoice-delete-row{display:flex;justify-content:center;margin-top:12px}
+:root .invoice-delete-row button{border:0;background:transparent;color:var(--muted);font-size:12px;cursor:pointer}
+:root .invoice-delete-row button:hover{color:var(--danger);text-decoration:underline}

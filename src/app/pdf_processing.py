@@ -6,13 +6,14 @@ import json
 import logging
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import fitz
 
 from core.database.pdf_job_repository import pdf_jobs
 from core.services.client import post
 
-PDF_BACKGROUND_THRESHOLD = 20
+PDF_BACKGROUND_THRESHOLD = 8  # anything longer than one batch runs in the background with per-batch progress
 PDF_BATCH_SIZE = 8
 FAST_PDF_BATCH_SIZE = 3
 logger = logging.getLogger("uvicorn.error").getChild(__name__)
@@ -118,7 +119,17 @@ def merge_checkpoints(checkpoints, page_count):
     return {"elements": elements, "tables": tables, "metadata": metadata, "page_sizes": page_sizes}
 
 
-def process_pdf_job(document_id, attempt, read_source, finish_upload):
+def _warm_safely(warm, job, partial):
+    try:
+        warm(job, partial)
+    except Exception:
+        logger.exception("PDF_WARM_FAILED %s", job.get("document_id"))
+
+
+def process_pdf_job(document_id, attempt, read_source, finish_upload, warm=None):
+    """Parse a PDF in page batches. `warm(job, partial_parsed)`, when given, runs in a background thread after
+    each non-final batch so chunking and embedding of finished articles overlap the next batch's OCR."""
+    warmer = ThreadPoolExecutor(max_workers=1) if warm else None
     try:
         with pdf_jobs() as jobs:
             job = jobs.claim(document_id, attempt)
@@ -156,6 +167,12 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload):
                             parsed_at = time.perf_counter()
                             jobs.save_checkpoint(document_id, first_page, last_page, result)
                             saved_at = time.perf_counter()
+                            if warmer is not None and last_page < page_count:
+                                try:
+                                    partial = merge_checkpoints(jobs.checkpoints(document_id), last_page)
+                                    warmer.submit(_warm_safely, warm, job, partial)
+                                except Exception:
+                                    logger.exception("PDF_WARM_SKIPPED %s", document_id)
                             logger.info("PDF_BATCH_SAVED %s", json.dumps({
                                 **batch_context,
                                 "pages": last_page - first_page + 1,
@@ -167,6 +184,8 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload):
                             batch_started = None
                 first_page = None
                 last_page = None
+                if warmer is not None:
+                    warmer.shutdown(wait=True)  # finished warm-ups must land before finalization reads the cache
                 parsed = merge_checkpoints(jobs.checkpoints(document_id), page_count)
                 result = finish_upload(job, parsed, jobs.connection)
                 jobs.complete(document_id, result)

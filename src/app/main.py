@@ -631,7 +631,12 @@ def _finish_document_upload(
         embedding_service.max_sequence_length,
         embedding_service.model_name,
     )
-    vectors = embedding_service.embed_documents([chunk["text"] for chunk in chunks])
+    texts = [chunk["text"] for chunk in chunks]
+    cache = _EMBED_CACHE.pop(document_id, {})
+    missing = [text for text in dict.fromkeys(texts) if text not in cache]
+    if missing:
+        cache.update(zip(missing, embedding_service.embed_documents(missing), strict=True))
+    vectors = [cache[text] for text in texts]
     on_stage("index_document")
     chunk_repository = DocumentChunkRepository(**database)
     try:
@@ -810,7 +815,7 @@ async def upload_document(
                         parser_handoff, page_count, batch_size,
                     )
                     background_tasks.add_task(
-                        process_pdf_job, document_id, 1, _stored_pdf, _finish_pdf_upload,
+                        process_pdf_job, document_id, 1, _stored_pdf, _finish_pdf_upload, _warm_embeddings,
                     )
                     return JSONResponse(status_code=202, content={
                         "document_id": document_id, "processing_status": "processing",
@@ -891,6 +896,34 @@ async def upload_document(
 def _stored_pdf(storage_path):
     storage, bucket = _storage_client()
     return storage.storage.from_(bucket).download(storage_path)
+
+
+_EMBED_CACHE: dict[str, dict[str, list[float]]] = {}
+
+
+def _warm_embeddings(job, parsed):
+    """Chunk the pages parsed so far and embed every passage that cannot change when more pages arrive.
+
+    The last article is still open (it may continue on the next page, or a table may be appended), so it is left
+    for finalization; identical text is looked up in the cache there, anything different is simply re-embedded."""
+    from core.chunking.processor import ChunkingProcessor
+    from core.embeddings.embedding_service import EmbeddingService
+    from core.tokenization.embedding_chunker import build_embedding_chunks
+    from core.tokenization.token_counter import TokenCounter
+
+    chunks = ChunkingProcessor(job["parser_config"]).process(parsed)["chunks"]
+    if len(chunks) < 2:
+        return
+    service = EmbeddingService()
+    chunks = build_embedding_chunks(chunks, TokenCounter(service.model_name), service.max_sequence_length,
+                                    service.model_name)
+    tail = chunks[-1]["metadata"].get("parent_id")
+    stable = [c["text"] for c in chunks[:-1] if not (tail and c["metadata"].get("parent_id") == tail)]
+    cache = _EMBED_CACHE.setdefault(job["document_id"], {})
+    todo = [text for text in dict.fromkeys(stable) if text not in cache]
+    if todo:
+        cache.update(zip(todo, service.embed_documents(todo), strict=True))
+    logger.info("PDF_WARMED %s", json.dumps({"document_id": job["document_id"], "cached": len(cache)}))
 
 
 def _finish_pdf_upload(job, parsed, connection):
@@ -1002,7 +1035,7 @@ def retry_pdf_job(
         attempt = jobs.retry(document_id, user["sub"], is_admin)
         if attempt is None:
             raise HTTPException(409, "This PDF cannot be retried in its current state. Refresh its status.")
-    background_tasks.add_task(process_pdf_job, document_id, attempt, _stored_pdf, _finish_pdf_upload)
+    background_tasks.add_task(process_pdf_job, document_id, attempt, _stored_pdf, _finish_pdf_upload, _warm_embeddings)
     return {"document_id": document_id, "processing_status": "processing",
             "page_count": job["page_count"], "pages_processed": job["pages_processed"]}
 

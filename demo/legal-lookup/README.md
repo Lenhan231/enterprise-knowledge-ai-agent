@@ -31,7 +31,7 @@ streamlit run demo/legal-lookup/app.py
 
 Lần chạy đầu tải kho Zalo từ Hugging Face và model, rồi mã hoá toàn bộ kho một lần (GPU khoảng 15–30 phút, CPU có thể vài giờ). Kết quả lưu ở `demo/legal-lookup/.cache/`, các lần sau mở ngay. Reranker RQ3 tải từ output công khai của kernel Kaggle `ltrngnhn/zalo-rq3-test` khi chọn lần đầu.
 
-Tab **So sánh cấu hình** chạy cùng một câu hỏi qua nhiều cấu hình (embedding AITeamVN / RQ2 Huy × reranker AITeamVN / RQ3 / không rerank), mỗi cấu hình một cột, kèm độ trễ. Bên dưới có nút chấm nhanh các cấu hình đã chọn trên một mẫu 10–100 câu test Zalo (nDCG@10, đủ điều đúng trong top 5, Hit@1, ms/câu). Đây là số minh hoạ trên máy; số chính thức của báo cáo vẫn là số trên đủ 788 câu trong `artifacts/zalo-legal`. Chọn cả 6 cấu hình thì app nạp cùng lúc 4 model, cần thêm RAM.
+Tab **So sánh cấu hình** chạy cùng một câu hỏi qua nhiều cấu hình (embedding AITeamVN / RQ2 Huy × reranker AITeamVN / RQ3 / không rerank), mỗi cấu hình một cột, kèm độ trễ. Bên dưới có nút chấm nhanh các cấu hình đã chọn trên một mẫu 10–100 câu test Zalo (nDCG@10, FE@5 = số câu có đủ mọi điều đúng trong top 5, Hit@1, ms/câu). Đây là số minh hoạ trên máy; số chính thức của báo cáo vẫn là số trên đủ 788 câu trong `artifacts/zalo-legal`. Chọn cả 6 cấu hình thì app nạp cùng lúc 4 model, cần thêm RAM.
 
 Nút "Lấy một câu hỏi mẫu" chọn ngẫu nhiên một câu trong tập test Zalo; khi đó điều luật khớp nhãn được đánh dấu ✅.
 

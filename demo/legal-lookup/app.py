@@ -235,7 +235,7 @@ with tab_cmp:
                 rows, a, b = search(q["text"], e, RERANKERS[r], 10)
                 ranked, labels = [row["doc"]["_id"] for row in rows], gold[q["query_id"]]
                 nd.append(ndcg10(ranked, labels)); fe.append(labels <= set(ranked[:5])); h1.append(ranked[0] in labels); ms.append(a + b)
-            table.append({"Cấu hình": name, "Tổng kích thước (MB, FP16)": MB[EMBEDDERS[e][0]] + MB[RERANKERS[r]], "nDCG@10": round(float(np.mean(nd)), 3), "Đủ điều đúng trong top 5": f"{sum(fe)}/{n}",
+            table.append({"Cấu hình": name, "Tổng kích thước (MB, FP16)": MB[EMBEDDERS[e][0]] + MB[RERANKERS[r]], "nDCG@10": round(float(np.mean(nd)), 3), "FE@5 (đủ điều đúng trong top 5)": f"{sum(fe)}/{n} ({sum(fe) / n:.0%})",
                           "Hit@1": round(float(np.mean(h1)), 3), "ms/câu (trung vị)": round(float(np.median(ms)))})
             bar.progress((k + 1) / len(picked), text=f"Xong {name}")
         bar.empty()

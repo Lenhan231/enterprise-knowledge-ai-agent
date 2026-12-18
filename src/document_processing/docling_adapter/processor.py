@@ -136,6 +136,8 @@ class DoclingProcessor:
         # PDFs always use OCR and discard backend text cells. The UI toggle controls
         # OCR for Office embedded pictures and standalone images only.
         do_ocr = source_format == "pdf" or requested_ocr
+        if source_format == "pdf" and self.config.get("pdf_native_text"):
+            do_ocr = False  # the caller checked these pages: their embedded text layer is used as it is
         scan_embedded_images = requested_ocr and source_format in _OFFICE_FORMATS
         ocr_engine = str(
             self.config.get(
@@ -317,7 +319,8 @@ class DoclingProcessor:
             mapped["metadata"]["ocr_orientation_diagnostics"] = ocr_orientation_diagnostics
         if source_format == "pdf":
             mapped["metadata"].update({
-                "pdf_processing_route": "layout_region_ocr" if ocr_engine == "vietocr" else "full_page_ocr",
+                "pdf_processing_route": "native_text" if not do_ocr else (
+                    "layout_region_ocr" if ocr_engine == "vietocr" else "full_page_ocr"),
                 "ocr_enabled": do_ocr,
                 "embedded_image_ocr_enabled": False,
             })

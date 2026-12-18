@@ -33,7 +33,37 @@ def pdf_page_count(content: bytes) -> int:
         return 0
 
 
-def _parse_range(source, job, first_page, last_page, url):
+# A page goes to OCR only when PyMuPDF finds too little usable text on it: fewer than this many characters, or a
+# scan image covering at least half the page, or a broken text layer (replacement characters).
+NATIVE_TEXT_MIN_CHARS = int(os.getenv("PDF_NATIVE_TEXT_MIN_CHARS", "200"))
+
+
+def native_text_pages(source):
+    """1-based numbers of pages whose embedded text layer is good enough to skip OCR."""
+    pages = set()
+    for number, page in enumerate(source, 1):
+        text = page.get_text().strip()
+        if len(text) < NATIVE_TEXT_MIN_CHARS or text.count("\ufffd") > 0.01 * len(text):
+            continue
+        if any(fitz.Rect(image["bbox"]).get_area() >= 0.5 * page.rect.get_area() for image in page.get_image_info()):
+            continue
+        pages.add(number)
+    return pages
+
+
+def _typed_batches(page_count, batch_size, native, start=1):
+    """Page batches that never mix text-layer pages with pages that need OCR."""
+    first = start
+    while first <= page_count:
+        kind = first in native
+        last = first
+        while last < page_count and last + 1 - first < batch_size and ((last + 1) in native) == kind:
+            last += 1
+        yield first, last, kind
+        first = last + 1
+
+
+def _parse_range(source, job, first_page, last_page, url, native=False):
     with fitz.open() as batch:
         batch.insert_pdf(source, from_page=first_page - 1, to_page=last_page - 1)
         content = batch.tobytes(garbage=3, deflate=True)
@@ -41,7 +71,7 @@ def _parse_range(source, job, first_page, last_page, url):
         "filename": job["filename"],
         "content": base64.b64encode(content).decode("ascii"),
         "metadata": job["document_metadata"],
-        "config": {**job["parser_config"], "require_complete_pdf": True},
+        "config": {**job["parser_config"], "require_complete_pdf": True, **({"pdf_native_text": True} if native else {})},
     }, timeout=int(os.getenv("DOCUMENT_PROCESSING_TIMEOUT_SECONDS", "600")))
     expected_pages = set(range(1, last_page - first_page + 2))
     if {int(page) for page in result.get("page_sizes", {})} != expected_pages:
@@ -152,7 +182,12 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload, warm=None)
                     if hashlib.sha256(content).hexdigest() != job["source_sha256"]:
                         raise ValueError("The stored PDF differs from the original upload")
                     with fitz.open(stream=content, filetype="pdf") as source:
-                        for first_page, last_page in _pdf_batches(page_count, batch_size, fast_pdf, first_page):
+                        native = set() if fast_pdf else native_text_pages(source)
+                        logger.info("PDF_ROUTING %s", json.dumps({"document_id": document_id, "text_layer_pages": len(native),
+                                                                   "ocr_pages": page_count - len(native)}))
+                        batches = ((a, b, False) for a, b in _pdf_batches(page_count, batch_size, True, first_page)) \
+                            if fast_pdf else _typed_batches(page_count, batch_size, native, first_page)
+                        for first_page, last_page, native_batch in batches:
                             batch_started = time.perf_counter()
                             batch_context = {
                                 "document_id": document_id,
@@ -163,7 +198,7 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload, warm=None)
                             logger.info("PDF_BATCH_STARTED %s", json.dumps(
                                 batch_context, separators=(",", ":"),
                             ))
-                            result = _parse_range(source, job, first_page, last_page, url)
+                            result = _parse_range(source, job, first_page, last_page, url, native_batch)
                             parsed_at = time.perf_counter()
                             jobs.save_checkpoint(document_id, first_page, last_page, result)
                             saved_at = time.perf_counter()

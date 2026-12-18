@@ -8,6 +8,8 @@ from typing import Any
 DEFAULT_CHUNKING_STRATEGY = "sentence"
 DEFAULT_CHUNK_SIZE = 1100
 DEFAULT_CHUNK_OVERLAP = 120
+# One legal article rarely exceeds this; the embedder still bounds chunks to its token limit.
+ARTICLE_CHUNK_SIZE = 1500
 
 
 @dataclass(frozen=True)
@@ -24,7 +26,7 @@ class ChunkingConfig:
             return existing
 
         strategy = config.get("chunking_strategy", DEFAULT_CHUNKING_STRATEGY)
-        size = int(config.get("chunk_size", DEFAULT_CHUNK_SIZE))
+        size = int(config.get("chunk_size", ARTICLE_CHUNK_SIZE if strategy == "article" else DEFAULT_CHUNK_SIZE))
         overlap = int(config.get("chunk_overlap", DEFAULT_CHUNK_OVERLAP))
         if strategy not in {"fixed", "sentence", "article"}:
             raise ValueError("chunking strategy must be 'fixed', 'sentence' or 'article'")

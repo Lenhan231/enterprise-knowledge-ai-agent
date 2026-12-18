@@ -39,3 +39,10 @@ def test_long_article_splits_only_at_clause_starts():
 def test_text_without_articles_falls_back_to_sentence_chunks():
     plain = "A plain paragraph. " * 5
     assert [c["metadata"].get("chunk_strategy") for c in _chunks("article", plain)] == ["sentence"]
+
+
+def test_unnumbered_long_article_is_still_bounded():
+    lines = "\n".join("sentence number %d of the same long article without clauses." % n for n in range(120))
+    chunks = _chunks("article", f"Article 1. Long\n{lines}\nArticle 2. Short\nx", chunk_size=1000)
+    assert max(len(c["text"]) for c in chunks) < 1700
+    assert len([c for c in chunks if c["metadata"]["article_title"] == "Article 1. Long"]) > 3

@@ -10,7 +10,7 @@ from core.chunking.text.chunk_builder import build_text_chunk, build_text_chunks
 
 _ARTICLE = re.compile(r"^\s*(?:Điều|Dieu|Article)\s+\d+[A-Za-z]?\s*[.:]\s*\S", re.IGNORECASE)
 _CHAPTER = re.compile(r"^\s*(?:Chương|Chapter)\s+[IVXLC\d]+\b", re.IGNORECASE)
-_CLAUSE = re.compile(r"^\s*\d+[.)]\s+\S")
+_CLAUSE = re.compile(r"^\s*(?:\d+|[a-zđ]|[ivx]+)[.)]\s+\S|^\s*\([a-zđ0-9]+\)\s+\S", re.IGNORECASE)
 _TOC_LINE = re.compile(r"(?:\.{4,}|…{2,}|(?:\.\s){4,})\s*\d*\s*$")
 MIN_ARTICLES = 2
 
@@ -21,7 +21,8 @@ def _split_clauses(title: str, lines: list[str], size: int) -> list[list[str]]:
     current: list[str] = []
     length = len(title)
     for line in lines:
-        if current and _CLAUSE.match(line) and length + len(line) > size:
+        # Prefer clause/point starts; otherwise never let one chunk pass 1.5x the size.
+        if current and length + len(line) > size and (_CLAUSE.match(line) or length + len(line) > size * 3 // 2):
             groups.append(current)
             current, length = [], len(title)
         current.append(line)

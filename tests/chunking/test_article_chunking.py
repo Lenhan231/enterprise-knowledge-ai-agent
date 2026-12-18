@@ -81,3 +81,18 @@ def test_tables_are_folded_into_their_article_and_other_text_is_not_sentence_spl
     plain = [{"text": "Một đoạn dài. " * 80, "metadata": {"page_number": 1}}]
     chunks = ChunkingProcessor({"chunking_strategy": "article"}).process({"elements": plain, "tables": []})["chunks"]
     assert len(chunks) == 1 and chunks[0]["metadata"]["rq2_windows"] is True
+
+
+def test_text_without_articles_is_blocked_per_page_and_short_fragments_are_carried_on():
+    from core.chunking.processor import ChunkingProcessor
+
+    body = "Nội dung chính của trang hai. " * 20
+    elements = [
+        {"text": "Group code: FA26", "metadata": {"page_number": 1}},
+        {"text": "NEURO-SYMBOLIC TITLE", "metadata": {"page_number": 1, "element_type": "title"}},
+        {"text": body, "metadata": {"page_number": 2}},
+        {"text": body, "metadata": {"page_number": 2, "paragraph_index": 3}},
+    ]
+    chunks = ChunkingProcessor({"chunking_strategy": "article"}).process({"elements": elements, "tables": []})["chunks"]
+    assert len(chunks) == 1  # page 1 is too short alone, so it joins page 2
+    assert chunks[0]["text"].startswith("Group code: FA26") and "NEURO-SYMBOLIC TITLE" in chunks[0]["text"]

@@ -35,7 +35,7 @@ class ChunkingProcessor:
             if article_chunks is not None:
                 ordered_chunks.extend(article_chunks)
             else:
-                for source_order, text, metadata in groups:
+                for source_order, text, metadata in self._page_blocks(groups):
                     ordered_chunks.append((source_order, 0, {"text": text, "metadata": {**metadata, "rq2_windows": True}}))
             self._fold_tables(ordered_chunks, self._table_entries(elements, tables))
             ordered_chunks.sort(key=lambda item: (item[0], item[1]))
@@ -65,6 +65,30 @@ class ChunkingProcessor:
         output = dict(parsed)
         output["chunks"] = chunks
         return output
+
+    MIN_BLOCK_CHARS = 300
+
+    @classmethod
+    def _page_blocks(cls, groups):
+        """Without articles, one block per page (a slide or a page of prose); a block under MIN_BLOCK_CHARS is
+        carried into the next one so titles and one-line fragments never stand alone."""
+        blocks: list[list] = []
+        for source_order, text, metadata in groups:
+            key = (metadata.get("page_number"), metadata.get("sheet_name"), metadata.get("slide_number"))
+            if blocks and blocks[-1][3] == key:
+                blocks[-1][1] += "\n\n" + text
+            else:
+                blocks.append([source_order, text, metadata, key])
+        merged, carry = [], None
+        for index, (order, text, metadata, key) in enumerate(blocks):
+            if carry is not None:
+                order, text, metadata = carry[0], carry[1] + "\n\n" + text, carry[2]
+                carry = None
+            if len(text) < cls.MIN_BLOCK_CHARS and index + 1 < len(blocks):
+                carry = (order, text, metadata)
+                continue
+            merged.append((order, text, metadata))
+        return merged
 
     def _fold_tables(self, ordered_chunks: list, entries) -> None:
         """Append each table's text to the passage just before it; a table with no passage before it stands alone."""

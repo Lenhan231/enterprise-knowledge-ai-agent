@@ -1994,7 +1994,8 @@ async function chooseBackend() {
     try {
       const response = await fetch(`${base}/health/db`, { credentials: "same-origin", cache: "no-store",
         headers: { "ngrok-skip-browser-warning": "1" }, signal: AbortSignal.timeout(10_000) });
-      return response.ok ? performance.now() - started : Infinity;
+      // 401 means the backend answered and only wants a sign-in; 404/502 mean the tunnel or proxy target is down.
+      return response.ok || response.status === 401 ? performance.now() - started : Infinity;
     } catch {
       return Infinity;
     }

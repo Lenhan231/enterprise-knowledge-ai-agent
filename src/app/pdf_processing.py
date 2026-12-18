@@ -13,7 +13,6 @@ import fitz
 from core.database.pdf_job_repository import pdf_jobs
 from core.services.client import post
 
-PDF_BACKGROUND_THRESHOLD = 8  # anything longer than one batch runs in the background with per-batch progress
 PDF_BATCH_SIZE = 8
 FAST_PDF_BATCH_SIZE = 3
 logger = logging.getLogger("uvicorn.error").getChild(__name__)

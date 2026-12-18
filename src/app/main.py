@@ -36,7 +36,7 @@ from app.dashboards import router as dashboards_router
 from app.reports import router as reports_router
 from app.retrieval import router as retrieval_router
 from app.pdf_processing import (
-    FAST_PDF_BATCH_SIZE, PDF_BACKGROUND_THRESHOLD, PDF_BATCH_SIZE,
+    FAST_PDF_BATCH_SIZE, PDF_BATCH_SIZE,
     document_processing_url, pdf_page_count, process_pdf_job,
 )
 from core.database.pdf_job_repository import PdfJobRepository, pdf_jobs
@@ -808,7 +808,7 @@ async def upload_document(
             if extension == ".pdf" and background_tasks is not None:
                 stage = "queue_pdf"
                 page_count = pdf_page_count(content)
-                if page_count and (fast_pdf or page_count > PDF_BACKGROUND_THRESHOLD):
+                if page_count:  # every PDF runs in the background: a long synchronous request is cut off by the Vercel proxy
                     batch_size = FAST_PDF_BATCH_SIZE if fast_pdf else PDF_BATCH_SIZE
                     PdfJobRepository(repository.conn).enqueue(
                         document_id, filename, source_hash, parser_config, metadata,

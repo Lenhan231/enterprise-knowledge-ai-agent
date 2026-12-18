@@ -54,7 +54,7 @@ def build_article_chunks(
             if not line or _TOC_LINE.search(line):
                 continue
             if _CHAPTER.match(line):
-                chapter, current = line, None
+                chapter, current = line[:80].rstrip(), None  # OCR can fuse a whole page into one heading
             elif _ARTICLE.match(line):
                 current = {"order": order, "title": line, "chapter": chapter,
                            "lines": [], "metadata": metadata}

@@ -1004,5 +1004,15 @@
 :root .retrieval-entry{padding:10px 0;border-bottom:1px solid var(--line)}
 :root .retrieval-entry summary{cursor:pointer}
 :root .retrieval-entry small{display:block;color:var(--muted);font-size:11px}
-:root .retrieval-entry li{margin-top:8px}
-:root .retrieval-entry p{margin:4px 0 0;color:var(--muted);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+:root .retrieval-models{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:10px 0}
+:root .retrieval-models>div{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+:root .retrieval-models span{grid-column:1/-1;color:var(--muted);font-size:11px}
+:root .retrieval-models strong{font-size:12px;overflow-wrap:anywhere}
+:root .retrieval-models em{font-style:normal;font-size:12px;font-variant-numeric:tabular-nums}
+:root .retrieval-chunks{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+:root .retrieval-chunks li{padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+:root .retrieval-chunks header{display:flex;align-items:baseline;gap:8px}
+:root .retrieval-chunks header small{display:inline;white-space:nowrap}
+:root .retrieval-chunks code{margin-left:auto;font-variant-numeric:tabular-nums}
+:root .retrieval-chunks p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:4px 0 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+:root .retrieval-chunks p:focus{display:block}

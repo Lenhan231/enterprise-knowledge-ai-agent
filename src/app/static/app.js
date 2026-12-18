@@ -1907,12 +1907,16 @@ function renderAgentMonitoring(data) {
 function renderRetrievalLog(data) {
   const entries = data.entries || [];
   $("#monitor-count-retrieval").textContent = formatNumber(entries.length);
+  const model = (label, name, ms) => `<div><span>${label}</span><strong>${escapeHtml(name ? name.replace(/^\/models\//, "") : "Not used")}</strong><em>${ms == null ? "—" : `${formatNumber(ms)} ms`}</em></div>`;
   $("#monitoring-retrieval").innerHTML = entries.map((entry) => `<details class="retrieval-entry">
     <summary><strong>${escapeHtml(entry.query)}</strong>
-      <small>${escapeHtml(new Date(entry.at).toLocaleTimeString())} · ${escapeHtml(entry.roles.map((role) => displayName(ROLE_NAMES, role)).join(", "))} · ${formatNumber(entry.latency_ms)} ms · ${entry.results.length} chunk${entry.results.length === 1 ? "" : "s"}${entry.candidates ? ` from ${formatNumber(entry.candidates)} candidates` : ""}</small></summary>
-    <ol>${entry.results.map((result) => `<li><strong>${escapeHtml(result.source)}</strong>
-      <small>${result.page ? `page ${formatNumber(result.page)} · ` : ""}passage ${formatNumber(result.chunk_index + 1)} · score ${escapeHtml(String(result.score))}</small>
-      <p>${escapeHtml(result.preview)}</p></li>`).join("") || "<li>No chunks were returned.</li>"}</ol>
+      <small>${escapeHtml(new Date(entry.at).toLocaleTimeString())} · ${escapeHtml(entry.roles.map((role) => displayName(ROLE_NAMES, role)).join(", "))} · ${formatNumber(entry.latency_ms)} ms total · ${entry.results.length} chunk${entry.results.length === 1 ? "" : "s"}${entry.candidates ? ` from ${formatNumber(entry.candidates)} candidates` : ""}</small></summary>
+    <div class="retrieval-models">${model("Embedding", entry.embedding_model, entry.embedding_ms)}${model("Reranker", entry.reranker_model, entry.reranker_ms)}</div>
+    <ol class="retrieval-chunks">${entry.results.map((result, index) => `<li>
+      <header><b>${index + 1}</b><strong>${escapeHtml(result.source)}</strong>
+        <small>${result.page ? `page ${formatNumber(result.page)} · ` : ""}passage ${formatNumber(result.chunk_index + 1)}</small>
+        <code title="Reranker score (raw logit): higher is more relevant">${Number(result.score).toFixed(2)}</code></header>
+      <p tabindex="0">${escapeHtml(result.preview.replace(/\s*\n\s*/g, " "))}</p></li>`).join("") || "<li>No chunks were returned.</li>"}</ol>
   </details>`).join("") || '<p class="analysis-empty">No searches since the server started.</p>';
 }
 

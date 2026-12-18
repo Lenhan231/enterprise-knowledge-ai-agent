@@ -60,7 +60,7 @@ def test_a_long_article_stays_one_chunk_for_the_token_layer_to_window():
     chunks = _chunks("article", f"Article 1. Long\n{clauses}\nArticle 2. Short\nx", chunk_size=500)
     long_chunks = [c for c in chunks if c["metadata"]["article_title"] == "Article 1. Long"]
     assert len(long_chunks) == 1 and len(long_chunks[0]["text"]) > 4000
-    assert long_chunks[0]["metadata"]["parent_id"] == "article-1"
+    assert "parent_id" not in long_chunks[0]["metadata"] and long_chunks[0]["metadata"]["article_title"]
 
 
 def test_tables_are_folded_into_their_article_and_other_text_is_not_sentence_split():

@@ -201,11 +201,11 @@ function renderKnowledgeProcessingReview(doc) {
   const chunks = Array.isArray(output.chunks) ? output.chunks : [];
   const tokens = chunks.map((chunk) => Number(chunk.token_count)).filter(Number.isFinite).sort((x, y) => x - y);
   const median = tokens.length ? tokens[Math.floor(tokens.length / 2)] : 0;
-  const parents = new Set(chunks.map((chunk) => chunk.parent_id).filter(Boolean));
+  const parents = new Set(chunks.map((chunk) => chunk.article_title).filter(Boolean));
   const chunkList = chunks.map((chunk) => {
     const title = chunk.article_title || chunk.section_title || "";
     const where = chunk.page_number != null ? ` · page ${escapeHtml(chunk.page_number)}` : "";
-    const parent = chunk.parent_id ? ` · ${escapeHtml(chunk.parent_id)}` : "";
+    const parent = "";
     const metadata = { ...chunk }; delete metadata.content;
     return `<details class="knowledge-output-element">
       <summary>#${formatNumber(chunk.chunk_index)}${parent}${where} · ${formatNumber(chunk.token_count ?? "?")} tokens · ${formatNumber(String(chunk.content).length)} chars${title ? ` · ${escapeHtml(String(title).slice(-70))}` : ""}</summary>

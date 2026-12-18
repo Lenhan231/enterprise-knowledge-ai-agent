@@ -166,7 +166,7 @@ class DocumentRepository:
             )
             columns = [column.name for column in cursor.description]
             rows = [dict(row) if isinstance(row, dict) else dict(zip(columns, row)) for row in cursor.fetchall()]
-        keep = ("page_number", "section_title", "article_title", "chapter", "parent_id", "token_count",
+        keep = ("page_number", "section_title", "article_title", "token_count",
                 "element_type", "embedding_model")
         return [{"chunk_index": row["chunk_index"], "content": row["content"],
                  **{key: (row["metadata"] or {}).get(key) for key in keep}} for row in rows]

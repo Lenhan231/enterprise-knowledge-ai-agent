@@ -20,9 +20,9 @@ RERANK_DENSE_EXTRA = 10
 
 
 def _parent_key(chunk):
-    """Windows of one article share a parent_id; other chunks stand alone."""
-    parent = chunk.metadata.get("parent_id")
-    return (chunk.document_id, parent) if parent else (chunk.document_id, "chunk", chunk.chunk_index)
+    """Windows of one article share its title (MaxP groups them); other chunks stand alone."""
+    title = chunk.metadata.get("article_title")
+    return (chunk.document_id, title) if title else (chunk.document_id, "chunk", chunk.chunk_index)
 
 
 def _expand_neighbours(repository, chunks, radius, company, roles):
@@ -198,7 +198,7 @@ class RetrievalService:
                 location=SourceLocation(
                     chunk_index=chunk.chunk_index,
                     page_number=chunk.metadata.get("page_number"),
-                    section_title=chunk.metadata.get("section_title"),
+                    section_title=chunk.metadata.get("section_title") or chunk.metadata.get("article_title"),
                 ),
                 metadata=metadata,
                 retrieval_method=method,

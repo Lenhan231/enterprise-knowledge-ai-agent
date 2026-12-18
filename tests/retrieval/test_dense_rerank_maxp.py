@@ -3,7 +3,7 @@ from core.retrieval.retrieval_service import RetrievalService
 
 
 def chunk(i, parent, score=0.5):
-    meta = {"document_id": "d", **({"parent_id": parent} if parent else {})}
+    meta = {"document_id": "d", **({"article_title": parent} if parent else {})}
     return RetrievedChunk(document_name="d.pdf", chunk_index=i, content=f"c{i}", metadata=meta, retrieval_score=score)
 
 

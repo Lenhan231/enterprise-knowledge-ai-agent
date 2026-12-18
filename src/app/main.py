@@ -917,8 +917,8 @@ def _warm_embeddings(job, parsed):
     service = EmbeddingService()
     chunks = build_embedding_chunks(chunks, TokenCounter(service.model_name), service.max_sequence_length,
                                     service.model_name)
-    tail = chunks[-1]["metadata"].get("parent_id")
-    stable = [c["text"] for c in chunks[:-1] if not (tail and c["metadata"].get("parent_id") == tail)]
+    tail = chunks[-1]["metadata"].get("article_title")
+    stable = [c["text"] for c in chunks[:-1] if not (tail and c["metadata"].get("article_title") == tail)]
     cache = _EMBED_CACHE.setdefault(job["document_id"], {})
     todo = [text for text in dict.fromkeys(stable) if text not in cache]
     if todo:

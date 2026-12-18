@@ -4,9 +4,9 @@ from app import main
 
 
 def test_warm_embeds_only_closed_articles_and_skips_cached_text():
-    chunks = [{"text": "a", "metadata": {"parent_id": "article-1"}},
-              {"text": "b", "metadata": {"parent_id": "article-2"}},
-              {"text": "c", "metadata": {"parent_id": "article-3"}}]
+    chunks = [{"text": "a", "metadata": {"article_title": "Điều 1"}},
+              {"text": "b", "metadata": {"article_title": "Điều 2"}},
+              {"text": "c", "metadata": {"article_title": "Điều 3"}}]
     service = MagicMock(model_name="m", max_sequence_length=508)
     service.embed_documents.side_effect = lambda texts: [[float(len(t))] for t in texts]
     main._EMBED_CACHE.clear()

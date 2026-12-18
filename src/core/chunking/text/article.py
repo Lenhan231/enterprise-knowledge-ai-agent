@@ -52,10 +52,9 @@ def build_article_chunks(
     built: list[tuple[int, int, dict[str, Any]]] = []
     for number, article in enumerate(articles, start=1):
         heading = " > ".join(part for part in (article["chapter"], article["title"]) if part)
-        metadata = {**article["metadata"], "article_title": article["title"],
-                    "section_title": heading, "parent_id": f"article-{number}"}
-        if article["chapter"]:
-            metadata["chapter"] = article["chapter"]
+        # Metadata mirrors the Zalo Legal corpus: the article title is the only structural field
+        # (the chapter stays in the passage text as the "Section:" line).
+        metadata = {**article["metadata"], "article_title": article["title"]}
         body = "\n".join(article["lines"])
         text = f"Section: {heading}\n{body}" if body else f"Section: {heading}"
         # One chunk per article. The embedding step cuts windows by token and repeats the Section line.

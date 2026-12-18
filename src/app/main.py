@@ -69,6 +69,18 @@ async def _lifespan(application: FastAPI):
 
 
 app = FastAPI(title="Commerce Decision Support", lifespan=_lifespan)
+_direct_upload_origins = [
+    value.strip().rstrip("/") for value in os.getenv("TRUSTED_FRONTEND_ORIGINS", "").split(",") if value.strip()
+]
+if _direct_upload_origins:
+    from fastapi.middleware.cors import CORSMiddleware
+
+    # Lets the trusted web frontend upload files straight to this backend (see /api/auth/upload-token).
+    # No credentials are allowed: the browser authenticates with the short-lived bearer token only.
+    app.add_middleware(
+        CORSMiddleware, allow_origins=_direct_upload_origins, allow_credentials=False,
+        allow_methods=["POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"], max_age=600,
+    )
 app.include_router(upload_test_router)
 app.include_router(agents_router)
 app.include_router(dashboards_router)
@@ -272,6 +284,23 @@ def home():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+UPLOAD_TOKEN_SECONDS = 600
+
+
+@app.post("/api/auth/upload-token")
+def issue_upload_token(user: dict = Depends(require_permission("upload_documents"))):
+    """Short-lived token that is only good for the upload endpoints, so large files can skip the web proxy."""
+    secret = os.getenv("AUTH_SECRET_KEY", "")
+    if len(secret) < 32:
+        raise HTTPException(503, "AUTH_SECRET_KEY must contain at least 32 characters")
+    token = jwt.encode(
+        {"sub": user["sub"], "role": user["role"], "scope": "upload", "exp": int(time.time()) + UPLOAD_TOKEN_SECONDS},
+        secret, algorithm="HS256",
+    )
+    base = os.getenv("DIRECT_UPLOAD_BASE_URL", "").strip().rstrip("/")
+    return {"token": token, "expires_in": UPLOAD_TOKEN_SECONDS, "upload_base": base or None}
 
 
 @app.post("/api/auth/login")

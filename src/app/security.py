@@ -75,6 +75,9 @@ def get_role_permissions(role: str) -> frozenset[str]:
     return get_role_permission_matrix().get(role, frozenset())
 
 
+UPLOAD_TOKEN_PATHS = {"/api/documents/upload", "/api/documents/quick-pdf", "/api/documents/parser-handoff"}
+
+
 def require_permission(permission: str):
     if permission not in PERMISSION_CATALOG:
         raise ValueError(f"Unknown application permission: {permission}")
@@ -102,6 +105,9 @@ def _current_user(request: Request | WebSocket, credentials: HTTPAuthorizationCr
     except InvalidTokenError:
         raise HTTPException(401, "Invalid or expired session") from None
     if payload.get("role") not in ROLE_PERMISSIONS:
+        raise HTTPException(401, "Invalid or expired session")
+    # A short-lived upload token only opens the upload endpoints, never the rest of the API.
+    if payload.get("scope") == "upload" and request.url.path not in UPLOAD_TOKEN_PATHS:
         raise HTTPException(401, "Invalid or expired session")
     return payload
 

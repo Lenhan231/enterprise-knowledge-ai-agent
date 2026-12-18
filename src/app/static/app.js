@@ -2008,6 +2008,37 @@ async function chooseBackend() {
   apiBase = times[0] !== Infinity && times[fastest] >= times[0] * 0.6 ? API_BASES[0] : API_BASES[fastest];
 }
 
+// Large multipart bodies are slow or stall through the Vercel rewrite, so the file goes straight to the backend
+// with a short-lived upload token. Any failure before the backend answers falls back to the proxied request.
+async function uploadFile(endpoint, body) {
+  let direct = null;
+  try {
+    const grant = await api("/api/auth/upload-token", { method: "POST", body: "{}" });
+    if (grant.upload_base) direct = grant;
+  } catch (error) {
+    if (error.status) throw error;
+  }
+  if (!direct) return api(endpoint, { method: "POST", body, headers: {} });
+  let response;
+  try {
+    response = await fetch(`${direct.upload_base}${endpoint}`, {
+      method: "POST", body, headers: { Authorization: `Bearer ${direct.token}` },
+    });
+  } catch {
+    return api(endpoint, { method: "POST", body, headers: {} });
+  }
+  let data;
+  try { data = await response.json(); }
+  catch { throw new Error(`Upload server returned a non-JSON response (HTTP ${response.status})`); }
+  if (!response.ok) {
+    const detail = Array.isArray(data.detail)
+      ? data.detail.map((issue) => [Array.isArray(issue.loc) ? issue.loc.at(-1) : "", issue.msg].filter(Boolean).join(": ")).join("; ")
+      : data.detail;
+    throw Object.assign(new Error(detail || "Upload failed"), { status: response.status });
+  }
+  return data;
+}
+
 async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   if (!(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
@@ -3558,7 +3589,7 @@ $("#upload-form").addEventListener("submit", async (event) => {
     const endpoint = invoiceMode ? "/api/invoices/upload"
       : quickPdf ? "/api/documents/quick-pdf"
       : parserHandoff ? "/api/documents/parser-handoff" : "/api/documents/upload";
-    result = await api(endpoint, { method: "POST", body, headers: {} });
+    result = invoiceMode ? await api(endpoint, { method: "POST", body, headers: {} }) : await uploadFile(endpoint, body);
     if (generation !== sessionGeneration) return;
     if (invoiceMode) {
       while (result.processing_status === "processing") {

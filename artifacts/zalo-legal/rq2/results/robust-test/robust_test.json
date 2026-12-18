@@ -110,27 +110,6 @@
    ]
   },
   {
-   "family": "H1",
-   "seed": 42,
-   "a": "w0.3_g_c_s42",
-   "b": "g_c_s42",
-   "diff": 0.0032,
-   "ci95_question": [
-    -0.0048,
-    0.0113
-   ],
-   "ci95_cluster": [
-    -0.005,
-    0.0111
-   ],
-   "diff_without_largest_cluster": 0.0038,
-   "diff_without_decree_100": 0.0005,
-   "ci95_without_decree_100": [
-    -0.0088,
-    0.0096
-   ]
-  },
-  {
    "family": "H2",
    "seed": 42,
    "a": "g_c_s42",
@@ -257,27 +236,6 @@
    ]
   },
   {
-   "family": "H1",
-   "seed": 43,
-   "a": "w0.3_g_c_s43",
-   "b": "g_c_s43",
-   "diff": -0.0013,
-   "ci95_question": [
-    -0.0098,
-    0.0073
-   ],
-   "ci95_cluster": [
-    -0.0103,
-    0.0067
-   ],
-   "diff_without_largest_cluster": -0.0012,
-   "diff_without_decree_100": -0.0057,
-   "ci95_without_decree_100": [
-    -0.0152,
-    0.0036
-   ]
-  },
-  {
    "family": "H2",
    "seed": 43,
    "a": "g_c_s43",
@@ -401,27 +359,6 @@
    "ci95_without_decree_100": [
     0.0101,
     0.0369
-   ]
-  },
-  {
-   "family": "H1",
-   "seed": 44,
-   "a": "w0.3_g_c_s44",
-   "b": "g_c_s44",
-   "diff": 0.0077,
-   "ci95_question": [
-    -0.0008,
-    0.0161
-   ],
-   "ci95_cluster": [
-    -0.0004,
-    0.0152
-   ],
-   "diff_without_largest_cluster": 0.0077,
-   "diff_without_decree_100": 0.004,
-   "ci95_without_decree_100": [
-    -0.0048,
-    0.0129
    ]
   },
   {

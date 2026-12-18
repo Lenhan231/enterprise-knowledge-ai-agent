@@ -506,7 +506,7 @@ Lần chạy Colab đầu dừng trước khi chấm (thiếu thư mục cache, 
 | Test (788), nDCG@10 | s42 | s43 | s44 |
 |---|---|---|---|
 | e5-small gốc (`a_base`, không seed) | 0,701 | | |
-| G (c) dense | 0,786 | 0,792 | 0,785 |
+| G (c) dense | 0,786 | 0,791 | 0,784 |
 | G (c) + BM25 RRF | 0,759 | 0,757 | 0,757 |
 | G (c) + BM25 w = 0,3 | 0,803 | 0,805 | 0,802 |
 | AITeamVN 512 | 0,832 | | |

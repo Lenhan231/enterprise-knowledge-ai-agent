@@ -1,3 +1,5 @@
+> Ghi chú 18/12: dòng H1 trong file này là bản trước khi sửa lỗi cụt 5 điểm dense. Số H1 đúng (+0,017 / +0,014 / +0,018) nằm ở `../posthoc-g/hybrid/robust/robust_test.md`.
+
 n 788, clusters 442, largest 83, Decree 100 questions 206
 
 | Họ | Seed | A − B | Hiệu | CI95 câu | CI95 cụm | Bỏ cụm lớn nhất | Bỏ NĐ 100 [CI95] |

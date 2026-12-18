@@ -1,4 +1,4 @@
-# RQ2 test (788 câu, mở một lần)
+# RQ2 test (788 câu, đánh giá chính đã khoá cấu hình)
 
 ## Từng dòng
 

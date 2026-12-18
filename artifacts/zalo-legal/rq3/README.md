@@ -1,6 +1,6 @@
 # RQ3: fine-tune reranker trên Zalo Legal
 
-**Trạng thái: đóng băng (2026-12-13).** RQ3 đánh giá cuối các reranker trên test một lần (xem phạm vi sử dụng test ở mục 6); không chạy lại, không đổi cấu hình hay siêu tham số. RQ4 (`../rq4/README.md`) dùng nguyên công thức này. Các quyết định cũ đã thay thế: [HISTORY.md](HISTORY.md).
+**Trạng thái: đóng băng (2026-12-13).** RQ3 khoá cấu hình (commit 9cdd0a6) trước lượt đánh giá chính trên test; các mục 9.1–9.3 là phân tích bổ sung sau đánh giá (xem phạm vi sử dụng test ở mục 6); không chạy lại, không đổi cấu hình hay siêu tham số. RQ4 (`../rq4/README.md`) dùng nguyên công thức này. Các quyết định cũ đã thay thế: [HISTORY.md](HISTORY.md).
 
 ## 1. Câu hỏi và câu trả lời
 
@@ -89,7 +89,7 @@ Bảng dưới báo hiệu nDCG@10 của cấu hình bên trái trừ bên phả
 | Chưng cất MaxP − aiteamrr 1024 | −0,0436 | [−0,0761, −0,0096] | −0,0258 | −0,01450 |
 | Chưng cất MaxP − aiteamrr MaxP | −0,0286 | [−0,0452, −0,0110] | −0,0262 | −0,01578 |
 
-Lợi thế của cấu hình chưng cất so với BCE mặc định khá ổn định khi bỏ cụm lớn nhất. So với `aiteam` chưa rerank, CI95 chứa 0 nên chưa đủ cơ sở kết luận mô hình nhỏ cải thiện truy hồi. Đây là phân tích thăm dò với CI riêng từng cặp, chưa hiệu chỉnh đa so sánh. Các kết luận Holm và TOST đã chốt dùng đủ 788 câu theo quy trình ban đầu.
+Lưu ý (18/12): `aiteamrr` 512 − `aiteam` là +0,0202 trên 788 câu nhưng khi bỏ 206 câu NĐ 100 còn +0,01478 với CI95 theo cụm [−0,0013; +0,0308] chứa 0 (`../rq1/results/v2-test/cluster-ci.md`); lợi lớn đến từ đọc dài (1024/MaxP, +0,037 đến +0,052). Bảng Holm 25 phép tính theo câu. Lợi thế của cấu hình chưng cất so với BCE mặc định khá ổn định khi bỏ cụm lớn nhất. So với `aiteam` chưa rerank, CI95 chứa 0 nên chưa đủ cơ sở kết luận mô hình nhỏ cải thiện truy hồi. Đây là phân tích thăm dò với CI riêng từng cặp, chưa hiệu chỉnh đa so sánh. Các kết luận Holm và TOST đã chốt dùng đủ 788 câu theo quy trình ban đầu.
 
 Chạy [mã kiểm tra](results/cluster_sensitivity.py) sau khi tải dữ liệu và output ở mục 8 bằng lệnh `$ENV artifacts/zalo-legal/rq3/results/cluster_sensitivity.py /tmp/zalo-test out/`.
 
@@ -109,7 +109,7 @@ Lưới chưng cất (seed 42, dev 240): lr 1e-5 × skip {0, 3}; lr {2e-5, 3e-5}
 **Hạn chế:**
 - Một bộ dữ liệu (luật Việt Nam), một baseline; Trung Lâm và embedding RQ2 thuộc RQ4.
 - Trần của top-30: 29/788 câu (3,7%) không có điều đúng nào trong top-30 và 2 câu chỉ có một phần; reranker không cứu được các câu này (recall@30 = 0,962 là trung bình theo câu).
-- **Phạm vi sử dụng test.** RQ1 đã báo điểm trên cùng 788 câu trước khi nhóm chọn nDCG@10 làm chỉ số chính của RQ3. Khi tạo pool, notebook dev cũng đã in Recall@30 = 0,9619 và tỷ lệ đủ bằng chứng ở top-30 = 0,9607 trên test. Đây là số của bộ truy hồi trước rerank. `train.py` tính điểm thầy trên train và chọn epoch trên dev. Nhóm chọn LR và skip theo nDCG@10 dev rồi đánh giá cuối các reranker trên test một lần.
+- **Phạm vi sử dụng test.** RQ1 đã báo điểm trên cùng 788 câu trước khi nhóm chọn nDCG@10 làm chỉ số chính của RQ3. Khi tạo pool, notebook dev cũng đã in Recall@30 = 0,9619 và tỷ lệ đủ bằng chứng ở top-30 = 0,9607 trên test. Đây là số của bộ truy hồi trước rerank. `train.py` tính điểm thầy trên train và chọn epoch trên dev. Nhóm chọn LR và skip theo nDCG@10 dev rồi khoá cấu hình trước lượt đánh giá chính trên test; mục 9.3 chấm thêm reranker lớn sau khi đóng băng. Mục Dự đoán của RQ3 bỏ trống; không bổ sung dự đoán hồi tố. Biên TOST ±0,03 do nhóm tự đặt dựa trên số dev của pool cũ.
 - **Phạm vi so sánh.** BCE dùng mặc định LR 2e-5, skip 0. Chưng cất dùng LR 3e-5, skip 2 sau khi dò 10 ô. Chênh lệch phản ánh cả cấu hình huấn luyện. Thiết kế này chưa tách riêng tác động của hàm loss.
 - **Cửa sổ MaxP.** [rerank.py](rerank.py) cắt theo ID token, giải mã từng cửa sổ dài thành văn bản rồi tokenizer mã hóa lại. Kiểm tra 30 câu đầu của `test-1_norerank.jsonl` với tokenizer mMiniLM BCE seed 42 cho thấy 186/1.634 cửa sổ từ điều luật dài đổi dãy ID. Trong đó 59 cửa sổ vượt ngân sách trước bước cắt về 512 token cho cả cặp. Chưa đo tác động lên nDCG@10 của việc chuyển thẳng ID vào mô hình.
 - **Hòa điểm.** Khi logit bằng nhau, reranker giữ thứ tự của pool dense. Trong top-5 đã lưu của `aiteamrr` 512, 49/788 câu có hòa điểm, gồm 24 câu có cả điều đúng và điều ngoài nhãn cùng đạt điểm cao nhất. Hit@1 và nDCG@10 phản ánh cả quy tắc phá hòa này.

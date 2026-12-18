@@ -293,7 +293,7 @@ Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), x
 
 - **Nhóm A lớn nhất với cả hai người: 15 đến 21 câu trên 50.** Cả 21 câu từng được xếp A đều có điều đúng dài hơn 510 token; 15 câu cả hai cùng xếp A thì 12 câu thuộc Nghị định 100/2019. Người đọc không ghi vị trí đoạn trả lời, nên "đáp án nằm sau token 512" vẫn là suy luận, chưa đo từng câu.
 - **Nhãn đáng ngờ: 7 câu cả hai cùng xếp C** (stt 8, 11, 24, 28, 30, 35, 48), Huy thêm 2 câu (21, 40).
-- **Chỗ lệch chủ yếu quanh nhóm B:** 9/12 câu lệch có một người chọn B (Nhân B, Huy A ở 3 câu; Huy D ở 3 câu; Huy K ở 1 câu). Ranh giới "đúng văn bản, sai điều" với "điều dài" và "cần suy luận" là chỗ phiếu mô tả chưa đủ rõ.
+- **Chỗ lệch chủ yếu quanh nhóm B:** 7/12 câu lệch (sửa 18/12 từ 9/12; ba cặp B–A, ba cặp B–D, một cặp B–K) có một người chọn B (Nhân B, Huy A ở 3 câu; Huy D ở 3 câu; Huy K ở 1 câu). Ranh giới "đúng văn bản, sai điều" với "điều dài" và "cần suy luận" là chỗ phiếu mô tả chưa đủ rõ.
 - So với phân loại của Claude (bảng dưới, 13/12, trên bản cắt 700 ký tự): Claude xếp 25 câu vào A, nhiều hơn cả hai người; C, M, E gần như trùng số; hai người dùng nhóm K thay cho G. Phân loại từng câu của Claude không được lưu, nên chỉ so được số đếm.
 
 Phân loại của Claude (13/12, giữ để đối chiếu):

@@ -5,7 +5,7 @@ Chấm một file xếp hạng bằng đúng các chỉ số của RQ1 (hàm ch�
 ## 1. Dữ liệu
 
 ```bash
-# test 788 câu (chỉ mở một lần lúc cuối)
+# test 788 câu (khoá cấu hình trước lượt đánh giá chính; phân tích sau đó ghi riêng)
 python artifacts/trunglam/rq1/tools/zalo.py /tmp/zalo-test
 # dev 240 câu (chọn checkpoint, siêu tham số)
 python artifacts/zalo-legal/split.py split.json

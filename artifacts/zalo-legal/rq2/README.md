@@ -12,7 +12,7 @@ Chia chung của [`../split.py`](../split.py) (seed 42): **2.153 câu train, 240
 
 - Train: chỉ dùng để đào negative và train.
 - Dev: chỉ dùng để chọn checkpoint. Chấm bằng [`../eval/score.py`](../eval/score.py) trên **toàn bộ kho**.
-- **Test 788 câu: không đụng tới** cho đến khi RQ1 có kết quả 33 cấu hình và cả nhóm đồng ý mở. Mở đúng một lần (nhưng xem ghi chú về lần mở ở cấp nhóm trong mục "Dự đoán (ghi trước khi mở test)"). `evaluate.py` từ chối mọi câu hỏi không thuộc dev trừ khi có cờ `--final-test`.
+- **Test 788 câu: không đụng tới** cho đến khi RQ1 có kết quả 33 cấu hình và cả nhóm đồng ý mở. Cấu hình khoá trước lượt đánh giá chính; các lượt chấm thêm sau đó là phân tích bổ sung (xem ghi chú về lần mở ở cấp nhóm trong mục "Dự đoán (ghi trước khi mở test)"). `evaluate.py` từ chối mọi câu hỏi không thuộc dev trừ khi có cờ `--final-test`.
 
 Điều luật đúng của dev và test có thể nằm trong kho khi đào negative cho câu train. Đó chỉ là văn bản của kho, không có nhãn của câu dev/test nào, nên không rò rỉ nhãn. Tuy vậy những điều đó vẫn có thể bị chọn làm negative khi train và bị đẩy xa câu hỏi; ảnh hưởng này (không làm điểm cao lên mà có thể làm fine-tune thiệt) được nêu ở mục "Độ vững của kết quả test".
 
@@ -420,7 +420,7 @@ KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/make_code_dataset.sh "$PWD" /tm
 KAGGLE="$K" bash artifacts/zalo-legal/rq2/kaggle/test.sh /tmp/k-test push NvidiaTeslaT4
 ```
 
-## Kết quả test (mở một lần, 788 câu) — phần G (chạy 2026-12-14 01:00–04:30, Colab A100 40 GB)
+## Kết quả test (đánh giá chính, 788 câu) — phần G (chạy 2026-12-14 01:00–04:30, Colab A100 40 GB)
 
 G được train lại đúng cấu hình đã khoá (checkpoint cũ không được giữ); epoch chọn trên dev như cũ: (b) ep4/ep4/ep5, dev 0,7724 / 0,7759 / 0,7744; (c) ep3 cả ba seed, dev 0,8024 / 0,8021 / 0,8052. Mốc họ 5 là AITeamVN 512 chạy trong cùng phiên (`g_teacher_trunc512`). Chấm bằng `eval/score.py`, Holm theo seed (tạm, trong report riêng của G; bản chính thức sau khi `merge` với phần Kaggle).
 
@@ -438,7 +438,7 @@ G được train lại đúng cấu hình đã khoá (checkpoint cũ không đư
 
 So với dự đoán đã khoá: (5) **sai** — dự đoán "không kém ở cả ba seed", thực tế kém 0,040–0,046; (6) **đúng**. Bản gộp trùng cùng kết luận. Nhận xét: trên test AITeamVN 512 đạt 0,832 (dev 0,784), còn trò chỉ 0,785–0,792 (dev 0,802–0,805): khoảng cách dev không giữ được trên test, nên kết quả dev của G ("không kém") là lạc quan. Khi cả hai cùng đọc MaxP 512 (thầy AITeamVN MaxP 512, 0,8542), khoảng cách còn lớn hơn: G (c) − AITeamVN MaxP 512 = −0,068 / −0,062 / −0,069 trên test (họ 5 so với mốc 512 token của RQ1 là −0,046 / −0,040 / −0,046); recall@30 của trò vẫn cao hơn baseline (0,977–0,982 so với 0,962) nhờ MaxP. Tốc độ (dev, đo ở lượt G đầu) không đổi: CPU int8 21 ms so với 60 ms (AITeamVN int8) / 226 ms (FP32); độ chính xác int8 của e5 (c) chưa từng đo, nên 21 ms không có nDCG đi kèm.
 
-Phần Kaggle (họ 1–4 và F, kernel `zalo-rq2-test`) đang xếp hàng lúc 04:35; sẽ ghi khi có. Kernel `zalo-rq2-latency` báo ERROR (chưa xem log). Model G (6 checkpoint FP16) nằm ngoài repo (`zalo-rq2-out/test-g/`, cũng trên ổ G); báo cáo của G: [`results/test-g/`](results/test-g/).
+Phần Kaggle (họ 1–4 và F) có ở mục ngay dưới. Model G (6 checkpoint FP16) nằm ngoài repo (`zalo-rq2-out/test-g/`, cũng trên ổ G); báo cáo của G: [`results/test-g/`](results/test-g/).
 
 ## Kết quả test — phần Kaggle (họ 1–4, F; kernel `zalo-rq2-test` v2, T4, xong 2026-12-14 14:10) và kết luận chung
 

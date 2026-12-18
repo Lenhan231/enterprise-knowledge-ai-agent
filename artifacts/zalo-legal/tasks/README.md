@@ -1,10 +1,9 @@
 # Phân công rà soát học thuật RQ1–RQ4 (17/12/2026)
 
-[Rà soát ngày 18/12/2026 — các điểm cần sửa trước khi chốt report RQ1–RQ4](audit-rq1-4-20261218.md)
+> 18/12/2026: ba bản rà soát sau đã được xử lý trong README các RQ và xoá khỏi thư mục này (còn trong lịch sử git). Không còn việc cần chạy; các mục chưa tick là hạn chế đã ghi ở README tương ứng.
 
-[Rà soát thứ hai 18/12/2026, chia theo RQ1–RQ4, có mức P1/P2](README-gap-audit-2026-12-18.md): trùng một phần với bản trên (RQ1 7/12, nhãn thống nhất do AI đề xuất); bản này thêm RQ3 thiếu dự đoán ghi trước, RQ4 chọn cấu hình 0,887 sau khi xem test, CI chuyển miền theo câu chứ không theo cụm, mâu thuẫn độ trễ RQ3/RQ4.
 
-[Rà soát lần ba 18/12/2026 tại commit c7cd278, chia theo Chung & RQ1–RQ4](README-gemini-audit-2026-12-18.md): tổng hợp checklist khắc phục và phát hiện thêm `rq2/results/robust-test/robust_test.md` còn lưu số H1 lỗi cũ lệch bảng README, bảng đối chứng `e5-small gốc` của RQ4 vẫn chấm trên qrels `single-gold` cũ, `aiteamrr 512 − aiteam` khi bỏ NĐ 100 có CI95 theo cụm chứa 0, cùng lưu ý `--collapse-duplicates` trên danh sách top-100.
+
 
 Mốc đối chiếu `be46cd1b`. P0 cần xử lý trước khi chốt kết luận, P1 củng cố bằng chứng, P2 dành cho nghiên cứu tiếp theo. Đánh dấu hoàn thành khi có liên kết đến bảng kết quả hoặc đoạn kết luận đã sửa. Với thí nghiệm chưa chạy, ghi rõ giới hạn của bằng chứng hiện có.
 

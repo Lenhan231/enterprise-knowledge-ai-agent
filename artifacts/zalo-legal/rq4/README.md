@@ -156,6 +156,8 @@ Kernel [anquocc/rq4-audit](https://www.kaggle.com/code/anquocc/rq4-audit), scrip
 
 **Đối chứng e5-small gốc (post-hoc, không có trong kế hoạch).** `intfloat/multilingual-e5-small` rev `614241f6`, MaxP 512, tiền tố `query: `/`passage: ` giống RQ2.
 
+> Ghi chú 18/12: bảng đối chứng e5-small gốc dưới đây chấm trên qrels single-gold cũ; không ghép với số multi-gold của bảng sửa (CSConDa 0,221 so với 0,203). Phép RQ2 − gốc được tính cùng single-gold.
+
 | Bộ | e5-small gốc nDCG@10 | RQ2 − gốc (s42 / s43 / s44) |
 |---|---:|---|
 | Zalo test | 0,701 | +0,086 / +0,090 / +0,084 |
@@ -205,7 +207,7 @@ Riêng việc cho `aiteam` đọc hết điều (MaxP) đã đưa nDCG@10 từ 0
 
 | Bộ | RQ3 − `aiteamrr` 512 | RQ3 − `aiteamrr` MaxP |
 |---|---|---|
-| Zalo test | −0,012, tương đương | **−0,029 [−0,038; −0,019], không tương đương** (pool MaxP: −0,031) |
+| Zalo test | −0,012, tương đương | **−0,029 [−0,038; −0,019], chưa chứng minh được tương đương trong ±0,03** (CI90 cắt −0,03; pool MaxP: −0,031) |
 | ALQAC 2023 | +0,018, RQ3 hơn | +0,008, tương đương |
 | ALQAC 2024 | −0,004, tương đương | −0,014, tương đương |
 | ALQAC 2025 | +0,002, tương đương | −0,007, tương đương |
@@ -267,7 +269,7 @@ Bỏ câu rò rỉ không đổi hướng kết luận nào; RQ2 kém `aiteam` t
 Theo số sau rq4-fix (17/12):
 
 1. **Reranker quyết định nhiều hơn embedding.** Sau rerank, khoảng cách giữa RQ2 và `aiteam` gần như biến mất ở ALQAC và Zalo.
-2. **RQ3 gần bằng `aiteamrr` chứ không hơn.** Khi cả hai đọc MaxP, RQ3 kém `aiteamrr` 0,029 trên Zalo (không tương đương), tương đương ở ALQAC, CSConDa, ViHealthQA, hơn ở EduCoQA (+0,043). Không viết "RQ3 ≥ `aiteamrr`". Lợi thế thực tế của RQ3 là model nhỏ hơn (chưa đo độ trễ).
+2. **RQ3 gần bằng `aiteamrr` chứ không hơn.** Khi cả hai đọc MaxP, RQ3 kém `aiteamrr` 0,029 trên Zalo (chưa chứng minh được tương đương trong ±0,03), tương đương ở ALQAC, CSConDa, ViHealthQA, hơn ở EduCoQA (+0,043). Không viết "RQ3 ≥ `aiteamrr`". Lợi thế thực tế của RQ3 là model nhỏ hơn (chưa đo độ trễ toàn pipeline; riêng bước rerank RQ3 đã đo trên T4: 225 so với 1.258 ms/câu).
 3. **Ngân sách đọc là yếu tố gây nhiễu lớn trên Zalo.** `aiteam` MaxP + `aiteamrr` MaxP cho 0,887, cao nhất trong mọi cấu hình đã chạy; `aiteam` MaxP không rerank (0,854) đã ngang RQ2 + RQ3, nên khi cả hai embedding cùng MaxP thì lợi thế của RQ2 biến mất. Chưa tách được phần do recall, thứ hạng ứng viên hay chất lượng embedding.
 4. **RQ2 + RQ3 không hơn `aiteam` + `aiteamrr`** ở Zalo và ALQAC; hơn ở EduCoQA, kém ở CSConDa. Cấu hình nào tốt nhất phụ thuộc miền. Chưa thấy bằng chứng tương tác giữa hai model fine-tune (I gần 0 ở mọi bộ, nhưng CI vẫn cho phép tương tác nhỏ). Mức hơn +0,014 của RQ2 + RQ3 so với `aiteam` + RQ3 trên Zalo không còn ý nghĩa khi bootstrap theo cụm điều luật.
 5. **Quy trình fine-tune kết hợp chưng cất cải thiện e5-small trên một số miền ngoài Zalo**, so với e5-small gốc: +0,04 ở ALQAC, +0,02 ở CSConDa, ~0 ở ViRE và ViHealthQA, so với +0,09 trên Zalo. Đóng góp riêng của chưng cất khi chuyển miền chưa được xác định (đối chứng gộp fine-tune và chưng cất). RQ3 tụt so với `aiteamrr` trên Zalo nhiều hơn ngoài Zalo.
@@ -284,7 +286,7 @@ Theo số sau rq4-fix (17/12):
 - Kiểm rò rỉ ALQAC → Zalo train là kiểm tra gần trùng dựa trên tập ứng viên (20 điều nhiều từ chung nhất), không bảo đảm tìm hết điều trùng; không kiểm trùng ý với văn bản khác ID.
 - Bảng 2×2 chính dùng pool `aiteam` 512 token, còn RQ2 dùng MaxP; so sánh đó nghiêng về RQ2 ở bộ có đơn vị dài. Đối chứng MaxP (17/12) cho thấy điều này trên Zalo; không chạy `aiteam` với ngữ cảnh 2.048 token gốc.
 - Bảng 2×2 cùng ngân sách đọc MaxP chưa đủ: thiếu ô RQ2 + `aiteamrr` MaxP (cùng top 30 của RQ2, 3 seed). Interaction ở trên vì vậy trộn `aiteamrr` 512 với RQ3 MaxP. Ô này cần GPU; không chạy vì RQ4 đã đóng băng.
-- RQ4 không đo độ trễ hay bộ nhớ toàn pipeline (p50/p95 từ mã hoá truy vấn đến top 5, VRAM đỉnh, dung lượng index); RQ3 nhỏ hơn `aiteamrr` nhưng chưa có số đo trên cùng máy. Không được viết pipeline nhỏ "nhanh hơn" khi chưa đo.
+- RQ4 không đo độ trễ hay bộ nhớ toàn pipeline (p50/p95 từ mã hoá truy vấn đến top 5, VRAM đỉnh, dung lượng index); độ trễ riêng bước rerank đã đo ở RQ3 trên cùng T4 (225 so với 1.258 ms/câu MaxP, 710 ms ở 512). Không được viết pipeline nhỏ "nhanh hơn" khi chưa đo.
 - ALQAC 2025 bỏ 1 câu (`train_alqac25_520`) vì gold `Luật Trồng trọt` Điều 64 không có trong `law.json`.
 - Ba bộ ALQAC không độc lập: 2023 nằm trọn trong 2025 và gần trọn trong 2024 (908 câu khác nhau trên 1.516). 4–9% câu có gold trùng điều trong Zalo train; bỏ các câu này không đổi kết luận. ALQAC ViRE là tập con 530 câu, gần trần (e5-small gốc đã 0,951).
 - CSConDa chỉ lấy mẫu 1.000/8.349 câu (953 sau khi gộp câu trùng). ViHealthQA có nhiều câu trả lời gần trùng nhau.

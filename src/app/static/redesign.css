@@ -1009,10 +1009,11 @@
 :root .retrieval-models span{grid-column:1/-1;color:var(--muted);font-size:11px}
 :root .retrieval-models strong{font-size:12px;overflow-wrap:anywhere}
 :root .retrieval-models em{font-style:normal;font-size:12px;font-variant-numeric:tabular-nums}
-:root .retrieval-chunks{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-:root .retrieval-chunks li{padding:8px 12px;border:1px solid var(--line);border-radius:8px}
-:root .retrieval-chunks header{display:flex;align-items:baseline;gap:8px}
-:root .retrieval-chunks header small{display:inline;white-space:nowrap}
+:root .retrieval-chunks{display:grid;gap:6px}
+:root .retrieval-chunks details{border:1px solid var(--line);border-radius:8px}
+:root .retrieval-chunks summary{display:flex;align-items:baseline;gap:8px;padding:8px 12px;cursor:pointer}
+:root .retrieval-chunks summary::before{content:"▸";color:var(--muted)}
+:root .retrieval-chunks details[open]>summary::before{content:"▾"}
+:root .retrieval-chunks summary small{display:inline;white-space:nowrap}
 :root .retrieval-chunks code{margin-left:auto;font-variant-numeric:tabular-nums}
-:root .retrieval-chunks p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:4px 0 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
-:root .retrieval-chunks p:focus{display:block}
+:root .retrieval-chunks p{max-height:320px;overflow:auto;margin:0;padding:0 12px 10px;color:var(--muted);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}

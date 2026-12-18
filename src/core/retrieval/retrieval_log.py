@@ -28,7 +28,7 @@ def record(request, roles, response) -> None:
         "results": [{
             "source": chunk.source, "page": chunk.location.page_number,
             "chunk_index": chunk.location.chunk_index, "score": round(chunk.score, 4),
-            "preview": chunk.text[:600],
+            "preview": chunk.text[:4000],
         } for chunk in response.results],
     })
 

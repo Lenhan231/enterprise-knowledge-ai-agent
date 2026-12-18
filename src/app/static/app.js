@@ -1917,11 +1917,11 @@ function renderRetrievalLog(data) {
     <summary><strong>${escapeHtml(entry.query)}</strong>
       <small>${escapeHtml(new Date(entry.at).toLocaleTimeString())} · ${escapeHtml(entry.roles.map((role) => displayName(ROLE_NAMES, role)).join(", "))} · ${formatNumber(entry.latency_ms)} ms total · ${entry.results.length} chunk${entry.results.length === 1 ? "" : "s"}${entry.candidates ? ` from ${formatNumber(entry.candidates)} candidates` : ""}</small></summary>
     <div class="retrieval-models">${model("Embedding", entry.embedding_model, entry.embedding_ms)}${model("Reranker", entry.reranker_model, entry.reranker_ms)}</div>
-    <ol class="retrieval-chunks">${entry.results.map((result, index) => `<li>
-      <header><b>${index + 1}</b><strong>${escapeHtml(result.source)}</strong>
+    <div class="retrieval-chunks">${entry.results.map((result, index) => `<details>
+      <summary><b>${index + 1}</b><strong>${escapeHtml(result.source)}</strong>
         <small>${result.page ? `page ${formatNumber(result.page)} · ` : ""}passage ${formatNumber(result.chunk_index + 1)}</small>
-        <code title="Reranker score (raw logit): higher is more relevant">${Number(result.score).toFixed(2)}</code></header>
-      <p tabindex="0">${escapeHtml(result.preview.replace(/\s*\n\s*/g, " "))}</p></li>`).join("") || "<li>No chunks were returned.</li>"}</ol>
+        <code title="Reranker score (raw logit): higher is more relevant">${Number(result.score).toFixed(2)}</code></summary>
+      <p>${escapeHtml(result.preview)}</p></details>`).join("") || "<p>No chunks were returned.</p>"}</div>
   </details>`).join("") || '<p class="analysis-empty">No searches since the server started.</p>';
 }
 

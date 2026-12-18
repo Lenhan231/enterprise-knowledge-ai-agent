@@ -326,7 +326,7 @@ class VietOcrModel(BaseOcrModel):
                     boxes = detect_line_boxes(self.detector, detection_image)
                     _dt = time.perf_counter() - _t0
                     if _dt > 3:
-                        logger.info("SLOW_DETECT %s", json.dumps({"seconds": round(_dt, 2), "shape": list(detection_image.shape), "boxes": 0 if boxes is None else len(boxes), "label": region_label}))
+                        _LOGGER.info("SLOW_DETECT %s", json.dumps({"seconds": round(_dt, 2), "shape": list(detection_image.shape), "boxes": 0 if boxes is None else len(boxes), "label": region_label}))
                     vertical_padding = 0
                     if boxes is None or len(boxes) == 0:
                         vertical_padding = max(10, int(round(image.shape[0] * 0.4)))

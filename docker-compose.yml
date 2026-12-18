@@ -54,6 +54,8 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.document-processing
+    # Temporary: lets py-spy profile the parser. Remove after the first-page cost is found.
+    cap_add: [SYS_PTRACE]
     environment:
       <<: *internal-env
       DOCLING_CACHE_DIR: /models/docling

@@ -127,7 +127,7 @@ $("#workspace-home-link").addEventListener("click", (event) => {
 
 // Roles offered when sharing a document. The others still exist; a document that already has one keeps it.
 // Rows left out of the permission table; they stay in the form (hidden) because saving must send every role.
-const MATRIX_HIDDEN_ROLES = ["sustainability_analyst", "procurement", "operations", "executive"];
+const MATRIX_HIDDEN_ROLES = ["sustainability_analyst", "procurement", "operations", "executive", "document_uploader", "document_processing_owner"];
 const SHARED_ROLE_CHOICES = ["employee", "finance_analyst", "legal_compliance", "admin"];
 const UPLOAD_ROLE_LABELS = {
   employee: ["Employee", "General document Q&A"],

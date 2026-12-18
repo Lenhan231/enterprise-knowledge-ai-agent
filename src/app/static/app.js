@@ -1889,7 +1889,7 @@ function renderAgentMonitoring(data) {
     ["Runs, last 24 h", summary.total_runs ?? 0],
     ["Success rate", summary.success_rate == null ? "—" : `${summary.success_rate}%`],
     ["Average latency", summary.average_elapsed_ms == null ? "—" : formatSeconds(summary.average_elapsed_ms)],
-    ["P95 latency", summary.p95_elapsed_ms == null ? "—" : formatSeconds(summary.p95_elapsed_ms)],
+    // P95 latency card is hidden
     ["Runs, last hour", summary.last_hour_runs ?? 0],
   ];
   $("#monitoring-summary").innerHTML = cards.map(([label, value]) => `<article class="monitoring-stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></article>`).join("");

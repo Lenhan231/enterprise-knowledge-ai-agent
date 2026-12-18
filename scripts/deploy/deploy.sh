@@ -131,7 +131,13 @@ if [ "$before" != "$target" ]; then
       src/app/*|data/semantic/*|src/core/agents/*|src/core/agents/dashboard/*|src/core/auth/*)
         add_build_service backend-api
         ;;
-      src/core/embeddings/*) add_build_service embeddings ;;
+      src/core/embeddings/*|src/core/tokenization/*)
+        # EmbeddingService (prefixes, normalisation, dimension checks) and the tokenizer run inside
+        # backend-api (ingestion) and retrieval-api (query embedding) as well as the embeddings service.
+        add_build_service embeddings
+        add_build_service backend-api
+        add_build_service retrieval-api
+        ;;
       src/core/retrieval/reranker.py) add_build_service reranker ;;
       src/core/retrieval/*) add_build_service retrieval-api ;;
       src/core/chunking/*)

@@ -7,7 +7,7 @@ E5_MODEL = "intfloat/multilingual-e5-base"
 E5_REVISION = "d128750597153bb5987e10b1c3493a34e5a4502a"
 DEFAULT_EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", E5_MODEL)
 
-# RQ2 student benchmarked on Zalo Legal (seed 42), downloaded into the embedding volume.
+# RQ2 student benchmarked on Zalo Legal (seed 42), downloaded into the embeddings service volume.
 # Source: huggingface.co/EroEroz/zalo-legal-e5small-distill @ 755b5b81d6554db063573305655f628047dd7f30, folder s42.
 E5_SMALL_LEGAL_MODEL = "/models/zalo-legal-e5small/s42"
 # E5-style models: "query: " / "passage: " prefixes, L2-normalised vectors of this dimension.

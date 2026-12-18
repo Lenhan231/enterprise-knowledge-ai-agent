@@ -382,9 +382,10 @@ class DoclingProcessor:
                     "VietOCR is unavailable. Install its OCR plugin and dependencies, or select Tesseract."
                 ) from error
             register_vietocr()
+            batch_size = self.config.get("docling_vietocr_batch_size", 16)
             ocr_options = VietOcrOptions(
                 mode=OcrMode.FULL_PAGE if source_format == "pdf" and do_ocr else OcrMode.DEFAULT,
-                recognition_batch_size=int(self.config.get("docling_vietocr_batch_size", 16)),
+                recognition_batch_size=int(batch_size) if batch_size is not None else None,
             )
         elif ocr_engine == "tesseract":
             ocr_options = TesseractCliOcrOptions(

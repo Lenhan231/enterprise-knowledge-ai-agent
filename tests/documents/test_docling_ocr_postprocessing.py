@@ -119,6 +119,21 @@ class VietOcrPostprocessingTest(unittest.TestCase):
         self.assertEqual(len(model._recognize_lines(lines)), 10)
         self.assertEqual(batch_sizes, [4, 4, 2])
 
+    def test_adaptive_vietocr_keeps_small_batches_for_normal_pages(self):
+        model = VietOcrModel.__new__(VietOcrModel)
+        model.recognition_batch_size = None
+        batch_sizes = []
+        model.recognizer = SimpleNamespace(predict_batch=lambda images: (
+            batch_sizes.append(len(images)) or ["ok"] * len(images)
+        ))
+        line = np.zeros((4, 8, 3), dtype=np.uint8)
+
+        model._recognize_lines([line] * 38)
+        self.assertEqual(batch_sizes, [16, 16, 6])
+        batch_sizes.clear()
+        model._recognize_lines([line] * 150)
+        self.assertEqual(batch_sizes, [64, 64, 22])
+
     def test_vietocr_batch_recognition_falls_back_to_single_predictions(self):
         model = VietOcrModel.__new__(VietOcrModel)
         model.recognizer = SimpleNamespace(predict=lambda _image: "  recognized  ")

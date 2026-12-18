@@ -71,6 +71,14 @@ and page range. Saved events include `parse_elapsed_ms`,
 `checkpoint_elapsed_ms`, and total `elapsed_ms`; failed events include elapsed
 time when a batch was active.
 
+Standard uploads over 20 pages use checkpoints of up to five pages. Retrying an
+older job resumes after its saved pages and uses the smaller range for new
+checkpoints, including when earlier ranges were larger.
+
+Standard PDF parsing on CPU uses batches of 16 line crops for typical pages and
+64 for pages with at least 128 detected lines. Set `docling_vietocr_batch_size`
+explicitly to pin a different size.
+
 Filter for `DOCUMENT_PROCESS_COMPONENT_ERROR` to see the failing component,
 error type, and available request identifiers. Docling can report a page and
 stage even when other pages completed. Page and frame limit errors include

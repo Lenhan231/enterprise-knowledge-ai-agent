@@ -51,7 +51,7 @@ def _set_torch_cpu_threads(torch, accelerator_options: AcceleratorOptions) -> No
 class VietOcrOptions(OcrOptions):
     kind: ClassVar[str] = "vietocr"
     lang: list[str] = Field(default_factory=list)
-    recognition_batch_size: int = Field(default=16, ge=1, le=64)
+    recognition_batch_size: int | None = Field(default=16, ge=1, le=64)
 
 
 class VietOcrModel(BaseOcrModel):
@@ -144,6 +144,8 @@ class VietOcrModel(BaseOcrModel):
         results: list[tuple[str, str]] = []
         self._last_recognition_batches = 0
         batch_size = getattr(self, "recognition_batch_size", _VIETOCR_BATCH_SIZE)
+        if batch_size is None:
+            batch_size = 64 if len(lines) >= 128 else _VIETOCR_BATCH_SIZE
         for start in range(0, len(lines), batch_size):
             images = [
                 Image.fromarray(cv2.cvtColor(line, cv2.COLOR_BGR2RGB))

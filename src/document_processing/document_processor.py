@@ -223,6 +223,8 @@ class DocumentProcessor:
             if engine != "docling":
                 raise ValueError(f"Unsupported parser pipeline: {engine}")
             processor_config = {**self.config, "parser_engine": engine}
+            if suffix == ".pdf" and processor_config.get("docling_device") != "cuda":
+                processor_config.setdefault("docling_vietocr_batch_size", None)
             parser_content = content
             if suffix in LEGACY_OFFICE_FORMATS:
                 with component_errors(_LOGGER, "legacy_office_conversion", **log_context):

@@ -24,6 +24,21 @@ from document_processing.document_processor import DocumentProcessor
 
 
 class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
+    def test_standard_cpu_pdf_uses_adaptive_ocr_batches_without_overriding_pins(self):
+        parser = MagicMock()
+        parser.return_value.process.return_value = {"elements": [], "tables": []}
+        module = "document_processing.docling_adapter.processor"
+        with (
+            patch.dict("os.environ", {"DOCUMENT_PROCESSING_URL": ""}),
+            patch.dict(sys.modules, {module: SimpleNamespace(DoclingProcessor=parser)}),
+        ):
+            DocumentProcessor({}).process("report.pdf", b"%PDF", {})
+            self.assertIsNone(parser.call_args.args[0]["docling_vietocr_batch_size"])
+            DocumentProcessor({"docling_vietocr_batch_size": 16}).process("report.pdf", b"%PDF", {})
+            self.assertEqual(parser.call_args.args[0]["docling_vietocr_batch_size"], 16)
+            DocumentProcessor({"docling_device": "cuda"}).process("report.pdf", b"%PDF", {})
+            self.assertNotIn("docling_vietocr_batch_size", parser.call_args.args[0])
+
     def test_quick_pdf_uses_its_own_service_when_configured(self):
         with patch.dict("os.environ", {
             "FAST_PDF_PROCESSING_URL": "http://fast-pdf.test",
@@ -131,9 +146,22 @@ class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
                     "tables": [],
                 },
             })
-        merged = merge_checkpoints(checkpoints, 5, 3, fast_pdf=True)
+        merged = merge_checkpoints(checkpoints, 5)
         self.assertEqual(list(merged["page_sizes"]), ["1", "2", "3", "4", "5"])
         self.assertEqual([e["metadata"]["page_number"] for e in merged["elements"]], [1, 2, 5])
+
+    async def test_standard_pdf_retry_preserves_larger_legacy_checkpoint(self):
+        self.assertEqual(list(_pdf_batches(27, 5, False, start=21)), [(21, 25), (26, 27)])
+        checkpoints = [
+            {"first_page": first, "output": {
+                "page_sizes": {str(page): {} for page in range(1, count + 1)},
+                "metadata": {}, "elements": [], "tables": [],
+            }}
+            for first, count in ((1, 20), (21, 5), (26, 2))
+        ]
+        self.assertEqual(len(merge_checkpoints(checkpoints, 27)["page_sizes"]), 27)
+        with self.assertRaisesRegex(ValueError, "checkpoint sequence"):
+            merge_checkpoints([checkpoints[0], checkpoints[2]], 27)
 
     async def upload(self, suffix, content, parsed):
         request = SimpleNamespace(url=SimpleNamespace(path="/api/documents/parser-handoff"))

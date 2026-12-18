@@ -31,3 +31,14 @@ def test_upload_scoped_token_only_opens_upload_endpoints(monkeypatch):
 def test_full_session_token_still_works_everywhere(monkeypatch):
     monkeypatch.setenv("AUTH_SECRET_KEY", SECRET)
     assert security._current_user(_request("/api/admin/knowledge-documents", _token()), None)["role"] == "admin"
+
+
+def test_login_with_non_ascii_password_is_rejected_not_a_server_error(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    monkeypatch.setenv("AUTH_SECRET_KEY", SECRET)
+    monkeypatch.setattr(main, "_role_accounts", lambda: {"admin": ("secret-pass", "admin")})
+    client = TestClient(main.app)
+    assert client.post("/api/auth/login", json={"username": "admin", "password": "mật-khẩu"}).status_code == 401
+    assert client.post("/api/auth/login", json={"username": "admin", "password": "secret-pass"}).status_code == 200

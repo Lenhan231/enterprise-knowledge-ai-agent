@@ -307,7 +307,7 @@ def issue_upload_token(user: dict = Depends(require_permission("upload_documents
 def login(request: Request, payload: LoginRequest):
     accounts = _role_accounts()
     account = accounts.get(payload.username)
-    if account is None or not secrets.compare_digest(account[0], payload.password):
+    if account is None or not secrets.compare_digest(account[0].encode("utf-8"), payload.password.encode("utf-8")):
         raise HTTPException(401, "Invalid username or password")
     response = JSONResponse({
         "username": payload.username,

@@ -29,7 +29,7 @@ class PermanentDocumentDeletionTest(unittest.TestCase):
         self.assertEqual(storage_path, "UPLOAD-1/source.pdf")
         queries = [" ".join(call.args[0].lower().split()) for call in self.cursor.execute.call_args_list]
         self.assertIn("knowledge_base_active is false", queries[0])
-        self.assertIn("source_type = 'user_upload'", queries[0])
+        self.assertIn("source_type IN ('user_upload', 'parser_preview')", queries[0])
         self.assertTrue(any("delete from public.business_metric_evidence" in query for query in queries))
         self.assertTrue(any("delete from public.extracted_financial_metrics" in query for query in queries))
         self.assertTrue(any("delete from public.document_chunks" in query for query in queries))

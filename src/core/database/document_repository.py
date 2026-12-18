@@ -114,7 +114,7 @@ class DocumentRepository:
                 """SELECT d.storage_path FROM public.documents d
                    LEFT JOIN public.document_pdf_jobs j USING (document_id)
                    WHERE d.document_id = %s
-                     AND d.source_type = 'user_upload'
+                     AND d.source_type IN ('user_upload', 'parser_preview')
                      AND d.knowledge_base_active IS FALSE
                      AND (j.lock_id IS NULL OR pg_try_advisory_xact_lock(%s, j.lock_id))
                    FOR UPDATE OF d""",
@@ -145,7 +145,7 @@ class DocumentRepository:
             )
             cursor.execute(
                 """DELETE FROM public.documents
-                   WHERE document_id = %s AND source_type = 'user_upload'
+                   WHERE document_id = %s AND source_type IN ('user_upload', 'parser_preview')
                      AND knowledge_base_active IS FALSE
                    RETURNING document_id""",
                 (document_id,),

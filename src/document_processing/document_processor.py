@@ -225,7 +225,10 @@ class DocumentProcessor:
             processor_config = {**self.config, "parser_engine": engine}
             if suffix == ".pdf" and processor_config.get("docling_device") != "cuda":
                 processor_config.setdefault("docling_vietocr_batch_size", None)
-                # Measured on FPT PDFs: about 30% faster than PP-DocLayoutV3 on CPU.
+            if (suffix == ".pdf" or suffix in IMAGE_FORMATS) and processor_config.get("docling_device") != "cuda":
+                # Measured on FPT PDFs: about 30% faster than PP-DocLayoutV3 on CPU. On a dense Vietnamese
+                # architecture diagram (PNG) it found 37 text regions (863 chars) in 14 s, repeatably, where V3
+                # returned 1 region (21 chars) on the same image.
                 processor_config.setdefault("docling_layout_model_name", "PP-DocLayout-M")
             parser_content = content
             if suffix in LEGACY_OFFICE_FORMATS:

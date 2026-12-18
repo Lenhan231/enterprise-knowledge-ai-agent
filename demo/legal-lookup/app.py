@@ -26,6 +26,12 @@ Z = _load("zconfig", ZL / "rq1/config.py")  # pinned model names + revisions of 
 RQ3_KERNEL, RQ3_DIR = "ltrngnhn/zalo-rq3-test", "7_distill-seed42-trimmed"
 RQ3_FILES = ("config.json", "config_sentence_transformers.json", "model.safetensors", "modules.json",
              "sentence_bert_config.json", "tokenizer.json", "tokenizer_config.json")
+RQ2_REPO, RQ2_SEED = "EroEroz/zalo-legal-e5small-distill", 42  # Huy's RQ2 checkpoints, one subfolder per seed
+# label -> (code, query prefix, passage prefix); rq2 settings as RQ2 experiment G / rq4 zalo_test_2x2_3seed.py rq2_pool
+EMBEDDERS = {
+    "AITeamVN/Vietnamese_Embedding (công khai, 568M, không fine-tune)": ("aiteam", "", ""),
+    "Embedding RQ2 của Huy: e5-small fine-tune + chưng cất (118M, seed 42)": ("rq2", "query: ", "passage: "),
+}
 RERANKERS = {
     "AITeamVN/Vietnamese_Reranker MaxP (công khai, 568M, cấu hình đã chọn)": "aiteamrr",
     "Reranker RQ3 của nhóm, chưng cất MaxP (25M, nhanh)": "rq3",
@@ -54,11 +60,15 @@ def load_data():
     return docs, queries, gold
 
 
-@st.cache_resource(show_spinner="Đang nạp AITeamVN/Vietnamese_Embedding…")
-def load_embedder():
+@st.cache_resource(show_spinner="Đang nạp embedding…")
+def load_embedder(code):
     from sentence_transformers import SentenceTransformer
-    pin, dev = Z.DENSE["aiteam"], device()
-    m = SentenceTransformer(pin["name"], revision=pin["revision"], device=dev)
+    dev = device()
+    if code == "aiteam":
+        pin = Z.DENSE["aiteam"]; m = SentenceTransformer(pin["name"], revision=pin["revision"], device=dev)
+    else:
+        from huggingface_hub import snapshot_download
+        m = SentenceTransformer(f"{snapshot_download(RQ2_REPO, allow_patterns=[f's{RQ2_SEED}/*'])}/s{RQ2_SEED}", device=dev)
     if dev == "cuda":
         m.half()
     m.max_seq_length = 512
@@ -66,14 +76,16 @@ def load_embedder():
 
 
 @st.cache_resource(show_spinner=False)
-def load_index(_m, n_docs):
+def load_index(_m, code, dp, n_docs):
     """Window vectors of the whole corpus; built once (GPU ~15–30 phút, CPU vài giờ), then read from .cache."""
-    f = CACHE / "aiteam-maxp.npz"
+    f = CACHE / f"{code}-maxp.npz"
     if f.exists():
         z = np.load(f)
         return z["vecs"], z["owner"]
     docs = load_data()[0]
-    wins, owner = split_windows([d["text"] for d in docs], _m.tokenizer)
+    size = 512 - 2 - len(_m.tokenizer(dp, add_special_tokens=False)["input_ids"])  # 510 for aiteam
+    wins, owner = split_windows([d["text"] for d in docs], _m.tokenizer, size)
+    wins = [dp + w for w in wins]
     bar, parts, step = st.progress(0.0, text=f"Lần đầu: mã hoá {len(wins):,} cửa sổ của {n_docs:,} điều luật…"), [], 2048
     for i in range(0, len(wins), step):
         parts.append(_m.encode(wins[i:i + step], batch_size=32, normalize_embeddings=True, convert_to_numpy=True).astype(np.float16))
@@ -104,10 +116,11 @@ def load_reranker(code):
     return ce
 
 
-def search(query, rr_code, top_k):
-    docs = load_data()[0]; m = load_embedder(); vecs, owner = load_index(m, len(docs))
+def search(query, emb_label, rr_code, top_k):
+    code, qp, dp = EMBEDDERS[emb_label]
+    docs = load_data()[0]; m = load_embedder(code); vecs, owner = load_index(m, code, dp, len(docs))
     t0 = perf_counter()
-    qv = m.encode([query], normalize_embeddings=True, convert_to_numpy=True)[0].astype(np.float16)
+    qv = m.encode([qp + query], normalize_embeddings=True, convert_to_numpy=True)[0].astype(np.float16)
     dense = maxp_dense(vecs, owner, len(docs), qv).astype(np.float32)
     cand = np.argsort(-dense, kind="stable")[:CANDIDATE_K]
     t1 = perf_counter()
@@ -134,12 +147,14 @@ st.caption("Nhập câu hỏi pháp lý bằng tiếng Việt; hệ thống tìm
 
 with st.sidebar:
     st.header("Cấu hình")
+    emb_label = st.radio("Embedding (truy hồi top 30)", list(EMBEDDERS))
     rr_label = st.radio("Bộ xếp lại (reranker)", list(RERANKERS))
     top_k = st.slider("Số điều luật hiển thị", 1, 10, 5)
-    st.markdown("**Embedding:** `AITeamVN/Vietnamese_Embedding`, model công khai của AITeamVN, dùng nguyên bản, không fine-tune. "
-                "Đây không phải embedding RQ2 của nhóm: khi cả hai đọc hết điều (MaxP), RQ2 không còn hơn model này.")
-    st.markdown(f"**Pipeline:** embedding trên đọc hết điều (MaxP, cửa sổ 510 token) → lấy top {CANDIDATE_K} → reranker MaxP → top {top_k}.")
-    st.markdown("Trên 788 câu test Zalo: nDCG@10 **0,887** với aiteamrr MaxP; 0,857 với RQ3 (trung bình 3 seed); 0,854 không xếp lại.")
+    st.markdown("**Hai embedding:** `AITeamVN/Vietnamese_Embedding` là model công khai của AITeamVN, dùng nguyên bản. "
+                f"Embedding RQ2 của Huy là `{RQ2_REPO}` (seed {RQ2_SEED}): e5-small của nhóm, fine-tune trên train Zalo và chưng cất từ AITeamVN, nhỏ hơn khoảng 4,8 lần. "
+                "Dense riêng trên 788 câu test Zalo (MaxP), nDCG@10: AITeamVN 0,854, RQ2 0,786.")
+    st.markdown(f"**Pipeline:** embedding đã chọn đọc hết điều (MaxP, cửa sổ 510 token) → lấy top {CANDIDATE_K} → reranker MaxP → top {top_k}.")
+    st.markdown("Với embedding AITeamVN, trên 788 câu test Zalo: nDCG@10 **0,887** với reranker AITeamVN MaxP; 0,857 với RQ3 (trung bình 3 seed); 0,854 không xếp lại.")
     st.caption(f"Thiết bị: {device()}")
 
 docs, queries, gold = load_data()
@@ -150,9 +165,10 @@ if st.button("🎲 Lấy một câu hỏi mẫu từ tập test Zalo"):
 query = st.text_area("Câu hỏi", key="q", height=80, placeholder="Ví dụ: Người lao động được nghỉ phép năm bao nhiêu ngày?")
 
 if st.button("Tra cứu", type="primary") and query.strip():
-    rows, ms_dense, ms_rr = search(query.strip(), RERANKERS[rr_label], top_k)
+    rows, ms_dense, ms_rr = search(query.strip(), emb_label, RERANKERS[rr_label], top_k)
     qid = next((q["query_id"] for q in queries if q["text"] == query.strip()), None)
     labels = gold.get(qid, set())
+    st.caption(f"Embedding: {emb_label} · Reranker: {rr_label}")
     st.caption(f"Truy hồi: {ms_dense:.0f} ms · Xếp lại: {ms_rr:.0f} ms" + (f" · Câu này có trong tập test Zalo, nhãn đúng: {', '.join(sorted(labels))}" if labels else ""))
     for r, row in enumerate(rows, 1):
         d = row["doc"]

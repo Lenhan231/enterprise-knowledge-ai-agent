@@ -5,6 +5,7 @@ Prototype của hệ thống trong đồ án: nhập câu hỏi pháp lý tiến
 Cấu hình giống cấu hình đã chọn trong `artifacts/zalo-legal` (đóng băng, demo không sửa gì ở đó):
 
 1. `AITeamVN/Vietnamese_Embedding` (model công khai của AITeamVN, dùng nguyên bản, không phải embedding RQ2 của nhóm) đọc hết từng điều theo cửa sổ 510 token, bước 256 (MaxP), lấy top 30.
+   Có thể chọn embedding thứ hai: **embedding RQ2 của Huy**, `EroEroz/zalo-legal-e5small-distill` seed 42 (e5-small 118M, fine-tune trên train Zalo + chưng cất từ AITeamVN, tiền tố `query: `/`passage: `, cửa sổ MaxP theo tokenizer của nó như thí nghiệm G). Dense riêng trên test Zalo: nDCG@10 0,786, so với 0,854 của AITeamVN MaxP. Mỗi embedding có index riêng trong `.cache/` (lần đầu chọn RQ2 phải mã hoá kho thêm một lần, nhanh hơn nhiều vì model nhỏ).
 2. Xếp lại top 30 bằng một trong hai reranker (MaxP):
    - `AITeamVN/Vietnamese_Reranker` (model công khai, 568M), nDCG@10 0,887 trên 788 câu test Zalo;
    - reranker RQ3 do nhóm chưng cất từ `AITeamVN/Vietnamese_Reranker`, bản cắt từ vựng (25M, seed 42), nhanh hơn khoảng 3 lần;

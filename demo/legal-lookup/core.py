@@ -11,14 +11,14 @@ def window_starts(n_tokens, size=WIN, stride=STRIDE):
     return [0] if n_tokens <= size else list(range(0, n_tokens - size, stride)) + [n_tokens - size]
 
 
-def split_windows(texts, tok):
+def split_windows(texts, tok, size=WIN):
     """Returns (window texts, owner index per window), same rule as rq4_fix.py."""
     wins, owner = [], []
     for i, text in enumerate(texts):
         ids = tok(text, add_special_tokens=False)["input_ids"]
-        starts = window_starts(len(ids))
+        starts = window_starts(len(ids), size)
         for s in starts:
-            wins.append(text if len(starts) == 1 else tok.decode(ids[s: s + WIN]))
+            wins.append(text if len(starts) == 1 else tok.decode(ids[s: s + size]))
             owner.append(i)
     return wins, np.asarray(owner)
 

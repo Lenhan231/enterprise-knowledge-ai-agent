@@ -216,9 +216,10 @@ function renderKnowledgeProcessingReview(doc) {
 
   return `<section class="knowledge-output-review" aria-label="Chunk review">
     <header><div><strong>Indexed chunks</strong><span>${formatNumber(chunks.length)} chunks · ${formatNumber(parents.size)} articles · median ${formatNumber(median)} tokens · max ${formatNumber(tokens[tokens.length - 1] ?? 0)} tokens</span></div>
+      ${originalLink ? `<div class="knowledge-output-original">${originalLink.trim()}</div>` : ""}
       <button type="button" class="secondary-button" data-close-knowledge-review>Close review</button></header>
     <div class="knowledge-output-columns"${sourcePreview ? "" : ' style="grid-template-columns:1fr"'}>${sourcePreview ? `<div class="knowledge-output-source-pane">${sourcePreview}</div>` : ""}
-      <div class="knowledge-output-evidence"><h3>Chunks${!sourcePreview && originalLink ? ` <small>·${originalLink}</small>` : ""}</h3>${chunkList || '<p class="corpus-note">No indexed chunks yet. Quick PDF uploads are review-only; upload through the standard route to index them.</p>'}</div></div>
+      <div class="knowledge-output-evidence"><h3>Chunks</h3>${chunkList || '<p class="corpus-note">No indexed chunks yet. Quick PDF uploads are review-only; upload through the standard route to index them.</p>'}</div></div>
   </section>`;
 }
 

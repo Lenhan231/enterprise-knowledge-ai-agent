@@ -3332,30 +3332,47 @@ function validateUploadFile(file, invoiceMode = false) {
 
 function updateQuickPdfButton() {
   const file = $("#upload-file").files[0];
-  $("#quick-pdf-button").hidden = $("#upload-kind").value === "invoice"
-    || !hasPermission(currentUser, "classify_documents") || !/\.pdf$/i.test(file?.name || "");
+  $("#quick-pdf-button").hidden = !hasPermission(currentUser, "classify_documents") || !/\.pdf$/i.test(file?.name || "");
 }
 
-function updateUploadKind() {
-  const invoiceMode = $("#upload-kind").value === "invoice";
-  $("#upload-access-step").hidden = invoiceMode || !hasPermission(currentUser, "classify_documents");
-  $("#invoice-model-field").hidden = !invoiceMode;
-  $("#upload-title").required = !invoiceMode;
-  $("#upload-title").closest(".upload-field").hidden = invoiceMode;
-  $("#upload-file-label").textContent = invoiceMode ? "Invoice file" : "Document file";
-  $("#upload-file").accept = invoiceMode
-    ? ".pdf,.png,.jpg,.jpeg,.tif,.tiff"
-    : DOCUMENT_UPLOAD_EXTENSIONS.join(",");
-  $("#upload-kind-help").textContent = invoiceMode
-    ? "Upload an invoice for extraction and review in the invoice table."
-    : "Knowledge documents are indexed for document Q&A.";
-  const file = $("#upload-file").files[0];
-  if (file) $("#upload-file-info").textContent = validateUploadFile(file, invoiceMode)
-    || `${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MiB.`;
-  updateQuickPdfButton();
-}
-
-$("#upload-kind").addEventListener("change", updateUploadKind);
+$("#invoice-upload-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const generation = sessionGeneration;
+  const form = event.currentTarget;
+  const file = $("#invoice-upload-file").files[0];
+  const status = $("#invoice-upload-status");
+  const fileError = validateUploadFile(file, true);
+  if (fileError) { status.textContent = fileError; return; }
+  const body = new FormData();
+  body.append("file", file);
+  body.append("model_provider", $("#invoice-model").value);
+  const controls = [...form.querySelectorAll("input, select, button")];
+  controls.forEach((control) => { control.disabled = true; });
+  const startedAt = Date.now();
+  status.textContent = "Uploading invoice and running OCR and extraction. Keep this tab open.";
+  let result;
+  try {
+    result = await api("/api/invoices/upload", { method: "POST", body, headers: {} });
+    while (generation === sessionGeneration && result.processing_status === "processing") {
+      status.textContent = `Invoice ${result.invoice_id} is running OCR and extraction (${formatDuration(Date.now() - startedAt)}).`;
+      await new Promise((resolve) => window.setTimeout(resolve, 3000));
+      result = await api(`/api/invoices/${encodeURIComponent(result.invoice_id)}`);
+    }
+    if (generation !== sessionGeneration) return;
+    status.textContent = result.processing_status === "failed"
+      ? `Invoice ${result.invoice_id} was saved, but extraction failed: ${result.error_message || "check backend logs"}`
+      : `Invoice ${result.invoice_id} saved for review. Model: ${result.extraction_model || "unknown"}.`;
+    if (result.processing_status !== "failed") form.reset();
+    await refreshInvoiceReview(result.invoice_id);
+  } catch (error) {
+    if (generation !== sessionGeneration) return;
+    status.textContent = result?.invoice_id
+      ? `Invoice ${result.invoice_id} was saved, but the page could not refresh: ${error.message}`
+      : `Invoice upload failed: ${error.message}`;
+  } finally {
+    controls.forEach((control) => { control.disabled = false; });
+  }
+});
 
 $("#upload-file").addEventListener("change", (event) => {
   const file = event.currentTarget.files[0];
@@ -3363,10 +3380,9 @@ $("#upload-file").addEventListener("change", (event) => {
   if (file && title.dataset.userEdited !== "true") {
     title.value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
   }
-  const invoiceMode = $("#upload-kind").value === "invoice";
-  const error = validateUploadFile(file, invoiceMode);
+  const error = validateUploadFile(file);
   $("#upload-file-info").textContent = error || file.name + " · " + (file.size / 1024 / 1024).toFixed(1) + " MiB. "
-    + (invoiceMode ? "The source stays private and is available in the invoice table after processing." : "The original stays private; review OCR output in Document Processing.");
+    + "The original stays private; review OCR output in Document Processing.";
   $("#upload-file-info").setAttribute("role", error ? "alert" : "status");
   updateQuickPdfButton();
 });
@@ -3537,12 +3553,11 @@ $("#upload-form").addEventListener("submit", async (event) => {
   const form = event.currentTarget;
   const quickPdf = event.submitter?.dataset.uploadMode === "quick-pdf";
   const parserHandoff = quickPdf || event.submitter?.dataset.uploadMode === "parser-handoff";
-  const invoiceMode = $("#upload-kind").value === "invoice";
   const file = $("#upload-file").files[0];
   const roles = [...form.querySelectorAll('input[name="allowed_roles"]:checked')].map((input) => input.value);
-  const fileError = validateUploadFile(file, invoiceMode);
+  const fileError = validateUploadFile(file);
   const canClassify = hasPermission(currentUser, "classify_documents");
-  if (fileError || (!invoiceMode && (!canClassify || !roles.length))) {
+  if (fileError || !canClassify || !roles.length) {
     const status = $("#upload-status");
     $("#upload-status-wrap").hidden = false;
     $("#upload-progress").hidden = true;
@@ -3554,17 +3569,13 @@ $("#upload-form").addEventListener("submit", async (event) => {
   }
   const body = new FormData();
   body.append("file", file);
-  if (invoiceMode) {
-    body.append("model_provider", $("#invoice-model").value);
-  } else {
-    for (const name of ["title"]) {
-      const value = form.elements[name].value.trim();
-      if (value) body.append(name, value);
-    }
-    body.append("document_type", "knowledge_document");
-    body.append("domain", "general_knowledge");
-    roles.forEach((role) => body.append("allowed_roles", role));
+  for (const name of ["title"]) {
+    const value = form.elements[name].value.trim();
+    if (value) body.append(name, value);
   }
+  body.append("document_type", "knowledge_document");
+  body.append("domain", "general_knowledge");
+  roles.forEach((role) => body.append("allowed_roles", role));
   const controls = [...form.querySelectorAll("input, select, textarea, button")];
   const controlsWereDisabled = controls.map((control) => control.disabled);
   controls.forEach((control) => { control.disabled = true; });
@@ -3587,9 +3598,7 @@ $("#upload-form").addEventListener("submit", async (event) => {
       : `${Math.floor(elapsedSeconds / 60)}m ${String(elapsedSeconds % 60).padStart(2, "0")}s`);
   };
   status.dataset.state = "processing";
-  status.textContent = invoiceMode
-    ? "Uploading invoice and running OCR and extraction. Keep this tab open."
-    : quickPdf
+  status.textContent = quickPdf
     ? "Preparing text chunks from the PDF."
     : parserHandoff
     ? "Uploading, extracting and saving parser output. Chunking and indexing run downstream. Keep this tab open."
@@ -3598,38 +3607,10 @@ $("#upload-form").addEventListener("submit", async (event) => {
   const processingTimer = window.setInterval(updateProcessingTime, 1000);
   let result;
   try {
-    const endpoint = invoiceMode ? "/api/invoices/upload"
-      : quickPdf ? "/api/documents/quick-pdf"
+    const endpoint = quickPdf ? "/api/documents/quick-pdf"
       : parserHandoff ? "/api/documents/parser-handoff" : "/api/documents/upload";
-    result = invoiceMode ? await api(endpoint, { method: "POST", body, headers: {} }) : await uploadFile(endpoint, body);
+    result = await uploadFile(endpoint, body);
     if (generation !== sessionGeneration) return;
-    if (invoiceMode) {
-      while (result.processing_status === "processing") {
-        const elapsedSeconds = Math.floor((Date.now() - processingStartedAt) / 1000);
-        status.textContent = `Invoice ${result.invoice_id} is running OCR and extraction (${formatDuration(elapsedSeconds * 1000)}). You can leave this tab open; the saved invoice remains available if you return later.`;
-        await new Promise((resolve) => window.setTimeout(resolve, 3000));
-        result = await api(`/api/invoices/${encodeURIComponent(result.invoice_id)}`);
-      }
-      if (result.processing_status === "failed") {
-        throw new Error(`Invoice ${result.invoice_id} was saved, but extraction failed: ${result.error_message || "check backend logs"}`);
-      }
-      status.dataset.state = "success";
-      progress.hidden = true;
-      elapsedLabel.hidden = true;
-      status.textContent = `Invoice ${result.invoice_id} saved for review in the invoice table. Model: ${result.extraction_model || "unknown"}.`;
-      form.reset();
-      $("#upload-kind").value = "invoice";
-      updateUploadKind();
-      updateUploadRoleSelection();
-      $("#upload-file-info").textContent = "Choose another invoice to process.";
-      try {
-        await refreshInvoiceReview(result.invoice_id);
-        selectWorkspaceTab("invoice-review");
-      } catch (error) {
-        $("#invoice-review-status").textContent = `Invoice was saved, but the review queue could not refresh: ${error.message}`;
-      }
-      return;
-    }
     if (result.processing_status === "processing") {
       void refreshPdfJobs();
       result = await waitForPdfJob(result, (job) => {
@@ -3693,24 +3674,14 @@ $("#upload-form").addEventListener("submit", async (event) => {
     if (generation !== sessionGeneration) return;
     progress.hidden = true;
     elapsedLabel.hidden = true;
-    if (invoiceMode) {
-      const invoiceId = result?.invoice_id;
-      status.dataset.state = invoiceId ? "warning" : "error";
-      status.textContent = result?.processing_status === "failed"
-        ? `Invoice ${invoiceId} was saved, but extraction failed: ${result.error_message || error.message}`
-        : invoiceId
-        ? `Invoice ${invoiceId} was saved, but its processing status could not be refreshed: ${error.message}`
-        : error.message;
-    } else {
-      status.dataset.state = result ? "warning" : "error";
-      status.textContent = result?.processing_status === "failed"
-        ? error.message
-        : result?.processing_status === "processing"
-        ? `The PDF was saved as ${result.document_id}. Check PDF processing for its current status.`
-        : result
-        ? `The file was processed successfully as ${result.document_id}, but the workspace could not refresh: ${error.message}`
-        : error.message;
-    }
+    status.dataset.state = result ? "warning" : "error";
+    status.textContent = result?.processing_status === "failed"
+      ? error.message
+      : result?.processing_status === "processing"
+      ? `The PDF was saved as ${result.document_id}. Check PDF processing for its current status.`
+      : result
+      ? `The file was processed successfully as ${result.document_id}, but the workspace could not refresh: ${error.message}`
+      : error.message;
   } finally {
     window.clearInterval(processingTimer);
     controls.forEach((control, index) => { control.disabled = controlsWereDisabled[index]; });

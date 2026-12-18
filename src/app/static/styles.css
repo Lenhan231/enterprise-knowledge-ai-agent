@@ -744,3 +744,5 @@
 @media(max-width:780px){.general-chat{height:calc(100dvh - 300px);min-height:450px}}
 @media(max-width:600px){.general-chat{height:calc(100dvh - 292px);min-height:390px}.general-chat-heading h2{font-size:17px}.general-chat-welcome{padding:20px 4px}.general-chat-welcome h3{font-size:20px}.general-chat-prompts{gap:7px;margin-top:18px}.general-chat-prompts button{min-height:40px;font-size:11px}.general-chat-transcript{padding:17px 0 8px}.general-chat .chat-turn-question p{max-width:88%;font-size:13px}.general-chat-composer{border-radius:15px}.general-chat-composer textarea{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.general-chat-new,.general-chat-prompts button,.general-chat-composer,.general-chat-composer button{transition:none}}
+
+#invoice-upload-form{flex-wrap:wrap}#invoice-upload-status{flex-basis:100%;margin:0}#invoice-upload-status:empty{display:none}

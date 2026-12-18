@@ -14,15 +14,17 @@ Model và revision lấy từ `artifacts/zalo-legal/rq1/config.py`; code cửa s
 
 ## Chạy trên máy
 
-Cần Python 3.10+, khoảng 6 GB đĩa, nên có GPU NVIDIA. Từ thư mục gốc của repo:
+Cần Python 3.10–3.12 (torch chưa có bản cho 3.14), khoảng 6 GB đĩa, nên có GPU NVIDIA. Tiến trình chiếm khoảng 6 GB RAM khi nạp reranker 568M: tắt bớt ứng dụng hoặc tăng pagefile nếu máy báo "paging file is too small". Từ thư mục gốc của repo:
 
 ```bash
-python -m venv .venv-demo
+py -3.12 -m venv .venv-demo                # macOS/Linux: python3.12 -m venv .venv-demo
 .venv-demo\Scripts\activate          # Windows; macOS/Linux: source .venv-demo/bin/activate
-pip install torch --index-url https://download.pytorch.org/whl/cu121   # bỏ dòng này nếu không có GPU
+pip install torch --index-url https://download.pytorch.org/whl/cu124   # bỏ dòng này nếu không có GPU
 pip install -r demo/legal-lookup/requirements.txt
 streamlit run demo/legal-lookup/app.py
 ```
+
+Đã thử trên RTX 3060 Laptop (6 GB): lần đầu mã hoá mất khoảng 23 phút, file index 171 MB; sau đó mỗi câu mất khoảng 0,9 s truy hồi + 1,3 s xếp lại với aiteamrr, hoặc 0,25 s với RQ3.
 
 Lần chạy đầu tải kho Zalo từ Hugging Face và model, rồi mã hoá toàn bộ kho một lần (GPU khoảng 15–30 phút, CPU có thể vài giờ). Kết quả lưu ở `demo/legal-lookup/.cache/`, các lần sau mở ngay. Reranker RQ3 tải từ output công khai của kernel Kaggle `ltrngnhn/zalo-rq3-test` khi chọn lần đầu.
 

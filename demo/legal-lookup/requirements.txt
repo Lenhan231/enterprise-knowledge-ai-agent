@@ -4,3 +4,5 @@ torch
 numpy
 huggingface_hub
 kagglehub
+sentencepiece
+protobuf

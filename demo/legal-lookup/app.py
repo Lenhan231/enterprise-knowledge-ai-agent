@@ -96,7 +96,7 @@ def load_reranker(code):
         out = CACHE / RQ3_DIR
         for f in RQ3_FILES:
             if not (out / f).exists():
-                kagglehub.notebook_output_download(RQ3_KERNEL, path=f"{RQ3_DIR}/{f}", output_dir=str(out))
+                kagglehub.notebook_output_download(RQ3_KERNEL, path=f"{RQ3_DIR}/{f}", output_dir=str(CACHE))  # keeps the RQ3_DIR subfolder
         ce = CrossEncoder(str(out), **kw)
     ce.model.eval()
     if dev == "cuda":

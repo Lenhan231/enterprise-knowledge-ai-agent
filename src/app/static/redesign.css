@@ -986,3 +986,13 @@
   :root #tab-button-upload,:root #tab-button-access{margin-top:19px}
   :root #tab-button-upload::after,:root #tab-button-access::after{content:"";position:absolute;left:0;right:0;top:-11px;height:1px;background:var(--line);pointer-events:none}
 }
+
+/* Invoice review buttons: quiet line controls, then one row with Reject and Approve. */
+:root .invoice-add-line{width:100%;margin-top:10px;border-style:dashed;background:transparent}
+:root .invoice-review-item [data-remove-invoice-item]{grid-column:1/-1;justify-self:end;min-height:0;padding:2px 4px;border:0;background:transparent;color:var(--muted);font-size:12px}
+:root .invoice-review-item [data-remove-invoice-item]:hover{color:var(--danger);text-decoration:underline}
+:root .invoice-review-actions{flex-wrap:nowrap}
+:root .invoice-review-actions>button{flex:1;margin:0}
+:root .invoice-review-actions [data-reject-invoice]{order:-1;margin:0;border:1px solid var(--danger);background:transparent;color:var(--danger)}
+:root[data-theme="dark"] .invoice-review-actions [data-reject-invoice]{color:var(--danger)}
+:root .invoice-review-actions [data-reject-invoice]:hover:not(:disabled){background:var(--danger);color:#fff}

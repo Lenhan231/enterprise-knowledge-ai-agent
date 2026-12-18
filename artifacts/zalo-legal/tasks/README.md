@@ -2,7 +2,7 @@
 
 [Rà soát ngày 18/12/2026 — các điểm cần sửa trước khi chốt report RQ1–RQ4](audit-rq1-4-20261218.md)
 
-[Rà soát thứ hai 18/12/2026, chia theo RQ1–RQ4, có mức P1/P2](README-gap-audit-2026-12-18.md): trùng phần lớn với bản trên, thêm các mục RQ3 thiếu dự đoán ghi trước, RQ4 chọn cấu hình 0,887 sau khi xem test, CI chuyển miền theo câu chứ không theo cụm, mâu thuẫn độ trễ RQ3/RQ4.
+[Rà soát thứ hai 18/12/2026, chia theo RQ1–RQ4, có mức P1/P2](README-gap-audit-2026-12-18.md): trùng một phần với bản trên (RQ1 7/12, nhãn thống nhất do AI đề xuất); bản này thêm RQ3 thiếu dự đoán ghi trước, RQ4 chọn cấu hình 0,887 sau khi xem test, CI chuyển miền theo câu chứ không theo cụm, mâu thuẫn độ trễ RQ3/RQ4.
 
 Mốc đối chiếu `be46cd1b`. P0 cần xử lý trước khi chốt kết luận, P1 củng cố bằng chứng, P2 dành cho nghiên cứu tiếp theo. Đánh dấu hoàn thành khi có liên kết đến bảng kết quả hoặc đoạn kết luận đã sửa. Với thí nghiệm chưa chạy, ghi rõ giới hạn của bằng chứng hiện có.
 

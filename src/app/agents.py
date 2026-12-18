@@ -80,6 +80,28 @@ async def _get_runtime(application):
         return runtime
 
 
+def _invoice_status_result(user: dict, question: str):
+    """Deterministic answer for "how many invoices await review"; None for every other question."""
+    from core.agents import invoice_status
+    from core.models.agents import AgentResult
+
+    found = invoice_status.requested_status(question)
+    permissions = user.get("permissions")
+    if permissions is None:
+        permissions = get_role_permissions(user["role"])
+    if not found or "view_analytics" not in permissions:
+        return None
+    from core.database.invoice_repository import InvoiceRepository
+
+    repository = InvoiceRepository()
+    try:
+        count = repository.count_by_status(found[0], user["sub"], include_all=user["role"] == "admin")
+    finally:
+        repository.close()
+    return AgentResult(answer=invoice_status.answer(question, count), agent="analytics",
+                       metadata={"ok": True, "status": "complete"})
+
+
 def _agent_request(user: dict, question: str, **values):
     from core.models.agents import AgentRequest, VerifiedIdentity
 
@@ -147,6 +169,11 @@ async def agent_chat(
     error_type = "RequestFailed"
     citation_count = 0
     try:
+        if payload.agent_mode in {"auto", "sql"}:
+            result = await asyncio.to_thread(_invoice_status_result, user, payload.question)
+            if result is not None:
+                agent_name, status, error_type = result.agent, "completed", None
+                return result
         runtime = await _get_runtime(http_request.app)
         agent_request = _agent_request(
             user, payload.question, conversation_id=payload.conversation_id,

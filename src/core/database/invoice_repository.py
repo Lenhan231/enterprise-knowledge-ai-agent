@@ -154,6 +154,15 @@ class InvoiceRepository:
             if cursor.rowcount != 1:
                 raise ValueError("Only completed, unapproved invoices can be edited")
 
+    def count_by_status(self, status: str, username: str, *, include_all: bool = False) -> int:
+        with self.connection.transaction(), self.connection.cursor() as cursor:
+            cursor.execute(
+                """SELECT count(*) FROM public.invoice_extractions
+                   WHERE processing_status = %s AND (%s OR uploaded_by = %s)""",
+                (status, include_all, username),
+            )
+            return cursor.fetchone()[0]
+
     def delete(self, invoice_id: str) -> None:
         """Remove the extraction; its published analytics rows go with it (ON DELETE CASCADE)."""
         with self.connection.transaction(), self.connection.cursor() as cursor:

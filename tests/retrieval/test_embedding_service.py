@@ -91,3 +91,24 @@ def test_zalo_e5_small_uses_e5_prefixes_and_384_dimensions():
     assert abs(float(np.linalg.norm(vectors[0])) - 1.0) < 1e-6
     query = service.embed_query("q")
     assert np.allclose(query[:2], [0.6, 0.8]) and seen[-1] == "query: q"
+
+
+def test_article_windows_follow_rq2_size_stride_and_flush_end():
+    from core.tokenization.embedding_chunker import rq2_windows
+
+    class Tok:
+        def __call__(self, text, **kwargs):
+            offsets, pos = [], 0
+            for word in text.split(" "):
+                offsets.append((pos, pos + len(word)))
+                pos += len(word) + 1
+            return {"offset_mapping": offsets}
+
+    class Counter:
+        tokenizer = Tok()
+
+    text = " ".join(f"w{i}" for i in range(30))
+    windows = rq2_windows(Counter(), text, size=10, stride=4)
+    assert [w.split()[0] for w in windows] == ["w0", "w4", "w8", "w12", "w16", "w20"]
+    assert windows[-1].split()[-1] == "w29" and all(len(w.split()) == 10 for w in windows)
+    assert rq2_windows(Counter(), "a b c", size=10) == ["a b c"]

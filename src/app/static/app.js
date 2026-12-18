@@ -1904,10 +1904,15 @@ function renderAgentMonitoring(data) {
   $("#monitoring-runs").innerHTML = runs.length ? `<div class="monitoring-table-wrap"><table class="monitoring-table"><thead><tr><th>Time</th><th>Role</th><th>Agent</th><th>Result</th><th>Latency</th></tr></thead><tbody>${runs.map((run) => `<tr><td>${escapeHtml(formatDateTime(run.created_at))}</td><td>${escapeHtml(displayName(ROLE_NAMES, run.actor_role))}</td><td>${escapeHtml(displayName(AGENT_NAMES, run.agent_name))}</td><td><span class="run-status ${escapeHtml(run.status)}">${escapeHtml(run.status.replaceAll("_", " "))}</span>${run.error_type ? `<small>${escapeHtml(run.error_type)}</small>` : ""}</td><td>${formatSeconds(run.elapsed_ms)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="analysis-empty">No requests recorded yet.</p>';
 }
 
+const RETRIEVAL_MODEL_NAMES = {
+  "zalo-legal-e5small/s42": "e5-small distill (nhóm, RQ2)",
+  "zalo-legal-mminilm/s42": "mMiniLM distill (nhóm, RQ3)",
+};
+
 function renderRetrievalLog(data) {
   const entries = data.entries || [];
   $("#monitor-count-retrieval").textContent = formatNumber(entries.length);
-  const model = (label, name, ms) => `<div><span>${label}</span><strong>${escapeHtml(name ? name.replace(/^\/models\//, "") : "Not used")}</strong><em>${ms == null ? "—" : `${formatNumber(ms)} ms`}</em></div>`;
+  const model = (label, name, ms) => `<div><span>${label}</span><strong>${escapeHtml(name ? RETRIEVAL_MODEL_NAMES[name.replace(/^\/models\//, "")] || name.replace(/^\/models\//, "") : "Not used")}</strong><em>${ms == null ? "—" : `${formatNumber(ms)} ms`}</em></div>`;
   $("#monitoring-retrieval").innerHTML = entries.map((entry) => `<details class="retrieval-entry">
     <summary><strong>${escapeHtml(entry.query)}</strong>
       <small>${escapeHtml(new Date(entry.at).toLocaleTimeString())} · ${escapeHtml(entry.roles.map((role) => displayName(ROLE_NAMES, role)).join(", "))} · ${formatNumber(entry.latency_ms)} ms total · ${entry.results.length} chunk${entry.results.length === 1 ? "" : "s"}${entry.candidates ? ` from ${formatNumber(entry.candidates)} candidates` : ""}</small></summary>

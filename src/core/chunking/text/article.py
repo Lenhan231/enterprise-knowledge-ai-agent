@@ -1,0 +1,78 @@
+"""Chunk legal text one article (Điều / Article) per chunk, title first."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from core.chunking.config import ChunkingConfig
+from core.chunking.text.chunk_builder import build_text_chunk, build_text_chunks
+
+_ARTICLE = re.compile(r"^\s*(?:Điều|Dieu|Article)\s+\d+[A-Za-z]?\s*[.:]\s*\S", re.IGNORECASE)
+_CHAPTER = re.compile(r"^\s*(?:Chương|Chapter)\s+[IVXLC\d]+\b", re.IGNORECASE)
+_CLAUSE = re.compile(r"^\s*\d+[.)]\s+\S")
+_TOC_LINE = re.compile(r"(?:\.{4,}|…{2,}|(?:\.\s){4,})\s*\d*\s*$")
+MIN_ARTICLES = 2
+
+
+def _split_clauses(title: str, lines: list[str], size: int) -> list[list[str]]:
+    """Group body lines under one article, splitting only at clause starts."""
+    groups: list[list[str]] = []
+    current: list[str] = []
+    length = len(title)
+    for line in lines:
+        if current and _CLAUSE.match(line) and length + len(line) > size:
+            groups.append(current)
+            current, length = [], len(title)
+        current.append(line)
+        length += len(line) + 1
+    if current:
+        groups.append(current)
+    return groups
+
+
+def build_article_chunks(
+    entries: list[tuple[int, str, dict[str, Any]]],
+    config: ChunkingConfig,
+) -> list[tuple[int, int, dict[str, Any]]] | None:
+    """Return (source_order, index, chunk) or None when the text has no article structure."""
+    articles: list[dict[str, Any]] = []
+    loose: list[tuple[int, str, dict[str, Any]]] = []
+    chapter = ""
+    current: dict[str, Any] | None = None
+    for order, text, metadata in entries:
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line or _TOC_LINE.search(line):
+                continue
+            if _CHAPTER.match(line):
+                chapter, current = line, None
+            elif _ARTICLE.match(line):
+                current = {"order": order, "title": line, "chapter": chapter,
+                           "lines": [], "metadata": metadata}
+                articles.append(current)
+            elif current is not None:
+                current["lines"].append(line)
+            else:
+                loose.append((order, line, metadata))
+    if len(articles) < MIN_ARTICLES:
+        return None
+
+    built: list[tuple[int, int, dict[str, Any]]] = []
+    for article in articles:
+        heading = " > ".join(part for part in (article["chapter"], article["title"]) if part)
+        groups = _split_clauses(heading, article["lines"], config.size) or [[]]
+        for part, lines in enumerate(groups):
+            metadata = {**article["metadata"], "article_title": article["title"],
+                        "section_title": heading, "article_part": part + 1}
+            if article["chapter"]:
+                metadata["chapter"] = article["chapter"]
+            body = "\n".join(lines)
+            text = f"Section: {heading}\n{body}" if body else f"Section: {heading}"
+            built.append((article["order"], part, build_text_chunk(text, metadata, config, index=part)))
+    for order, line, metadata in loose:
+        for index, chunk in enumerate(build_text_chunks(
+            line, metadata, ChunkingConfig("sentence", config.size, config.overlap),
+        )):
+            built.append((order, index, chunk))
+    return built

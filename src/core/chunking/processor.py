@@ -8,6 +8,7 @@ from typing import Any
 from core.chunking.config import ChunkingConfig
 from core.chunking.table.chunker import build_table_chunks
 from core.chunking.table.references import resolve_table_references
+from core.chunking.text.article import build_article_chunks
 from core.chunking.text.chunk_builder import build_text_chunks
 
 
@@ -23,8 +24,17 @@ class ChunkingProcessor:
         tables = parsed.get("tables", [])
         ordered_chunks: list[tuple[int, int, dict[str, Any]]] = []
 
-        for source_order, text, metadata in self._text_groups(elements):
-            for index, chunk in enumerate(build_text_chunks(text, metadata, self.chunking)):
+        groups = list(self._text_groups(elements))
+        text_config = self.chunking
+        if text_config.strategy == "article":
+            article_chunks = build_article_chunks(groups, text_config)
+            if article_chunks is not None:
+                ordered_chunks.extend(article_chunks)
+                groups = []
+            # Text without article headings keeps the sentence strategy.
+            text_config = ChunkingConfig("sentence", text_config.size, text_config.overlap)
+        for source_order, text, metadata in groups:
+            for index, chunk in enumerate(build_text_chunks(text, metadata, text_config)):
                 ordered_chunks.append((source_order, index, chunk))
 
         for source_order, table, metadata in self._table_entries(elements, tables):
@@ -182,6 +192,9 @@ class ChunkingProcessor:
             text = str(chunk.get("text") or "").strip()
             metadata = chunk.get("metadata") or {}
             element = str(metadata.get("element_type") or metadata.get("layout_type") or "text").lower()
+            if metadata.get("article_title"):
+                merged.append(chunk)  # one article stays one chunk, however short
+                continue
             if index + 1 < len(chunks):
                 next_metadata = chunks[index + 1].get("metadata") or {}
                 title = str(metadata.get("section_title") or "").strip()

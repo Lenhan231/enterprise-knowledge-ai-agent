@@ -26,8 +26,8 @@ class ChunkingConfig:
         strategy = config.get("chunking_strategy", DEFAULT_CHUNKING_STRATEGY)
         size = int(config.get("chunk_size", DEFAULT_CHUNK_SIZE))
         overlap = int(config.get("chunk_overlap", DEFAULT_CHUNK_OVERLAP))
-        if strategy not in {"fixed", "sentence"}:
-            raise ValueError("chunking strategy must be 'fixed' or 'sentence'")
+        if strategy not in {"fixed", "sentence", "article"}:
+            raise ValueError("chunking strategy must be 'fixed', 'sentence' or 'article'")
         if size <= 0 or overlap < 0 or overlap >= size:
             raise ValueError("chunk size must be positive and overlap smaller than size")
         return cls(strategy=strategy, size=size, overlap=overlap)

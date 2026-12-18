@@ -95,7 +95,7 @@ def main() -> int:
     interval = float(os.getenv("CHUNKING_POLL_INTERVAL_SECONDS", "1"))
     if not math.isfinite(interval) or interval <= 0:
         parser.error("CHUNKING_POLL_INTERVAL_SECONDS must be positive and finite")
-    processor = ChunkingProcessor({"chunking_strategy": os.getenv("DOCUMENT_CHUNKING_STRATEGY", "sentence")})
+    processor = ChunkingProcessor({"chunking_strategy": os.getenv("DOCUMENT_CHUNKING_STRATEGY", "article")})
     stop = Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())

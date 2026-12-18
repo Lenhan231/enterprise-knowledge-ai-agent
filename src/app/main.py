@@ -774,7 +774,7 @@ async def upload_document(
         try:
             parser_config = {
                 "parser_engine": "fast_pdf" if fast_pdf else "docling",
-                "chunking_strategy": os.getenv("DOCUMENT_CHUNKING_STRATEGY", "sentence"),
+                "chunking_strategy": os.getenv("DOCUMENT_CHUNKING_STRATEGY", "article"),
                 "paddle_layout": os.getenv("DOCUMENT_PADDLE_LAYOUT", "false").strip().lower() == "true",
                 "paddle_chart_recognition": os.getenv(
                     "DOCUMENT_PADDLE_CHART_RECOGNITION", "false",

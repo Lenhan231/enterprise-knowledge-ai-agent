@@ -392,6 +392,21 @@ def admin_knowledge_document_processing_output(
         repository.close()
 
 
+@app.get("/api/admin/knowledge-documents/{document_id}/chunks")
+def admin_knowledge_document_chunks(
+    document_id: str,
+    user: dict = Depends(require_permission("manage_knowledge")),
+):
+    repository = DocumentRepository()
+    try:
+        return {"document_id": document_id, "chunks": repository.list_indexed_chunks(document_id)}
+    except Exception as error:
+        logger.exception("Could not load indexed chunks for %s", document_id)
+        raise HTTPException(503, "Indexed chunks could not be loaded") from error
+    finally:
+        repository.close()
+
+
 def _synthetic_policy_file_response(document_id: str) -> Response:
     """Resolve a synthetic policy PDF only through the checked-in corpus manifest."""
     root = Path(__file__).resolve().parents[2]

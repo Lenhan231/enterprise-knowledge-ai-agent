@@ -154,6 +154,23 @@ class DocumentRepository:
                 return None
             return source["storage_path"] or ""
 
+    def list_indexed_chunks(self, document_id: str) -> list[dict]:
+        """Every passage indexed for one document, in order, for the admin chunk review."""
+        with self.conn.cursor() as cursor:
+            cursor.execute(
+                """SELECT chunk_index, content, metadata
+                   FROM public.document_chunks
+                   WHERE metadata->>'document_id' = %s
+                   ORDER BY chunk_index""",
+                (document_id,),
+            )
+            columns = [column.name for column in cursor.description]
+            rows = [dict(row) if isinstance(row, dict) else dict(zip(columns, row)) for row in cursor.fetchall()]
+        keep = ("page_number", "section_title", "article_title", "chapter", "parent_id", "token_count",
+                "element_type", "embedding_model")
+        return [{"chunk_index": row["chunk_index"], "content": row["content"],
+                 **{key: (row["metadata"] or {}).get(key) for key in keep}} for row in rows]
+
     def upsert_document(self, document: dict) -> None:
         with self.conn.cursor() as cursor:
             cursor.execute(

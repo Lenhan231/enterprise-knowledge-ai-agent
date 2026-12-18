@@ -171,7 +171,7 @@ function knowledgeDocumentIsRetrievable(doc) {
 
 function renderKnowledgeProcessingReview(doc) {
   if (activeKnowledgeReview?.status === "loading") {
-    return '<section class="knowledge-output-review"><p class="corpus-note">Loading parser evidence…</p></section>';
+    return '<section class="knowledge-output-review"><p class="corpus-note">Loading indexed chunks…</p></section>';
   }
   if (activeKnowledgeReview?.error) {
     return `<section class="knowledge-output-review"><p class="error-message">${escapeHtml(activeKnowledgeReview.error)}</p></section>`;
@@ -198,36 +198,27 @@ function renderKnowledgeProcessingReview(doc) {
       : ["png", "jpg", "jpeg", "tif", "tiff"].includes(format)
         ? `<img class="knowledge-output-image" src="${escapeHtml(sourceUrl)}" alt="Source file: ${escapeHtml(doc.title)}">`
         : `<p class="corpus-note">Inline preview is unavailable for ${escapeHtml(format.toUpperCase() || "this format")} files.${originalLink}</p>`;
-  const elements = Array.isArray(output.elements) ? output.elements : [];
-  const tables = Array.isArray(output.tables) ? output.tables : [];
-  const elementList = elements.map((element) => {
-    const metadata = element.metadata || {};
-    const page = metadata.page_number ?? element.page_number ?? "?";
-    const type = metadata.element_type || metadata.layout_type || element.element_type || "text";
-    const content = element.text ?? element.content ?? (element.table_ref != null ? `Table reference ${element.table_ref}` : "No text content");
+  const chunks = Array.isArray(output.chunks) ? output.chunks : [];
+  const tokens = chunks.map((chunk) => Number(chunk.token_count)).filter(Number.isFinite).sort((x, y) => x - y);
+  const median = tokens.length ? tokens[Math.floor(tokens.length / 2)] : 0;
+  const parents = new Set(chunks.map((chunk) => chunk.parent_id).filter(Boolean));
+  const chunkList = chunks.map((chunk) => {
+    const title = chunk.article_title || chunk.section_title || "";
+    const where = chunk.page_number != null ? ` · page ${escapeHtml(chunk.page_number)}` : "";
+    const parent = chunk.parent_id ? ` · ${escapeHtml(chunk.parent_id)}` : "";
+    const metadata = { ...chunk }; delete metadata.content;
     return `<details class="knowledge-output-element">
-      <summary>Page ${escapeHtml(page)} · ${escapeHtml(type)} · ${formatNumber(String(content).length)} chars</summary>
-      <pre>${escapeHtml(content)}</pre>
-      <details class="knowledge-output-metadata"><summary>Element metadata</summary><pre>${escapeHtml(JSON.stringify(metadata, null, 2))}</pre></details>
-    </details>`;
-  }).join("");
-  const tableList = tables.map((table, index) => {
-    const rows = Array.isArray(table.rows) ? table.rows : [];
-    const columns = Array.isArray(table.columns) ? table.columns : (rows[0] && !Array.isArray(rows[0]) ? Object.keys(rows[0]) : []);
-    const header = columns.map((column) => `<th>${escapeHtml(column)}</th>`).join("");
-    const body = rows.map((row) => `<tr>${columns.map((column, cellIndex) => `<td>${escapeHtml(Array.isArray(row) ? row[cellIndex] : row?.[column])}</td>`).join("")}</tr>`).join("");
-    const page = table.metadata?.page_number ?? table.page_number ?? "?";
-    return `<details class="knowledge-output-table"><summary>Table ${index + 1} · Page ${escapeHtml(page)} · ${formatNumber(rows.length)} rows</summary>
-      <div class="knowledge-output-table-scroll"><table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></div>
+      <summary>#${formatNumber(chunk.chunk_index)}${parent}${where} · ${formatNumber(chunk.token_count ?? "?")} tokens · ${formatNumber(String(chunk.content).length)} chars${title ? ` · ${escapeHtml(String(title).slice(-70))}` : ""}</summary>
+      <pre>${escapeHtml(chunk.content)}</pre>
+      <details class="knowledge-output-metadata"><summary>Chunk metadata</summary><pre>${escapeHtml(JSON.stringify(metadata, null, 2))}</pre></details>
     </details>`;
   }).join("");
 
-  return `<section class="knowledge-output-review" aria-label="Parser output review">
-    <header><div><strong>Parser output</strong><span>${escapeHtml(output.pipeline_id || output.metadata?.pipeline_id || "Parser")} · ${formatNumber(elements.length)} elements · ${formatNumber(tables.length)} tables</span></div>
+  return `<section class="knowledge-output-review" aria-label="Chunk review">
+    <header><div><strong>Indexed chunks</strong><span>${formatNumber(chunks.length)} chunks · ${formatNumber(parents.size)} articles · median ${formatNumber(median)} tokens · max ${formatNumber(tokens[tokens.length - 1] ?? 0)} tokens</span></div>
       <button type="button" class="secondary-button" data-close-knowledge-review>Close review</button></header>
     <div class="knowledge-output-columns"><div class="knowledge-output-source-pane">${sourcePreview}</div>
-      <div class="knowledge-output-evidence"><h3>Elements</h3>${elementList || '<p class="corpus-note">No parser elements were saved.</p>'}
-        <h3>Tables</h3>${tableList || '<p class="corpus-note">No tables were extracted.</p>'}</div></div>
+      <div class="knowledge-output-evidence"><h3>Chunks</h3>${chunkList || '<p class="corpus-note">No indexed chunks yet. Quick PDF uploads are review-only; upload through the standard route to index them.</p>'}</div></div>
   </section>`;
 }
 
@@ -294,7 +285,7 @@ function renderKnowledgeDocuments() {
         </details>
       </div>
       <div class="knowledge-document-actions">
-        ${doc.has_processing_output ? `<button class="secondary-button" type="button" data-review-elements="${escapeHtml(doc.document_id)}" aria-expanded="${reviewOpen ? "true" : "false"}">${reviewOpen ? "Hide element review" : "Review elements"}</button>` : ""}
+        ${doc.has_processing_output ? `<button class="secondary-button" type="button" data-review-elements="${escapeHtml(doc.document_id)}" aria-expanded="${reviewOpen ? "true" : "false"}">${reviewOpen ? "Hide chunk review" : "Review chunks"}</button>` : ""}
         ${doc.has_pending_pdf_job ? '<button class="secondary-button" type="button" data-open-pdf-jobs>View PDF progress</button>' : ""}
         ${canRetryEmbedding ? `<button class="secondary-button" type="button" data-retry-embedding="${escapeHtml(doc.document_id)}">Retry embedding</button>` : ""}
         ${needsReuploadForProcessing ? `<small class="knowledge-retry-note" role="note">No saved parser passages. Re-upload to process this file.</small>` : ""}
@@ -2627,7 +2618,7 @@ $("#knowledge-documents-list").addEventListener("click", async (event) => {
     activeKnowledgeReview = { document_id: documentId, status: "loading" };
     renderKnowledgeDocuments();
     try {
-      const output = await api(`/api/admin/knowledge-documents/${encodeURIComponent(documentId)}/processing-output`);
+      const output = await api(`/api/admin/knowledge-documents/${encodeURIComponent(documentId)}/chunks`);
       if (activeKnowledgeReview?.document_id === documentId) {
         activeKnowledgeReview = { document_id: documentId, output };
         renderKnowledgeDocuments();

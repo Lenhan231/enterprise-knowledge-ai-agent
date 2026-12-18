@@ -1904,6 +1904,18 @@ function renderAgentMonitoring(data) {
   $("#monitoring-runs").innerHTML = runs.length ? `<div class="monitoring-table-wrap"><table class="monitoring-table"><thead><tr><th>Time</th><th>Role</th><th>Agent</th><th>Retrieval</th><th>Result</th><th>Latency</th><th>Sources</th></tr></thead><tbody>${runs.map((run) => `<tr><td>${escapeHtml(formatDateTime(run.created_at))}</td><td>${escapeHtml(displayName(ROLE_NAMES, run.actor_role))}</td><td>${escapeHtml(displayName(AGENT_NAMES, run.agent_name))}</td><td>${escapeHtml(displayName(RETRIEVAL_NAMES, run.retrieval_method))}</td><td><span class="run-status ${escapeHtml(run.status)}">${escapeHtml(run.status.replaceAll("_", " "))}</span>${run.error_type ? `<small>${escapeHtml(run.error_type)}</small>` : ""}</td><td>${formatSeconds(run.elapsed_ms)}</td><td>${formatNumber(run.citation_count)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="analysis-empty">No requests recorded yet.</p>';
 }
 
+function renderRetrievalLog(data) {
+  const entries = data.entries || [];
+  $("#monitor-count-retrieval").textContent = formatNumber(entries.length);
+  $("#monitoring-retrieval").innerHTML = entries.map((entry) => `<details class="retrieval-entry">
+    <summary><strong>${escapeHtml(entry.query)}</strong>
+      <small>${escapeHtml(new Date(entry.at).toLocaleTimeString())} · ${escapeHtml(entry.roles.map((role) => displayName(ROLE_NAMES, role)).join(", "))} · ${formatNumber(entry.latency_ms)} ms · ${entry.results.length} chunk${entry.results.length === 1 ? "" : "s"}${entry.candidates ? ` from ${formatNumber(entry.candidates)} candidates` : ""}</small></summary>
+    <ol>${entry.results.map((result) => `<li><strong>${escapeHtml(result.source)}</strong>
+      <small>${result.page ? `page ${formatNumber(result.page)} · ` : ""}passage ${formatNumber(result.chunk_index + 1)} · score ${escapeHtml(String(result.score))}</small>
+      <p>${escapeHtml(result.preview)}</p></li>`).join("") || "<li>No chunks were returned.</li>"}</ol>
+  </details>`).join("") || '<p class="analysis-empty">No searches since the server started.</p>';
+}
+
 async function refreshAgentMonitoring() {
   const button = $("#monitoring-refresh");
   button.disabled = true;
@@ -1911,6 +1923,11 @@ async function refreshAgentMonitoring() {
     renderAgentMonitoring(await api("/api/admin/agent-monitoring"));
   } catch (error) {
     $("#monitoring-runs").innerHTML = `<p class="error-message">${escapeHtml(error.message)}</p>`;
+  }
+  try {
+    renderRetrievalLog(await api("/api/admin/retrieval-log"));
+  } catch (error) {
+    $("#monitoring-retrieval").innerHTML = `<p class="error-message">${escapeHtml(error.message)}</p>`;
   }
   try {
     renderAnswerFeedback(await api("/api/admin/answer-feedback"));

@@ -9,6 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from core.retrieval import retrieval_log
 from core.latency import STAGES, latency_events, stage_listener
 from core.retrieval.retrieval import RetrievalRequest, RetrievalResponse
 
@@ -124,8 +125,11 @@ class RemoteRetrievalService:
         }
         timeout = float(os.getenv("RETRIEVAL_SERVICE_TIMEOUT_SECONDS", "90"))
         if os.getenv("RETRIEVAL_SERVICE_AUTH", "internal") == "session":
-            return _replay_stage_events(self._retrieve_with_session(payload, timeout))
-        return _post_streaming(self.url, payload, timeout)
+            response = _replay_stage_events(self._retrieve_with_session(payload, timeout))
+        else:
+            response = _post_streaming(self.url, payload, timeout)
+        retrieval_log.record(request, roles, response)
+        return response
 
     def _retrieve_with_session(self, payload: dict, timeout: float) -> RetrievalResponse:
         context = remote_session_context.get()

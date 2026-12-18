@@ -535,6 +535,7 @@
           <button type="button" role="tab" class="monitoring-tab" aria-selected="true" aria-controls="monitor-panel-agents" data-monitor-tab="agents">By agent</button>
           <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="monitor-panel-runs" data-monitor-tab="runs" tabindex="-1">Recent runs <span id="monitor-count-runs" class="monitoring-tab-count"></span></button>
           <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="monitor-panel-feedback" data-monitor-tab="feedback" tabindex="-1">Answer ratings <span id="monitor-count-feedback" class="monitoring-tab-count"></span></button>
+          <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="monitor-panel-retrieval" data-monitor-tab="retrieval" tabindex="-1">Retrieval <span id="monitor-count-retrieval" class="monitoring-tab-count"></span></button>
         </div>
         <section id="monitor-panel-agents" class="analysis-section" role="tabpanel" data-monitor-panel="agents">
           <div class="analysis-section-heading">
@@ -560,6 +561,15 @@
             </div>
           </div>
           <div id="monitoring-feedback" class="monitoring-runs" aria-live="polite"></div>
+        </section>
+        <section id="monitor-panel-retrieval" class="analysis-section" role="tabpanel" data-monitor-panel="retrieval" hidden>
+          <div class="analysis-section-heading">
+            <div>
+              <h3>Recent retrievals</h3>
+              <p class="bar-legend">The last 50 searches, with their question text. Kept in server memory only, so a restart clears them.</p>
+            </div>
+          </div>
+          <div id="monitoring-retrieval" class="monitoring-runs" aria-live="polite"></div>
         </section>
       </section>
     </section>

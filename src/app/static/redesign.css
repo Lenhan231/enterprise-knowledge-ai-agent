@@ -1000,3 +1000,9 @@
 :root .invoice-delete-row{display:flex;justify-content:center;margin-top:12px}
 :root .invoice-delete-row button{border:0;background:transparent;color:var(--muted);font-size:12px;cursor:pointer}
 :root .invoice-delete-row button:hover{color:var(--danger);text-decoration:underline}
+
+:root .retrieval-entry{padding:10px 0;border-bottom:1px solid var(--line)}
+:root .retrieval-entry summary{cursor:pointer}
+:root .retrieval-entry small{display:block;color:var(--muted);font-size:11px}
+:root .retrieval-entry li{margin-top:8px}
+:root .retrieval-entry p{margin:4px 0 0;color:var(--muted);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}

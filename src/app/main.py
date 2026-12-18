@@ -1897,6 +1897,13 @@ def answer_feedback_snapshot(user: dict = Depends(require_permission("view_agent
             repository.close()
 
 
+@app.get("/api/admin/retrieval-log")
+def retrieval_log_entries(user: dict = Depends(require_permission("view_agent_monitoring"))):
+    from core.retrieval import retrieval_log
+
+    return {"entries": retrieval_log.entries()}
+
+
 @app.get("/api/admin/agent-monitoring")
 def agent_monitoring(user: dict = Depends(require_permission("view_agent_monitoring"))):
     from core.database.agent_run_repository import AgentRunRepository

@@ -32,6 +32,10 @@ EMBEDDERS = {
     "AITeamVN/Vietnamese_Embedding (công khai, 568M, không fine-tune)": ("aiteam", "", ""),
     "Embedding RQ2 của Huy: e5-small fine-tune + chưng cất (118M, seed 42)": ("rq2", "query: ", "passage: "),
 }
+# params and FP16 weight size, from rq2/README.md (AITeamVN 1.083 MB, e5-small 224 MB) and rq3/README.md (trimmed 25,1M, ~96 MB fp32)
+MB = {"aiteam": 1083, "rq2": 224, "aiteamrr": 1100, "rq3": 48, None: 0}  # FP16 weights; rq3 ~96 MB as FP32 file
+PARAMS = {"aiteam": "568M", "rq2": "118M", "aiteamrr": "568M", "rq3": "25,1M", None: "0"}
+SIZE = {k: f"{PARAMS[k]} tham số · ~" + f"{MB[k]:,}".replace(",", ".") + " MB" if k else "–" for k in MB}
 RERANKERS = {
     "AITeamVN/Vietnamese_Reranker MaxP (công khai, 568M, cấu hình đã chọn)": "aiteamrr",
     "Reranker RQ3 của nhóm, chưng cất MaxP (25M, nhanh)": "rq3",
@@ -155,6 +159,11 @@ with st.sidebar:
                 "Dense riêng trên 788 câu test Zalo (MaxP), nDCG@10: AITeamVN 0,854, RQ2 0,786.")
     st.markdown(f"**Pipeline:** embedding đã chọn đọc hết điều (MaxP, cửa sổ 510 token) → lấy top {CANDIDATE_K} → reranker MaxP → top {top_k}.")
     st.markdown("Với embedding AITeamVN, trên 788 câu test Zalo: nDCG@10 **0,887** với reranker AITeamVN MaxP; 0,857 với RQ3 (trung bình 3 seed); 0,854 không xếp lại.")
+    st.markdown("**Kích thước mô hình** (trọng số FP16)")
+    st.table([{"Mô hình": "Embedding AITeamVN", "Kích thước": SIZE["aiteam"]},
+              {"Mô hình": "Embedding RQ2 (Huy)", "Kích thước": SIZE["rq2"]},
+              {"Mô hình": "Reranker AITeamVN", "Kích thước": SIZE["aiteamrr"]},
+              {"Mô hình": "Reranker RQ3", "Kích thước": SIZE["rq3"]}])
     st.caption(f"Thiết bị: {device()}")
 
 docs, queries, gold = load_data()
@@ -194,7 +203,7 @@ with tab_one:
     if st.button("Tra cứu", type="primary") and query.strip():
         rows, ms_dense, ms_rr = search(query.strip(), emb_label, RERANKERS[rr_label], top_k)
         labels = labels_of(query.strip())
-        st.caption(f"Embedding: {emb_label} · Reranker: {rr_label}")
+        st.caption(f"Embedding: {emb_label} ({SIZE[EMBEDDERS[emb_label][0]]}) · Reranker: {rr_label} ({SIZE[RERANKERS[rr_label]]})")
         st.caption(f"Truy hồi: {ms_dense:.0f} ms · Xếp lại: {ms_rr:.0f} ms" + (f" · Câu này có trong tập test Zalo, nhãn đúng: {', '.join(sorted(labels))}" if labels else ""))
         show_rows(rows, labels)
 
@@ -210,7 +219,7 @@ with tab_cmp:
             rows, ms_dense, ms_rr = search(query.strip(), e, RERANKERS[r], top_k)
             with col:
                 st.subheader(name)
-                st.caption(f"{e}  \n{r}  \nTruy hồi {ms_dense:.0f} ms · Xếp lại {ms_rr:.0f} ms")
+                st.caption(f"{e} ({SIZE[EMBEDDERS[e][0]]})  \n{r} ({SIZE[RERANKERS[r]]})  \nTruy hồi {ms_dense:.0f} ms · Xếp lại {ms_rr:.0f} ms")
                 show_rows(rows, labels, expand_first=False)
 
     st.divider()
@@ -226,7 +235,7 @@ with tab_cmp:
                 rows, a, b = search(q["text"], e, RERANKERS[r], 10)
                 ranked, labels = [row["doc"]["_id"] for row in rows], gold[q["query_id"]]
                 nd.append(ndcg10(ranked, labels)); fe.append(labels <= set(ranked[:5])); h1.append(ranked[0] in labels); ms.append(a + b)
-            table.append({"Cấu hình": name, "nDCG@10": round(float(np.mean(nd)), 3), "Đủ điều đúng trong top 5": f"{sum(fe)}/{n}",
+            table.append({"Cấu hình": name, "Tổng kích thước (MB, FP16)": MB[EMBEDDERS[e][0]] + MB[RERANKERS[r]], "nDCG@10": round(float(np.mean(nd)), 3), "Đủ điều đúng trong top 5": f"{sum(fe)}/{n}",
                           "Hit@1": round(float(np.mean(h1)), 3), "ms/câu (trung vị)": round(float(np.median(ms)))})
             bar.progress((k + 1) / len(picked), text=f"Xong {name}")
         bar.empty()

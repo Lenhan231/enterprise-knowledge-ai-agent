@@ -11,6 +11,8 @@ Cấu hình giống cấu hình đã chọn trong `artifacts/zalo-legal` (đóng
    - reranker RQ3 do nhóm chưng cất từ `AITeamVN/Vietnamese_Reranker`, bản cắt từ vựng (25M, seed 42), nhanh hơn khoảng 3 lần;
    - hoặc không xếp lại (0,854).
 
+Kích thước (trọng số FP16): embedding AITeamVN 568M tham số ~1.083 MB, embedding RQ2 118M ~224 MB, reranker AITeamVN 568M ~1,1 GB, reranker RQ3 25,1M ~48 MB (~96 MB FP32); lấy từ README của RQ2, RQ3. App hiện bảng này ở thanh bên, cạnh từng cấu hình và trong bảng chấm nhanh.
+
 Model và revision lấy từ `artifacts/zalo-legal/rq1/config.py`; code cửa sổ chép từ `rq4/scripts/rq4_fix.py` và `rq3/rerank.py` (xem `core.py`).
 
 ## Chạy trên máy

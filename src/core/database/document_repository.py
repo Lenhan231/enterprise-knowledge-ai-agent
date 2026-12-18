@@ -526,11 +526,18 @@ class DocumentRepository:
                    FROM public.documents
                    WHERE document_id = %s
                      AND source_type = 'user_upload'
-                     AND processing_status = 'ready'
                      AND storage_path IS NOT NULL
-                     AND (allowed_roles && ARRAY[%s]::text[] OR %s = 'admin'
-                          OR (%s = 'document_uploader' AND uploaded_by = %s))""",
-                (document_id, role, role, role, username),
+                     AND (
+                       (processing_status = 'ready'
+                        AND (allowed_roles && ARRAY[%s]::text[] OR %s = 'admin'
+                             OR (%s = 'document_uploader' AND uploaded_by = %s)))
+                       -- Quick PDF chunks stay unindexed ('chunked'); only the
+                       -- uploader and admins may review the original meanwhile.
+                       OR (processing_status = 'chunked'
+                           AND (%s = 'admin'
+                                OR (%s = 'document_uploader' AND uploaded_by = %s)))
+                     )""",
+                (document_id, role, role, role, username, role, role, username),
             )
             return cursor.fetchone()
 

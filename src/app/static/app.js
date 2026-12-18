@@ -197,7 +197,7 @@ function renderKnowledgeProcessingReview(doc) {
         <iframe class="knowledge-output-source" title="${escapeHtml(doc.title)} DOCX preview" data-api-src="${escapeHtml(sourceUrl)}?preview=pdf" data-docx-preview hidden></iframe>`
       : ["png", "jpg", "jpeg", "tif", "tiff"].includes(format)
         ? `<img class="knowledge-output-image" src="${escapeHtml(sourceUrl)}" alt="Source file: ${escapeHtml(doc.title)}">`
-        : `<p class="corpus-note">Inline preview is unavailable for ${escapeHtml(format.toUpperCase() || "this format")} files.${originalLink}</p>`;
+        : "";  // no inline preview for this format: show the chunks alone instead of a notice that widens the panel
   const chunks = Array.isArray(output.chunks) ? output.chunks : [];
   const tokens = chunks.map((chunk) => Number(chunk.token_count)).filter(Number.isFinite).sort((x, y) => x - y);
   const median = tokens.length ? tokens[Math.floor(tokens.length / 2)] : 0;
@@ -217,8 +217,8 @@ function renderKnowledgeProcessingReview(doc) {
   return `<section class="knowledge-output-review" aria-label="Chunk review">
     <header><div><strong>Indexed chunks</strong><span>${formatNumber(chunks.length)} chunks · ${formatNumber(parents.size)} articles · median ${formatNumber(median)} tokens · max ${formatNumber(tokens[tokens.length - 1] ?? 0)} tokens</span></div>
       <button type="button" class="secondary-button" data-close-knowledge-review>Close review</button></header>
-    <div class="knowledge-output-columns"><div class="knowledge-output-source-pane">${sourcePreview}</div>
-      <div class="knowledge-output-evidence"><h3>Chunks</h3>${chunkList || '<p class="corpus-note">No indexed chunks yet. Quick PDF uploads are review-only; upload through the standard route to index them.</p>'}</div></div>
+    <div class="knowledge-output-columns"${sourcePreview ? "" : ' style="grid-template-columns:1fr"'}>${sourcePreview ? `<div class="knowledge-output-source-pane">${sourcePreview}</div>` : ""}
+      <div class="knowledge-output-evidence"><h3>Chunks${!sourcePreview && originalLink ? ` <small>·${originalLink}</small>` : ""}</h3>${chunkList || '<p class="corpus-note">No indexed chunks yet. Quick PDF uploads are review-only; upload through the standard route to index them.</p>'}</div></div>
   </section>`;
 }
 

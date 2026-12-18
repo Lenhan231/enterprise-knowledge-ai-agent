@@ -125,6 +125,8 @@ $("#workspace-home-link").addEventListener("click", (event) => {
   selectWorkspaceTab("home");
 });
 
+// Roles offered when sharing a document. The others still exist; a document that already has one keeps it.
+const SHARED_ROLE_CHOICES = ["employee", "finance_analyst", "legal_compliance", "admin"];
 const UPLOAD_ROLE_LABELS = {
   employee: ["Employee", "General document Q&A"],
   finance_analyst: ["Finance analyst", "Finance and analytics sources"],
@@ -279,7 +281,9 @@ function renderKnowledgeDocuments() {
         <small><code>${escapeHtml(doc.document_id)}</code>${sourceLink}</small>
         <details class="knowledge-access-editor"><summary>Readers: ${escapeHtml(roles)}</summary>
           <form class="knowledge-access-form" data-document-id="${escapeHtml(doc.document_id)}">
-            <div class="knowledge-access-options">${Object.entries(UPLOAD_ROLE_LABELS).map(([role, [label]]) => `<label${role === "admin" ? ' style="opacity:.5" title="Administrators can always read every active document"' : ""}><input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}" ${role === "admin" || (doc.allowed_roles || []).includes(role) ? "checked" : ""}${role === "admin" ? " disabled" : ""}><span>${escapeHtml(label)}</span></label>`).join("")}</div>
+            <div class="knowledge-access-options">${Object.entries(UPLOAD_ROLE_LABELS).map(([role, [label]]) => !SHARED_ROLE_CHOICES.includes(role)
+              ? ((doc.allowed_roles || []).includes(role) ? `<input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}" checked hidden>` : "")
+              : `<label${role === "admin" ? ' style="opacity:.5" title="Administrators can always read every active document"' : ""}><input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}" ${role === "admin" || (doc.allowed_roles || []).includes(role) ? "checked" : ""}${role === "admin" ? " disabled" : ""}><span>${escapeHtml(label)}</span></label>`).join("")}</div>
             <button class="secondary-button" type="submit">Save access</button>
             <small data-access-status aria-live="polite"></small>
           </form>
@@ -2456,7 +2460,7 @@ async function loadWorkspace(user) {
   $("[data-open-tab='knowledge-management']").hidden = !hasPermission(user, "manage_knowledge");
   syncWorkspaceTabs();
   if (hasPermission(user, "upload_documents")) {
-    const roles = Object.keys(UPLOAD_ROLE_LABELS);
+    const roles = SHARED_ROLE_CHOICES;
     const canClassify = hasPermission(user, "classify_documents");
     $("#upload-access-step").hidden = !canClassify;
     if (canClassify) {

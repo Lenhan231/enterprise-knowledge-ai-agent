@@ -134,7 +134,11 @@ if [ "$before" != "$target" ]; then
       src/core/embeddings/*) add_build_service embeddings ;;
       src/core/retrieval/reranker.py) add_build_service reranker ;;
       src/core/retrieval/*) add_build_service retrieval-api ;;
-      src/core/chunking/*) add_build_service chunking ;;
+      src/core/chunking/*)
+        # backend-api chunks standard uploads in-process, so it needs the same code as the worker.
+        add_build_service chunking
+        add_build_service backend-api
+        ;;
       src/core/*|src/*) add_build_service backend-api ;;
     esac
   done < <(git diff --name-only "$before" "$target")

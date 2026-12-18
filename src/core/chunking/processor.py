@@ -1,4 +1,5 @@
 """Create shared text and table chunks from normalized parser output."""
+# Used by both the chunking worker and the backend API's standard upload path.
 
 from __future__ import annotations
 

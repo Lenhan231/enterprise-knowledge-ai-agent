@@ -128,6 +128,7 @@ $("#workspace-home-link").addEventListener("click", (event) => {
 // Roles offered when sharing a document. The others still exist; a document that already has one keeps it.
 // Rows left out of the permission table; they stay in the form (hidden) because saving must send every role.
 const MATRIX_HIDDEN_ROLES = ["sustainability_analyst", "procurement", "operations", "executive", "document_uploader", "document_processing_owner"];
+const MATRIX_HIDDEN_PERMISSIONS = ["process_documents", "review_upload_tests", "run_upload_tests"];
 const SHARED_ROLE_CHOICES = ["employee", "finance_analyst", "legal_compliance", "admin"];
 const UPLOAD_ROLE_LABELS = {
   employee: ["Employee", "General document Q&A"],
@@ -2552,11 +2553,11 @@ function renderAccessMatrix(access) {
   const permissions = access.permissions || [...new Set(access.roles.flatMap((role) => role.permissions))];
   $("#access-matrix").innerHTML = `<div class="access-table-wrap"><table class="access-table">
     <caption class="visually-hidden">Workspace permissions by role</caption>
-    <thead><tr><th scope="col">Role</th>${permissions.map((permission) => `<th scope="col">${escapeHtml(displayName(PERMISSION_NAMES, permission))}</th>`).join("")}</tr></thead>
+    <thead><tr><th scope="col">Role</th>${permissions.map((permission) => `<th scope="col"${MATRIX_HIDDEN_PERMISSIONS.includes(permission) ? " hidden" : ""}>${escapeHtml(displayName(PERMISSION_NAMES, permission))}</th>`).join("")}</tr></thead>
     <tbody>${access.roles.map((role) => `<tr data-access-role="${escapeHtml(role.role)}"${MATRIX_HIDDEN_ROLES.includes(role.role) ? " hidden" : ""}><th scope="row">${escapeHtml(displayName(ROLE_NAMES, role.role))}</th>${permissions.map((permission) => {
       const checked = role.permissions.includes(permission);
       const protectedGrant = role.role === "admin" && permission === "manage_access";
-      return `<td class="${checked ? "is-allowed" : "is-denied"}"><input type="checkbox" data-access-permission="${escapeHtml(permission)}" aria-label="${escapeHtml(displayName(ROLE_NAMES, role.role))}: ${escapeHtml(displayName(PERMISSION_NAMES, permission))}"${checked ? " checked" : ""}${protectedGrant ? ' disabled title="The admin role must retain access management"' : ""}></td>`;
+      return `<td class="${checked ? "is-allowed" : "is-denied"}"${MATRIX_HIDDEN_PERMISSIONS.includes(permission) ? " hidden" : ""}><input type="checkbox" data-access-permission="${escapeHtml(permission)}" aria-label="${escapeHtml(displayName(ROLE_NAMES, role.role))}: ${escapeHtml(displayName(PERMISSION_NAMES, permission))}"${checked ? " checked" : ""}${protectedGrant ? ' disabled title="The admin role must retain access management"' : ""}></td>`;
     }).join("")}</tr>`).join("")}</tbody>
   </table></div>`;
   $("#access-matrix-save").disabled = true;

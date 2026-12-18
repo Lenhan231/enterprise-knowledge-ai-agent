@@ -90,6 +90,7 @@ class PPDocLayoutOptions(BaseLayoutOptions):
     kind: ClassVar[str] = "paddle_doclayout_v3"
     score_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
     cpu_threads: int = Field(default=2, ge=1, le=16)
+    model_name: str = Field(default="PP-DocLayoutV3", pattern=r"^PP-DocLayout[A-Za-z0-9_-]*$")
 
 
 class PPDocLayoutModel(BaseLayoutModel):
@@ -132,7 +133,7 @@ class PPDocLayoutModel(BaseLayoutModel):
         self.current_reference_id: str | None = None
         # PaddlePaddle 3.3.1 CPU oneDNN fails on this model's PIR attributes.
         self.model = LayoutDetection(
-            model_name="PP-DocLayoutV3",
+            model_name=options.model_name,
             device=device,
             threshold=options.score_threshold,
             enable_mkldnn=False,

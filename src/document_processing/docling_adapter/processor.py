@@ -427,6 +427,7 @@ class DoclingProcessor:
             layout_options=PPDocLayoutOptions(
                 score_threshold=float(self.config.get("docling_layout_score_threshold", 0.25)),
                 cpu_threads=layout_num_threads,
+                model_name=str(self.config.get("docling_layout_model_name", "PP-DocLayoutV3")),
             ),
             table_structure_options=TableStructureOptions(
                 mode=table_modes[table_mode_name],

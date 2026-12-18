@@ -10,6 +10,8 @@ MODELS = {  # name -> (model id, pinned revision, max pair tokens)
     "bge": ("BAAI/bge-reranker-v2-m3", "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e", 1024),
     # ~5x smaller; VietStyle 80-case top-5 evidence 182 vs 183 for BGE, ~1.5x faster than BGE int8 on CPU.
     "mminilm": ("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "1427fd652930e4ba29e8149678df786c240d8825", 512),
+    # RQ3 distilled mMiniLM (seed 42), output of Kaggle kernel ltrngnhn/zalo-rq3-test: 7_distill-seed42/best.
+    "mminilm-zalo": ("/models/zalo-legal-mminilm/s42", None, 512),
 }
 MODEL_ID, REVISION, MAX_LENGTH = MODELS[os.getenv("RERANKER_MODEL", "bge")]
 _INFERENCE_LOCK = Lock()

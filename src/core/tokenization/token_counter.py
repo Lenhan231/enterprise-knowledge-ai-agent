@@ -4,7 +4,10 @@ from transformers import AutoTokenizer
 
 class TokenCounter:
     def __init__(self, model_name: str):
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True)
+        from core.embeddings.settings import TOKENIZER_FOR
+
+        name, revision = TOKENIZER_FOR.get(model_name, (model_name, None))
+        self.tokenizer = AutoTokenizer.from_pretrained(name, revision=revision, use_fast=True)
 
     def count(self, text: str) -> int:
         token_ids = self.tokenizer.encode(

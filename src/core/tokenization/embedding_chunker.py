@@ -14,9 +14,16 @@ def _context_prefix(text: str) -> tuple[str, str]:
     return "\n".join(prefix_lines), "\n".join(lines)
 
 
-def _split_body(token_counter: TokenCounter, body: str, sequence_limit: int) -> list[str]:
+ARTICLE_WINDOW_STRIDE = 256  # the benchmarked pipeline reads long articles in 512-token windows, stride 256
+
+
+def _split_body(
+    token_counter: TokenCounter, body: str, sequence_limit: int, stride: int | None = None,
+) -> list[str]:
     content_limit = sequence_limit - token_counter.tokenizer.num_special_tokens_to_add(pair=False)
     overlap = min(32, max(0, content_limit // 8))
+    if stride is not None and content_limit > stride:
+        overlap = content_limit - stride
     return token_counter.split_text(
         body, max_sequence_tokens=sequence_limit, overlap_tokens=overlap,
     )
@@ -36,6 +43,7 @@ def build_embedding_chunks(
             continue
         metadata = dict(parser_chunk.get("metadata") or {})
         prefix, body = _context_prefix(text)
+        stride = ARTICLE_WINDOW_STRIDE if metadata.get("article_title") else None
         special_tokens = token_counter.tokenizer.num_special_tokens_to_add(pair=False)
         if not prefix or token_counter.count(text) <= max_sequence_tokens - special_tokens:
             parts = token_counter.split_text(text, max_sequence_tokens=max_sequence_tokens)
@@ -43,12 +51,12 @@ def build_embedding_chunks(
             body_limit = max_sequence_tokens - token_counter.count(prefix)
             if body_limit <= special_tokens:
                 raise ValueError("Heading and table headers exceed the embedding token limit")
-            parts = [f"{prefix}\n{part}" for part in _split_body(token_counter, body, body_limit)]
+            parts = [f"{prefix}\n{part}" for part in _split_body(token_counter, body, body_limit, stride)]
             while any(token_counter.count(part) > max_sequence_tokens - special_tokens for part in parts):
                 body_limit -= 1
                 if body_limit <= special_tokens:
                     raise ValueError("Heading and table headers exceed the embedding token limit")
-                parts = [f"{prefix}\n{part}" for part in _split_body(token_counter, body, body_limit)]
+                parts = [f"{prefix}\n{part}" for part in _split_body(token_counter, body, body_limit, stride)]
         for part in parts:
             chunk_metadata = dict(metadata)
             chunk_metadata.update({

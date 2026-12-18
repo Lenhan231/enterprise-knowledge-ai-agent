@@ -66,3 +66,28 @@ class EmbeddingServiceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_zalo_e5_small_uses_e5_prefixes_and_384_dimensions():
+    import numpy as np
+    from core.embeddings.embedding_service import EmbeddingService
+    from core.embeddings.settings import E5_SMALL_LEGAL_MODEL
+
+    seen = []
+
+    class Backend:
+        def embed_documents(self, texts):
+            seen.extend(texts)
+            return [[3.0, 4.0] + [0.0] * 382 for _ in texts]
+
+        def embed_query(self, text):
+            seen.append(text)
+            return [3.0, 4.0] + [0.0] * 382
+
+    service = EmbeddingService(E5_SMALL_LEGAL_MODEL, backend=Backend())
+    assert service.max_sequence_length == 508
+    vectors = service.embed_documents(["a"])
+    assert seen == ["passage: a"] and len(vectors[0]) == 384
+    assert abs(float(np.linalg.norm(vectors[0])) - 1.0) < 1e-6
+    query = service.embed_query("q")
+    assert np.allclose(query[:2], [0.6, 0.8]) and seen[-1] == "query: q"

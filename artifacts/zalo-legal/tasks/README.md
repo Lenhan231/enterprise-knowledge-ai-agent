@@ -1,5 +1,7 @@
 # Phân công rà soát học thuật RQ1–RQ4 (17/12/2026)
 
+[Rà soát ngày 18/12/2026 — các điểm cần sửa trước khi chốt report RQ1–RQ4](audit-rq1-4-20261218.md)
+
 Mốc đối chiếu `be46cd1b`. P0 cần xử lý trước khi chốt kết luận, P1 củng cố bằng chứng, P2 dành cho nghiên cứu tiếp theo. Đánh dấu hoàn thành khi có liên kết đến bảng kết quả hoặc đoạn kết luận đã sửa. Với thí nghiệm chưa chạy, ghi rõ giới hạn của bằng chứng hiện có.
 
 Giữ nguyên kết quả đóng băng. Ghi riêng mọi phân tích bổ sung sau khi xem test, kèm commit, seed, dữ liệu và lệnh tái lập. Chỉ chọn cấu hình trên dev. Các lượt chạy mới cho RQ4 là đề xuất nếu nhóm mở lại thí nghiệm.

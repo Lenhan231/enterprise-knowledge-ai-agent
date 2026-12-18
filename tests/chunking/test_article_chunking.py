@@ -27,31 +27,12 @@ def test_table_of_contents_lines_are_dropped():
     assert len(chunks) == 3 and "........" not in "".join(c["text"] for c in chunks)
 
 
-def test_long_article_splits_only_at_clause_starts():
-    clauses = "\n".join(f"{n}. " + "word " * 40 for n in range(1, 9))
-    chunks = _chunks("article", f"Article 1. Long\n{clauses}\nArticle 2. Short\nx", chunk_size=500)
-    long_parts = [c for c in chunks if c["metadata"]["article_title"] == "Article 1. Long"]
-    assert len(long_parts) > 1
-    assert all(c["text"].startswith("Section: Article 1. Long\n") for c in long_parts)
-    assert all(c["text"].split("\n")[1][:2] in {f"{n}." for n in range(1, 9)} for c in long_parts)
-
 
 def test_text_without_articles_falls_back_to_sentence_chunks():
     plain = "A plain paragraph. " * 5
     assert [c["metadata"].get("chunk_strategy") for c in _chunks("article", plain)] == ["sentence"]
 
 
-def test_unnumbered_long_article_is_still_bounded():
-    lines = "\n".join("sentence number %d of the same long article without clauses." % n for n in range(120))
-    chunks = _chunks("article", f"Article 1. Long\n{lines}\nArticle 2. Short\nx", chunk_size=1000)
-    assert max(len(c["text"]) for c in chunks) < 1700
-    assert len([c for c in chunks if c["metadata"]["article_title"] == "Article 1. Long"]) > 3
-
-
-def test_single_very_long_line_is_split_by_sentences():
-    one_line = " ".join("Sentence number %d of one scanned paragraph." % n for n in range(150))
-    chunks = _chunks("article", f"Article 1. Long\n{one_line}\nArticle 2. Short\nx", chunk_size=1000)
-    assert max(len(c["text"]) for c in chunks) < 1700
 
 
 VIETNAMESE = (
@@ -71,3 +52,11 @@ def test_vietnamese_dieu_chuong_structure():
     assert chunks[0]["text"].startswith("Section: Chương I NHỮNG QUY ĐỊNH CHUNG > Điều 1. Phạm vi điều chỉnh\n")
     assert chunks[2]["text"].startswith("Section: Chương II HỌP HỘI ĐỒNG QUẢN TRỊ > Điều 3.")
     assert "a) Chủ tịch" in chunks[1]["text"] and "...." not in "".join(c["text"] for c in chunks)
+
+
+def test_a_long_article_stays_one_chunk_for_the_token_layer_to_window():
+    clauses = "\n".join(f"{n}. " + "word " * 80 for n in range(1, 12))
+    chunks = _chunks("article", f"Article 1. Long\n{clauses}\nArticle 2. Short\nx", chunk_size=500)
+    long_chunks = [c for c in chunks if c["metadata"]["article_title"] == "Article 1. Long"]
+    assert len(long_chunks) == 1 and len(long_chunks[0]["text"]) > 4000
+    assert long_chunks[0]["metadata"]["parent_id"] == "article-1"

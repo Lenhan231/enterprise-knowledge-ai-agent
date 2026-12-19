@@ -1437,7 +1437,7 @@ function answerOutcome(data, citations) {
       || (vi ? "chưa đối chiếu được với nguồn" : VERIFICATION_REASONS[check?.reason] || "the answer could not be matched to its sources");
     // Only admins receive withheld_draft; it is shown collapsed and marked as not checked.
     const draft = data.withheld_draft ? `<details class="answer-diagnostic"><summary>Admin: withheld draft (not shown to users)</summary><p>${escapeHtml(data.withheld_draft)}</p></details>` : "";
-    return { title: text.withheldTitle, gap: true, badge: pill("is-withheld", text.withheld(reason)) + draft, next: rephrase };
+    return { title: text.withheldTitle, gap: true, badge: draft, next: rephrase };
   }
   if (data.insufficient_context) {
     return { title: text.gapTitle, gap: true, badge: "", next: rephrase };

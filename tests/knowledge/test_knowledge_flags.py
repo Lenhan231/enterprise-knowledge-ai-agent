@@ -1,9 +1,10 @@
-"""Env-gated Knowledge changes: off keeps the pre-change prompt, on adds rule 11 and a larger top-k."""
+"""The Knowledge answer prompt and its env-configurable limits."""
 import os
 import unittest
 from unittest.mock import patch
 
 from core.agents.knowledge.rag_service import RAGService
+from core.prompts.Knowledge import INSUFFICIENT_ANSWER
 from core.retrieval.retrieval import RankedChunk, RetrievalResponse, SourceLocation, make_chunk_id
 
 
@@ -36,27 +37,11 @@ class KnowledgeFlagTest(unittest.TestCase):
             RAGService(retrieval, llm).generate_answer("Hỏi?", roles=["employee"])
         return llm.calls[0], retrieval.calls[0].top_k
 
-    def test_defaults_keep_previous_behaviour(self):
-        prompt, top_k = self.run_once({"KNOWLEDGE_COMPLETENESS_RULE": "0", "KNOWLEDGE_TOP_K": "5"})
-        self.assertNotIn("11. Nếu câu hỏi có nhiều ý", prompt)
-        self.assertEqual(top_k, 5)
-
-    def test_flags_add_rule_before_sources_and_raise_top_k(self):
-        prompt, top_k = self.run_once({"KNOWLEDGE_COMPLETENESS_RULE": "1", "KNOWLEDGE_TOP_K": "8"})
-        self.assertLess(prompt.index("11. Nếu câu hỏi có nhiều ý"), prompt.index("Nguồn:"))
+    def test_one_prompt_states_citation_and_gap_rules_before_the_sources(self):
+        prompt, top_k = self.run_once({"KNOWLEDGE_TOP_K": "8"})
+        for rule in ("[S1]", INSUFFICIENT_ANSWER, "câu hỏi nhiều ý"):
+            self.assertLess(prompt.index(rule), prompt.index("Nguồn:\n"))
         self.assertEqual(top_k, 8)
-
-
-    def test_strict_citation_rule_replaces_rule_2_only_when_enabled(self):
-        from core.prompts.Knowledge import CITATION_RULE, STRICT_CITATION_RULE
-        off, _ = self.run_once({"KNOWLEDGE_STRICT_CITATION_RULE": "0"})
-        on, _ = self.run_once({"KNOWLEDGE_STRICT_CITATION_RULE": "1", "KNOWLEDGE_COMPLETENESS_RULE": "1"})
-        self.assertIn(CITATION_RULE, off)
-        self.assertNotIn(STRICT_CITATION_RULE, off)
-        self.assertIn(STRICT_CITATION_RULE, on)
-        self.assertNotIn(CITATION_RULE, on)
-        self.assertIn("11. Nếu câu hỏi có nhiều ý", on)  # the two flags combine
-        self.assertLess(on.index("2. Mọi câu và mọi gạch đầu dòng"), on.index("3. Không trích dẫn"))
 
     def test_answer_model_and_verifier_get_the_accent_restored_question(self):
         contexts = [{"source_id": "S1", "document_name": "policy.pdf", "chunk_index": 0, "content": "Nội dung.",

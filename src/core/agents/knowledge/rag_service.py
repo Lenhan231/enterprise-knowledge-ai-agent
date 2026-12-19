@@ -18,7 +18,7 @@ from core.retrieval.amounts import annotate_amounts
 from core.latency import measure
 from core.agents.runtime import deadline, remaining
 from core.prompts.knowledge_search import SEARCH_PLAN_PROMPT, SEARCH_PLAN_PROMPT_THREE
-from core.prompts.Knowledge import CITATION_RULE, COMPLETENESS_RULE, ENTERPRISE_ASSISTANT_PROMPT, STRICT_CITATION_RULE, INSUFFICIENT_ANSWER, NO_MATCHING_DOCUMENTS_ANSWER
+from core.prompts.Knowledge import ENTERPRISE_ASSISTANT_PROMPT, INSUFFICIENT_ANSWER, NO_MATCHING_DOCUMENTS_ANSWER
 from core.retrieval.retrieval import RetrievalRequest
 from core.retrieval.retrieval_service import RetrievalService
 
@@ -278,11 +278,6 @@ class RAGService:
         if not contexts:
             return RAGResult(answer=NO_MATCHING_DOCUMENTS_ANSWER, insufficient_context=True)
 
-        template = ENTERPRISE_ASSISTANT_PROMPT
-        if os.getenv("KNOWLEDGE_COMPLETENESS_RULE", "0") == "1":
-            template = template.replace("\n\nNguồn:\n", "\n" + COMPLETENESS_RULE + "\nNguồn:\n", 1)
-        if os.getenv("KNOWLEDGE_STRICT_CITATION_RULE", "0") == "1":
-            template = template.replace(CITATION_RULE, STRICT_CITATION_RULE, 1)
         # With accent restoration on, retrieval already used the restored question; give the answer model and
         # the verifier the same text, keeping the user's wording in case the restoration is off.
         restored = next((c["retrieval_details"].get("normalized_query") for c in contexts
@@ -292,7 +287,7 @@ class RAGService:
         # '3 củ' alone led the answer model to 'not covered' although Appendix B was retrieved; spell the amount out
         # next to the user's words (questions without an amount keep the evaluated prompt byte-identical).
         question = annotate_amounts(question)
-        prompt = template.format(
+        prompt = ENTERPRISE_ASSISTANT_PROMPT.format(
             context=_format_contexts(contexts)[:MAX_CONTEXT_CHARS],
             question=question,
         )

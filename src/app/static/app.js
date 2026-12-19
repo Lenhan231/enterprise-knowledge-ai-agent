@@ -1879,7 +1879,7 @@ document.querySelector(".monitoring-tabs")?.addEventListener("click", (event) =>
 });
 document.querySelector(".monitoring-tabs")?.addEventListener("keydown", (event) => {
   if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-  const tabs = [...document.querySelectorAll("[data-monitor-tab]")];
+  const tabs = [...document.querySelectorAll("[data-monitor-tab]:not([hidden])")];
   const index = tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
   const next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
   selectMonitorTab(next.dataset.monitorTab, true);
@@ -1930,13 +1930,25 @@ function renderRetrievalLog(data) {
 let searchSettingDefaults = {};
 
 function showSearchSettings(values) {
-  Object.entries(values).forEach(([name, value]) => { $("#search-settings").elements[name].value = value; });
+  const form = $("#search-settings");
+  Object.entries(values).forEach(([name, value]) => {
+    form.elements[name].value = value;
+    form.elements[name].dispatchEvent(new Event("input", { bubbles: true }));
+  });
 }
+
+$("#search-settings").addEventListener("input", (event) => {
+  event.target.closest(".ss-card").querySelector("output").textContent = event.target.value;
+});
 
 async function refreshSearchSettings() {
   const form = $("#search-settings");
   form.hidden = currentUser?.role !== "admin";
-  if (form.hidden) return;
+  $("#monitor-tab-config").hidden = form.hidden;
+  if (form.hidden) {
+    if ($("#monitor-tab-config").getAttribute("aria-selected") === "true") selectMonitorTab("agents");
+    return;
+  }
   try {
     const data = await api("/api/admin/search-settings");
     searchSettingDefaults = data.defaults;
@@ -1944,7 +1956,10 @@ async function refreshSearchSettings() {
       const input = form.elements[name];
       input.min = low;
       input.max = high;
-      input.closest("tr").cells[2].textContent = data.defaults[name];
+      const card = input.closest(".ss-card");
+      card.querySelector("[data-min]").textContent = low;
+      card.querySelector("[data-max]").textContent = high;
+      card.querySelector("[data-default]").textContent = data.defaults[name];
     });
     showSearchSettings(data.values);
     $("#search-settings-status").textContent = "";

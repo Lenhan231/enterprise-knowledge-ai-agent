@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=redesign-20261115a">
-  <link rel="stylesheet" href="/static/redesign.css?v=reports-wide-20261120">
+  <link rel="stylesheet" href="/static/redesign.css?v=settings-20261219b">
   <link rel="stylesheet" href="/static/neutral.css?v=neutral-20261129-route">
   <script>
     (function() {
@@ -536,6 +536,7 @@
           <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="monitor-panel-runs" data-monitor-tab="runs" tabindex="-1">Recent runs <span id="monitor-count-runs" class="monitoring-tab-count"></span></button>
           <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="monitor-panel-feedback" data-monitor-tab="feedback" tabindex="-1">Answer ratings <span id="monitor-count-feedback" class="monitoring-tab-count"></span></button>
           <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="monitor-panel-retrieval" data-monitor-tab="retrieval" tabindex="-1">Retrieval <span id="monitor-count-retrieval" class="monitoring-tab-count"></span></button>
+          <button type="button" role="tab" id="monitor-tab-config" class="monitoring-tab" aria-selected="false" aria-controls="monitor-panel-config" data-monitor-tab="config" tabindex="-1" hidden>Configuration</button>
         </div>
         <section id="monitor-panel-agents" class="analysis-section" role="tabpanel" data-monitor-panel="agents">
           <div class="analysis-section-heading">
@@ -562,6 +563,50 @@
           </div>
           <div id="monitoring-feedback" class="monitoring-runs" aria-live="polite"></div>
         </section>
+        <section id="monitor-panel-config" class="analysis-section" role="tabpanel" data-monitor-panel="config" hidden>
+          <form id="search-settings" class="search-settings" hidden>
+            <header><h3>System configuration</h3><p>Administrator only. Applies to every user.</p></header>
+            <h4>Indexing <small>files uploaded from now on</small></h4>
+            <div class="ss-grid">
+              <div class="ss-card">
+                <div class="ss-top"><label for="ss-chunk_size">Chunk size</label><span class="ss-when">tokens</span></div>
+                <output class="ss-value" for="ss-chunk_size"></output>
+                <input id="ss-chunk_size" name="chunk_size" type="range" step="16">
+                <div class="ss-range"><span data-min></span><span>default <b data-default></b></span><span data-max></span></div>
+                <p>Longest passage the embedding model reads.</p>
+              </div>
+              <div class="ss-card">
+                <div class="ss-top"><label for="ss-chunk_overlap">Chunk overlap</label><span class="ss-when">tokens</span></div>
+                <output class="ss-value" for="ss-chunk_overlap"></output>
+                <input id="ss-chunk_overlap" name="chunk_overlap" type="range" step="16">
+                <div class="ss-range"><span data-min></span><span>default <b data-default></b></span><span data-max></span></div>
+                <p>Shared between neighbouring windows.</p>
+              </div>
+            </div>
+            <h4>Search <small>from the next question</small></h4>
+            <div class="ss-grid">
+              <div class="ss-card">
+                <div class="ss-top"><label for="ss-embedding_top">Embedding top</label><span class="ss-when">articles</span></div>
+                <output class="ss-value" for="ss-embedding_top"></output>
+                <input id="ss-embedding_top" name="embedding_top" type="range" step="5">
+                <div class="ss-range"><span data-min></span><span>default <b data-default></b></span><span data-max></span></div>
+                <p>Sent to the reranker. Lower is faster.</p>
+              </div>
+              <div class="ss-card">
+                <div class="ss-top"><label for="ss-rerank_top">Rerank top</label><span class="ss-when">passages</span></div>
+                <output class="ss-value" for="ss-rerank_top"></output>
+                <input id="ss-rerank_top" name="rerank_top" type="range" step="1">
+                <div class="ss-range"><span data-min></span><span>default <b data-default></b></span><span data-max></span></div>
+                <p>Read by the answer model.</p>
+              </div>
+            </div>
+            <footer>
+              <span id="search-settings-status" role="status"></span>
+              <button type="button" id="search-settings-reset" class="secondary-button">Use defaults</button>
+              <button type="submit" class="primary-button">Save changes</button>
+            </footer>
+          </form>
+        </section>
         <section id="monitor-panel-retrieval" class="analysis-section" role="tabpanel" data-monitor-panel="retrieval" hidden>
           <div class="analysis-section-heading">
             <div>
@@ -569,21 +614,6 @@
               <p class="bar-legend">The last 50 searches, with their question text. Kept in server memory only, so a restart clears them.</p>
             </div>
           </div>
-          <form id="search-settings" class="search-settings" hidden>
-            <table>
-              <caption>System configuration (administrator)</caption>
-              <thead><tr><th>Setting</th><th>Value</th><th>Default</th><th>Takes effect</th></tr></thead>
-              <tbody>
-                <tr><td>Chunk size (tokens)</td><td><input name="chunk_size" type="number" required></td><td></td><td>Files uploaded from now on</td></tr>
-                <tr><td>Chunk overlap (tokens)</td><td><input name="chunk_overlap" type="number" required></td><td></td><td>Files uploaded from now on</td></tr>
-                <tr><td>Embedding top (sent to reranker)</td><td><input name="embedding_top" type="number" required></td><td></td><td>Next question</td></tr>
-                <tr><td>Rerank top (read by the LLM)</td><td><input name="rerank_top" type="number" required></td><td></td><td>Next question</td></tr>
-              </tbody>
-            </table>
-            <button type="submit" class="primary-button">Save</button>
-            <button type="button" id="search-settings-reset">Use defaults</button>
-            <span id="search-settings-status" role="status"></span>
-          </form>
           <div id="monitoring-retrieval" class="monitoring-runs" aria-live="polite"></div>
         </section>
       </section>
@@ -606,7 +636,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=quick-pdf-owner-20261218" defer></script>
+  <script src="/static/app.js?v=settings-20261219b" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

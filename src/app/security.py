@@ -11,10 +11,11 @@ from jwt import InvalidTokenError
 
 DOCUMENT_ROLES = {
     "employee", "finance_analyst", "sustainability_analyst", "procurement",
-    "operations", "legal_compliance", "executive", "admin",
+    "operations", "legal_compliance", "executive", "admin", "customer",
 }
 ROLE_PERMISSIONS = {
     "employee": {"view_corpus", "ask_documents"},
+    "customer": {"view_corpus", "ask_documents"},
     "finance_analyst": {"view_corpus", "ask_documents", "view_analytics"},
     "sustainability_analyst": {"view_corpus", "ask_documents", "view_analytics"},
     "procurement": {"view_corpus", "ask_documents"},

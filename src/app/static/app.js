@@ -135,11 +135,12 @@ $("#workspace-home-link").addEventListener("click", (event) => {
 
 // Roles offered when sharing a document. The others still exist; a document that already has one keeps it.
 // Rows left out of the permission table; they stay in the form (hidden) because saving must send every role.
-const MATRIX_HIDDEN_ROLES = ["sustainability_analyst", "procurement", "operations", "executive", "document_uploader", "document_processing_owner", "admin"];
+const MATRIX_HIDDEN_ROLES = ["finance_analyst", "legal_compliance", "sustainability_analyst", "procurement", "operations", "executive", "document_uploader", "document_processing_owner", "admin"];
 const MATRIX_HIDDEN_PERMISSIONS = ["process_documents", "review_upload_tests", "run_upload_tests", "manage_knowledge", "upload_documents", "view_agent_monitoring", "view_corpus", "classify_documents", "list_processing_documents", "manage_access"];
-const SHARED_ROLE_CHOICES = ["employee", "finance_analyst", "legal_compliance", "admin"];
+const SHARED_ROLE_CHOICES = ["employee", "customer", "admin"];
 const UPLOAD_ROLE_LABELS = {
   employee: ["Employee", "General document Q&A"],
+  customer: ["Customer", "Documents shared with customers"],
   finance_analyst: ["Finance analyst", "Finance and analytics sources"],
   sustainability_analyst: ["Sustainability analyst", "Sustainability sources and analytics"],
   procurement: ["Procurement", "Procurement and supplier sources"],
@@ -1206,6 +1207,7 @@ function formatDateTime(value) {
 
 // People read names, not identifiers; unknown keys fall back to a readable form of the key.
 const ROLE_NAMES = {
+  customer: "Customer",
   ...Object.fromEntries(Object.entries(UPLOAD_ROLE_LABELS).map(([key, [label]]) => [key, label])),
   document_uploader: "Document uploader", document_processing_owner: "Document processing owner", tester: "Tester",
 };

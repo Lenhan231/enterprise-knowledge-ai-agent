@@ -162,7 +162,7 @@ def _upload_error_log_payload(
 
 def _role_accounts() -> dict[str, tuple[str, str]]:
     accounts = {}
-    for role in ("admin", "analyst", "viewer", "sustainability_analyst", "document_processing_owner"):
+    for role in ("admin", "analyst", "viewer", "sustainability_analyst", "document_processing_owner", "customer"):
         username = os.getenv(f"DEMO_{role.upper()}_USERNAME")
         password = os.getenv(f"DEMO_{role.upper()}_PASSWORD")
         if username and password:

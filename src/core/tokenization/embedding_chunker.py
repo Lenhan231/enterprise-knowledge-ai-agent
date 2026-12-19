@@ -46,6 +46,47 @@ def rq2_windows(token_counter: TokenCounter, text: str, size: int, stride: int =
     return windows
 
 
+def _window_size(token_counter: TokenCounter, max_sequence_tokens: int, model_name: str) -> int:
+    from core.embeddings.settings import E5_STYLE_MODELS
+    passage_prefix = (len(token_counter.tokenizer("passage: ", add_special_tokens=False)["input_ids"])
+                      if model_name in E5_STYLE_MODELS else 0)
+    return max_sequence_tokens + 4 - token_counter.tokenizer.num_special_tokens_to_add(pair=False) - passage_prefix
+
+
+def _filled_chunks(parser_chunks, token_counter, max_sequence_tokens, model_name, chunk_size, chunk_overlap):
+    """Every chunk has the configured length: the document's blocks are joined and cut into equal windows, so a
+    chunk may span several sections or pages. It keeps the page and section where it starts."""
+    text, starts = "", []
+    for parser_chunk in parser_chunks:
+        block = parser_chunk.get("text", parser_chunk.get("content", ""))
+        if not isinstance(block, str) or not block.strip():
+            continue
+        text += "\n\n" if text else ""
+        starts.append((len(text), dict(parser_chunk.get("metadata") or {})))
+        text += block.strip()
+    if not text:
+        return []
+    window = _window_size(token_counter, max_sequence_tokens, model_name)
+    stride = RQ2_WINDOW_STRIDE
+    if chunk_size is not None:
+        window = min(window, chunk_size)
+        stride = max(1, chunk_size - (chunk_overlap or 0))
+    chunks, position = [], 0
+    for part in rq2_windows(token_counter, text, window, min(window, stride)):
+        position = text.find(part, position)
+        metadata = dict([entry for start, entry in starts if start <= position][-1])
+        metadata.pop("article_title", None)  # would group unrelated windows as one article when searching
+        metadata.update({
+            "chunk_index": len(chunks),
+            "token_count": token_counter.count(part),
+            "embedding_max_sequence_length": max_sequence_tokens,
+            "actual_char_count": len(part),
+            "embedding_model": model_name,
+        })
+        chunks.append({"text": part, "metadata": metadata})
+    return chunks
+
+
 def build_embedding_chunks(
     parser_chunks: list[dict[str, Any]],
     token_counter: TokenCounter,
@@ -53,8 +94,11 @@ def build_embedding_chunks(
     model_name: str,
     chunk_size: int | None = None,
     chunk_overlap: int | None = None,
+    fill: bool = False,
 ) -> list[dict[str, Any]]:
     """Split parser chunks to the embedding limit and add final-chunk metadata."""
+    if fill:
+        return _filled_chunks(parser_chunks, token_counter, max_sequence_tokens, model_name, chunk_size, chunk_overlap)
     bounded_chunks = []
     for parser_chunk in parser_chunks:
         text = parser_chunk.get("text", parser_chunk.get("content", ""))

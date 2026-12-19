@@ -222,7 +222,6 @@ function renderKnowledgeProcessingReview(doc) {
     return `<details class="knowledge-output-element">
       <summary>#${formatNumber(chunk.chunk_index)}${parent}${where} · ${formatNumber(chunk.token_count ?? "?")} tokens · ${formatNumber(String(chunk.content).length)} chars${title ? ` · ${escapeHtml(String(title).slice(-70))}` : ""}</summary>
       <pre>${escapeHtml(chunk.content)}</pre>
-      <details class="knowledge-output-metadata"><summary>Chunk metadata</summary><pre>${escapeHtml(JSON.stringify(metadata, null, 2))}</pre></details>
     </details>`;
   }).join("");
 

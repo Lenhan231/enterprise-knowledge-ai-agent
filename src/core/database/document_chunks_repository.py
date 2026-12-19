@@ -128,8 +128,10 @@ class DocumentChunkRepository:
                 (document_id, company, company, limit, offset),
             )
             columns = [column.name for column in cursor.description]
-            return [dict(row) if isinstance(row, dict) else dict(zip(columns, row))
+            rows = [dict(row) if isinstance(row, dict) else dict(zip(columns, row))
                     for row in cursor.fetchall()]
+        self._end_read(self.conn)
+        return rows
 
     def close(self) -> None:
         if not getattr(self, "_owns_connection", True):
@@ -172,13 +174,20 @@ class DocumentChunkRepository:
             self._search_connections[self._search_connections.index(None)] = connection
         return connection
 
+    def _end_read(self, connection) -> None:
+        """A SELECT opens a transaction; left open it holds a table lock for hours and blocks schema changes."""
+        status = getattr(getattr(connection, "info", None), "transaction_status", None)
+        if getattr(self, "_owns_connection", False) and status in (
+                psycopg.pq.TransactionStatus.INTRANS, psycopg.pq.TransactionStatus.INERROR):
+            connection.rollback()
+
     def _return_search_connection(self, connection) -> None:
         if connection is self.conn:
+            self._end_read(connection)
             return
         if not (connection.closed or connection.broken):
             try:
-                if connection.info.transaction_status == psycopg.pq.TransactionStatus.INERROR:
-                    connection.rollback()
+                self._end_read(connection)
                 self._idle_search.put(connection)
                 return
             except psycopg.Error:
@@ -253,6 +262,7 @@ class DocumentChunkRepository:
         with self.conn.cursor() as cursor:
             cursor.execute(query, parameters)
             rows = cursor.fetchall()
+        self._end_read(self.conn)
 
         grouped: dict[tuple[str, int], list[tuple[int, str]]] = {}
         for document_id, anchor_index, chunk_index, content in rows:

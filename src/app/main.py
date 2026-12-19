@@ -1919,6 +1919,20 @@ def write_search_settings(values: dict, user: dict = Depends(_require_admin)):
         raise HTTPException(422, str(error)) from None
 
 
+@app.get("/api/admin/answer-instruction")
+def read_answer_instruction(user: dict = Depends(_require_admin)):
+    return {"text": search_settings.instruction(), "default": search_settings.DEFAULT_INSTRUCTION,
+            "max_chars": search_settings.INSTRUCTION_MAX_CHARS}
+
+
+@app.put("/api/admin/answer-instruction")
+def write_answer_instruction(body: dict, user: dict = Depends(_require_admin)):
+    try:
+        return {"text": search_settings.save_instruction(body.get("text"))}
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+
+
 @app.get("/api/admin/retrieval-log")
 def retrieval_log_entries(user: dict = Depends(require_permission("view_agent_monitoring"))):
     from core.retrieval import retrieval_log

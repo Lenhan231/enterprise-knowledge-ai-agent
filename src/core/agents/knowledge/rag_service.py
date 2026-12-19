@@ -12,13 +12,14 @@ from typing import Annotated
 from openai import APIError
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
+from core.database import search_settings
 from core.llm.groq_provider import GroqProvider
 from core.agents.knowledge.claim_verification import VerificationOutcome, VERIFICATION_UNAVAILABLE_ANSWER, is_source_gap_answer, verify_answer
 from core.retrieval.amounts import annotate_amounts
 from core.latency import measure
 from core.agents.runtime import deadline, remaining
 from core.prompts.knowledge_search import SEARCH_PLAN_PROMPT, SEARCH_PLAN_PROMPT_THREE
-from core.prompts.Knowledge import ENTERPRISE_ASSISTANT_PROMPT, INSUFFICIENT_ANSWER, NO_MATCHING_DOCUMENTS_ANSWER
+from core.prompts.Knowledge import answer_prompt, INSUFFICIENT_ANSWER, NO_MATCHING_DOCUMENTS_ANSWER
 from core.retrieval.retrieval import RetrievalRequest
 from core.retrieval.retrieval_service import RetrievalService
 
@@ -287,10 +288,7 @@ class RAGService:
         # '3 củ' alone led the answer model to 'not covered' although Appendix B was retrieved; spell the amount out
         # next to the user's words (questions without an amount keep the evaluated prompt byte-identical).
         question = annotate_amounts(question)
-        prompt = ENTERPRISE_ASSISTANT_PROMPT.format(
-            context=_format_contexts(contexts)[:MAX_CONTEXT_CHARS],
-            question=question,
-        )
+        prompt = answer_prompt(search_settings.instruction(), _format_contexts(contexts)[:MAX_CONTEXT_CHARS], question)
         prompt_sha256 = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         with measure("answer_generation"):
             answer = _normalize_source_citations(self.llm.generate(prompt).strip())

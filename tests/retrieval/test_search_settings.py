@@ -45,3 +45,21 @@ def test_settings_endpoint_requires_sign_in():
     from app.main import app
 
     assert TestClient(app).get("/api/admin/search-settings").status_code == 401
+
+
+def test_admin_instruction_replaces_the_default_and_keeps_sources_after_it():
+    from core.prompts.Knowledge import DEFAULT_INSTRUCTION, answer_prompt
+
+    with patch.object(search_settings, "_saved", return_value={}):
+        assert search_settings.instruction() == DEFAULT_INSTRUCTION
+    with patch.object(search_settings, "_saved", return_value={"instruction": "Chỉ {ngắn gọn} [S1]."}):
+        prompt = answer_prompt(search_settings.instruction(), "NGUON", "HOI")
+    assert prompt.index("{ngắn gọn}") < prompt.index("NGUON") < prompt.index("HOI")
+    with patch.object(search_settings, "_merge") as merge:
+        assert search_settings.save_instruction("   ") == DEFAULT_INSTRUCTION
+        merge.assert_called_with({"instruction": ""})
+    try:
+        search_settings.save_instruction("x" * 4001)
+    except ValueError:
+        return
+    raise AssertionError("too long")

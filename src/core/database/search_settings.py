@@ -9,10 +9,12 @@ import time
 from psycopg.types.json import Jsonb
 
 from core.database.connection_limit import close_database_connection, connect_database
+from core.prompts.Knowledge import DEFAULT_INSTRUCTION
 
 _log = logging.getLogger(__name__)
 # name: (lowest, highest)
 LIMITS = {"chunk_size": (64, 512), "chunk_overlap": (0, 448), "embedding_top": (5, 50), "rerank_top": (1, 10)}
+INSTRUCTION_MAX_CHARS = 4000
 _cache: tuple[float, dict] | None = None
 
 
@@ -44,31 +46,57 @@ def _query(sql: str, parameters=()):
         close_database_connection(connection)
 
 
-def load() -> dict:
-    """Saved settings, or the defaults when none are saved or the database cannot be read."""
+def _saved() -> dict:
+    """The stored row, cached briefly; empty when nothing is saved or the database cannot be read."""
     global _cache
     if _cache and time.monotonic() - _cache[0] < 30:
-        return dict(_cache[1])
-    values = defaults()
+        return _cache[1]
+    saved = {}
     if os.getenv("DATABASE_URL"):
         try:
             row = _query("SELECT settings FROM public.search_settings")
             if row:
                 saved = row["settings"] if isinstance(row, dict) else row[0]
-                values = validate({**values, **saved})
         except Exception as error:
-            _log.warning("Using default search settings: %s", type(error).__name__)
-    _cache = (time.monotonic(), values)
-    return dict(values)
+            _log.warning("Using default settings: %s", type(error).__name__)
+    _cache = (time.monotonic(), saved)
+    return saved
+
+
+def _merge(changes: dict) -> None:
+    global _cache
+    _query("""INSERT INTO public.search_settings (settings) VALUES (%s)
+              ON CONFLICT (id) DO UPDATE SET settings = search_settings.settings || EXCLUDED.settings""",
+           (Jsonb(changes),))
+    _cache = None
+
+
+def load() -> dict:
+    """Saved numbers, or the defaults."""
+    try:
+        return validate({**defaults(), **_saved()})
+    except ValueError:
+        return defaults()
 
 
 def save(values: dict) -> dict:
-    global _cache
     values = validate(values)
-    _query("""INSERT INTO public.search_settings (settings) VALUES (%s)
-              ON CONFLICT (id) DO UPDATE SET settings = EXCLUDED.settings""", (Jsonb(values),))
-    _cache = (time.monotonic(), values)
-    return dict(values)
+    _merge(values)
+    return values
+
+
+def instruction() -> str:
+    """The rules the answer model follows: the administrator's text, or the built-in one."""
+    return _saved().get("instruction") or DEFAULT_INSTRUCTION
+
+
+def save_instruction(text: str) -> str:
+    """Empty text restores the built-in instruction."""
+    if not isinstance(text, str) or len(text) > INSTRUCTION_MAX_CHARS:
+        raise ValueError(f"The instruction can be at most {INSTRUCTION_MAX_CHARS} characters")
+    text = text.strip()
+    _merge({"instruction": "" if text == DEFAULT_INSTRUCTION else text})
+    return text or DEFAULT_INSTRUCTION
 
 
 def chunk_options() -> dict:

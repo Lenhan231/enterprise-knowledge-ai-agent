@@ -80,6 +80,7 @@ function selectWorkspaceTab(name) {
   if (name === "configuration") {
     void refreshSearchSettings();
     void refreshAnswerInstruction();
+    void refreshAnswerModel();
   }
   $("#workspace-main").classList.toggle("invoice-review-active", name === "invoice-review");
   const isKnowledgeTab = name === "knowledge";
@@ -2003,6 +2004,20 @@ document.querySelectorAll("[data-config-tab]").forEach((tab) => tab.addEventList
   });
 }));
 
+async function refreshAnswerModel() {
+  if (currentUser?.role !== "admin") return;
+  try {
+    const data = await api("/api/admin/llm-usage");
+    const select = $("#answer-model");
+    select.innerHTML = [["", `Server default (${data.default_model})`], ...data.models.map((model) => [model, model])]
+      .map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("");
+    select.value = data.model;
+    $("#answer-model-status").textContent = "";
+  } catch (error) {
+    $("#answer-model-status").textContent = error.message;
+  }
+}
+
 async function refreshAnswerInstruction() {
   const box = $("#answer-instruction-text");
   // Never overwrite text the administrator is still editing.
@@ -2032,11 +2047,6 @@ $("#answer-instruction").addEventListener("submit", async (event) => {
 });
 
 function renderTokenUsage(data) {
-  const select = $("#answer-model");
-  $("#answer-model-field").hidden = !data.models.length;
-  select.innerHTML = [["", `Server default (${data.default_model})`], ...data.models.map((model) => [model, model])]
-    .map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("");
-  select.value = data.model;
   const table = (heads, rows) => `<div class="monitoring-table-wrap"><table class="monitoring-table"><thead><tr>${heads.map((head) => `<th>${head}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(String(cell))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   $("#monitoring-tokens").innerHTML = data.calls.length
     ? table(["Model", "Calls", "Input tokens", "Output tokens"], data.totals.map((row) => [row.model, formatNumber(row.calls), formatNumber(row.input_tokens), formatNumber(row.output_tokens)]))

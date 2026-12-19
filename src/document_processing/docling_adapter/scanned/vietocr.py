@@ -54,6 +54,16 @@ class VietOcrOptions(OcrOptions):
     recognition_batch_size: int | None = Field(default=16, ge=1, le=64)
 
 
+# One loaded recognizer and line detector per settings, shared by every pipeline.
+_SHARED: dict[tuple, object] = {}
+
+
+def _shared(factory, key, build):
+    if (factory, key) not in _SHARED:
+        _SHARED[(factory, key)] = build()
+    return _SHARED[(factory, key)]
+
+
 class VietOcrModel(BaseOcrModel):
     """Keep Docling's page regions and geometry while replacing text recognition."""
 
@@ -115,7 +125,8 @@ class VietOcrModel(BaseOcrModel):
         config["cnn"]["pretrained"] = False
         config["dataset"]["image_max_width"] = 512
         config["predictor"]["beamsearch"] = False
-        self.recognizer = Predictor(config)
+        self.recognizer = _shared(
+            Predictor, json.dumps(config, sort_keys=True, default=str), lambda: Predictor(config))
         _LOGGER.info(
             "Loaded VietOCR config=%s repo=%s revision=%s device=%s",
             config_name,
@@ -123,7 +134,8 @@ class VietOcrModel(BaseOcrModel):
             model_revision,
             config["device"],
         )
-        self.detector = create_line_detector(cpu_threads=accelerator_options.num_threads)
+        threads = accelerator_options.num_threads
+        self.detector = _shared(create_line_detector, threads, lambda: create_line_detector(cpu_threads=threads))
         self.orientation_diagnostics: list[dict] = []
         self.routing_diagnostics: list[dict] = []
         self._orientation_counts: dict[int, int] = {}

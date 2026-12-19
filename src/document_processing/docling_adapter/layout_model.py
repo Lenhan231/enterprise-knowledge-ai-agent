@@ -93,6 +93,17 @@ class PPDocLayoutOptions(BaseLayoutOptions):
     model_name: str = Field(default="PP-DocLayoutV3", pattern=r"^PP-DocLayout[A-Za-z0-9_-]*$")
 
 
+# One loaded detector per settings, shared by every pipeline (each PDF/image/invoice route builds its own).
+_DETECTORS: dict[tuple, object] = {}
+
+
+def _shared_detector(factory, **settings):
+    key = (factory, *sorted(settings.items()))
+    if key not in _DETECTORS:
+        _DETECTORS[key] = factory(**settings)
+    return _DETECTORS[key]
+
+
 class PPDocLayoutModel(BaseLayoutModel):
     """Run PP-DocLayoutV3 and convert detections into Docling clusters."""
 
@@ -132,7 +143,8 @@ class PPDocLayoutModel(BaseLayoutModel):
         self.page_orientation_corrections: dict[int, int] = {}
         self.current_reference_id: str | None = None
         # PaddlePaddle 3.3.1 CPU oneDNN fails on this model's PIR attributes.
-        self.model = LayoutDetection(
+        self.model = _shared_detector(
+            LayoutDetection,
             model_name=options.model_name,
             device=device,
             threshold=options.score_threshold,

@@ -1040,3 +1040,5 @@
 .ss-note{margin:8px 0 0;font-size:12px;opacity:.65}
 .ss-card{transition:opacity .15s,border-color .15s}
 .ss-card.is-unused{opacity:.38;border-style:dashed}
+#monitoring-tokens .monitoring-table-wrap{margin-bottom:18px}
+#answer-model{margin-left:8px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}

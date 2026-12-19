@@ -143,6 +143,16 @@ class RAGService:
             self.retrieval_service = RetrievalService()
         self.llm = llm or GroqProvider()
 
+    def _answer_llm(self):
+        """The administrator's model choice, applied without a restart."""
+        model = search_settings.answer_model()
+        if not model or model == getattr(self.llm, "model_name", None):
+            return self.llm
+        others = self.__dict__.setdefault("_other_llms", {})
+        if model not in others:
+            others[model] = GroqProvider(model=model)
+        return others[model]
+
     def retrieve_contexts(
         self,
         question: str,
@@ -291,7 +301,7 @@ class RAGService:
         prompt = answer_prompt(search_settings.instruction(), _format_contexts(contexts)[:MAX_CONTEXT_CHARS], question)
         prompt_sha256 = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         with measure("answer_generation"):
-            answer = _normalize_source_citations(self.llm.generate(prompt).strip())
+            answer = _normalize_source_citations(self._answer_llm().generate(prompt).strip())
         # The model sometimes ends a cited partial answer with the stock "not enough" sentence, contradicting it.
         if answer != INSUFFICIENT_ANSWER and answer.endswith(INSUFFICIENT_ANSWER):
             answer = answer[:-len(INSUFFICIENT_ANSWER)].rstrip()

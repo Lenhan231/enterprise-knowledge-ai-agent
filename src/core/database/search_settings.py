@@ -16,6 +16,8 @@ _log = logging.getLogger(__name__)
 LIMITS = {"chunk_size": (64, 512), "chunk_overlap": (0, 448), "embedding_top": (5, 50), "rerank_top": (0, 10),
           "direct_top": (1, 10)}  # rerank_top 0 turns the reranker off; direct_top is used then
 INSTRUCTION_MAX_CHARS = 4000
+# Chat models this deployment can answer with (Groq).
+ANSWER_MODELS = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b")
 _cache: tuple[float, dict] | None = None
 
 
@@ -98,6 +100,19 @@ def save_instruction(text: str) -> str:
     text = text.strip()
     _merge({"instruction": "" if text == DEFAULT_INSTRUCTION else text})
     return text or DEFAULT_INSTRUCTION
+
+
+def answer_model() -> str:
+    """The model an administrator picked for answers; empty means the server's configured one."""
+    model = _saved().get("model", "")
+    return model if model in ANSWER_MODELS else ""
+
+
+def save_answer_model(model: str) -> str:
+    if model and model not in ANSWER_MODELS:
+        raise ValueError("Unknown answer model")
+    _merge({"model": model})
+    return model
 
 
 def chunk_options() -> dict:

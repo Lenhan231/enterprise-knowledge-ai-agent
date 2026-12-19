@@ -2031,6 +2031,28 @@ $("#answer-instruction").addEventListener("submit", async (event) => {
   }
 });
 
+function renderTokenUsage(data) {
+  const select = $("#answer-model");
+  $("#answer-model-field").hidden = !data.models.length;
+  select.innerHTML = [["", `Server default (${data.default_model})`], ...data.models.map((model) => [model, model])]
+    .map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("");
+  select.value = data.model;
+  const table = (heads, rows) => `<div class="monitoring-table-wrap"><table class="monitoring-table"><thead><tr>${heads.map((head) => `<th>${head}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(String(cell))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  $("#monitoring-tokens").innerHTML = data.calls.length
+    ? table(["Model", "Calls", "Input tokens", "Output tokens"], data.totals.map((row) => [row.model, formatNumber(row.calls), formatNumber(row.input_tokens), formatNumber(row.output_tokens)]))
+      + table(["Time", "Model", "Input", "Output", "Latency"], data.calls.map((call) => [formatDateTime(call.at), call.model, formatNumber(call.input_tokens), formatNumber(call.output_tokens), formatSeconds(call.elapsed_ms)]))
+    : '<p class="analysis-empty">No model calls since the server started.</p>';
+}
+
+$("#answer-model").addEventListener("change", async (event) => {
+  try {
+    await api("/api/admin/answer-model", { method: "PUT", body: JSON.stringify({ model: event.target.value }) });
+    $("#answer-model-status").textContent = "Saved. It applies from the next question.";
+  } catch (error) {
+    $("#answer-model-status").textContent = error.message;
+  }
+});
+
 async function refreshAgentMonitoring() {
   const button = $("#monitoring-refresh");
   button.disabled = true;
@@ -2038,6 +2060,11 @@ async function refreshAgentMonitoring() {
     renderAgentMonitoring(await api("/api/admin/agent-monitoring"));
   } catch (error) {
     $("#monitoring-runs").innerHTML = `<p class="error-message">${escapeHtml(error.message)}</p>`;
+  }
+  try {
+    renderTokenUsage(await api("/api/admin/llm-usage"));
+  } catch (error) {
+    $("#monitoring-tokens").innerHTML = `<p class="error-message">${escapeHtml(error.message)}</p>`;
   }
   try {
     renderRetrievalLog(await api("/api/admin/retrieval-log"));

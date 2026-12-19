@@ -1933,6 +1933,23 @@ def write_answer_instruction(body: dict, user: dict = Depends(_require_admin)):
         raise HTTPException(422, str(error)) from None
 
 
+@app.get("/api/admin/llm-usage")
+def llm_usage(user: dict = Depends(require_permission("view_agent_monitoring"))):
+    from core.llm import usage_log
+
+    return {**usage_log.snapshot(), "model": search_settings.answer_model(),
+            "default_model": os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b"),
+            "models": search_settings.ANSWER_MODELS if user["role"] == "admin" else []}
+
+
+@app.put("/api/admin/answer-model")
+def write_answer_model(body: dict, user: dict = Depends(_require_admin)):
+    try:
+        return {"model": search_settings.save_answer_model(body.get("model", ""))}
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+
+
 @app.get("/api/admin/retrieval-log")
 def retrieval_log_entries(user: dict = Depends(require_permission("view_agent_monitoring"))):
     from core.retrieval import retrieval_log

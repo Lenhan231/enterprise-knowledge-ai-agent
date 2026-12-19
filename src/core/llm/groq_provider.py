@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from dotenv import load_dotenv
 from openai import InternalServerError, OpenAI, RateLimitError
 
+from core.llm import usage_log
 from core.llm.llm_interface import LLMInterface
 from core.agents.runtime import remaining
 from core.prompts.examples import GROQ_SMOKE_PROMPT
@@ -50,6 +51,7 @@ class GroqProvider(LLMInterface):
         if not 1 <= max_output_tokens <= 4096:
             raise ValueError("Output token budget must be between 1 and 4096")
         self.last_usage = None
+        started = time.monotonic()
         with self._lock:
             order = [(self._active + offset) % len(self._clients) for offset in range(len(self._clients))]
         response = None
@@ -102,6 +104,7 @@ class GroqProvider(LLMInterface):
             "output_tokens": self._token_count(usage, "output_tokens"),
             "total_tokens": self._token_count(usage, "total_tokens"),
         }
+        usage_log.record(self.model_name, self.last_usage, round((time.monotonic() - started) * 1000))
         if not answer:
             raise RuntimeError(
                 "Groq returned empty output "

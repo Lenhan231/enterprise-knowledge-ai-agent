@@ -110,7 +110,7 @@ function syncWorkspaceTabs(user = currentUser) {
     processing: hasPermission(user, "process_documents"),
     "ocr-lab": hasPermission(user, "run_upload_tests") || hasPermission(user, "review_upload_tests"),
     "knowledge-management": hasPermission(user, "manage_knowledge"),
-    access: hasPermission(user, "manage_access"),
+    access: false,  // hidden
     monitoring: hasPermission(user, "view_agent_monitoring"),
   };
   document.querySelectorAll(".workspace-tab").forEach((button) => {

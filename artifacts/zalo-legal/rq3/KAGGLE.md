@@ -18,3 +18,8 @@ Kiểm truy cập công khai ngày 19/12/2026.
 - [zalo-rq3-maxp](https://www.kaggle.com/code/letrongnhan/zalo-rq3-maxp)
 - [zalo-rq3-trim-vocab](https://www.kaggle.com/code/letrongnhan/zalo-rq3-trim-vocab)
 - [zalo-rq3-trim-latin](https://www.kaggle.com/code/letrongnhan/zalo-rq3-trim-latin)
+- [zalo-rq3-smoke](https://www.kaggle.com/code/letrongnhan/zalo-rq3-smoke)
+- [zalo-rq3-reranker-dev](https://www.kaggle.com/code/letrongnhan/zalo-rq3-reranker-dev)
+- [zalo-rq3-reranker-dev-lambda](https://www.kaggle.com/code/letrongnhan/zalo-rq3-reranker-dev-lambda)
+- [zalo-rq3-tune-distill](https://www.kaggle.com/code/letrongnhan/zalo-rq3-tune-distill)
+- [zalo-rq3-tune-distill-2](https://www.kaggle.com/code/letrongnhan/zalo-rq3-tune-distill-2)

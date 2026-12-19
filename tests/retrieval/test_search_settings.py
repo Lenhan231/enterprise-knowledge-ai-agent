@@ -96,3 +96,26 @@ def test_s0_shows_an_unsourced_answer_only_when_the_instruction_allows_it():
     with patch.object(search_settings, "_saved", return_value={}):
         refused = rag.generate_from_contexts("bạn là ai", contexts)
     assert refused.withheld_draft == "Tôi là chatbot [S0]."
+
+
+def test_a_session_over_its_token_limit_is_not_answered_again():
+    from core.llm import usage_log
+
+    calls = []
+
+    def generate_answer(question, **options):
+        calls.append(question)
+        usage_log.record("m-session", {"input_tokens": 900, "output_tokens": 200}, 1)
+        return SimpleNamespace(source_ids=[], contexts=[], insufficient_context=True, verification=None,
+                               answer="none", withheld_draft=None, prompt_sha256=None)
+
+    agent = KnowledgeAgent.__new__(KnowledgeAgent)
+    agent.rag = SimpleNamespace(generate_answer=generate_answer)
+    identity = VerifiedIdentity(subject="u-limit", permissions=frozenset({"documents:read"}),
+                                document_roles=frozenset({"employee"}))
+    ask = lambda chat: asyncio.run(agent.run(AgentRequest(question="q", identity=identity, conversation_id=chat)))
+    with patch.object(search_settings, "session_token_limit", return_value=1000):
+        ask("a")
+        refused = ask("a")
+        ask("b")
+    assert len(calls) == 2 and refused.metadata["session_limit_reached"]

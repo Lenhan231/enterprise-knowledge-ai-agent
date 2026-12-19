@@ -4,6 +4,7 @@ import os
 import time
 
 from core.database import search_settings
+from core.llm import usage_log
 from core.agents.base import BaseAgent
 from core.models.agents import (
     AgentRequest,
@@ -68,6 +69,14 @@ class KnowledgeAgent(BaseAgent):
         request: AgentRequest,
     ) -> AgentResult:
         authorize(request, 'knowledge')
+        session = (request.identity.subject, request.conversation_id) if request.conversation_id else None
+        cap = await run_sync(search_settings.session_token_limit, _timeout=10)
+        if session and cap and usage_log.session_tokens(session) >= cap:
+            return AgentResult(
+                answer=f"Phiên chat này đã dùng hết giới hạn {cap:,} token. Bấm \"New chat\" để bắt đầu phiên mới.",
+                agent="knowledge", evidence=[], metadata={"ok": True, "session_limit_reached": True},
+            )
+        usage_log.session.set(session)
         multiquery = os.getenv("KNOWLEDGE_MULTIQUERY_ENABLED", "0") == "1"
         timeout = 90.0 if multiquery else 60.0
         token = deadline.set(time.monotonic() + remaining(timeout))

@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
-from collections import deque
+from collections import OrderedDict, deque
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from threading import Lock
 
 _calls: deque = deque(maxlen=200)
 _totals: dict[str, dict[str, int]] = {}
 _lock = Lock()
+# The chat session being answered, so its calls are counted together.
+session: ContextVar[tuple | None] = ContextVar("llm_session", default=None)
+_sessions: OrderedDict = OrderedDict()
+
+
+def session_tokens(key) -> int:
+    with _lock:
+        return _sessions.get(key, 0)
 
 
 def record(model: str, usage: dict | None, elapsed_ms: int) -> None:
@@ -20,6 +29,10 @@ def record(model: str, usage: dict | None, elapsed_ms: int) -> None:
         total["calls"] += 1
         total["input_tokens"] += sent
         total["output_tokens"] += received
+        if key := session.get():
+            _sessions[key] = _sessions.pop(key, 0) + sent + received
+            while len(_sessions) > 500:  # shortcut: oldest sessions are forgotten, as is everything on restart
+                _sessions.popitem(last=False)
 
 
 def snapshot() -> dict:

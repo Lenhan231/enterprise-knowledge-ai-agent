@@ -134,7 +134,8 @@ def generation() -> dict:
     return options
 
 
-def save_generation(temperature, max_output_tokens, top_p=1, reasoning_effort="", max_context_chars=0) -> None:
+def save_generation(temperature, max_output_tokens, top_p=1, reasoning_effort="", max_context_chars=0,
+                    session_token_limit=0) -> None:
     if type(temperature) not in (int, float) or not 0 <= temperature <= 1:
         raise ValueError("Temperature must be from 0 to 1")
     if type(max_output_tokens) is not int or not 200 <= max_output_tokens <= 4096:
@@ -146,8 +147,16 @@ def save_generation(temperature, max_output_tokens, top_p=1, reasoning_effort=""
     # 0 keeps the server's own limit.
     if type(max_context_chars) is not int or not (max_context_chars == 0 or 2000 <= max_context_chars <= 24000):
         raise ValueError("The input limit must be 0 (server default) or from 2000 to 24000 characters")
-    _merge({"temperature": temperature, "max_output_tokens": max_output_tokens, "top_p": top_p,
+    if type(session_token_limit) is not int or not 0 <= session_token_limit <= 1_000_000:
+        raise ValueError("The session limit must be 0 (no limit) or up to 1000000 tokens")
+    _merge({"session_token_limit": session_token_limit, "temperature": temperature, "max_output_tokens": max_output_tokens, "top_p": top_p,
             "reasoning_effort": reasoning_effort, "max_context_chars": max_context_chars})
+
+
+def session_token_limit() -> int:
+    """Input plus output tokens one chat session may use; 0 means no limit."""
+    value = _saved().get("session_token_limit", 0)
+    return value if type(value) is int and value > 0 else 0
 
 
 def chunk_options() -> dict:

@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=redesign-20261115a">
-  <link rel="stylesheet" href="/static/redesign.css?v=tables-20261219">
-  <link rel="stylesheet" href="/static/neutral.css?v=tables-20261219">
+  <link rel="stylesheet" href="/static/redesign.css?v=session-20261219b">
+  <link rel="stylesheet" href="/static/neutral.css?v=session-20261219b">
   <script>
     (function() {
       const saved = localStorage.getItem("app_theme");
@@ -588,6 +588,8 @@
               <select id="answer-effort" title="Only for the gpt-oss models"><option value="">Default</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
               <label for="answer-context">Input limit (characters)</label>
               <input id="answer-context" type="number" min="0" max="24000" step="1000" title="Most document text sent to the model; 0 uses the server's limit">
+              <label for="answer-session-limit">Session token limit</label>
+              <input id="answer-session-limit" type="number" min="0" max="1000000" step="1000" title="Input plus output tokens one chat may use; 0 means no limit">
               <span id="answer-model-status" role="status"></span>
             </div>
             <textarea id="answer-instruction-text" name="text" rows="18" aria-label="Answer instruction"></textarea>
@@ -682,7 +684,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=tables-20261219" defer></script>
+  <script src="/static/app.js?v=session-20261219b" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

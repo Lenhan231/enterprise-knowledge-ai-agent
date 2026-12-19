@@ -112,3 +112,17 @@ def test_article_windows_follow_rq2_size_stride_and_flush_end():
     assert [w.split()[0] for w in windows] == ["w0", "w4", "w8", "w12", "w16", "w20"]
     assert windows[-1].split()[-1] == "w29" and all(len(w.split()) == 10 for w in windows)
     assert rq2_windows(Counter(), "a b c", size=10) == ["a b c"]
+
+
+def test_a_cpu_model_is_converted_to_float32():
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock, patch
+
+    from core.embeddings import embedding_service
+
+    for device, calls in (("cpu", 1), ("cuda:0", 0)):
+        encoder = MagicMock(device=device)
+        encoder.__getitem__.return_value.auto_model.config.max_position_embeddings = 514
+        with patch("langchain_huggingface.HuggingFaceEmbeddings", return_value=SimpleNamespace(_client=encoder)):
+            embedding_service._load_backend.__wrapped__("any/model", "local")
+        assert encoder.float.call_count == calls

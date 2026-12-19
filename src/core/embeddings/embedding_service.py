@@ -80,6 +80,9 @@ def _load_backend(model_name: str, backend_name: str = EMBEDDING_BACKEND) -> Emb
         ):
             raise ValueError("Configured embedding sequence length exceeds the model architecture limit")
         encoder.max_seq_length = EMBEDDING_MAX_SEQUENCE_LENGTH
+        # A checkpoint saved as float16 runs about 4x slower on a CPU; the vectors are the same in float32.
+        if str(getattr(encoder, "device", "")) == "cpu":
+            encoder.float()
         return backend
     if backend_name == "huggingface_inference":
         return HuggingFaceInferenceEmbeddings(model_name=model_name)

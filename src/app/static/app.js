@@ -2669,9 +2669,9 @@ async function loadWorkspace(user) {
     $("#upload-access-step").hidden = !canClassify;
     if (canClassify) {
       $("#upload-role-options").innerHTML = roles.map((role) => {
-        const [label, description] = UPLOAD_ROLE_LABELS[role];
+        const [label] = UPLOAD_ROLE_LABELS[role];
         const locked = role === "admin";
-        return `<label class="upload-role-option"${locked ? ' style="opacity:.5" title="Administrators can always read every active document"' : ""}><input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}"${locked ? " checked disabled" : ""}><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(description)}</small></span></label>`;
+        return `<label class="upload-role-option"${locked ? ' style="opacity:.5" title="Administrators can always read every active document"' : ""}><input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}"${locked ? " checked disabled" : ""}><span><strong>${escapeHtml(label)}</strong></span></label>`;
       }).join("");
       $("#upload-role-options").querySelectorAll('input[name="allowed_roles"]').forEach((input) => {
         input.addEventListener("change", updateUploadRoleSelection);
@@ -3498,9 +3498,7 @@ function updateUploadRoleSelection() {
   const selectedRoles = [...$("#upload-role-options").querySelectorAll('input[name="allowed_roles"]:checked')]
     .filter((input) => input.value !== "admin");  // administrators can always read, so they are not counted
   const summary = $("#upload-role-selection");
-  summary.textContent = selectedRoles.length
-    ? `${selectedRoles.length} role${selectedRoles.length === 1 ? "" : "s"} plus administrators can retrieve this document.`
-    : "Only administrators can retrieve this document yet. Select a role to share it for document Q&A.";
+  summary.textContent = selectedRoles.length ? "" : "Only administrators can read it until you pick a role.";
 }
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -3569,8 +3567,7 @@ $("#upload-file").addEventListener("change", (event) => {
     title.value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
   }
   const error = validateUploadFile(file);
-  $("#upload-file-info").textContent = error || file.name + " · " + (file.size / 1024 / 1024).toFixed(1) + " MiB. "
-    + "The original stays private; review OCR output in Document Processing.";
+  $("#upload-file-info").textContent = error || file.name + " · " + (file.size / 1024 / 1024).toFixed(1) + " MiB";
   $("#upload-file-info").setAttribute("role", error ? "alert" : "status");
   updateQuickPdfButton();
 });

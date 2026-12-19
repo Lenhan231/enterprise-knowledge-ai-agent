@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=redesign-20261115a">
-  <link rel="stylesheet" href="/static/redesign.css?v=live-20261219">
-  <link rel="stylesheet" href="/static/neutral.css?v=live-20261219">
+  <link rel="stylesheet" href="/static/redesign.css?v=upload-20261220">
+  <link rel="stylesheet" href="/static/neutral.css?v=upload-20261220">
   <script>
     (function() {
       const saved = localStorage.getItem("app_theme");
@@ -316,7 +316,6 @@
         <div class="section-heading">
           <div>
             <h2>Upload a knowledge source</h2>
-            <p class="corpus-note">Add a document for Q&amp;A, assign its readers, and optionally route it as guidance for a Commerce decision domain.</p>
           </div>
         </div>
         <form id="upload-form" class="upload-form">
@@ -326,25 +325,23 @@
               <div class="upload-field upload-field-wide">
                 <label id="upload-file-label" for="upload-file">Document file</label>
                 <div id="upload-dropzone" class="upload-dropzone">
-                  <p><strong>Drop one file here</strong> or choose it from your device.</p>
+                  <p><strong>Drop a file here</strong></p>
                   <input id="upload-file" name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.gif,.webp,.svg,.heic,.heif,.avif" aria-describedby="upload-file-info" required>
-                  <small>PDF, DOCX, PPTX, XLSX, CSV, TXT, MD, PNG, JPG or TIF · up to 50 MiB.</small>
-                  <p id="upload-file-info" class="corpus-note" aria-live="polite">The original is stored privately. Scans use OCR and may need source-page review in Document Processing.</p>
+                  <small>PDF, Office, text or image · up to 50 MiB</small>
+                  <p id="upload-file-info" class="corpus-note" aria-live="polite"></p>
                 </div>
               </div>
               <div class="upload-field upload-field-wide">
                 <label id="upload-title-label" for="upload-title">Document title</label>
                 <input id="upload-title" name="title" required maxlength="200" placeholder="Filled from the filename; you can edit it">
-                <small id="upload-title-help" class="upload-field-hint">This title is shown in search results and the knowledge list.</small>
               </div>
             </div>
           </section>
 
           <fieldset id="upload-access-step" class="upload-access-step">
             <legend><span>2</span> Access</legend>
-            <small>Select who can retrieve this source in document Q&amp;A.</small>
             <div id="upload-role-options" class="upload-role-options"></div>
-            <p id="upload-role-selection" class="upload-role-selection" aria-live="polite">No roles selected yet.</p>
+            <p id="upload-role-selection" class="upload-role-selection" aria-live="polite"></p>
           </fieldset>
 
           <div class="upload-actions" style="display:flex;gap:10px;flex-wrap:wrap">
@@ -716,7 +713,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=live-20261219" defer></script>
+  <script src="/static/app.js?v=upload-20261220" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

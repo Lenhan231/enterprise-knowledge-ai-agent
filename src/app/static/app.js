@@ -59,6 +59,7 @@ function syntheticPolicySourcePageUrl(source) {
 }
 
 function selectWorkspaceTab(name) {
+  if (name === "home") name = "general-chat";  // the business overview is hidden with the dashboard
   const button = $(`[data-tab-target="${name}"]`);
   if (!currentUser || name !== "home" && (!button || button.hidden)) return;
   activeTab = name;
@@ -100,8 +101,9 @@ function hasPermission(user, permission) {
 function syncWorkspaceTabs(user = currentUser) {
   const available = {
     // General Chat is the one chat (with Route to); the Reports tab (id "knowledge") keeps the report generator; its old chat box stays hidden.
-    dashboard: hasPermission(user, "view_analytics"),
-    knowledge: hasPermission(user, "view_analytics"),
+    // Hidden: the dashboard and report screens (their code stays).
+    dashboard: false,
+    knowledge: false,
     "general-chat": hasPermission(user, "ask_documents"),
     upload: hasPermission(user, "upload_documents"),
     "invoice-review": hasPermission(user, "upload_documents"),
@@ -114,8 +116,8 @@ function syncWorkspaceTabs(user = currentUser) {
   document.querySelectorAll(".workspace-tab").forEach((button) => {
     button.hidden = !available[button.dataset.tabTarget];
   });
-  if (activeTab === "home" ? !available.dashboard : !available[activeTab]) {
-    activeTab = available.processing ? "processing" : available["general-chat"] ? "general-chat" : available.upload ? "upload" : available["ocr-lab"] ? "ocr-lab" : "home";
+  if (activeTab === "home" || !available[activeTab]) {
+    activeTab = available["general-chat"] ? "general-chat" : available.processing ? "processing" : available["general-chat"] ? "general-chat" : available.upload ? "upload" : available["ocr-lab"] ? "ocr-lab" : "home";
   }
   selectWorkspaceTab(activeTab);
 }

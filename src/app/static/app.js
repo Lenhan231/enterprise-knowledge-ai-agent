@@ -106,7 +106,7 @@ function syncWorkspaceTabs(user = currentUser) {
     knowledge: false,
     "general-chat": hasPermission(user, "ask_documents"),
     upload: hasPermission(user, "upload_documents"),
-    "invoice-review": hasPermission(user, "upload_documents"),
+    "invoice-review": false,  // hidden, like dashboard and reports
     processing: hasPermission(user, "process_documents"),
     "ocr-lab": hasPermission(user, "run_upload_tests") || hasPermission(user, "review_upload_tests"),
     "knowledge-management": hasPermission(user, "manage_knowledge"),
@@ -2552,7 +2552,8 @@ async function loadWorkspace(user) {
   $("#logout-button").hidden = false;
   const canUseAnalytics = hasPermission(user, "view_analytics");
   $("#reports-workspace").hidden = !canUseAnalytics;
-  ["#analytics-agent-card", "#inventory-agent-card", "#report-agent-card", "#report-agent-form-section", "#chat-prompt-sales"].forEach((selector) => {
+  $("#chat-prompt-sales").hidden = true;  // the SQL agent is hidden from the chat controls
+  ["#analytics-agent-card", "#inventory-agent-card", "#report-agent-card", "#report-agent-form-section"].forEach((selector) => {
     $(selector).hidden = !canUseAnalytics;
   });
   const salesRoute = $("#general-chat-mode option[value='sql']");
@@ -2562,10 +2563,7 @@ async function loadWorkspace(user) {
     $("#general-chat-mode").value = "auto";
     $("#general-chat-mode").dispatchEvent(new Event("change"));
   }
-  $("#general-chat-question").placeholder = canUseAnalytics ? "Ask about your documents or the sales data…" : "Ask about your documents…";
-  ["sql"].forEach((mode) => {
-    $("#agent-mode option[value='" + mode + "']").hidden = !canUseAnalytics;
-  });
+  $("#general-chat-question").placeholder = "Ask about your documents…";
   if (!canUseAnalytics && $("#agent-mode").value === "sql") {
     $("#agent-mode").value = "knowledge";
   }
@@ -3913,7 +3911,7 @@ $("#sidebar-toggle").addEventListener("click", () => {
   const sync = () => { wrap.querySelector(".route-pill-text").textContent = text(); pill.setAttribute("aria-label", `Route to: ${text()}`); };
   const close = () => { menu.hidden = true; pill.setAttribute("aria-expanded", "false"); pill.classList.remove("is-open"); };
   const open = () => {
-    const options = [...select.options];
+    const options = [...select.options].filter((option) => !option.hidden);
     const ordered = [...options.filter((option) => !option.selected), ...options.filter((option) => option.selected)];
     menu.innerHTML = ordered.map((option) => `<button type="button" role="menuitemradio" aria-checked="${option.selected}" data-value="${escapeHtml(option.value)}"${option.disabled ? ` disabled aria-disabled="true" title="${escapeHtml(option.title)}"` : ""}><span>${escapeHtml(option.textContent)}</span>${option.selected ? '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.2 8.5L6.5 11.8L13 4.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ""}</button>`).join("");
     menu.hidden = false;

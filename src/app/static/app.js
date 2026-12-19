@@ -1419,7 +1419,7 @@ function answerOutcome(data, citations) {
   // Bilingual corpora hold each policy twice; show the copy in the answer's language when there is one.
   const sameLanguage = listed.filter((item) => /(^|[^A-Z])VN([^A-Z]|$)/.test(item.document || "") === vi);
   const nearest = sameLanguage.length ? sameLanguage : listed;
-  const nearby = nearest.length ? `
+  const nearby = nearest.length && !data.retrieved?.length ? `
     <div class="answer-nearby">
       <p class="answer-nearby-title">${text.nearbyTitle}</p>
       <ul>${nearest.map((item) => `<li><strong>${escapeHtml(item.section || documentLabel(item.document))}</strong>${item.section ? `<span>${escapeHtml(documentLabel(item.document))}</span>` : ""}</li>`).join("")}</ul>
@@ -1588,12 +1588,12 @@ function renderAnswer(data, panel = $("#answer-panel"), shouldScroll = true) {
     ${outcome.next}
     ${renderAgentRows(data.data)}
     ${renderDashboardVisualization(data.data?.visualization)}
-    ${data.citation_validation_failed ? (data.decision_validation_failure ? `<details class="answer-diagnostic"><summary>Admin diagnostic</summary><code>${escapeHtml(data.decision_validation_failure)}</code>${data.decision_validation_numeric_tokens?.length ? `<p>Unsupported numeric claims: ${data.decision_validation_numeric_tokens.map(escapeHtml).join(", ")}</p>` : ""}</details>` : "") : citations.length ? `
+    ${data.citation_validation_failed ? (data.decision_validation_failure ? `<details class="answer-diagnostic"><summary>Admin diagnostic</summary><code>${escapeHtml(data.decision_validation_failure)}</code>${data.decision_validation_numeric_tokens?.length ? `<p>Unsupported numeric claims: ${data.decision_validation_numeric_tokens.map(escapeHtml).join(", ")}</p>` : ""}</details>` : "") : citations.length || data.retrieved?.length ? `
       <div class="citations">
-        <div class="citation-header-row">
+        ${citations.length ? `<div class="citation-header-row">
           <h4>Sources (${citations.length})</h4>
           <span class="citation-count-badge">${citations.length} source${citations.length === 1 ? "" : "s"}</span>
-        </div>
+        </div>` : ""}
         ${citations.map((source) => {
           const href = uploadedSourcePageUrl(source.document_id, source.page_number)
             || syntheticPolicySourcePageUrl(source)
@@ -1645,7 +1645,7 @@ function renderAnswer(data, panel = $("#answer-panel"), shouldScroll = true) {
               </div>
             </article>`;
         }).join("")}
-        ${renderRetrievedChunks(data.retrieved)}
+        ${renderRetrievedChunks(data.retrieved, citations.length > 0)}
       </div>` : ""}
     ${routeDetails}
     ${tokenUsage}
@@ -1656,6 +1656,12 @@ function renderAnswer(data, panel = $("#answer-panel"), shouldScroll = true) {
   // The SQL result belongs with the sources: move it into the Sources column, under the source cards.
   const sourcesBox = panel.querySelector(".citations");
   if (sourcesBox) panel.querySelectorAll(".agent-data-result").forEach((block) => sourcesBox.appendChild(block));
+
+  // A source card is one line until clicked.
+  panel.querySelectorAll(".citation-title").forEach((title) => title.addEventListener("click", () => {
+    const card = title.closest(".citation");
+    setCitationOpen(card, !card.classList.contains("is-open"));
+  }));
 
   // Inline [S1] chips scroll to and highlight their source card.
   panel.querySelectorAll(".cite-ref").forEach((ref) => ref.addEventListener("click", (event) => {
@@ -1825,21 +1831,22 @@ function relevanceScore(raw, reranked) {
 
 // Every passage the answer model saw (metadata.retrieved), after the 21st.dev Retrieved Chunks list: rank, document,
 // page and used mark.
-function renderRetrievedChunks(rows) {
-  // The cited passages are already the source cards above; list only the other passages the model saw,
-  // keeping their overall rank so the order of retrieval stays visible.
-  if (!Array.isArray(rows) || !rows.some((row) => !row.used)) return "";
-  const items = rows.map((row, index) => row.used ? "" : (() => {
+function renderRetrievedChunks(rows, hasSources) {
+  // The cited passages are already the source cards above; list only the other passages the model saw (all of
+  // them when the answer cites none), keeping their overall rank. A row opens to show its text.
+  if (!Array.isArray(rows)) return "";
+  const listed = rows.map((row, index) => ({ row, rank: index + 1 })).filter(({ row }) => !(hasSources && row.used));
+  if (!listed.length) return "";
+  const items = listed.map(({ row, rank }) => {
     const page = row.page_number ? `trang ${escapeHtml(row.page_number)}` : Number.isInteger(row.chunk_index) ? `đoạn ${row.chunk_index}` : "";
-    return `<li class="retrieved-row${row.used ? " is-used" : ""}" data-rank="${index + 1}">
-      <span class="retrieved-rank">${index + 1}</span>
-      <span class="retrieved-doc"><strong>${escapeHtml(row.document || "")}</strong>${page ? ` <span>${page}</span>` : ""}</span>
-      ${row.used ? `<span class="citation-used">✓ Đã dùng</span>` : ""}
-    </li>`;
-  })()).join("");
-  const unused = rows.filter((row) => !row.used).length;
+    const head = `<span class="retrieved-rank">${rank}</span>
+      <span class="retrieved-doc"><strong>${escapeHtml(row.document || "")}</strong>${page ? ` <span>${page}</span>` : ""}</span>`;
+    return `<li data-rank="${rank}">${row.content
+      ? `<details><summary class="retrieved-row">${head}</summary><p class="retrieved-text">${escapeHtml(row.content)}</p></details>`
+      : `<div class="retrieved-row">${head}</div>`}</li>`;
+  }).join("");
   return `<div class="retrieved-chunks">
-    <div class="retrieved-head"><h5>Đoạn khác đã tìm, không dùng (${unused})</h5>
+    <div class="retrieved-head"><h5>${hasSources ? "Đoạn khác đã tìm, không dùng" : "Đoạn đã tìm"} (${listed.length})</h5>
     </div>
     <ol>${items}</ol>
   </div>`;

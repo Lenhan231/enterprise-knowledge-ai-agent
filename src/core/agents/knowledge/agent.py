@@ -136,7 +136,8 @@ class KnowledgeAgent(BaseAgent):
             metadata["retrieved"] = [
                 {"source_id": context["source_id"], "document": context["document_name"],
                  "chunk_index": context["chunk_index"], "page_number": (context.get("metadata") or {}).get("page_number"),
-                 "score": context.get("similarity_score"), "used": context["source_id"] in cited}
+                 "score": context.get("similarity_score"), "used": context["source_id"] in cited,
+                 "content": context["content"]}
                 for context in result.contexts
             ]
         if result.verification is not None:

@@ -2054,6 +2054,25 @@ $("#answer-model").addEventListener("change", async (event) => {
   }
 });
 
+// Retrieval and Tokens follow new questions while one of them is on screen. Redrawn only on new data,
+// so an entry someone has opened stays open.
+const liveMonitors = [["#monitoring-retrieval", "/api/admin/retrieval-log", renderRetrievalLog],
+  ["#monitoring-tokens", "/api/admin/llm-usage", renderTokenUsage]];
+const liveMonitorData = {};
+setInterval(async () => {
+  for (const [selector, path, render] of liveMonitors) {
+    if (document.hidden || !$(selector)?.offsetParent) continue;
+    try {
+      const data = await api(path);
+      const text = JSON.stringify(data);
+      if (liveMonitorData[path] !== text) render(data);
+      liveMonitorData[path] = text;
+    } catch {
+      // the next tick tries again; the Refresh button reports errors
+    }
+  }
+}, 5000);
+
 async function refreshAgentMonitoring() {
   const button = $("#monitoring-refresh");
   button.disabled = true;

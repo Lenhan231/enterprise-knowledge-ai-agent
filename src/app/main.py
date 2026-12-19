@@ -232,8 +232,6 @@ def _commerce_reference_metadata(
     }
 
 
-
-
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     username: str = Field(min_length=1, max_length=100)
@@ -633,17 +631,11 @@ def _finish_document_upload(
         chunk["metadata"].pop("title", None)
         chunk["metadata"].pop("author", None)
     from core.database.parser_chunks_repository import ParserChunksRepository
-    from core.database.structured_store import StructuredDataStore
 
     on_stage("save_parser_chunks")
     parsed_repository = ParserChunksRepository(**database)
     try:
         parsed_repository.replace_document(document_id, chunks)
-        structured_store = StructuredDataStore(**database)
-        try:
-            structured_store.save_document_tables(document_id, title.strip(), processed["tables"])
-        finally:
-            structured_store.close()
     finally:
         parsed_repository.close()
 
@@ -1705,36 +1697,6 @@ def inspect_processed_chunks(
     finally:
         if repository is not None:
             repository.close()
-
-
-@app.get("/api/admin/processing/{document_id}/tables")
-def inspect_extracted_tables(
-    document_id: str, table_offset: int = 0, table_limit: int = 50,
-    row_offset: int = 0, row_limit: int = 100,
-    user: dict = Depends(require_permission("process_documents")),
-):
-    from core.database.structured_store import StructuredDataStore
-
-    store = StructuredDataStore()
-    try:
-        tables = store.get_document_tables(
-            document_id, company=CORPUS_COMPANY, table_offset=table_offset,
-            table_limit=table_limit, row_offset=row_offset, row_limit=row_limit,
-        )
-        if not tables:
-            raise HTTPException(404, "No extracted tables found in the active company corpus")
-        return {
-            "document_id": document_id,
-            "table_offset": table_offset,
-            "table_limit": table_limit,
-            "row_offset": row_offset,
-            "row_limit": row_limit,
-            "tables": tables,
-        }
-    except ValueError as error:
-        raise HTTPException(422, str(error)) from error
-    finally:
-        store.close()
 
 
 def _uploaded_source_response(document_id: str, user: dict) -> Response:

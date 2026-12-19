@@ -106,16 +106,6 @@ class CommerceDashboardApiTest(unittest.TestCase):
         self.assertIn("Only an admin", response.json()["detail"])
 
 
-
-
-
-
-
-
-
-
-
-
     def test_access_matrix_matches_actual_role_capabilities(self):
         matrix = access_matrix({"sub": "admin"})
         permissions = {row["role"]: set(row["permissions"]) for row in matrix["roles"]}
@@ -436,55 +426,6 @@ class CommerceDashboardApiTest(unittest.TestCase):
         indexed.close.assert_called_once()
         parsed.close.assert_not_called()
 
-    def test_processing_owner_can_inspect_company_scoped_extracted_tables(self):
-        environment = {
-            "AUTH_SECRET_KEY": "test-secret-key-that-is-at-least-32-bytes-long",
-            "DEMO_DOCUMENT_PROCESSING_OWNER_USERNAME": "processor-test",
-            "DEMO_DOCUMENT_PROCESSING_OWNER_PASSWORD": "processor-password",
-        }
-        store = Mock()
-        store.get_document_tables.return_value = [{
-            "page_number": 2, "table_index": 0, "columns": ["Metric", "Value"],
-            "rows": [{"Metric": "Revenue", "Value": "100"}], "row_count": 1,
-            "metadata": {"parser": "test"},
-        }]
-        with patch.dict("os.environ", environment, clear=False), \
-             patch("core.database.structured_store.StructuredDataStore", return_value=store), \
-             TestClient(app) as client:
-            login = client.post("/api/auth/login", json={
-                "username": "processor-test", "password": "processor-password",
-            })
-            self.assertEqual(login.status_code, 200)
-            response = client.get(
-                "/api/admin/processing/UPLOAD-1/tables?table_offset=1&row_offset=5&row_limit=20"
-            )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["tables"][0]["rows"][0]["Metric"], "Revenue")
-        store.get_document_tables.assert_called_once_with(
-            "UPLOAD-1", company=CORPUS_COMPANY, table_offset=1, table_limit=50,
-            row_offset=5, row_limit=20,
-        )
-        store.close.assert_called_once()
-
-    def test_employee_cannot_inspect_extracted_tables(self):
-        environment = {
-            "AUTH_SECRET_KEY": "test-secret-key-that-is-at-least-32-bytes-long",
-            "DEMO_VIEWER_USERNAME": "viewer-test",
-            "DEMO_VIEWER_PASSWORD": "viewer-password",
-        }
-        store = Mock()
-        with patch.dict("os.environ", environment, clear=False), \
-             patch("core.database.structured_store.StructuredDataStore", return_value=store), \
-             TestClient(app) as client:
-            login = client.post("/api/auth/login", json={
-                "username": "viewer-test", "password": "viewer-password",
-            })
-            self.assertEqual(login.status_code, 200)
-            response = client.get("/api/admin/processing/UPLOAD-1/tables")
-
-        self.assertEqual(response.status_code, 403)
-        store.get_document_tables.assert_not_called()
 
     def test_processing_owner_can_open_private_uploaded_pdf_at_source_review(self):
         environment = {

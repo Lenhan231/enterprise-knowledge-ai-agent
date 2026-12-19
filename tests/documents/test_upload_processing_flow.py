@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from app import main as app_main  # noqa: E402
-from core.database.structured_store import StructuredDataStore  # noqa: E402
 from document_processing.document_processor import DocumentProcessor  # noqa: E402
 
 
@@ -208,7 +207,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
         document_repo = MagicMock()
         storage = MagicMock()
         storage.storage.from_.return_value.upload.return_value = None
-        structured_store = MagicMock()
         chunk_repository = MagicMock()
         embedding = MagicMock(model_name="test-embedding", max_sequence_length=2048)
         embedding.embed_documents.side_effect = lambda texts: [[0.1, 0.2] for _ in texts]
@@ -220,7 +218,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
             patch("core.embeddings.embedding_service.EmbeddingService", return_value=embedding),
             patch("core.tokenization.token_counter.TokenCounter") as counter_cls,
             patch("core.database.document_chunks_repository.DocumentChunkRepository", return_value=chunk_repository),
-            patch("core.database.structured_store.StructuredDataStore", return_value=structured_store),
             patch("core.database.parser_chunks_repository.ParserChunksRepository"),
             patch.dict("os.environ", {
                 "DOCUMENT_PADDLE_LAYOUT": "false",
@@ -248,16 +245,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
         self.assertEqual(response["ocr_chunk_count"], 3)
         self.assertEqual(response["table_count"], 1)
         self.assertEqual(response["indexed_chunk_count"], response["parser_chunk_count"])
-        saved_tables = structured_store.save_document_tables.call_args.args[2]
-        self.assertEqual(saved_tables[0]["metadata"]["ocr"]["language"], "eng")
-        self.assertEqual(saved_tables[0]["columns"], [
-            "Region", "Delivered sample orders", "Median transit days", "Avg fee units",
-        ])
-        self.assertEqual(saved_tables[0]["rows"], [
-            {"Region": "East", "Delivered sample orders": "120", "Median transit days": "3.0", "Avg fee units": "42.50"},
-            {"Region": "Central", "Delivered sample orders": "95", "Median transit days": "4.0", "Avg fee units": "48.75"},
-            {"Region": "West", "Delivered sample orders": "80", "Median transit days": "5.0", "Avg fee units": "55.25"},
-        ])
         indexed = chunk_repository.replace_document.call_args.args[1]
         self.assertEqual(len(indexed), response["indexed_chunk_count"])
         self.assertEqual(sum(bool(row[3].get("ocr")) for row in indexed), response["ocr_chunk_count"])
@@ -282,7 +269,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
             patch("core.embeddings.embedding_service.EmbeddingService", return_value=embedding),
             patch("core.tokenization.token_counter.TokenCounter") as counter_cls,
             patch("core.database.document_chunks_repository.DocumentChunkRepository", return_value=chunk_repository),
-            patch("core.database.structured_store.StructuredDataStore"),
             patch("core.database.parser_chunks_repository.ParserChunksRepository"),
             patch(
                 "document_processing.document_processor.DocumentProcessor.process",
@@ -327,37 +313,10 @@ class UploadProcessingFlowTest(unittest.TestCase):
             route.path for route in app_main.app.routes
         })
 
-    def test_structured_table_inspection_is_company_scoped_and_paginated(self):
-        connection = MagicMock()
-        cursor = connection.cursor.return_value.__enter__.return_value
-        cursor.description = [MagicMock(name="id"), MagicMock(name="page_number")]
-        cursor.fetchall.return_value = [{
-            "id": "DOC-1:page:2:table:0", "page_number": 2, "table_index": 0,
-            "columns": ["Metric", "Value"], "metadata": {"parser": "test"},
-            "row_count": 130, "rows": [{"Metric": "Revenue", "Value": "100"}],
-        }]
-        store = StructuredDataStore(connection=connection)
-
-        result = store.get_document_tables(
-            "DOC-1", company="Example Retailer", table_offset=2, table_limit=10,
-            row_offset=30, row_limit=50,
-        )
-
-        self.assertEqual(result[0]["row_count"], 130)
-        query, params = cursor.execute.call_args.args
-        self.assertIn("t.metadata->>'company' = %s", query)
-        self.assertIn("LIMIT %s OFFSET %s", query)
-        self.assertEqual(params, (50, 30, "DOC-1", "Example Retailer", 10, 2))
-
-    def test_structured_table_inspection_rejects_unbounded_page_sizes(self):
-        store = StructuredDataStore(connection=MagicMock())
-        with self.assertRaisesRegex(ValueError, "table_limit"):
-            store.get_document_tables("DOC-1", company="Example Retailer", row_limit=1000)
 
     @unittest.skipUnless(importlib.util.find_spec("docling_core"), "Docling optional extra is not installed")
     def test_docx_section_title_flows_through_upload_into_retrieval_chunks(self):
         document_repo = MagicMock()
-        structured_store = MagicMock()
         storage = MagicMock()
         storage.storage.from_.return_value.upload.return_value = None
         embedding = MagicMock(model_name="test-embedding", max_sequence_length=100)
@@ -370,7 +329,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
             patch("core.embeddings.embedding_service.EmbeddingService", return_value=embedding),
             patch("core.tokenization.token_counter.TokenCounter") as counter_cls,
             patch("core.database.document_chunks_repository.DocumentChunkRepository") as chunks_cls,
-            patch("core.database.structured_store.StructuredDataStore", return_value=structured_store),
             patch("core.database.parser_chunks_repository.ParserChunksRepository") as parsed_cls,
         ):
             counter_cls.return_value.split_text.side_effect = lambda text, **kwargs: [text]
@@ -405,9 +363,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
         self.assertNotIn("embedding_model", parsed[0]["metadata"])
         parsed_table_chunk = next(chunk for chunk in parsed if chunk["metadata"].get("layout_type") == "table")
         self.assertIn("Metric: Revenue | Amount: 100 billion VND", parsed_table_chunk["text"])
-        saved_table = structured_store.save_document_tables.call_args.args[2][0]
-        self.assertEqual(saved_table["columns"], ["Metric", "Amount"])
-        self.assertEqual(saved_table["rows"], [{"Metric": "Revenue", "Amount": "100 billion VND"}])
 
     def test_embedding_failure_keeps_parsed_upload_for_retry_and_marks_document_failed(self):
         document_repo = MagicMock()
@@ -427,7 +382,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
             patch("core.embeddings.embedding_service.EmbeddingService", side_effect=RuntimeError("model unavailable")),
             patch("core.tokenization.token_counter.TokenCounter") as counter_cls,
             patch("core.database.document_chunks_repository.DocumentChunkRepository") as chunks_cls,
-            patch("core.database.structured_store.StructuredDataStore") as structured_cls,
             patch("core.database.parser_chunks_repository.ParserChunksRepository", return_value=parsed_repository),
         ):
             counter_cls.return_value.split_text.side_effect = lambda text, **kwargs: [text]
@@ -451,7 +405,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
             document_repo.register_upload.call_args.args[0]["document_id"], "failed",
         )
         chunks_cls.return_value.replace_document.assert_not_called()
-        structured_cls.return_value.save_document_tables.assert_called_once()
         storage.storage.from_.return_value.remove.assert_not_called()
 
     def test_parser_output_remains_model_independent_when_embedding_chunks_are_split(self):
@@ -475,10 +428,10 @@ class UploadProcessingFlowTest(unittest.TestCase):
             patch("core.tokenization.embedding_chunker.rq2_windows",
                   return_value=[extracted_text[:18], extracted_text[18:]]),
             patch("core.database.document_chunks_repository.DocumentChunkRepository") as chunks_cls,
-            patch("core.database.structured_store.StructuredDataStore"),
             patch("core.database.parser_chunks_repository.ParserChunksRepository", return_value=parsed_repo),
         ):
             counter_cls.return_value.split_text.return_value = [extracted_text[:18], extracted_text[18:]]
+            counter_cls.return_value.tokenizer.num_special_tokens_to_add.return_value = 2
             counter_cls.return_value.count.return_value = 4
             result = asyncio.run(app_main.upload_document(
                 request=None, file=UploadFile(filename="report.pdf", file=io.BytesIO(b"%PDF-1.7 test")),
@@ -499,7 +452,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
     def test_borderless_pdf_table_flows_through_upload_to_structured_store(self):
         source = borderless_financial_pdf()
         document_repo = MagicMock()
-        structured_store = MagicMock()
         storage = MagicMock()
         storage.storage.from_.return_value.upload.return_value = None
         embedding = MagicMock(model_name="test-embedding", max_sequence_length=100)
@@ -518,7 +470,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
             patch("core.embeddings.embedding_service.EmbeddingService", return_value=embedding),
             patch("core.tokenization.token_counter.TokenCounter") as counter_cls,
             patch("core.database.document_chunks_repository.DocumentChunkRepository") as chunks_cls,
-            patch("core.database.structured_store.StructuredDataStore", return_value=structured_store),
             patch("core.database.parser_chunks_repository.ParserChunksRepository") as parsed_cls,
             patch.dict("os.environ", {
                 "DOCUMENT_PADDLE_FORMULA_RECOGNITION": "true",
@@ -545,13 +496,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
         self.assertTrue(processor_settings["paddle_formula_recognition"])
         self.assertTrue(processor_settings["paddle_chart_recognition"])
         self.assertTrue(processor_settings["vision_captioning"])
-        saved_tables = structured_store.save_document_tables.call_args.args[2]
-        self.assertEqual(len(saved_tables), 1)
-        self.assertEqual(saved_tables[0]["columns"], ["label", "31/12/2024", "31/12/2023"])
-        self.assertEqual(saved_tables[0]["rows"][-1], {
-            "label": "Assets", "31/12/2024": "500", "31/12/2023": "450",
-        })
-        self.assertEqual(saved_tables[0]["metadata"]["table_extraction_method"], "pymupdf.find_tables_text_aligned_columns")
         chunks_cls.return_value.replace_document.assert_called_once()
 
 
@@ -559,7 +503,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
     def test_pptx_table_flows_from_upload_to_structured_store(self):
         source = pptx_with_table()
         document_repo = MagicMock()
-        structured_store = MagicMock()
         storage = MagicMock()
         storage.storage.from_.return_value.upload.return_value = None
         embedding = MagicMock(model_name="test-embedding", max_sequence_length=100)
@@ -572,7 +515,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
             patch("core.embeddings.embedding_service.EmbeddingService", return_value=embedding),
             patch("core.tokenization.token_counter.TokenCounter") as counter_cls,
             patch("core.database.document_chunks_repository.DocumentChunkRepository") as chunks_cls,
-            patch("core.database.structured_store.StructuredDataStore", return_value=structured_store),
             patch("core.database.parser_chunks_repository.ParserChunksRepository") as parsed_cls,
         ):
             counter_cls.return_value.split_text.side_effect = lambda text, **kwargs: [text]
@@ -591,11 +533,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
             ))
 
         self.assertEqual(response["processing_status"], "ready")
-        saved_tables = structured_store.save_document_tables.call_args.args[2]
-        self.assertEqual(saved_tables[0]["page_number"], 1)
-        self.assertEqual(saved_tables[0]["columns"], ["Year", "Revenue"])
-        self.assertEqual(saved_tables[0]["rows"], [{"Year": "2024", "Revenue": "100 VND"}])
-        self.assertEqual(saved_tables[0]["metadata"]["slide_number"], 1)
         document_repo.update_processing_status.assert_called_with(response["document_id"], "ready")
         chunks_cls.return_value.replace_document.assert_called_once()
 
@@ -603,7 +540,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
     def test_xlsx_formula_metadata_flows_from_upload_to_structured_store(self):
         source = xlsx_with_formula()
         document_repo = MagicMock()
-        structured_store = MagicMock()
         storage = MagicMock()
         storage.storage.from_.return_value.upload.return_value = None
         embedding = MagicMock(model_name="test-embedding", max_sequence_length=100)
@@ -616,7 +552,6 @@ class UploadProcessingFlowTest(unittest.TestCase):
             patch("core.embeddings.embedding_service.EmbeddingService", return_value=embedding),
             patch("core.tokenization.token_counter.TokenCounter") as counter_cls,
             patch("core.database.document_chunks_repository.DocumentChunkRepository") as chunks_cls,
-            patch("core.database.structured_store.StructuredDataStore", return_value=structured_store),
             patch("core.database.parser_chunks_repository.ParserChunksRepository") as parsed_cls,
         ):
             counter_cls.return_value.split_text.side_effect = lambda text, **kwargs: [text]
@@ -635,49 +570,9 @@ class UploadProcessingFlowTest(unittest.TestCase):
             ))
 
         self.assertEqual(response["processing_status"], "ready")
-        saved_tables = structured_store.save_document_tables.call_args.args[2]
-        self.assertEqual(saved_tables[0]["metadata"]["formulas"], [{
-            "cell": "B2", "formula": "=SUM(B1:B1)", "formula_type": None,
-            "formula_ref": None, "cached_value": "100",
-        }])
         self.assertEqual(document_repo.update_processing_status.call_args.args[1], "ready")
         chunks_cls.return_value.replace_document.assert_called_once()
 
-    def test_structured_store_binds_formula_metadata_as_jsonb(self):
-        connection = MagicMock()
-        store = StructuredDataStore(connection=connection)
-        formulas = [{"cell": "B2", "formula": "=SUM(B1:B1)", "cached_value": "100"}]
-        row_cell_bboxes = [{"label": [10, 20, 50, 30], "2024": [100, 20, 130, 30]}]
-
-        store.save_document_tables("DOC-1", "Finance", [{
-            "page_number": 1, "table_index": 0, "columns": ["Value"],
-            "rows": [{"Value": "100"}],
-            "metadata": {"formulas": formulas, "row_cell_bboxes": row_cell_bboxes},
-            "context": {"table_title": "Revenue summary", "unit": "VND"},
-        }])
-
-        cursor = connection.cursor.return_value.__enter__.return_value
-        insert_params = cursor.execute.call_args.args[1]
-        self.assertEqual(insert_params[-1].obj["formulas"], formulas)
-        self.assertEqual(insert_params[-1].obj["row_cell_bboxes"], row_cell_bboxes)
-        self.assertEqual(insert_params[-1].obj["table_context"]["table_title"], "Revenue summary")
-        record_params = cursor.executemany.call_args.args[1]
-        self.assertEqual(record_params[0][3].obj, {"Value": "100"})
-
-    def test_unpaginated_table_uses_internal_page_sentinel_without_source_page_metadata(self):
-        connection = MagicMock()
-        store = StructuredDataStore(connection=connection)
-        store.save_document_tables("DOC-1", "Finance", [{
-            "table_index": 0, "columns": ["Metric"], "rows": [{"Metric": "Revenue"}],
-            "metadata": {"format": "XLSX", "sheet_name": "Summary"},
-        }])
-
-        cursor = connection.cursor.return_value.__enter__.return_value
-        insert_params = cursor.execute.call_args.args[1]
-        self.assertEqual(insert_params[0], "DOC-1:unpaginated:table:0")
-        self.assertEqual(insert_params[3], 0)
-        self.assertEqual(insert_params[-1].obj["sheet_name"], "Summary")
-        self.assertNotIn("page_number", insert_params[-1].obj)
 
     def test_failed_upload_can_retry_embedding_from_saved_parser_output(self):
         document_id = "UPLOAD-FAILED-1"

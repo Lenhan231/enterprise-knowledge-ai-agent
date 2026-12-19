@@ -887,34 +887,6 @@ function renderParsedChunks(chunks, documentId) {
   }).join("") || '<p class="loading-card">No parsed passages at this offset.</p>';
 }
 
-function renderExtractedTables(tables, documentId) {
-  $("#parsed-table-list").innerHTML = tables.map((table) => {
-    const columns = Array.isArray(table.columns) ? table.columns : [];
-    const rows = Array.isArray(table.rows) ? table.rows : [];
-    const pageNumber = table.page_number;
-    const isPdf = String(table.metadata?.format || "").toLowerCase() === "pdf"
-      || /\.pdf(?:$|[?#])/i.test(String(table.metadata?.source_url || ""));
-    const sourceUrl = uploadedSourcePageUrl(documentId, isPdf ? pageNumber : null)
-      || sourcePageUrl(table.metadata?.source_url, isPdf ? pageNumber : null);
-    const sourceLabel = isPdf && pageNumber ? `Open original PDF · page ${formatNumber(pageNumber)}` : "Open original document";
-    const continuation = [
-      table.metadata?.continued_from_page && `Continued from page ${formatNumber(table.metadata.continued_from_page)}`,
-      table.metadata?.continued_to_page && `Continues on page ${formatNumber(table.metadata.continued_to_page)}`,
-    ].filter(Boolean).join(" · ");
-    const sourceLocation = table.page_number
-      ? `Page ${formatNumber(table.page_number)}`
-      : table.metadata?.sheet_name ? `Sheet ${escapeHtml(table.metadata.sheet_name)}`
-        : table.metadata?.slide_number ? `Slide ${formatNumber(table.metadata.slide_number)}` : null;
-    return `<article class="candidate-row">
-      <div class="candidate-heading"><strong>${sourceLocation ? `${sourceLocation} · ` : ""}Table ${formatNumber(table.table_index + 1)}</strong><span>${formatNumber(table.row_count)} rows · showing ${formatNumber(rows.length)}</span></div>
-      ${continuation ? `<p class="corpus-note">${escapeHtml(continuation)}</p>` : ""}
-      ${sourceUrl ? `<a class="document-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(sourceLabel)}</a>` : ""}
-      <div class="extracted-table-wrap"><table class="extracted-table"><thead><tr>${columns.map((column) => `<th>${escapeHtml(column)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${columns.map((column) => `<td>${escapeHtml(row?.[column] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-      <details class="candidate-source"><summary>Table metadata</summary><pre>${escapeHtml(JSON.stringify(table.metadata, null, 2))}</pre></details>
-    </article>`;
-  }).join("") || '<p class="loading-card">No structured tables were extracted from this document.</p>';
-}
-
 async function loadOcrTestRuns() {
   const result = await api("/api/upload-tests");
   $("#ocr-test-runs").innerHTML = result.runs.map((run) => {
@@ -2952,7 +2924,6 @@ $("#parsed-chunk-form").addEventListener("submit", async (event) => {
   delete event.currentTarget.dataset.stage;
   delete event.currentTarget.dataset.sourceChunkId;
   $("#parsed-chunk-list").innerHTML = '<p class="loading-card">Loading saved parser output…</p>';
-  $("#parsed-table-list").innerHTML = '<p class="loading-card">Loading extracted tables…</p>';
   try {
     const sourceChunkParameter = Number.isInteger(sourceChunkId) && sourceChunkId > 0
       ? `&source_chunk_id=${sourceChunkId}` : "";
@@ -2964,14 +2935,6 @@ $("#parsed-chunk-form").addEventListener("submit", async (event) => {
     }
   } catch (error) {
     $("#parsed-chunk-list").innerHTML = `<p class="loading-card">${escapeHtml(error.message)}</p>`;
-  }
-  try {
-    const result = await api(`/api/admin/processing/${encodeURIComponent(documentId)}/tables?row_limit=100`);
-    renderExtractedTables(result.tables, documentId);
-  } catch (error) {
-    $("#parsed-table-list").innerHTML = error.status === 404
-      ? '<p class="loading-card">No structured tables were extracted from this document.</p>'
-      : `<p class="loading-card">${escapeHtml(error.message)}</p>`;
   }
 });
 

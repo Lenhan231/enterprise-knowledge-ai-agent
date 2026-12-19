@@ -81,3 +81,18 @@ def test_rerank_top_zero_searches_without_the_reranker():
     with patch.object(search_settings, "load", return_value=saved):
         asyncio.run(agent.run(AgentRequest(question="q", identity=identity)))
     assert (seen[0]["retrieval_method"], seen[0]["limit"]) == ("dense", 8)
+
+
+def test_s0_shows_an_unsourced_answer_only_when_the_instruction_allows_it():
+    from core.agents.knowledge.rag_service import RAGService
+
+    contexts = [{"source_id": "S1", "document_name": "p.pdf", "chunk_index": 0, "content": "x",
+                 "metadata": {"document_id": "D"}}]
+    llm = SimpleNamespace(generate=lambda prompt, **_: "Tôi là chatbot [S0].")
+    rag = RAGService(SimpleNamespace(), llm)
+    with patch.object(search_settings, "_saved", return_value={"instruction": "Câu chào thì ghi [S0]."}):
+        allowed = rag.generate_from_contexts("bạn là ai", contexts)
+    assert (allowed.answer, allowed.contexts, allowed.source_ids) == ("Tôi là chatbot.", [], [])
+    with patch.object(search_settings, "_saved", return_value={}):
+        refused = rag.generate_from_contexts("bạn là ai", contexts)
+    assert refused.withheld_draft == "Tôi là chatbot [S0]."

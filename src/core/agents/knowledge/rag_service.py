@@ -307,6 +307,13 @@ class RAGService:
             )
 
         source_ids = extract_source_ids(answer)
+        # "[S0]" means "needs no document" (who are you, greetings), honoured only when the administrator's
+        # instruction asks for it. Alone it shows the answer without sources; beside real ones it is dropped.
+        if "S0" in source_ids and "[S0]" in search_settings.instruction():
+            answer = re.sub(r"[ \t]*\[S0\]", "", _normalize_source_citations(answer)).strip()
+            source_ids = [source for source in source_ids if source != "S0"]
+            if not source_ids:
+                return RAGResult(answer=answer, prompt_sha256=prompt_sha256)
         unknown_source_ids = set(source_ids) - {context["source_id"] for context in contexts}
         if not source_ids or unknown_source_ids:
             # Still fail closed, but with the verifier's user-facing message instead of a 503.

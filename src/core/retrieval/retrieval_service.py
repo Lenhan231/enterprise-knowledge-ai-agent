@@ -171,11 +171,14 @@ class RetrievalService:
                 retrieval_details["effective_method"] = (
                     "dense_rerank" if retrieval_details.get("dense_fallback") else method
                 )
-            retrieval_details["embedding_model"] = getattr(self.embedding_service, "model_name", None)
             radius = int(os.getenv("KNOWLEDGE_CONTEXT_RADIUS", "0"))
             if radius and chunks:
                 chunks, parent_contexts = _expand_neighbours(self.repository, chunks, radius, company, roles)
                 retrieval_details["context_radius"] = radius
+
+        # Recorded for every search that embedded the question, reranked or not.
+        if query_embedding is not None:
+            retrieval_details.setdefault("embedding_model", getattr(self.embedding_service, "model_name", None))
 
         results = []
         for rank, chunk in enumerate(chunks, start=1):

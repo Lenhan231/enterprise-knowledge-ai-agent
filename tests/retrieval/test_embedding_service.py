@@ -102,7 +102,7 @@ def test_article_windows_follow_rq2_size_stride_and_flush_end():
             for word in text.split(" "):
                 offsets.append((pos, pos + len(word)))
                 pos += len(word) + 1
-            return {"offset_mapping": offsets}
+            return {"offset_mapping": offsets, "input_ids": [0] * len(offsets)}
 
     class Counter:
         tokenizer = Tok()

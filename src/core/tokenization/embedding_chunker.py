@@ -34,7 +34,16 @@ def rq2_windows(token_counter: TokenCounter, text: str, size: int, stride: int =
     if len(offsets) <= size:
         return [text]
     starts = list(range(0, len(offsets) - size, stride)) + [len(offsets) - size]
-    return [text[offsets[start][0]:offsets[start + size - 1][1]] for start in starts]
+    windows = []
+    for start in starts:
+        end = start + size - 1
+        part = text[offsets[start][0]:offsets[end][1]]
+        # Tokenizing the slice on its own can differ at the edges; shrink until it really fits.
+        while end > start and len(token_counter.tokenizer(part, add_special_tokens=False)["input_ids"]) > size:
+            end -= 1
+            part = text[offsets[start][0]:offsets[end][1]]
+        windows.append(part)
+    return windows
 
 
 def build_embedding_chunks(

@@ -77,6 +77,10 @@ function selectWorkspaceTab(name) {
   if (name === "dashboard") window.dashboardWorkspace?.show();
   if (name === "knowledge") window.reportWorkspace?.show();
   if (name === "upload") void refreshPdfJobs();
+  if (name === "configuration") {
+    void refreshSearchSettings();
+    void refreshAnswerInstruction();
+  }
   $("#workspace-main").classList.toggle("invoice-review-active", name === "invoice-review");
   const isKnowledgeTab = name === "knowledge";
   $(".intro").hidden = !isKnowledgeTab;
@@ -112,6 +116,7 @@ function syncWorkspaceTabs(user = currentUser) {
     "knowledge-management": hasPermission(user, "manage_knowledge"),
     access: false,  // hidden
     monitoring: hasPermission(user, "view_agent_monitoring"),
+    configuration: user?.role === "admin",
   };
   document.querySelectorAll(".workspace-tab").forEach((button) => {
     button.hidden = !available[button.dataset.tabTarget];
@@ -1943,13 +1948,7 @@ $("#search-settings").addEventListener("input", (event) => {
 
 async function refreshSearchSettings() {
   const form = $("#search-settings");
-  form.hidden = currentUser?.role !== "admin";
-  $("#monitor-tab-config").hidden = form.hidden;
-  $("#monitor-tab-instruction").hidden = form.hidden;
-  if (form.hidden) {
-    if (["#monitor-tab-config", "#monitor-tab-instruction"].some((tab) => $(tab).getAttribute("aria-selected") === "true")) selectMonitorTab("agents");
-    return;
-  }
+  if (currentUser?.role !== "admin") return;
   try {
     const data = await api("/api/admin/search-settings");
     searchSettingDefaults = data.defaults;
@@ -2020,8 +2019,6 @@ async function refreshAgentMonitoring() {
   } catch (error) {
     $("#monitoring-runs").innerHTML = `<p class="error-message">${escapeHtml(error.message)}</p>`;
   }
-  await refreshSearchSettings();
-  await refreshAnswerInstruction();
   try {
     renderRetrievalLog(await api("/api/admin/retrieval-log"));
   } catch (error) {

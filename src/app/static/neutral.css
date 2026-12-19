@@ -505,8 +505,9 @@ html #home-overview-preview { height: 1000px; }
 /* Compact passages: one line each until opened */
 :root .citation .citation-title{cursor:pointer}
 :root .citation:not(.is-open)>:not(.citation-title){display:none}
-:root .citation .citation-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-:root .citation.is-open .citation-title strong{white-space:normal}
+:root .citation{min-width:0}
+:root .citation .citation-title strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root .citation.is-open .citation-title strong{white-space:normal;overflow-wrap:anywhere}
 :root summary.retrieved-row{cursor:pointer;list-style:none}
 :root summary.retrieved-row::-webkit-details-marker{display:none}
 :root .retrieved-text{margin:0;padding:8px 0 12px;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}

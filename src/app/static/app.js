@@ -1425,7 +1425,7 @@ function answerOutcome(data, citations) {
       <ul>${nearest.map((item) => `<li><strong>${escapeHtml(item.section || documentLabel(item.document))}</strong>${item.section ? `<span>${escapeHtml(documentLabel(item.document))}</span>` : ""}</li>`).join("")}</ul>
       <p class="answer-nearby-hint">${text.nearbyHint}</p>
     </div>` : "";
-  const rephrase = `<div class="answer-next">${nearby}<button type="button" class="secondary-button answer-rephrase">${text.rephrase}</button></div>`;
+  const rephrase = nearby ? `<div class="answer-next">${nearby}</div>` : "";
   if (check?.status === "supported" && citations.length) {
     return { badge: `<p class="answer-verified">${SEAL_MARK}${text.verified}${check.claim_count ? ` · ${formatNumber(check.claim_count)} ${text.claims}` : ""}</p>`, next: "" };
   }
@@ -1440,7 +1440,7 @@ function answerOutcome(data, citations) {
     return { title: text.withheldTitle, gap: true, badge: pill("is-withheld", text.withheld(reason)) + draft, next: rephrase };
   }
   if (data.insufficient_context) {
-    return { title: text.gapTitle, gap: true, badge: pill("is-gap", text.gap), next: rephrase };
+    return { title: text.gapTitle, gap: true, badge: "", next: rephrase };
   }
   if (data.status === "partial") return { gap: true, badge: pill("is-gap", text.partial), next: "" };
   return { badge: "", next: "" };

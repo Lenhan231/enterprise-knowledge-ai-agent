@@ -153,6 +153,7 @@ class RAGService:
         document_ids: list[str] | None = None,
         query_language: str = "auto",
         document_languages: dict[str, str] | None = None,
+        candidates: int | None = None,
     ) -> list[dict]:
         request = RetrievalRequest(query=question, top_k=limit)
         parameters = inspect.signature(self.retrieval_service.retrieve).parameters
@@ -174,6 +175,7 @@ class RAGService:
             ("document_ids", document_ids),
             ("query_language", query_language),
             ("document_languages", document_languages),
+            ("candidates", candidates),
         ):
             if name in parameters and value is not None:
                 options[name] = value
@@ -210,6 +212,7 @@ class RAGService:
         document_languages: dict[str, str] | None = None,
         decompose: bool = False,
         verify_claims: bool = False,
+        candidates: int | None = None,
     ) -> RAGResult:
         if limit is None:
             limit = int(os.getenv("KNOWLEDGE_TOP_K", "5"))
@@ -223,7 +226,7 @@ class RAGService:
                     query, limit=limit if len(questions) == 1 else min(limit, 5), company=company, roles=roles,
                     retrieval_method=retrieval_method, metadata_filter=metadata_filter,
                     document_ids=document_ids, query_language=query_language,
-                    document_languages=document_languages,
+                    document_languages=document_languages, candidates=candidates,
                 ))
             contexts = _merge_contexts(groups)
             selected = {_context_key(item) for item in contexts}
@@ -244,6 +247,7 @@ class RAGService:
             document_ids=document_ids,
             query_language=query_language,
             document_languages=document_languages,
+            candidates=candidates,
         )
         if not contexts:
             return self.generate_from_contexts(question, contexts, verify_claims=verify_claims)

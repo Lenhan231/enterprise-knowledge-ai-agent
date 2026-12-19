@@ -104,6 +104,7 @@ class Retrieve(BaseModel):
     metadata_filter: dict | None = None
     query_language: Literal["auto", "en", "vn"] = "auto"
     document_languages: dict[str, str] | None = None
+    candidates: int | None = Field(default=None, ge=1, le=100)
 
 
 @app.post("/retrieve")
@@ -156,6 +157,7 @@ def _run_retrieval(body: Retrieve, events: list[dict], notify=None):
             metadata_filter=body.metadata_filter,
             query_language=body.query_language,
             document_languages=body.document_languages,
+            **({"candidates": body.candidates} if body.candidates else {}),
         )
     finally:
         latency_events.reset(token)

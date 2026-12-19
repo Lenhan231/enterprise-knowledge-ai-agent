@@ -231,6 +231,10 @@
           </label>
           <button id="general-chat-send" type="submit" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-7-8-1Zm8 1 8-9"/></svg></button>
         </form>
+        <div class="search-sliders">
+          <label>Embedding top <output id="rerank-top-out">30</output><input id="rerank-top" type="range" min="5" max="50" step="5" value="30" oninput="this.previousElementSibling.value = this.value" title="How many search hits go to the reranker"></label>
+          <label>Rerank top <output id="answer-top-out">5</output><input id="answer-top" type="range" min="1" max="10" value="5" oninput="this.previousElementSibling.value = this.value" title="How many passages the answer model reads"></label>
+        </div>
         <p id="general-chat-note" class="general-chat-note">Enter to send · Shift + Enter for a new line · / to focus</p>
       </section>
     </section>

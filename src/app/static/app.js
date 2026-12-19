@@ -3213,9 +3213,9 @@ async function sendChatMessage({ question, displayQuestion, requestMetadata, mod
   const ticker = setInterval(() => updatePendingElapsed(turn), 1000);
   try {
     const body = JSON.stringify({
-      question, agent_mode: mode, retrieval_method: "translated_hybrid_rerank",
+      question, agent_mode: mode, retrieval_method: "dense_rerank",
       conversation_id: requestConversationId,
-      ...(requestMetadata ? { metadata: requestMetadata } : {}),
+      metadata: { ...requestMetadata, rerank_top: Number($("#rerank-top").value), answer_top: Number($("#answer-top").value) },
     });
     const signal = turn.abort.signal;
     const showStage = (stage, state) => {

@@ -83,6 +83,7 @@ class RetrievalService:
         metadata_filter: dict | None = None,
         query_language: str = "auto",
         document_languages: dict[str, str] | None = None,
+        candidates: int | None = None,  # how many first-stage hits the reranker sees (default 30)
     ) -> RetrievalResponse:
         """Run one selected retrieval method and map its chunks to the public contract."""
         if not isinstance(request, RetrievalRequest):
@@ -115,7 +116,7 @@ class RetrievalService:
         retrieval_details = {}
         if method in {"translated_hybrid", "translated_hybrid_rerank"}:
             candidate_request = (
-                request.model_copy(update={"top_k": max(30, request.top_k)})
+                request.model_copy(update={"top_k": max(candidates or 30, request.top_k)})
                 if method == "translated_hybrid_rerank" else request
             )
             chunks, retrieval_details = translated_hybrid.search(
@@ -132,7 +133,7 @@ class RetrievalService:
             seen = {}
             for chunk in pool:
                 seen.setdefault(_parent_key(chunk), []).append(chunk)
-            groups = list(seen.values())[:max(30, request.top_k)]
+            groups = list(seen.values())[:max(candidates or 30, request.top_k)]
             chunks = [chunk for group in groups for chunk in group]
             retrieval_details = {"effective_method": "dense_rerank", "candidate_method": "dense",
                                  "candidate_parents": len(groups), "candidate_chunks": len(chunks),

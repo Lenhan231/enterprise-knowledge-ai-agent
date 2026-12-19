@@ -6,7 +6,7 @@ Dense top-100 → rerank → top-k. Các bộ con có trọng số bằng nhau. 
 
 nDCG@10 theo chunk (trung bình 3 seed khi có seed):
 
-| | Không rerank | aiteamrr | RQ3 (MaxP) | Voyage rerank-3 |
+| | Không rerank | aiteamrr | RQ3 | Voyage rerank-3 |
 |---|---:|---:|---:|---:|
 | aiteam (bge-m3 VN) | 0,185 | 0,188 | 0,111 | 0,315 |
 | RQ2 e5-small | 0,143 | 0,189 | 0,100 | 0,313 |

@@ -81,6 +81,7 @@ function selectWorkspaceTab(name) {
     void refreshSearchSettings();
     void refreshAnswerInstruction();
     void refreshAnswerModel();
+    void refreshOcrEngine();
   }
   $("#workspace-main").classList.toggle("invoice-review-active", name === "invoice-review");
   const isKnowledgeTab = name === "knowledge";
@@ -1977,6 +1978,24 @@ document.querySelectorAll("[data-config-tab]").forEach((tab) => tab.addEventList
     $(`#${other.dataset.configTab}`).hidden = other !== tab;
   });
 }));
+
+async function refreshOcrEngine() {
+  if (currentUser?.role !== "admin") return;
+  try {
+    $("#ocr-engine").value = (await api("/api/admin/ocr-engine")).engine;
+  } catch (error) {
+    $("#ocr-engine-status").textContent = error.message;
+  }
+}
+
+$("#ocr-engine").addEventListener("change", async (event) => {
+  try {
+    await api("/api/admin/ocr-engine", { method: "PUT", body: JSON.stringify({ engine: event.target.value }) });
+    $("#ocr-engine-status").textContent = "Saved. It applies to files uploaded from now on.";
+  } catch (error) {
+    $("#ocr-engine-status").textContent = error.message;
+  }
+});
 
 async function refreshAnswerModel() {
   if (currentUser?.role !== "admin") return;

@@ -159,6 +159,21 @@ def session_token_limit() -> int:
     return value if type(value) is int and value > 0 else 0
 
 
+OCR_ENGINES = ("vietocr", "tesseract")
+
+
+def ocr_engine() -> str:
+    """The engine an administrator chose for scanned pages; empty keeps the parser's own setting."""
+    value = _saved().get("ocr_engine")
+    return value if value in OCR_ENGINES else ""
+
+
+def save_ocr_engine(engine: str) -> None:
+    if engine not in ("", *OCR_ENGINES):
+        raise ValueError("Unknown OCR engine")
+    _merge({"ocr_engine": engine})
+
+
 def chunk_options() -> dict:
     """Arguments for build_embedding_chunks; empty while the benchmarked values are in use."""
     values, standard = load(), defaults()

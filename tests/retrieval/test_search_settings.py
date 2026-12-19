@@ -119,3 +119,17 @@ def test_a_session_over_its_token_limit_is_not_answered_again():
         refused = ask("a")
         ask("b")
     assert len(calls) == 2 and refused.metadata["session_limit_reached"]
+
+
+def test_only_known_ocr_engines_are_saved_and_read():
+    with patch.object(search_settings, "_merge") as merge:
+        search_settings.save_ocr_engine("tesseract")
+        merge.assert_called_once_with({"ocr_engine": "tesseract"})
+        try:
+            search_settings.save_ocr_engine("paddle")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("unknown engine accepted")
+    with patch.object(search_settings, "_saved", return_value={"ocr_engine": "paddle"}):
+        assert search_settings.ocr_engine() == ""

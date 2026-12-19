@@ -827,6 +827,8 @@ async def upload_document(
                 ).strip().lower() == "true",
                 "vision_captioning": os.getenv("DOCUMENT_VISION_CAPTIONS", "false").strip().lower() == "true",
                 "ocr_language": ocr_language,
+                # Saved with the job, so a resumed PDF keeps the engine it started with.
+                **({"docling_ocr_engine": engine} if (engine := search_settings.ocr_engine()) else {}),
             }
             if extension == ".pdf" and background_tasks is not None:
                 stage = "queue_pdf"
@@ -1916,6 +1918,20 @@ def write_answer_model(body: dict, user: dict = Depends(_require_admin)):
         return {"model": search_settings.save_answer_model(body.get("model", ""))}
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
+
+
+@app.get("/api/admin/ocr-engine")
+def read_ocr_engine(user: dict = Depends(_require_admin)):
+    return {"engine": search_settings.ocr_engine() or os.getenv("DOCUMENT_PROCESSING_OCR_ENGINE", "vietocr")}
+
+
+@app.put("/api/admin/ocr-engine")
+def write_ocr_engine(body: dict, user: dict = Depends(_require_admin)):
+    try:
+        search_settings.save_ocr_engine(body.get("engine"))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return body
 
 
 @app.put("/api/admin/answer-generation")

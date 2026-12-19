@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=redesign-20261115a">
-  <link rel="stylesheet" href="/static/redesign.css?v=session-20261219b">
-  <link rel="stylesheet" href="/static/neutral.css?v=session-20261219b">
+  <link rel="stylesheet" href="/static/redesign.css?v=modeltab-20261219">
+  <link rel="stylesheet" href="/static/neutral.css?v=modeltab-20261219">
   <script>
     (function() {
       const saved = localStorage.getItem("app_theme");
@@ -523,6 +523,7 @@
         <div class="monitoring-tabs" role="tablist" aria-label="Configuration">
           <button type="button" role="tab" class="monitoring-tab" aria-selected="true" aria-controls="search-settings" data-config-tab="search-settings">Retrieval settings</button>
           <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="answer-instruction" data-config-tab="answer-instruction">Instruction</button>
+          <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="answer-model-settings" data-config-tab="answer-model-settings">Model</button>
         </div>
           <form id="search-settings" class="search-settings">
             <header><h3>System configuration</h3><p>Administrator only. Applies to every user.</p></header>
@@ -575,23 +576,6 @@
           </form>
           <form id="answer-instruction" class="search-settings" hidden>
             <header><h3>Answer instruction</h3><p>Administrator only. The rules the model follows when it answers from documents. The retrieved sources and the question are added after it automatically.</p></header>
-            <div class="ss-model">
-              <label for="answer-model">Answer model</label>
-              <select id="answer-model"></select>
-              <label for="answer-temperature">Temperature</label>
-              <input id="answer-temperature" type="number" min="0" max="1" step="0.1">
-              <label for="answer-max-tokens">Max answer tokens</label>
-              <input id="answer-max-tokens" type="number" min="200" max="4096" step="100">
-              <label for="answer-top-p">Top-p</label>
-              <input id="answer-top-p" type="number" min="0.1" max="1" step="0.1">
-              <label for="answer-effort">Reasoning effort</label>
-              <select id="answer-effort" title="Only for the gpt-oss models"><option value="">Default</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
-              <label for="answer-context">Input limit (characters)</label>
-              <input id="answer-context" type="number" min="0" max="24000" step="1000" title="Most document text sent to the model; 0 uses the server's limit">
-              <label for="answer-session-limit">Session token limit</label>
-              <input id="answer-session-limit" type="number" min="0" max="1000000" step="1000" title="Input plus output tokens one chat may use; 0 means no limit">
-              <span id="answer-model-status" role="status"></span>
-            </div>
             <textarea id="answer-instruction-text" name="text" rows="18" aria-label="Answer instruction"></textarea>
             <p class="ss-note">Keep the rule that asks for [S1] citations: an answer without them is not shown.</p>
             <footer>
@@ -600,6 +584,54 @@
               <button type="submit" class="primary-button">Save changes</button>
             </footer>
           </form>
+          <div id="answer-model-settings" class="search-settings" hidden>
+            <header><h3>Answer model</h3><p>Administrator only. Saved as soon as a value changes; applies from the next question.</p></header>
+            <h4>Model</h4>
+            <div class="ss-grid">
+              <div class="ss-card">
+                <div class="ss-top"><label for="answer-model">Answer model</label><span class="ss-when">Groq</span></div>
+                <select id="answer-model" class="ss-field"></select>
+                <p>Writes the answer from the retrieved passages.</p>
+              </div>
+              <div class="ss-card">
+                <div class="ss-top"><label for="answer-effort">Reasoning effort</label><span class="ss-when">gpt-oss only</span></div>
+                <select id="answer-effort" class="ss-field"><option value="">Default</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+                <p>Higher thinks longer and uses more tokens.</p>
+              </div>
+            </div>
+            <h4>Sampling</h4>
+            <div class="ss-grid">
+              <div class="ss-card">
+                <div class="ss-top"><label for="answer-temperature">Temperature</label><span class="ss-when">0 – 1</span></div>
+                <input id="answer-temperature" class="ss-field" type="number" min="0" max="1" step="0.1">
+                <p>0 gives steady answers. Higher varies more.</p>
+              </div>
+              <div class="ss-card">
+                <div class="ss-top"><label for="answer-top-p">Top-p</label><span class="ss-when">0.1 – 1</span></div>
+                <input id="answer-top-p" class="ss-field" type="number" min="0.1" max="1" step="0.1">
+                <p>Lower keeps to the likeliest words. Change this or temperature.</p>
+              </div>
+            </div>
+            <h4>Limits</h4>
+            <div class="ss-grid">
+              <div class="ss-card">
+                <div class="ss-top"><label for="answer-max-tokens">Max answer tokens</label><span class="ss-when">200 – 4096</span></div>
+                <input id="answer-max-tokens" class="ss-field" type="number" min="200" max="4096" step="100">
+                <p>Longest answer. Too low cuts it off.</p>
+              </div>
+              <div class="ss-card">
+                <div class="ss-top"><label for="answer-context">Input limit</label><span class="ss-when">characters</span></div>
+                <input id="answer-context" class="ss-field" type="number" min="0" max="24000" step="1000">
+                <p>Most document text sent to the model. 0 uses the server's limit.</p>
+              </div>
+              <div class="ss-card">
+                <div class="ss-top"><label for="answer-session-limit">Session token limit</label><span class="ss-when">tokens</span></div>
+                <input id="answer-session-limit" class="ss-field" type="number" min="0" max="1000000" step="1000">
+                <p>Input plus output for one chat. 0 means no limit.</p>
+              </div>
+            </div>
+            <span id="answer-model-status" role="status"></span>
+          </div>
       </div>
     </section>
     <section id="tab-monitoring" class="tab-panel" role="tabpanel" aria-labelledby="tab-button-monitoring" hidden>
@@ -684,7 +716,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=session-20261219b" defer></script>
+  <script src="/static/app.js?v=modeltab-20261219" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

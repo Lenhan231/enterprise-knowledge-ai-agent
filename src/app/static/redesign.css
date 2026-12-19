@@ -1041,8 +1041,4 @@
 .ss-card{transition:opacity .15s,border-color .15s}
 .ss-card.is-unused{opacity:.38;border-style:dashed}
 #monitoring-tokens .monitoring-table-wrap{margin-bottom:18px}
-#answer-model{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
-.ss-model{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px;font-size:13px;font-weight:600}
-.ss-model span{font-weight:400;opacity:.7}
-#answer-effort{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
-.ss-model input{width:90px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.ss-field{width:100%;box-sizing:border-box;margin:10px 0 0;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:16px;font-weight:600}

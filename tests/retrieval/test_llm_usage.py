@@ -19,7 +19,18 @@ def test_usage_totals_add_up_and_the_chosen_model_is_used():
     with patch.object(search_settings, "_saved", return_value={"model": "openai/gpt-oss-20b"}), \
             patch("core.agents.knowledge.rag_service.GroqProvider") as provider:
         assert rag._answer_llm() is rag._answer_llm() is provider.return_value
-        provider.assert_called_once_with(model="openai/gpt-oss-20b")
+        provider.assert_called_once_with(model="openai/gpt-oss-20b", temperature=0)
+    with patch.object(search_settings, "_saved", return_value={"temperature": 0.7, "max_output_tokens": 300}), \
+            patch("core.agents.knowledge.rag_service.GroqProvider") as provider:
+        rag._answer_llm()
+        provider.assert_called_once_with(model="qwen/qwen3.8-27b", temperature=0.7)
+        assert search_settings.generation() == {"temperature": 0.7, "max_output_tokens": 300}
+    for bad in ((2, 500), (0.5, 50), ("1", 500)):
+        try:
+            search_settings.save_generation(*bad)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
     try:
         search_settings.save_answer_model("something-else")
     except ValueError:

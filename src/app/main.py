@@ -1939,7 +1939,9 @@ def llm_usage(user: dict = Depends(require_permission("view_agent_monitoring")))
 
     return {**usage_log.snapshot(), "model": search_settings.answer_model(),
             "default_model": os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b"),
-            "models": search_settings.ANSWER_MODELS if user["role"] == "admin" else []}
+            "models": search_settings.ANSWER_MODELS if user["role"] == "admin" else [],
+            "temperature": search_settings.generation().get("temperature", 0),
+            "max_output_tokens": search_settings.generation().get("max_output_tokens", 1000)}
 
 
 @app.put("/api/admin/answer-model")
@@ -1948,6 +1950,15 @@ def write_answer_model(body: dict, user: dict = Depends(_require_admin)):
         return {"model": search_settings.save_answer_model(body.get("model", ""))}
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
+
+
+@app.put("/api/admin/answer-generation")
+def write_answer_generation(body: dict, user: dict = Depends(_require_admin)):
+    try:
+        search_settings.save_generation(body.get("temperature"), body.get("max_output_tokens"))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return body
 
 
 @app.get("/api/admin/retrieval-log")

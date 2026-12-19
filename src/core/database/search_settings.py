@@ -115,6 +115,24 @@ def save_answer_model(model: str) -> str:
     return model
 
 
+def generation() -> dict:
+    """Answer sampling an administrator saved; only the values that differ from the built-in ones."""
+    saved, options = _saved(), {}
+    if type(saved.get("temperature")) in (int, float) and saved["temperature"]:
+        options["temperature"] = float(saved["temperature"])
+    if type(saved.get("max_output_tokens")) is int and saved["max_output_tokens"] != 1000:
+        options["max_output_tokens"] = saved["max_output_tokens"]
+    return options
+
+
+def save_generation(temperature, max_output_tokens) -> None:
+    if type(temperature) not in (int, float) or not 0 <= temperature <= 1:
+        raise ValueError("Temperature must be from 0 to 1")
+    if type(max_output_tokens) is not int or not 200 <= max_output_tokens <= 4096:
+        raise ValueError("Answer length must be from 200 to 4096 tokens")
+    _merge({"temperature": temperature, "max_output_tokens": max_output_tokens})
+
+
 def chunk_options() -> dict:
     """Arguments for build_embedding_chunks; empty while the benchmarked values are in use."""
     values, standard = load(), defaults()

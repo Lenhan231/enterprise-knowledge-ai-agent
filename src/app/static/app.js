@@ -1885,11 +1885,11 @@ function selectMonitorTab(name, focus = false) {
   });
   document.querySelectorAll("[data-monitor-panel]").forEach((panel) => { panel.hidden = panel.dataset.monitorPanel !== name; });
 }
-document.querySelector(".monitoring-tabs")?.addEventListener("click", (event) => {
+document.querySelector('[aria-label="Monitoring sections"]')?.addEventListener("click", (event) => {
   const tab = event.target.closest("[data-monitor-tab]");
   if (tab) selectMonitorTab(tab.dataset.monitorTab);
 });
-document.querySelector(".monitoring-tabs")?.addEventListener("keydown", (event) => {
+document.querySelector('[aria-label="Monitoring sections"]')?.addEventListener("keydown", (event) => {
   if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
   const tabs = [...document.querySelectorAll("[data-monitor-tab]:not([hidden])")];
   const index = tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");

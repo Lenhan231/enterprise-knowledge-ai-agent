@@ -23,3 +23,4 @@ Kiểm truy cập công khai ngày 19/12/2026.
 - [zalo-rq3-reranker-dev-lambda](https://www.kaggle.com/code/letrongnhan/zalo-rq3-reranker-dev-lambda)
 - [zalo-rq3-tune-distill](https://www.kaggle.com/code/letrongnhan/zalo-rq3-tune-distill)
 - [zalo-rq3-tune-distill-2](https://www.kaggle.com/code/letrongnhan/zalo-rq3-tune-distill-2)
+- [zalo-rq3-maxlen](https://www.kaggle.com/code/letrongnhan/zalo-rq3-maxlen)

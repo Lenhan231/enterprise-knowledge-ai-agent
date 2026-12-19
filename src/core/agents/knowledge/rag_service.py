@@ -57,7 +57,7 @@ def _merge_contexts(groups: list[list[dict]]) -> list[dict]:
             if key in seen:
                 continue
             candidate = {**context, "source_id": f"S{len(merged) + 1}"}
-            if len(_format_contexts([*merged, candidate])) > MAX_CONTEXT_CHARS:
+            if len(_format_contexts([*merged, candidate])) > _context_limit():
                 continue
             merged.append(candidate)
             seen.add(key)
@@ -97,6 +97,10 @@ class RAGResult(BaseModel):
     withheld_draft: str | None = None  # the generated answer that was not shown; returned only to agents:diagnostics
 
 
+def _context_limit() -> int:
+    return search_settings.generation().get("max_context_chars", MAX_CONTEXT_CHARS)
+
+
 def _format_contexts(contexts: list[dict]) -> str:
     blocks = []
     for context in contexts:
@@ -123,7 +127,7 @@ def _contexts_within_budget(contexts: list[dict]) -> list[dict]:
     selected = []
     for context in contexts:
         candidate = {**context, "source_id": f"S{len(selected) + 1}"}
-        if len(_format_contexts([*selected, candidate])) <= MAX_CONTEXT_CHARS:
+        if len(_format_contexts([*selected, candidate])) <= _context_limit():
             selected.append(candidate)
     return selected
 
@@ -144,16 +148,23 @@ class RAGService:
         self.llm = llm or GroqProvider()
 
     def _answer_llm(self):
-        """The administrator's model and temperature, applied without a restart."""
+        """The administrator's model and sampling, applied without a restart."""
         default = getattr(self.llm, "model_name", None)
         model = search_settings.answer_model() or default
-        temperature = search_settings.generation().get("temperature", 0)
-        if model == default and not temperature:
+        options = search_settings.generation()
+        temperature, top_p = options.get("temperature", 0), options.get("top_p", 1)
+        # Qwen runs with reasoning off; only the gpt-oss models take an effort level.
+        effort = "" if str(model).startswith("qwen/") else options.get("reasoning_effort", "")
+        if model == default and not temperature and top_p == 1 and not effort:
             return self.llm
         others = self.__dict__.setdefault("_other_llms", {})
-        if (model, temperature) not in others:
-            others[model, temperature] = GroqProvider(model=model, temperature=temperature)
-        return others[model, temperature]
+        key = (model, temperature, top_p, effort)
+        if key not in others:
+            others[key] = GroqProvider(model=model, temperature=temperature)
+            others[key].top_p = top_p
+            if effort:
+                others[key].reasoning_effort = effort
+        return others[key]
 
     def retrieve_contexts(
         self,
@@ -300,7 +311,7 @@ class RAGService:
         # '3 củ' alone led the answer model to 'not covered' although Appendix B was retrieved; spell the amount out
         # next to the user's words (questions without an amount keep the evaluated prompt byte-identical).
         question = annotate_amounts(question)
-        prompt = answer_prompt(search_settings.instruction(), _format_contexts(contexts)[:MAX_CONTEXT_CHARS], question)
+        prompt = answer_prompt(search_settings.instruction(), _format_contexts(contexts)[:_context_limit()], question)
         prompt_sha256 = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         with measure("answer_generation"):
             answer = _normalize_source_citations(self._answer_llm().generate(prompt, **{key: value for key, value in search_settings.generation().items()

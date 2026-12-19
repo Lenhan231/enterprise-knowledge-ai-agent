@@ -115,6 +115,9 @@ def save_answer_model(model: str) -> str:
     return model
 
 
+REASONING_EFFORTS = ("low", "medium", "high")
+
+
 def generation() -> dict:
     """Answer sampling an administrator saved; only the values that differ from the built-in ones."""
     saved, options = _saved(), {}
@@ -122,15 +125,29 @@ def generation() -> dict:
         options["temperature"] = float(saved["temperature"])
     if type(saved.get("max_output_tokens")) is int and saved["max_output_tokens"] != 1000:
         options["max_output_tokens"] = saved["max_output_tokens"]
+    if type(saved.get("top_p")) in (int, float) and saved["top_p"] != 1:
+        options["top_p"] = float(saved["top_p"])
+    if saved.get("reasoning_effort") in REASONING_EFFORTS:
+        options["reasoning_effort"] = saved["reasoning_effort"]
+    if type(saved.get("max_context_chars")) is int and saved["max_context_chars"]:
+        options["max_context_chars"] = saved["max_context_chars"]
     return options
 
 
-def save_generation(temperature, max_output_tokens) -> None:
+def save_generation(temperature, max_output_tokens, top_p=1, reasoning_effort="", max_context_chars=0) -> None:
     if type(temperature) not in (int, float) or not 0 <= temperature <= 1:
         raise ValueError("Temperature must be from 0 to 1")
     if type(max_output_tokens) is not int or not 200 <= max_output_tokens <= 4096:
         raise ValueError("Answer length must be from 200 to 4096 tokens")
-    _merge({"temperature": temperature, "max_output_tokens": max_output_tokens})
+    if type(top_p) not in (int, float) or not 0.1 <= top_p <= 1:
+        raise ValueError("Top-p must be from 0.1 to 1")
+    if reasoning_effort not in ("", *REASONING_EFFORTS):
+        raise ValueError("Unknown reasoning effort")
+    # 0 keeps the server's own limit.
+    if type(max_context_chars) is not int or not (max_context_chars == 0 or 2000 <= max_context_chars <= 24000):
+        raise ValueError("The input limit must be 0 (server default) or from 2000 to 24000 characters")
+    _merge({"temperature": temperature, "max_output_tokens": max_output_tokens, "top_p": top_p,
+            "reasoning_effort": reasoning_effort, "max_context_chars": max_context_chars})
 
 
 def chunk_options() -> dict:

@@ -36,3 +36,24 @@ def test_usage_totals_add_up_and_the_chosen_model_is_used():
     except ValueError:
         return
     raise AssertionError("unknown model accepted")
+
+
+def test_top_p_effort_and_input_limit_apply_only_when_set():
+    from core.agents.knowledge import rag_service
+
+    saved = {"model": "openai/gpt-oss-20b", "top_p": 0.5, "reasoning_effort": "high", "max_context_chars": 3000}
+    rag = RAGService(SimpleNamespace(), SimpleNamespace(model_name="qwen/qwen3.8-27b"))
+    with patch.object(search_settings, "_saved", return_value=saved), \
+            patch("core.agents.knowledge.rag_service.GroqProvider") as provider:
+        chosen = rag._answer_llm()
+        assert (chosen.top_p, chosen.reasoning_effort) == (0.5, "high")
+        assert rag_service._context_limit() == 3000
+        provider.assert_called_once_with(model="openai/gpt-oss-20b", temperature=0)
+    with patch.object(search_settings, "_saved", return_value={}):
+        assert rag_service._context_limit() == rag_service.MAX_CONTEXT_CHARS
+    for bad in ({"top_p": 0}, {"reasoning_effort": "max"}, {"max_context_chars": 100}):
+        try:
+            search_settings.save_generation(0, 1000, **bad)
+        except ValueError:
+            continue
+        raise AssertionError(bad)

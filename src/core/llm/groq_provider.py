@@ -35,6 +35,7 @@ class GroqProvider(LLMInterface):
         # Keep the historical attribute for existing benchmark callers.
         self.model = self.model_name
         self.temperature = temperature
+        self.top_p = 1
         self.reasoning_effort = "none" if self.model_name.startswith("qwen/") else "low"
         self.last_usage: dict[str, int | None] | None = None
         # Evaluation only: GROQ_BASE_URL points the same calls at a self-hosted copy of the model (vLLM).
@@ -146,6 +147,7 @@ class GroqProvider(LLMInterface):
                 return client.responses.create(
                     model=self.model_name, input=prompt, temperature=self.temperature,
                     reasoning={"effort": self.reasoning_effort}, max_output_tokens=max_output_tokens,
+                    **({"top_p": self.top_p} if self.top_p != 1 else {}),
                 )
             except InternalServerError as error:
                 # 503 "over capacity" is model-wide, so another key does not help; one short retry often does.

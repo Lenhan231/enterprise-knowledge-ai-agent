@@ -1941,7 +1941,10 @@ def llm_usage(user: dict = Depends(require_permission("view_agent_monitoring")))
             "default_model": os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b"),
             "models": search_settings.ANSWER_MODELS if user["role"] == "admin" else [],
             "temperature": search_settings.generation().get("temperature", 0),
-            "max_output_tokens": search_settings.generation().get("max_output_tokens", 1000)}
+            "max_output_tokens": search_settings.generation().get("max_output_tokens", 1000),
+            "top_p": search_settings.generation().get("top_p", 1),
+            "reasoning_effort": search_settings.generation().get("reasoning_effort", ""),
+            "max_context_chars": search_settings.generation().get("max_context_chars", 0)}
 
 
 @app.put("/api/admin/answer-model")
@@ -1955,7 +1958,8 @@ def write_answer_model(body: dict, user: dict = Depends(_require_admin)):
 @app.put("/api/admin/answer-generation")
 def write_answer_generation(body: dict, user: dict = Depends(_require_admin)):
     try:
-        search_settings.save_generation(body.get("temperature"), body.get("max_output_tokens"))
+        search_settings.save_generation(body.get("temperature"), body.get("max_output_tokens"), body.get("top_p", 1),
+                                        body.get("reasoning_effort", ""), body.get("max_context_chars", 0))
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
     return body

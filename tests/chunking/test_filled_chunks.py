@@ -20,10 +20,11 @@ class Words:
 
 
 def test_short_blocks_are_joined_into_equal_windows():
-    blocks = [{"text": " ".join(f"b{page}w{i}" for i in range(30)),
+    blocks = [{"text": "\n".join(f"b{page}w{i}" for i in range(30)),
                "metadata": {"page_number": page, "article_title": f"Article {page}"}} for page in range(1, 11)]
     chunks = build_embedding_chunks(blocks, Words(), 512, "other", chunk_size=100, chunk_overlap=50, fill=True)
     assert {chunk["metadata"]["token_count"] for chunk in chunks} == {100}
     assert chunks[0]["metadata"]["page_number"] == 1 and chunks[-1]["metadata"]["page_number"] > 1
     assert all("article_title" not in chunk["metadata"] for chunk in chunks)
-    assert chunks[-1]["text"].endswith("b10w29")
+    assert chunks[-1]["text"].endswith("b10w28 | b10w29")
+    assert not any("\n" in chunk["text"] for chunk in chunks)

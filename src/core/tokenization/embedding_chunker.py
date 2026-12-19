@@ -61,9 +61,10 @@ def _filled_chunks(parser_chunks, token_counter, max_sequence_tokens, model_name
         block = parser_chunk.get("text", parser_chunk.get("content", ""))
         if not isinstance(block, str) or not block.strip():
             continue
-        text += "\n\n" if text else ""
+        text += " | " if text else ""
         starts.append((len(text), dict(parser_chunk.get("metadata") or {})))
-        text += block.strip()
+        # One running line: the lines an OCR pass or parser produced are separated by "|", not by newlines.
+        text += " | ".join(line.strip() for line in block.splitlines() if line.strip())
     if not text:
         return []
     window = _window_size(token_counter, max_sequence_tokens, model_name)

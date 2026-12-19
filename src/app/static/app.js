@@ -1943,7 +1943,14 @@ function showSearchSettings(values) {
 }
 
 $("#search-settings").addEventListener("input", (event) => {
-  event.target.closest(".ss-card").querySelector("output").textContent = event.target.value;
+  const off = event.target.name === "rerank_top" && event.target.value === "0";
+  event.target.closest(".ss-card").querySelector("output").textContent = off ? "Off" : event.target.value;
+  // Only the settings the current mode uses stay lit.
+  const reranking = $("#search-settings").elements.rerank_top.value !== "0";
+  ["embedding_top", "direct_top"].forEach((name) => {
+    const card = $(`#ss-${name}`).closest(".ss-card");
+    card.classList.toggle("is-unused", (name === "embedding_top") !== reranking);
+  });
 });
 
 async function refreshSearchSettings() {

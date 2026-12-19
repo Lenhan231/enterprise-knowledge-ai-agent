@@ -85,7 +85,7 @@ class KnowledgeAgent(BaseAgent):
                  if saved[name] != standard[name]}
         method = request.metadata.get("retrieval_method", "dense_rerank")
         if saved["rerank_top"] == 0:  # no reranking: the answer model reads the best dense hits
-            method, depth = "dense", {"limit": standard["rerank_top"]}
+            method, depth = "dense", {"limit": saved["direct_top"]}
         try:
             result = await run_sync(
                 self.rag.generate_answer,

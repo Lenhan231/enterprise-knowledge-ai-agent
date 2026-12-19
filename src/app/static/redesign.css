@@ -1038,3 +1038,5 @@
 .search-settings footer span{margin-right:auto;font-size:13px}
 .search-settings textarea{width:100%;box-sizing:border-box;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;font:13px/1.6 "JetBrains Mono",monospace;resize:vertical}
 .ss-note{margin:8px 0 0;font-size:12px;opacity:.65}
+.ss-card{transition:opacity .15s,border-color .15s}
+.ss-card.is-unused{opacity:.38;border-style:dashed}

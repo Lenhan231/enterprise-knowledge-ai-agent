@@ -77,7 +77,7 @@ def test_rerank_top_zero_searches_without_the_reranker():
     agent.rag = SimpleNamespace(generate_answer=generate_answer)
     identity = VerifiedIdentity(subject="u", permissions=frozenset({"documents:read"}),
                                 document_roles=frozenset({"employee"}))
-    saved = search_settings.validate({**search_settings.defaults(), "rerank_top": 0})
+    saved = search_settings.validate({**search_settings.defaults(), "rerank_top": 0, "direct_top": 8})
     with patch.object(search_settings, "load", return_value=saved):
         asyncio.run(agent.run(AgentRequest(question="q", identity=identity)))
-    assert (seen[0]["retrieval_method"], seen[0]["limit"]) == ("dense", 5)
+    assert (seen[0]["retrieval_method"], seen[0]["limit"]) == ("dense", 8)

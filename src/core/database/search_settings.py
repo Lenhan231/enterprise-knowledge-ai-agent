@@ -13,7 +13,8 @@ from core.prompts.Knowledge import DEFAULT_INSTRUCTION
 
 _log = logging.getLogger(__name__)
 # name: (lowest, highest)
-LIMITS = {"chunk_size": (64, 512), "chunk_overlap": (0, 448), "embedding_top": (5, 50), "rerank_top": (0, 10)}  # rerank_top 0 turns the reranker off
+LIMITS = {"chunk_size": (64, 512), "chunk_overlap": (0, 448), "embedding_top": (5, 50), "rerank_top": (0, 10),
+          "direct_top": (1, 10)}  # rerank_top 0 turns the reranker off; direct_top is used then
 INSTRUCTION_MAX_CHARS = 4000
 _cache: tuple[float, dict] | None = None
 
@@ -21,7 +22,7 @@ _cache: tuple[float, dict] | None = None
 def defaults() -> dict:
     # The benchmarked configuration: 512-token windows every 256 tokens, 30 articles reranked.
     return {"chunk_size": 512, "chunk_overlap": 256, "embedding_top": 30,
-            "rerank_top": int(os.getenv("KNOWLEDGE_TOP_K", "5"))}
+            "rerank_top": int(os.getenv("KNOWLEDGE_TOP_K", "5")), "direct_top": int(os.getenv("KNOWLEDGE_TOP_K", "5"))}
 
 
 def validate(values: dict) -> dict:

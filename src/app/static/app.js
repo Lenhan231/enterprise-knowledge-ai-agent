@@ -1927,6 +1927,45 @@ function renderRetrievalLog(data) {
   </details>`).join("") || '<p class="analysis-empty">No searches since the server started.</p>';
 }
 
+let searchSettingDefaults = {};
+
+function showSearchSettings(values) {
+  Object.entries(values).forEach(([name, value]) => { $("#search-settings").elements[name].value = value; });
+}
+
+async function refreshSearchSettings() {
+  const form = $("#search-settings");
+  form.hidden = currentUser?.role !== "admin";
+  if (form.hidden) return;
+  try {
+    const data = await api("/api/admin/search-settings");
+    searchSettingDefaults = data.defaults;
+    Object.entries(data.limits).forEach(([name, [low, high]]) => {
+      const input = form.elements[name];
+      input.min = low;
+      input.max = high;
+      input.closest("tr").cells[2].textContent = data.defaults[name];
+    });
+    showSearchSettings(data.values);
+    $("#search-settings-status").textContent = "";
+  } catch (error) {
+    $("#search-settings-status").textContent = error.message;
+  }
+}
+
+$("#search-settings-reset").addEventListener("click", () => showSearchSettings(searchSettingDefaults));
+$("#search-settings").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = Object.fromEntries(Object.keys(searchSettingDefaults).map((name) => [name, Number(form.elements[name].value)]));
+  try {
+    await api("/api/admin/search-settings", { method: "PUT", body: JSON.stringify(values) });
+    $("#search-settings-status").textContent = "Saved for the whole system.";
+  } catch (error) {
+    $("#search-settings-status").textContent = error.message;
+  }
+});
+
 async function refreshAgentMonitoring() {
   const button = $("#monitoring-refresh");
   button.disabled = true;
@@ -1935,6 +1974,7 @@ async function refreshAgentMonitoring() {
   } catch (error) {
     $("#monitoring-runs").innerHTML = `<p class="error-message">${escapeHtml(error.message)}</p>`;
   }
+  await refreshSearchSettings();
   try {
     renderRetrievalLog(await api("/api/admin/retrieval-log"));
   } catch (error) {
@@ -3215,7 +3255,7 @@ async function sendChatMessage({ question, displayQuestion, requestMetadata, mod
     const body = JSON.stringify({
       question, agent_mode: mode, retrieval_method: "dense_rerank",
       conversation_id: requestConversationId,
-      metadata: { ...requestMetadata, rerank_top: Number($("#rerank-top").value), answer_top: Number($("#answer-top").value) },
+      ...(requestMetadata ? { metadata: requestMetadata } : {}),
     });
     const signal = turn.abort.signal;
     const showStage = (stage, state) => {

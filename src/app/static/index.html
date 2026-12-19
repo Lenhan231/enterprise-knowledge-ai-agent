@@ -231,10 +231,6 @@
           </label>
           <button id="general-chat-send" type="submit" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-7-8-1Zm8 1 8-9"/></svg></button>
         </form>
-        <div class="search-sliders">
-          <label>Embedding top <output id="rerank-top-out">30</output><input id="rerank-top" type="range" min="5" max="50" step="5" value="30" oninput="this.previousElementSibling.value = this.value" title="How many search hits go to the reranker"></label>
-          <label>Rerank top <output id="answer-top-out">5</output><input id="answer-top" type="range" min="1" max="10" value="5" oninput="this.previousElementSibling.value = this.value" title="How many passages the answer model reads"></label>
-        </div>
         <p id="general-chat-note" class="general-chat-note">Enter to send · Shift + Enter for a new line · / to focus</p>
       </section>
     </section>
@@ -573,6 +569,21 @@
               <p class="bar-legend">The last 50 searches, with their question text. Kept in server memory only, so a restart clears them.</p>
             </div>
           </div>
+          <form id="search-settings" class="search-settings" hidden>
+            <table>
+              <caption>System configuration (administrator)</caption>
+              <thead><tr><th>Setting</th><th>Value</th><th>Default</th><th>Takes effect</th></tr></thead>
+              <tbody>
+                <tr><td>Chunk size (tokens)</td><td><input name="chunk_size" type="number" required></td><td></td><td>Files uploaded from now on</td></tr>
+                <tr><td>Chunk overlap (tokens)</td><td><input name="chunk_overlap" type="number" required></td><td></td><td>Files uploaded from now on</td></tr>
+                <tr><td>Embedding top (sent to reranker)</td><td><input name="embedding_top" type="number" required></td><td></td><td>Next question</td></tr>
+                <tr><td>Rerank top (read by the LLM)</td><td><input name="rerank_top" type="number" required></td><td></td><td>Next question</td></tr>
+              </tbody>
+            </table>
+            <button type="submit" class="primary-button">Save</button>
+            <button type="button" id="search-settings-reset">Use defaults</button>
+            <span id="search-settings-status" role="status"></span>
+          </form>
           <div id="monitoring-retrieval" class="monitoring-runs" aria-live="polite"></div>
         </section>
       </section>

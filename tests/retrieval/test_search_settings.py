@@ -1,0 +1,47 @@
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from core.agents.knowledge.agent import KnowledgeAgent
+from core.database import search_settings
+from core.models.agents import AgentRequest, VerifiedIdentity
+
+
+def test_saved_depth_applies_and_a_question_cannot_override_it():
+    seen = []
+
+    def generate_answer(question, **options):
+        seen.append(options)
+        return SimpleNamespace(source_ids=[], contexts=[], insufficient_context=True, verification=None,
+                               answer="none", withheld_draft=None, prompt_sha256=None)
+
+    agent = KnowledgeAgent.__new__(KnowledgeAgent)
+    agent.rag = SimpleNamespace(generate_answer=generate_answer)
+    identity = VerifiedIdentity(subject="u", permissions=frozenset({"documents:read"}),
+                                document_roles=frozenset({"employee"}))
+    saved = {**search_settings.defaults(), "rerank_top": 3, "embedding_top": 10}
+    with patch.object(search_settings, "load", return_value=saved):
+        asyncio.run(agent.run(AgentRequest(question="q", identity=identity,
+                                           metadata={"answer_top": 9, "rerank_top": 50})))
+    assert (seen[0]["limit"], seen[0]["candidates"]) == (3, 10)
+
+
+def test_limits_and_benchmark_defaults():
+    values = search_settings.defaults()
+    assert search_settings.validate(values) == values
+    for bad in ({"chunk_size": 4096}, {"chunk_overlap": 500}, {"rerank_top": 0}, {"embedding_top": "30"}):
+        try:
+            search_settings.validate({**values, **bad})
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+    with patch.object(search_settings, "load", return_value=values):
+        assert search_settings.chunk_options() == {}
+
+
+def test_settings_endpoint_requires_sign_in():
+    from app.main import app
+
+    assert TestClient(app).get("/api/admin/search-settings").status_code == 401

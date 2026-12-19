@@ -51,6 +51,8 @@ def build_embedding_chunks(
     token_counter: TokenCounter,
     max_sequence_tokens: int,
     model_name: str,
+    chunk_size: int | None = None,
+    chunk_overlap: int | None = None,
 ) -> list[dict[str, Any]]:
     """Split parser chunks to the embedding limit and add final-chunk metadata."""
     bounded_chunks = []
@@ -66,9 +68,16 @@ def build_embedding_chunks(
             from core.embeddings.settings import E5_STYLE_MODELS
             passage_prefix = (len(token_counter.tokenizer("passage: ", add_special_tokens=False)["input_ids"])
                               if model_name in E5_STYLE_MODELS else 0)
-            parts = rq2_windows(token_counter, text, max_sequence_tokens + 4 - special_tokens - passage_prefix)
+            window = max_sequence_tokens + 4 - special_tokens - passage_prefix
+            if chunk_size is None:
+                parts = rq2_windows(token_counter, text, window)
+            else:
+                window = min(window, chunk_size)
+                # A stride longer than the window would leave text out of every chunk.
+                stride = min(window, max(1, chunk_size - (chunk_overlap or 0)))
+                parts = rq2_windows(token_counter, text, window, stride)
         elif not prefix or token_counter.count(text) <= max_sequence_tokens - special_tokens:
-            parts = token_counter.split_text(text, max_sequence_tokens=max_sequence_tokens)
+            parts = token_counter.split_text(text, max_sequence_tokens=min(max_sequence_tokens, chunk_size or max_sequence_tokens))
         else:
             body_limit = max_sequence_tokens - token_counter.count(prefix)
             if body_limit <= special_tokens:

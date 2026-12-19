@@ -34,6 +34,7 @@ from app.security import (
 from app.agents import router as agents_router
 from app.dashboards import router as dashboards_router
 from app.reports import router as reports_router
+from core.database import search_settings
 from app.retrieval import router as retrieval_router
 from app.pdf_processing import (
     FAST_PDF_BATCH_SIZE, PDF_BATCH_SIZE,
@@ -659,6 +660,7 @@ def _finish_document_upload(
         token_counter,
         embedding_service.max_sequence_length,
         embedding_service.model_name,
+        **search_settings.chunk_options(),
     )
     texts = [chunk["text"] for chunk in chunks]
     cache = _EMBED_CACHE.pop(document_id, {})
@@ -945,7 +947,7 @@ def _warm_embeddings(job, parsed):
         return
     service = EmbeddingService()
     chunks = build_embedding_chunks(chunks, TokenCounter(service.model_name), service.max_sequence_length,
-                                    service.model_name)
+                                    service.model_name, **search_settings.chunk_options())
     tail = chunks[-1]["metadata"].get("article_title")
     stable = [c["text"] for c in chunks[:-1] if not (tail and c["metadata"].get("article_title") == tail)]
     cache = _EMBED_CACHE.setdefault(job["document_id"], {})
@@ -1612,6 +1614,7 @@ def retry_document_embedding(
             token_counter,
             embedding_service.max_sequence_length,
             embedding_service.model_name,
+            **search_settings.chunk_options(),
         )
         for chunk in bounded_chunks:
             chunk["metadata"].update({
@@ -1895,6 +1898,25 @@ def answer_feedback_snapshot(user: dict = Depends(require_permission("view_agent
     finally:
         if repository is not None:
             repository.close()
+
+
+def _require_admin(user: dict = Depends(require_permission("view_agent_monitoring"))) -> dict:
+    if user["role"] != "admin":
+        raise HTTPException(403, "Only an administrator can change the system settings")
+    return user
+
+
+@app.get("/api/admin/search-settings")
+def read_search_settings(user: dict = Depends(_require_admin)):
+    return {"values": search_settings.load(), "defaults": search_settings.defaults(), "limits": search_settings.LIMITS}
+
+
+@app.put("/api/admin/search-settings")
+def write_search_settings(values: dict, user: dict = Depends(_require_admin)):
+    try:
+        return {"values": search_settings.save(values)}
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
 
 
 @app.get("/api/admin/retrieval-log")

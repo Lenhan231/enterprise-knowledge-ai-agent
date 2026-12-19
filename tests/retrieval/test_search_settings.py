@@ -31,7 +31,7 @@ def test_saved_depth_applies_and_a_question_cannot_override_it():
 def test_limits_and_benchmark_defaults():
     values = search_settings.defaults()
     assert search_settings.validate(values) == values
-    for bad in ({"chunk_size": 4096}, {"chunk_overlap": 500}, {"rerank_top": 0}, {"embedding_top": "30"}):
+    for bad in ({"chunk_size": 4096}, {"chunk_overlap": 500}, {"rerank_top": -1}, {"embedding_top": "30"}):
         try:
             search_settings.validate({**values, **bad})
         except ValueError:
@@ -63,3 +63,21 @@ def test_admin_instruction_replaces_the_default_and_keeps_sources_after_it():
     except ValueError:
         return
     raise AssertionError("too long")
+
+
+def test_rerank_top_zero_searches_without_the_reranker():
+    seen = []
+
+    def generate_answer(question, **options):
+        seen.append(options)
+        return SimpleNamespace(source_ids=[], contexts=[], insufficient_context=True, verification=None,
+                               answer="none", withheld_draft=None, prompt_sha256=None)
+
+    agent = KnowledgeAgent.__new__(KnowledgeAgent)
+    agent.rag = SimpleNamespace(generate_answer=generate_answer)
+    identity = VerifiedIdentity(subject="u", permissions=frozenset({"documents:read"}),
+                                document_roles=frozenset({"employee"}))
+    saved = search_settings.validate({**search_settings.defaults(), "rerank_top": 0})
+    with patch.object(search_settings, "load", return_value=saved):
+        asyncio.run(agent.run(AgentRequest(question="q", identity=identity)))
+    assert (seen[0]["retrieval_method"], seen[0]["limit"]) == ("dense", 5)

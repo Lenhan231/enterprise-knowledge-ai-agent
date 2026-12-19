@@ -1020,7 +1020,7 @@
 
 /* Administrator's system configuration */
 .search-settings{margin:0}
-.configuration-page{display:flex;flex-direction:column;gap:40px;max-width:1000px;padding-bottom:32px}
+.configuration-page{display:flex;flex-direction:column;gap:20px;max-width:1000px;padding-bottom:32px}
 .search-settings[hidden]{display:none}
 .search-settings header h3{margin:0}
 .search-settings header p{margin:4px 0 0;font-size:13px;opacity:.65}

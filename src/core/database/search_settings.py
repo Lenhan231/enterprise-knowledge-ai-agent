@@ -13,7 +13,7 @@ from core.prompts.Knowledge import DEFAULT_INSTRUCTION
 
 _log = logging.getLogger(__name__)
 # name: (lowest, highest)
-LIMITS = {"chunk_size": (64, 512), "chunk_overlap": (0, 448), "embedding_top": (5, 50), "rerank_top": (1, 10)}
+LIMITS = {"chunk_size": (64, 512), "chunk_overlap": (0, 448), "embedding_top": (5, 50), "rerank_top": (0, 10)}  # rerank_top 0 turns the reranker off
 INSTRUCTION_MAX_CHARS = 4000
 _cache: tuple[float, dict] | None = None
 

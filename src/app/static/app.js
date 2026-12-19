@@ -1983,6 +1983,13 @@ $("#search-settings").addEventListener("submit", async (event) => {
 
 let defaultInstruction = "";
 
+document.querySelectorAll("[data-config-tab]").forEach((tab) => tab.addEventListener("click", () => {
+  document.querySelectorAll("[data-config-tab]").forEach((other) => {
+    other.setAttribute("aria-selected", String(other === tab));
+    $(`#${other.dataset.configTab}`).hidden = other !== tab;
+  });
+}));
+
 async function refreshAnswerInstruction() {
   const box = $("#answer-instruction-text");
   // Never overwrite text the administrator is still editing.

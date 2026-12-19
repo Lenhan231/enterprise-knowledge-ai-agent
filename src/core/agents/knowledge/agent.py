@@ -83,6 +83,9 @@ class KnowledgeAgent(BaseAgent):
         saved, standard = await run_sync(search_settings.load, _timeout=10), search_settings.defaults()
         depth = {option: saved[name] for option, name in (("limit", "rerank_top"), ("candidates", "embedding_top"))
                  if saved[name] != standard[name]}
+        method = request.metadata.get("retrieval_method", "dense_rerank")
+        if saved["rerank_top"] == 0:  # no reranking: the answer model reads the best dense hits
+            method, depth = "dense", {"limit": standard["rerank_top"]}
         try:
             result = await run_sync(
                 self.rag.generate_answer,
@@ -92,7 +95,7 @@ class KnowledgeAgent(BaseAgent):
                 _timeout=timeout,
                 **depth,
                 roles=sorted(request.identity.document_roles) if request.identity and request.identity.document_roles else None,
-                retrieval_method=request.metadata.get("retrieval_method", "dense_rerank"),
+                retrieval_method=method,
             )
         finally:
             deadline.reset(token)

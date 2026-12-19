@@ -12,3 +12,8 @@ Không sửa số RQ1–RQ4 đã đóng băng. Bảng 2×2 trên Zalo test (788 
 - Script tự chạy lại ô RQ2+RQ3 để kiểm tra khớp số đã đóng băng.
 
 Chạy: Kaggle, GPU T4, bật Internet, thêm notebook input `ltrngnhn/zalo-rq3-test`, thêm secret `VOYAGE_API_KEY` (Add-ons → Secrets, gắn vào notebook). Script đếm token trước khi gọi API và dừng nếu vượt `VOYAGE_TOKEN_LIMIT` (mặc định 150M/model, dưới 200M token miễn phí); embedding và điểm rerank được cache trong `/kaggle/working`.
+
+## Mở rộng 19/12: đa ngôn ngữ, đa dataset (chưa chạy)
+
+- `voyage_vi.py`: thêm ô Voyage (voyage-4-large, rerank-3) vào các bộ tiếng Việt của RQ4. Các ô aiteam/RQ2/RQ3 lấy lại run đã freeze từ kernel `anquocc/crossdomain-eval-2x2`, chỉ chấm lại (CSConDa, EduCoQA, ALQAC-ViRE dùng qrels đa gold như `rq4_fix.py`). Input: `anquocc/crossdomain-data-prep`, `anquocc/crossdomain-eval-2x2`, `ltrngnhn/zalo-rq3-test`.
+- `legalbench_rag.py`: LegalBench-RAG mini (tiếng Anh, hợp đồng; 776 câu, chọn đúng như `benchmark.py` của tác giả). Chunk 500 ký tự như bài báo, đo precision/recall@k theo ký tự (công thức của `run_benchmark.py`) và nDCG@10 theo chunk. Lưới embedding {aiteam, RQ2, voyage} × reranker {không, aiteamrr, RQ3, rerank-3}, rerank top-100. Dữ liệu tải từ Dropbox của tác giả, hoặc từ Kaggle dataset có `data/corpus` + `data/benchmarks`.

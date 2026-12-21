@@ -17,3 +17,7 @@ Chạy: Kaggle, GPU T4, bật Internet, thêm notebook input `ltrngnhn/zalo-rq3-
 
 - `voyage_vi.py`: thêm ô Voyage (voyage-4-large, rerank-3) vào các bộ tiếng Việt của RQ4. Các ô aiteam/RQ2/RQ3 lấy lại run đã freeze từ kernel `anquocc/crossdomain-eval-2x2`, chỉ chấm lại (CSConDa, EduCoQA, ALQAC-ViRE dùng qrels đa gold như `rq4_fix.py`). Input: `anquocc/crossdomain-data-prep`, `anquocc/crossdomain-eval-2x2`, `ltrngnhn/zalo-rq3-test`.
 - `legalbench_rag.py`: LegalBench-RAG mini (tiếng Anh, hợp đồng; 776 câu, chọn đúng như `benchmark.py` của tác giả). Chunk 500 ký tự như bài báo, đo precision/recall@k theo ký tự (công thức của `run_benchmark.py`) và nDCG@10 theo chunk. Lưới embedding {aiteam, RQ2, voyage} × reranker {không, aiteamrr, RQ3, rerank-3}, rerank top-100. Dữ liệu tải từ Dropbox của tác giả, hoặc từ Kaggle dataset có `data/corpus` + `data/benchmarks`.
+
+## Độ trễ toàn pipeline (21/12, chưa chạy)
+
+`latency_pipeline.py` (metadata: `kernel-latency.json`) đo từng câu một, kho thật 61.425 điều, top 30 thật, trên GPU T4 (FP16, 100 câu dev) và CPU (FP32, 4 luồng, 10 câu): mã hoá câu hỏi, tìm top 30 (MaxP), rerank, tổng. Bảy cấu hình: aiteam 512 + aiteamrr 512, aiteam MaxP + aiteamrr MaxP, aiteam MaxP + RQ3, RQ2 + RQ3 (cặp nhỏ), RQ2 + aiteamrr, và hai dòng không rerank. Kèm thời gian mã hoá kho, kích thước chỉ mục, số tham số, bộ nhớ GPU đỉnh. Không tính điểm chính xác, không dùng câu test.

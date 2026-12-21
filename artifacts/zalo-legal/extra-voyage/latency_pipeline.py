@@ -15,6 +15,7 @@ from time import perf_counter
 
 BRANCH = "claude/project-thread-n0xsal"
 N_GPU, N_CPU, WARM, K, STRIDE = 100, 10, 3, 30, 256
+GPU_RUN, CPU_RUN, OUT = "ABCDEFG", "ABD", "latency.json"  # what ran on 21/12 (v3); latency_cpu_rest.py = the other 4 on CPU
 work = Path("/kaggle/working"); repo = Path("/tmp/src")
 subprocess.run(["git", "clone", "-q", "--depth", "1", "-b", BRANCH, "https://github.com/Lenhan231/enterprise-knowledge-ai-agent.git", str(repo)], check=True)
 print("commit", subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout)
@@ -103,13 +104,13 @@ def time_config(key, device, n):
 
 res = {"index": {k: v["info"] for k, v in index.items()}, "gpu": {}, "cpu": {}, "machine": {"gpu": torch.cuda.get_device_name(),
        "cpu": next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), None)}}
-for k in CONFIGS:
+for k in GPU_RUN:
     res["gpu"][k] = time_config(k, "cuda", N_GPU); print("gpu", k, res["gpu"][k]["total"], flush=True)
-    (work / "latency.json").write_text(json.dumps(res, indent=1))
+    (work / OUT).write_text(json.dumps(res, indent=1))
 torch.set_num_threads(4)
-for k in ("A", "B", "D"):
+for k in CPU_RUN:
     res["cpu"][k] = time_config(k, "cpu", N_CPU); print("cpu", k, res["cpu"][k]["total"], flush=True)
-    (work / "latency.json").write_text(json.dumps(res, indent=1))
+    (work / OUT).write_text(json.dumps(res, indent=1))
 
 names = {"A": "aiteam 512 + aiteamrr 512", "B": "aiteam MaxP + aiteamrr MaxP", "C": "aiteam MaxP + RQ3 MaxP", "D": "RQ2 MaxP + RQ3 MaxP (compact)",
          "E": "RQ2 MaxP + aiteamrr MaxP", "F": "aiteam MaxP, no rerank", "G": "RQ2 MaxP, no rerank"}

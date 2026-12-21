@@ -32,4 +32,4 @@ Script `latency_pipeline.py`, kernel anquocc/full-pipeline-latency-test v3. Kế
 
 ## Độ trễ trên các bộ RQ4 (21/12/2026)
 
-`latency_rq4.py` lặp lại phép đo độ trễ trên 6 bộ ngoài Zalo (5 cấu hình, GPU T4). Kết quả: [results/latency-rq4-20261221.md](results/latency-rq4-20261221.md). Văn bản ngắn hơn nên rerank nhanh hơn Zalo: cấu hình đã chọn mất 0,4–0,9 s. RQ3 nhanh hơn 4–6 lần. Ngoài Zalo, aiteam MaxP + RQ3 đạt ngang cấu hình đã chọn ở 4 trên 6 bộ.
+`latency_rq4.py` lặp lại phép đo độ trễ trên 6 bộ ngoài Zalo (5 cấu hình, GPU T4). Kết quả: [results/latency-20261221.md](results/latency-20261221.md) (mục "Các bộ RQ4 ngoài Zalo"). Văn bản ngắn hơn nên rerank nhanh hơn Zalo: cấu hình đã chọn mất 0,4–0,9 s. RQ3 nhanh hơn 4–6 lần. Ngoài Zalo, aiteam MaxP + RQ3 đạt ngang cấu hình đã chọn ở 4 trên 6 bộ.

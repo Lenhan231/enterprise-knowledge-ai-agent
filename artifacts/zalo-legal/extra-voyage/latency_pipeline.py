@@ -25,6 +25,7 @@ run(Z / "split.py", work / "split.json")
 run(Z / "eval/dev_data.py", work / "split.json", work / "dev", "--part", "dev")
 
 import numpy as np, torch
+assert torch.cuda.is_available(), "Khong co GPU: Settings > Accelerator = GPU T4 x1 roi chay lai"
 from huggingface_hub import snapshot_download
 from sentence_transformers import SentenceTransformer
 sys.path.insert(0, str(Z / "rq3")); sys.path.insert(0, str(repo / "artifacts/trunglam/rq1/tools")); sys.path.insert(0, str(repo / "artifacts/trunglam/rq1"))

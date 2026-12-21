@@ -1,0 +1,145 @@
+{
+ "index": {
+  "aiteam": {
+   "windows": 87214,
+   "dim": 1024,
+   "corpus_encode_s": 1506.7,
+   "peak_gpu_mb_encode": 1992,
+   "index_fp16_mb": 170.3,
+   "params_m": 567.8
+  },
+  "rq2": {
+   "windows": 87347,
+   "dim": 384,
+   "corpus_encode_s": 193.9,
+   "peak_gpu_mb_encode": 599,
+   "index_fp16_mb": 64.0,
+   "params_m": 117.7
+  }
+ },
+ "gpu": {},
+ "cpu": {
+  "F": {
+   "emb": "aiteam",
+   "reranker": null,
+   "maxp_rerank": false,
+   "device": "cpu",
+   "total": {
+    "median_ms": 367.4,
+    "p95_ms": 406.0,
+    "mean_ms": 379.9,
+    "n": 10
+   },
+   "query_encode": {
+    "median_ms": 353.1,
+    "p95_ms": 391.6,
+    "mean_ms": 365.7,
+    "n": 10
+   },
+   "search_top30": {
+    "median_ms": 14.2,
+    "p95_ms": 14.5,
+    "mean_ms": 14.2,
+    "n": 10
+   },
+   "rerank": null,
+   "pairs_per_question": 0.0,
+   "torch_threads": 4
+  },
+  "G": {
+   "emb": "rq2",
+   "reranker": null,
+   "maxp_rerank": false,
+   "device": "cpu",
+   "total": {
+    "median_ms": 40.0,
+    "p95_ms": 43.6,
+    "mean_ms": 41.4,
+    "n": 10
+   },
+   "query_encode": {
+    "median_ms": 33.7,
+    "p95_ms": 37.2,
+    "mean_ms": 35.1,
+    "n": 10
+   },
+   "search_top30": {
+    "median_ms": 6.3,
+    "p95_ms": 6.4,
+    "mean_ms": 6.3,
+    "n": 10
+   },
+   "rerank": null,
+   "pairs_per_question": 0.0,
+   "torch_threads": 4
+  },
+  "C": {
+   "emb": "aiteam",
+   "reranker": "rq3",
+   "maxp_rerank": true,
+   "device": "cpu",
+   "total": {
+    "median_ms": 13680.3,
+    "p95_ms": 56994.8,
+    "mean_ms": 21630.6,
+    "n": 10
+   },
+   "query_encode": {
+    "median_ms": 361.3,
+    "p95_ms": 385.7,
+    "mean_ms": 363.2,
+    "n": 10
+   },
+   "search_top30": {
+    "median_ms": 14.5,
+    "p95_ms": 14.9,
+    "mean_ms": 14.9,
+    "n": 10
+   },
+   "rerank": {
+    "median_ms": 13291.1,
+    "p95_ms": 56630.6,
+    "mean_ms": 21252.6,
+    "n": 10
+   },
+   "pairs_per_question": 123.3,
+   "torch_threads": 4
+  },
+  "E": {
+   "emb": "rq2",
+   "reranker": "aiteamrr",
+   "maxp_rerank": true,
+   "device": "cpu",
+   "total": {
+    "median_ms": 136742.0,
+    "p95_ms": 603904.0,
+    "mean_ms": 225365.6,
+    "n": 10
+   },
+   "query_encode": {
+    "median_ms": 35.5,
+    "p95_ms": 37.1,
+    "mean_ms": 35.7,
+    "n": 10
+   },
+   "search_top30": {
+    "median_ms": 6.6,
+    "p95_ms": 7.0,
+    "mean_ms": 6.7,
+    "n": 10
+   },
+   "rerank": {
+    "median_ms": 136700.2,
+    "p95_ms": 603862.0,
+    "mean_ms": 225323.2,
+    "n": 10
+   },
+   "pairs_per_question": 130.5,
+   "torch_threads": 4
+  }
+ },
+ "machine": {
+  "gpu": "Tesla T4",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz"
+ }
+}

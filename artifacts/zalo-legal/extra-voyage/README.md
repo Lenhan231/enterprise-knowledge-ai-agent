@@ -25,3 +25,7 @@ Chạy: Kaggle, GPU T4, bật Internet, thêm notebook input `ltrngnhn/zalo-rq3-
 ## Tách Zalo test theo Nghị định 100/2019 (21/12/2026)
 
 `nd100_split.py` chấm lại các file xếp hạng đã lưu (không chạy model) trên hai nhóm: câu có gold thuộc NĐ 100/2019 (206 câu, 7 cụm) và các câu còn lại (582). Kết quả: [results/nd100-split-20261221.md](results/nd100-split-20261221.md). Lợi ích +0,014 của RQ2 đến hết từ nhóm ND100. RQ3 giúp +0,022 ở các câu còn lại nhưng không giúp ở ND100. Cấu hình 0,887 đứng đầu ở cả hai nhóm.
+
+## Độ trễ toàn pipeline (21/12/2026)
+
+Script `latency_pipeline.py`, kernel anquocc/full-pipeline-latency-test v3. Kết quả: [results/latency-20261221.md](results/latency-20261221.md). Trên T4, cấu hình 0,887 mất 1,66 s median (p95 4,7 s). aiteam MaxP không rerank đạt 0,854 với 46 ms. RQ2 + RQ3 cũng đạt 0,854 nhưng mất 324 ms.

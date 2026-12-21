@@ -1,0 +1,1 @@
+{"id": "anquocc/zalo-latency-cpu-rest", "title": "zalo-latency-cpu-rest", "code_file": "latency_cpu_rest.py", "language": "python", "kernel_type": "script", "is_private": false, "enable_gpu": true, "enable_internet": true, "dataset_sources": [], "competition_sources": [], "kernel_sources": ["ltrngnhn/zalo-rq3-test"]}

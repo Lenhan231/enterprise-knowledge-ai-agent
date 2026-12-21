@@ -1,0 +1,1 @@
+{"id": "anquocc/rq4-pipeline-latency", "title": "rq4-pipeline-latency", "code_file": "latency_rq4.py", "language": "python", "kernel_type": "script", "is_private": false, "enable_gpu": true, "enable_internet": true, "dataset_sources": [], "competition_sources": [], "kernel_sources": ["ltrngnhn/zalo-rq3-test", "anquocc/crossdomain-data-prep"]}

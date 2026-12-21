@@ -29,3 +29,7 @@ Chạy: Kaggle, GPU T4, bật Internet, thêm notebook input `ltrngnhn/zalo-rq3-
 ## Độ trễ toàn pipeline (21/12/2026)
 
 Script `latency_pipeline.py`, kernel anquocc/full-pipeline-latency-test v3. Kết quả: [results/latency-20261221.md](results/latency-20261221.md). Trên T4, cấu hình 0,887 mất 1,66 s median (p95 4,7 s). aiteam MaxP không rerank đạt 0,854 với 46 ms. RQ2 + RQ3 cũng đạt 0,854 nhưng mất 324 ms.
+
+## Độ trễ trên các bộ RQ4 (21/12/2026)
+
+`latency_rq4.py` lặp lại phép đo độ trễ trên 6 bộ ngoài Zalo (5 cấu hình, GPU T4). Kết quả: [results/latency-rq4-20261221.md](results/latency-rq4-20261221.md). Văn bản ngắn hơn nên rerank nhanh hơn Zalo: cấu hình đã chọn mất 0,4–0,9 s. RQ3 nhanh hơn 4–6 lần. Ngoài Zalo, aiteam MaxP + RQ3 đạt ngang cấu hình đã chọn ở 4 trên 6 bộ.

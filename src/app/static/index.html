@@ -518,12 +518,12 @@
     <section id="tab-configuration" class="tab-panel" role="tabpanel" aria-labelledby="tab-button-configuration" hidden>
       <div class="configuration-page">
         <div class="monitoring-tabs" role="tablist" aria-label="Configuration">
-          <button type="button" role="tab" class="monitoring-tab" aria-selected="true" aria-controls="search-settings" data-config-tab="search-settings">Retrieval</button>
-          <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="index-settings" data-config-tab="index-settings">Chunking &amp; OCR</button>
+          <button type="button" role="tab" class="monitoring-tab" aria-selected="true" aria-controls="index-settings" data-config-tab="index-settings">Chunking &amp; OCR</button>
+          <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="search-settings" data-config-tab="search-settings">Retrieval</button>
           <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="answer-instruction" data-config-tab="answer-instruction">Instruction</button>
           <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="answer-model-settings" data-config-tab="answer-model-settings">Model</button>
         </div>
-          <form id="index-settings" class="search-settings" hidden>
+          <form id="index-settings" class="search-settings">
             <header><h3>Chunking and OCR</h3><p>Administrator only. Applies to files uploaded from now on.</p></header>
             <div class="ss-grid">
               <div class="ss-card">
@@ -552,7 +552,7 @@
               <button type="submit" class="primary-button">Save changes</button>
             </footer>
           </form>
-          <form id="search-settings" class="search-settings">
+          <form id="search-settings" class="search-settings" hidden>
             <header><h3>Retrieval</h3><p>Administrator only. Applies to every user, from the next question.</p></header>
             <div class="ss-grid">
               <div class="ss-card">

@@ -24,7 +24,10 @@ _log = logging.getLogger(__name__)
 def _paddle_orientation_model():
     from paddleocr import DocImgOrientationClassification
 
-    return DocImgOrientationClassification(model_name="PP-LCNet_x1_0_doc_ori", device="cpu")
+    # oneDNN fails with std::exception on some requests, so it stays off as in the layout model.
+    return DocImgOrientationClassification(
+        model_name="PP-LCNet_x1_0_doc_ori", device="cpu", enable_mkldnn=False
+    )
 
 
 @lru_cache(maxsize=1)
@@ -32,7 +35,7 @@ def _paddle_textline_orientation_model():
     from paddleocr import TextLineOrientationClassification
 
     return TextLineOrientationClassification(
-        model_name="PP-LCNet_x0_25_textline_ori", device="cpu"
+        model_name="PP-LCNet_x0_25_textline_ori", device="cpu", enable_mkldnn=False
     )
 
 

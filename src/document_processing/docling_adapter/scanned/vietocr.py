@@ -41,6 +41,41 @@ _TEXT_LAYOUT_LABELS = {
 }
 _VIETOCR_BATCH_SIZE = 16
 _TEXTLINE_ORIENTATION_BATCH_SIZE = 16
+_TEXTLINE_ORIENTATION_MIN_CONFIDENCE = 0.7
+# Page points added at each side of a text region: layout boxes often end before the last word.
+_TEXT_REGION_SIDE_MARGIN = 24.0
+
+
+def _widen_text_regions(
+    regions: list[tuple[BoundingBox, str]], page_width: float,
+) -> list[tuple[BoundingBox, str]]:
+    """Widen text regions sideways, stopping halfway to any region beside them."""
+    widened = []
+    for index, (box, label) in enumerate(regions):
+        if label not in _TEXT_LAYOUT_LABELS or box.area() == 0:
+            widened.append((box, label))
+            continue
+        left, right = max(0.0, box.l - _TEXT_REGION_SIDE_MARGIN), min(page_width, box.r + _TEXT_REGION_SIDE_MARGIN)
+        top, bottom = sorted((box.t, box.b))
+        for other_index, (other, _) in enumerate(regions):
+            other_top, other_bottom = sorted((other.t, other.b))
+            if other_index == index or min(bottom, other_bottom) <= max(top, other_top):
+                continue
+            if other.l >= box.r:
+                right = min(right, (box.r + other.l) / 2)
+            elif other.r <= box.l:
+                left = max(left, (box.l + other.r) / 2)
+        widened.append((box.model_copy(update={"l": min(left, box.l), "r": max(right, box.r)}), label))
+    return widened
+
+
+def _page_is_upside_down(orientations: list[tuple[int, int | None, float | None]]) -> bool:
+    """Trust upside-down predictions only when most confident lines on the page agree."""
+    confident = [
+        correction for correction, _, confidence in orientations
+        if (confidence or 0.0) >= _TEXTLINE_ORIENTATION_MIN_CONFIDENCE
+    ]
+    return sum(correction == 180 for correction in confident) * 2 > len(confident)
 
 
 def _set_torch_cpu_threads(torch, accelerator_options: AcceleratorOptions) -> None:
@@ -286,6 +321,7 @@ class VietOcrModel(BaseOcrModel):
                     ]
                 else:
                     ocr_regions = [(rect, "page") for rect in self.get_ocr_rects(page)]
+                ocr_regions = _widen_text_regions(ocr_regions, float(page.size.width))
                 component_seconds["region_discovery"] = time.perf_counter() - region_discovery_started
                 cells: list[TextCell] = []
                 cell_region_indices: list[int] = []
@@ -390,6 +426,7 @@ class VietOcrModel(BaseOcrModel):
                     (len(orientation_inputs) + _TEXTLINE_ORIENTATION_BATCH_SIZE - 1)
                     // _TEXTLINE_ORIENTATION_BATCH_SIZE
                 )
+                upside_down = _page_is_upside_down(orientations)
                 for index, (item, orientation) in enumerate(zip(page_lines, orientations, strict=True)):
                     (
                         prepared, ocr_rect, region_label, doc_orientation,
@@ -397,7 +434,7 @@ class VietOcrModel(BaseOcrModel):
                     ) = item
                     line_index, quad, merged_fragments, line = prepared
                     line_orientation_correction, line_orientation, line_confidence = orientation
-                    if line_confidence < 0.7:
+                    if line_confidence < _TEXTLINE_ORIENTATION_MIN_CONFIDENCE or not upside_down:
                         line_orientation_correction = 0
                     if line_orientation_correction == 180:
                         line = cv2.rotate(line, cv2.ROTATE_180)

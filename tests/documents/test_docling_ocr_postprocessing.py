@@ -12,6 +12,7 @@ if any(importlib.util.find_spec(module) is None for module in ("docling", "docli
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
+from docling_core.types.doc import BoundingBox, CoordOrigin
 from document_processing.docling_adapter.result_mapper import _get_page_image, _merge_text_layout_elements
 from document_processing.docling_adapter.orientation import (
     detect_paddle_orientation,
@@ -26,6 +27,8 @@ from document_processing.docling_adapter.scanned.postprocessing import (
 from document_processing.docling_adapter.scanned.line_detection import create_line_detector
 from document_processing.docling_adapter.scanned.vietocr import (
     VietOcrModel,
+    _page_is_upside_down,
+    _widen_text_regions,
     _set_torch_cpu_threads,
 )
 
@@ -219,6 +222,29 @@ class VietOcrPostprocessingTest(unittest.TestCase):
                 r_x2=right, r_y2=bottom, r_x3=left, r_y3=bottom,
             ),
         )
+
+    def test_text_regions_are_widened_without_entering_the_next_column(self):
+        def box(left, top, right, bottom):
+            return BoundingBox(l=left, t=top, r=right, b=bottom, coord_origin=CoordOrigin.TOPLEFT)
+
+        regions = [
+            (box(100, 10, 200, 30), "text"),      # a neighbour 20 points to the right
+            (box(220, 10, 300, 30), "text"),
+            (box(5, 50, 590, 70), "list_item"),   # close to both page edges
+            (box(100, 90, 200, 190), "table"),
+        ]
+        widened = _widen_text_regions(regions, 595)
+        self.assertEqual(
+            [(region.l, region.r) for region, _ in widened],
+            [(76, 210), (210, 324), (0, 595), (100, 200)],
+        )
+        self.assertEqual([(region.t, region.b) for region, _ in widened], [(10, 30), (10, 30), (50, 70), (90, 190)])
+
+    def test_upright_page_ignores_a_few_confident_upside_down_lines(self):
+        self.assertFalse(_page_is_upside_down([(0, 0, 0.99)] * 40 + [(180, 180, 0.98)] * 2))
+        self.assertTrue(_page_is_upside_down([(180, 180, 0.95)] * 30 + [(0, 0, 0.9)] * 3))
+        self.assertFalse(_page_is_upside_down([(180, 180, 0.6)]))
+        self.assertFalse(_page_is_upside_down([]))
 
     def test_deduplicates_same_line_only_across_overlapping_regions(self):
         first = self._cell("Báo cáo", [10, 10, 70, 20])

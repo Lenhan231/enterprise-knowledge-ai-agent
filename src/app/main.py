@@ -45,7 +45,7 @@ from app.upload_test import (
 )
 from core.services.client import post as post_internal_service
 from document_processing.formats import (
-    IMAGE_FORMATS, LEGACY_OFFICE_FORMATS, MEDIA_TYPES, SUPPORTED_FORMATS, matches_signature,
+    IMAGE_FORMATS, LEGACY_OFFICE_FORMATS, MEDIA_TYPES, SUPPORTED_FORMATS, matches_signature, unreadable_reason,
 )
 from document_processing.image_input import validate_svg
 
@@ -759,6 +759,8 @@ async def upload_document(
     content = await file.read(50 * 1024 * 1024 + 1)
     if len(content) > 50 * 1024 * 1024:
         raise HTTPException(413, "Maximum file size is 50 MiB")
+    if not content.strip():
+        raise HTTPException(422, "This file is empty.")
     if not matches_signature(content, extension):
         detail = (
             "File is truncated or has an invalid legacy Office header"
@@ -771,6 +773,8 @@ async def upload_document(
             validate_svg(content)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
+    if reason := unreadable_reason(content, extension):
+        raise HTTPException(422, reason)
 
     document_id = f"UPLOAD-{uuid.uuid4().hex}"
     storage_filename = _storage_filename(filename)

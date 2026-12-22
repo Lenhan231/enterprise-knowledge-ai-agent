@@ -9,6 +9,7 @@ import sys
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
+from zipfile import ZipFile
 
 import fitz
 from fastapi import BackgroundTasks, HTTPException, UploadFile
@@ -21,6 +22,7 @@ from app import main, upload_test
 from app.pdf_processing import _pdf_batches, document_processing_url, merge_checkpoints
 from core.chunking.processor import ChunkingProcessor
 from document_processing.document_processor import DocumentProcessor
+from document_processing.formats import unreadable_reason
 
 
 class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
@@ -73,6 +75,43 @@ class DocumentFormatUploadTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(queued[3]["parser_engine"], "fast_pdf")
         self.assertEqual(queued[-3:], (True, 1, 3))
         self.assertEqual(background.tasks[0].func, main.process_pdf_job)
+
+    async def test_unreadable_files_are_refused_with_a_reason_before_registration(self):
+        def archive(name):
+            buffer = BytesIO()
+            with ZipFile(buffer, "w") as output:
+                output.writestr(name, "x")
+            return buffer.getvalue()
+
+        with fitz.open() as pdf:
+            pdf.new_page()
+            blank = pdf.tobytes()
+            pdf[0].insert_text((70, 70), "Leave policy")
+            locked = pdf.tobytes(encryption=fitz.PDF_ENCRYPT_AES_256, user_pw="a", owner_pw="b")
+            readable = pdf.tobytes()
+        cases = (
+            ("empty.txt", b" \n", "empty"), ("empty.pdf", b"", "empty"),
+            ("noise.txt", b"a\0b", "binary"), ("blank.pdf", blank, "no text or images"),
+            ("locked.pdf", locked, "password"), ("broken.pdf", b"%PDF-1.7 test", "damaged"),
+            ("locked.docx", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1rest", "password"),
+            ("broken.docx", archive("word/document.xml")[:20], "damaged"),
+        )
+        for filename, content, reason in cases:
+            with (
+                self.subTest(filename=filename), patch.object(main, "_require_same_origin"),
+                patch.object(main, "DocumentRepository") as documents,
+                self.assertRaises(HTTPException) as raised,
+            ):
+                await main.upload_document(
+                    request=None, file=UploadFile(filename=filename, file=BytesIO(content)),
+                    title="File", document_type="internal_report", domain="operations",
+                    allowed_roles=["admin"], ocr_language="eng", user={"sub": "owner"},
+                )
+            self.assertEqual(raised.exception.status_code, 422)
+            self.assertIn(reason, raised.exception.detail)
+            documents.assert_not_called()
+        for content, suffix in ((readable, ".pdf"), (archive("word/document.xml"), ".docx"), ("chữ".encode("utf-16"), ".txt")):
+            self.assertIsNone(unreadable_reason(content, suffix))
 
     async def test_quick_pdf_reads_native_and_scan_text_before_chunking(self):
         image = BytesIO()

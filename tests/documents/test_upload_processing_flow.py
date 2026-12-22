@@ -145,7 +145,7 @@ class UploadProcessingFlowTest(unittest.TestCase):
                     request=None,
                     file=UploadFile(
                         filename="Phụ lục kế hoạch lựa chọn nhà cung cấp(1).docx",
-                        file=io.BytesIO(b"docx"),
+                        file=io.BytesIO(docx_with_sections()),
                     ),
                     title="Supplier selection plan", document_type="knowledge_document",
                     domain="general_knowledge", allowed_roles=["admin"], ocr_language="eng",
@@ -434,7 +434,7 @@ class UploadProcessingFlowTest(unittest.TestCase):
             counter_cls.return_value.tokenizer.num_special_tokens_to_add.return_value = 2
             counter_cls.return_value.count.return_value = 4
             result = asyncio.run(app_main.upload_document(
-                request=None, file=UploadFile(filename="report.pdf", file=io.BytesIO(b"%PDF-1.7 test")),
+                request=None, file=UploadFile(filename="report.pdf", file=io.BytesIO(borderless_financial_pdf())),
                 title="Report", document_type="annual_report", domain="finance",
                 fiscal_year=None, allowed_roles=["finance_analyst"],
                 ocr_language="vie+eng",

@@ -2123,8 +2123,7 @@ async function refreshAnswerModel() {
 }
 
 answerSliders.forEach((input) => input.addEventListener("input", () => showAnswerSlider(input)));
-// "change" fires when the knob is released, so dragging saves once.
-answerSliders.forEach((input) => input.addEventListener("change", async () => {
+async function saveAnswerSliders() {
   const body = { temperature: Number($("#answer-temperature").value), max_output_tokens: Number($("#answer-max-tokens").value),
     top_p: Number($("#answer-top-p").value), reasoning_effort: answerEfforts[$("#answer-effort").value], max_context_tokens: Number($("#answer-context").value), session_token_limit: Number($("#answer-session-limit").value) };
   try {
@@ -2133,7 +2132,26 @@ answerSliders.forEach((input) => input.addEventListener("change", async () => {
   } catch (error) {
     $("#answer-model-status").textContent = error.message;
   }
-}));
+}
+
+// "change" fires when the knob is released, so dragging saves once.
+answerSliders.forEach((input) => input.addEventListener("change", saveAnswerSliders));
+
+$("#answer-model-reset").addEventListener("click", async () => {
+  answerSliders.forEach((input) => {
+    input.value = input.dataset.default;
+    showAnswerSlider(input);
+  });
+  try {
+    await api("/api/admin/answer-model", { method: "PUT", body: JSON.stringify({ model: "" }) });
+    $("#answer-model").value = "";
+    showEffortUse();
+  } catch (error) {
+    $("#answer-model-status").textContent = error.message;
+    return;
+  }
+  await saveAnswerSliders();
+});
 
 async function refreshAnswerInstruction() {
   const box = $("#answer-instruction-text");

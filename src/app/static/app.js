@@ -1919,11 +1919,11 @@ function showSearchSettings(values) {
 
 function fillSlider(input) {
   const share = (value) => (value - input.min) / (input.max - input.min);
-  const mark = share(searchSettingDefaults[input.name] ?? input.max);  // a dot shows where the default is
+  const mark = share(input.dataset.default ?? searchSettingDefaults[input.name] ?? input.max);  // a dot shows where the default is
   input.style.setProperty("--fill", share(input.value));
   input.style.setProperty("--mark", mark);
   input.style.setProperty("--mark-color", mark <= share(input.value) ? "#fff8" : "#8888");
-  input.classList.toggle("is-max", input.value === input.max);
+  input.classList.toggle("is-max", input.value === input.max && input.dataset.default !== input.max);
 }
 
 settingForms.forEach((form) => form.addEventListener("input", (event) => {
@@ -2080,6 +2080,25 @@ $("#groq-key-list").addEventListener("click", (event) => {
   void changeGroqKeys(`/api/admin/groq-keys/${button.dataset.removeKey}`, { method: "DELETE" }, "Removed.");
 });
 
+const answerEfforts = ["", "low", "medium", "high"];
+const answerSliders = ["#answer-temperature", "#answer-max-tokens", "#answer-top-p", "#answer-effort", "#answer-context", "#answer-session-limit"].map((selector) => $(selector));
+let defaultAnswerModel = "";
+
+function showAnswerSlider(input) {
+  const value = Number(input.value);
+  const text = input.id === "answer-effort" ? ["Auto", "Low", "Medium", "High"][value]
+    : input.id === "answer-session-limit" && !value ? "No limit" : formatNumber(value);
+  fillSlider(input);
+  input.setAttribute("aria-valuetext", text);
+  input.closest(".ss-card").querySelector("output").textContent = text;
+  if (input.id === "answer-context") $("[data-context-note]").classList.toggle("is-warning", value > Number(input.dataset.default));
+}
+
+function showEffortUse() {
+  const unused = !($("#answer-model").value || defaultAnswerModel).includes("gpt-oss");
+  $("#answer-effort").closest(".ss-card").classList.toggle("is-unused", unused);
+}
+
 async function refreshAnswerModel() {
   if (currentUser?.role !== "admin") return;
   try {
@@ -2091,18 +2110,23 @@ async function refreshAnswerModel() {
     $("#answer-temperature").value = data.temperature;
     $("#answer-max-tokens").value = data.max_output_tokens;
     $("#answer-top-p").value = data.top_p;
-    $("#answer-effort").value = data.reasoning_effort;
+    $("#answer-effort").value = Math.max(0, answerEfforts.indexOf(data.reasoning_effort));
     $("#answer-context").value = data.max_context_tokens;
     $("#answer-session-limit").value = data.session_token_limit;
+    defaultAnswerModel = data.default_model;
+    answerSliders.forEach(showAnswerSlider);
+    showEffortUse();
     $("#answer-model-status").textContent = "";
   } catch (error) {
     $("#answer-model-status").textContent = error.message;
   }
 }
 
-["#answer-temperature", "#answer-max-tokens", "#answer-top-p", "#answer-effort", "#answer-context", "#answer-session-limit"].forEach((selector) => $(selector).addEventListener("change", async () => {
+answerSliders.forEach((input) => input.addEventListener("input", () => showAnswerSlider(input)));
+// "change" fires when the knob is released, so dragging saves once.
+answerSliders.forEach((input) => input.addEventListener("change", async () => {
   const body = { temperature: Number($("#answer-temperature").value), max_output_tokens: Number($("#answer-max-tokens").value),
-    top_p: Number($("#answer-top-p").value), reasoning_effort: $("#answer-effort").value, max_context_tokens: Number($("#answer-context").value), session_token_limit: Number($("#answer-session-limit").value) };
+    top_p: Number($("#answer-top-p").value), reasoning_effort: answerEfforts[$("#answer-effort").value], max_context_tokens: Number($("#answer-context").value), session_token_limit: Number($("#answer-session-limit").value) };
   try {
     await api("/api/admin/answer-generation", { method: "PUT", body: JSON.stringify(body) });
     $("#answer-model-status").textContent = "Saved. It applies from the next question.";
@@ -2148,6 +2172,7 @@ function renderTokenUsage(data) {
 }
 
 $("#answer-model").addEventListener("change", async (event) => {
+  showEffortUse();
   try {
     await api("/api/admin/answer-model", { method: "PUT", body: JSON.stringify({ model: event.target.value }) });
     $("#answer-model-status").textContent = "Saved. It applies from the next question.";

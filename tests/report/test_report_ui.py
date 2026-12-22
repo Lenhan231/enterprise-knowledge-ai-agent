@@ -69,10 +69,9 @@ assert.doesNotMatch(copy, /No usable documentary|Validated SQL evidence|Order an
         with patch.dict(os.environ, {'BACKEND_ONLY': '0'}):
             self.assertEqual(home().headers.get('cache-control'), 'no-cache')
         html = (root / 'src/app/static/index.html').read_text(encoding='utf-8')
-        self.assertIn('/static/sales-report.css?v=20261222-merge', html)
-        self.assertIn('/static/sales-report.js?v=20261222-merge', html)
-        self.assertIn('/static/report-workspace.js?v=20261223-enter',html)
-        self.assertIn('/static/app.js?v=20261223-toast2', html)
+        # A versioned address is what makes browsers load a new release instead of their cached copy.
+        for asset in ('sales-report.css', 'sales-report.js', 'report-workspace.js', 'app.js', 'redesign.css'):
+            self.assertRegex(html, r'/static/' + asset.replace('.', r'\.') + r'\?v=[\w-]+"')
 
     def test_fixed_sections_widgets_and_untrusted_text(self):
         script = r"""

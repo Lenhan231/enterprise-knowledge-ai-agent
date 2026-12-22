@@ -18,25 +18,20 @@ function workspace(role='operations') {
   vm.runInContext(source.slice(source.indexOf('function selectWorkspaceTab('),source.indexOf('$("#workspace-home-link").addEventListener')),context);
   return {context,node,buttons,panels,shows};
 }
-test('login lands on home without selecting a tab; separate tabs and logo navigation work',()=>{
+test('login lands on chat; the hidden overview, dashboard and reports cannot be opened',()=>{
   const env=workspace();env.context.syncWorkspaceTabs();
-  assert.equal(env.node('workspace-home').hidden,false);
-  assert(env.panels.every(p=>p.hidden));
-  assert(env.buttons.every(b=>b.attrs['aria-selected']==='false'));
-  assert.equal(env.buttons.find(b=>!b.hidden).tabIndex,0,'Tabs remain keyboard reachable from home');
-  assert.deepEqual(env.shows,[['home',true]]);
-  env.context.selectWorkspaceTab('dashboard');
-  assert.equal(env.node('workspace-home').hidden,true);
-  assert.equal(env.node('tab-dashboard').hidden,false);
-  env.context.selectWorkspaceTab('knowledge');
-  assert.equal(env.node('tab-knowledge').hidden,false);
-  env.context.selectWorkspaceTab('general-chat');
-  assert.equal(env.node('tab-general-chat').hidden,false);
-  env.context.selectWorkspaceTab('home');
-  assert.equal(env.node('workspace-home').hidden,false);
-  assert.equal(env.shows.filter(s=>s[0]==='home').length,2);
+  const onlyChat=()=>{
+    assert.equal(env.context.activeTab,'general-chat');
+    assert.equal(env.node('tab-general-chat').hidden,false);
+    assert.equal(env.node('workspace-home').hidden,true);
+    assert(env.panels.filter(p=>p.id!=='tab-general-chat').every(p=>p.hidden));
+  };
+  onlyChat();
+  assert.equal(env.buttons.find(b=>b.dataset.tabTarget==='general-chat').tabIndex,0);
+  for(const hidden of ['home','dashboard','knowledge']){env.context.selectWorkspaceTab(hidden);onlyChat();}
+  assert.deepEqual(env.shows,[]);
 });
-test('slow login metadata does not reveal report headers or refresh home twice',async()=>{
+test('slow login metadata does not reveal report headers',async()=>{
   const env=workspace();let resolve;
   Object.assign(env.context,{sessionSubject:'previous',sessionGeneration:1,activeTab:'dashboard',
     chooseBackend(){},backendTimer:1,clearInvoiceReviewCaches(){},resetConversationState(){},
@@ -47,9 +42,9 @@ test('slow login metadata does not reveal report headers or refresh home twice',
   assert.equal(env.node('.intro').hidden,true);
   assert.equal(env.node('.agent-overview').hidden,true);
   assert.equal(env.node('.stats').hidden,true);
-  assert.equal(env.shows.length,1);
   resolve();await pending;
-  assert.equal(env.shows.length,1);
+  assert.equal(env.node('.intro').hidden,true);
+  assert.deepEqual(env.shows,[]);
 });
 test('a role without analytics lands on its first allowed tab, never a blank home or Reports',()=>{
   const env=workspace('employee');env.context.syncWorkspaceTabs();
@@ -60,20 +55,18 @@ test('a role without analytics lands on its first allowed tab, never a blank hom
   assert.deepEqual(env.shows,[]);
   env.context.selectWorkspaceTab('dashboard');
   assert.equal(env.context.activeTab,'general-chat');
-  env.context.selectWorkspaceTab('home');
-  assert.deepEqual(env.shows,[['home',false]]);
   env.context.currentUser=null;
   env.context.selectWorkspaceTab('home');
-  assert.equal(env.shows.length,1);
+  assert.deepEqual(env.shows,[]);
 });
-test('restored sessions and a different login start at home and home is outside dashboard markup',()=>{
+test('a different login starts at chat and home is outside dashboard markup',()=>{
   assert.match(source,/let activeTab = "home"/);
   const start=source.indexOf('async function loadWorkspace('),end=source.indexOf('  if (hasPermission(user, "upload_documents"))',start);
   const env=workspace();Object.assign(env.context,{sessionSubject:'previous',sessionGeneration:1,activeTab:'dashboard',
     chooseBackend(){},backendTimer:1,clearInvoiceReviewCaches(){},resetConversationState(){},setInterval(){}});
   vm.runInContext(source.slice(start,end)+'}',env.context);
   env.context.loadWorkspace({username:'new-user',role:'operations',permissions:['view_corpus','ask_documents','view_analytics']});
-  assert.equal(env.context.activeTab,'home');
+  assert.equal(env.context.activeTab,'general-chat');
   const html=fs.readFileSync('src/app/static/index.html','utf8');
   assert(!html.includes('data-tab-target="home"'));
   assert(!html.includes('id="dw-overview"'));
@@ -99,7 +92,7 @@ test('a 403 chat error says the user lacks access; other errors keep the service
   context.announceTurn({id:2,state:'error',errorStatus:500});
   assert.equal(announcer.textContent,'The answer could not be completed');
 });
-test('empty chat offers the Sales prompt and sales wording only to roles with analytics',async()=>{
+test('empty chat offers no Sales prompt and mentions sales data only to roles with analytics',async()=>{
   const start=source.indexOf('async function loadWorkspace('),end=source.indexOf('$("#workspace-tabs").addEventListener',start);
   const corpus=source.slice(source.indexOf('function renderCorpus('),source.indexOf('function renderParsedChunkInspector('));
   for (const [role,permissions,sees] of [['employee',['view_corpus','ask_documents'],false],['admin',['view_corpus','ask_documents','view_analytics'],true]]) {
@@ -107,23 +100,23 @@ test('empty chat offers the Sales prompt and sales wording only to roles with an
     Object.assign(env.context,{sessionSubject:'previous',sessionGeneration:1,chooseBackend(){},backendTimer:1,clearInvoiceReviewCaches(){},resetConversationState(){},loadCorpusStats:async()=>{},hasPermission:undefined,formatNumber:String});
     vm.runInContext(source.slice(start,end)+source.slice(source.indexOf('function hasPermission('),source.indexOf('function syncWorkspaceTabs('))+corpus,env.context);
     await env.context.loadWorkspace({username:role,role,permissions});
-    assert.equal(env.node('chat-prompt-sales').hidden,!sees,role);
-    assert.equal(env.node('general-chat-question').placeholder.includes('sales data'),sees,role);
+    assert.equal(env.node('chat-prompt-sales').hidden,true,role);
+    assert.equal(env.node('general-chat-question').placeholder.includes('sales data'),false,role);
     env.context.document.querySelector=()=>env.node('status-dot');
     env.context.renderCorpus({documents:[],document_count:8,chunk_count:1});
     assert.equal(env.node('chat-library-head').innerHTML.includes('sales data'),sees,role);
   }
 });
-test('a withheld answer names a known check reason; an unknown reason keeps the generic wording',()=>{
+test('a withheld answer says so in the language of the answer; only admins get the draft',()=>{
   const grab=(head,close)=>{const i=source.indexOf(head);return source.slice(i,source.indexOf(close,i)+close.length);};
   const context=vm.createContext({escapeHtml:String,formatNumber:String,SEAL_MARK:''});
-  vm.runInContext([grab('const VI_LETTERS','\n'),grab('const OUTCOME_TEXT','\n};\n'),grab('const VERIFICATION_REASONS_VI','\n};\n'),
-    grab('function answerOutcome(','\n}\n'),grab('const VERIFICATION_REASONS = {','\n};\n')].join('\n'),context);
-  const badge=(reason,answer)=>context.answerOutcome({answer,claim_verification:{status:'rejected',reason}},[{id:'S1'}]).badge;
-  assert.match(badge('arithmetic_mismatch','Chưa hiển thị câu trả lời'),/phép tính trong bản nháp không khớp với số liệu nguồn/);
-  assert.match(badge('something_new','Chưa hiển thị câu trả lời'),/chưa đối chiếu được với nguồn/);
-  assert.match(badge('arithmetic_mismatch','Answer withheld'),/does not match the source figures/);
-  assert.match(badge('something_new','Answer withheld'),/could not be matched to its sources/);
+  vm.runInContext([grab('const VI_LETTERS','\n'),grab('const OUTCOME_TEXT','\n};\n'),grab('function answerOutcome(','\n}\n'),
+    'const titles={vi:OUTCOME_TEXT.vi.withheldTitle,en:OUTCOME_TEXT.en.withheldTitle};this.titles=titles;'].join('\n'),context);
+  const outcome=(answer,extra)=>context.answerOutcome({answer,claim_verification:{status:'rejected',reason:'x'},...extra},[{id:'S1'}]);
+  assert.equal(outcome('Chưa hiển thị câu trả lời').title,context.titles.vi);
+  assert.equal(outcome('Answer withheld').title,context.titles.en);
+  assert.equal(outcome('Answer withheld').badge,'');
+  assert.match(outcome('Answer withheld',{withheld_draft:'the draft'}).badge,/not shown to users.*the draft/);
 });
 test('Sales route is greyed for roles without analytics and follows the signed-in user',async()=>{
   const start=source.indexOf('async function loadWorkspace('),end=source.indexOf('$("#workspace-tabs").addEventListener',start);

@@ -38,7 +38,9 @@ class DocumentDashboardTest(unittest.TestCase):
         self.assertIn("source_type = 'user_upload'", normalized)
         self.assertIn("processing_status = 'ready'", normalized)
         self.assertIn("storage_path is not null", normalized)
-        self.assertEqual(params, ("UPLOAD-1", "admin", "admin", "admin", "admin-user"))
+        self.assertEqual(params, (
+            "UPLOAD-1", "admin", "admin", "admin", "admin-user",  # ready documents
+            "admin", "admin", "admin-user"))  # chunked quick PDFs
 
     def test_manifest_upsert_persists_processing_status(self):
         repository = DocumentRepository.__new__(DocumentRepository)

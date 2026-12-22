@@ -82,7 +82,8 @@ class DocumentProcessingIntegrationTest(unittest.TestCase):
             normalized = DocumentProcessor().process("annual-report.pdf", b"pdf", metadata)
         result = ChunkingProcessor().process(normalized)
 
-        parser_factory.assert_called_once_with({"parser_engine": "docling"})
+        parser_factory.assert_called_once()
+        self.assertEqual(parser_factory.call_args.args[0]["parser_engine"], "docling")
         parser.process.assert_called_once()
         element = normalized["elements"][0]
         self.assertEqual(element["text"], "Revenue was 100 VND.")

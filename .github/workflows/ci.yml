@@ -38,7 +38,7 @@ jobs:
           node-version: "24"
       - run: uv sync --locked
       - run: uv run python -m compileall -q src tests scripts
-      - run: uv run python -m unittest discover -s tests -t . -v
+      - run: uv run --with pytest==9.1.1 python -m pytest -q tests
         env:
           PYTHONPATH: src
       - run: node --check src/app/static/app.js

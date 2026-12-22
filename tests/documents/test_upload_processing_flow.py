@@ -600,7 +600,9 @@ class UploadProcessingFlowTest(unittest.TestCase):
             patch("core.tokenization.token_counter.TokenCounter") as counter_cls,
             patch("core.database.document_chunks_repository.DocumentChunkRepository") as chunks_cls,
         ):
-            counter_cls.return_value.split_text.side_effect = lambda text, **kwargs: [text]
+            tokenizer = counter_cls.return_value.tokenizer
+            tokenizer.return_value = {"input_ids": [0, 1, 2], "offset_mapping": [(0, 9), (10, 16), (17, 24)]}
+            tokenizer.num_special_tokens_to_add.return_value = 2
             counter_cls.return_value.count.return_value = 3
             result = app_main.retry_document_embedding(
                 document_id, request=None, user={"role": "admin", "sub": "admin"},

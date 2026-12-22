@@ -1919,7 +1919,7 @@ let searchSettingDefaults = {};
 // The search configurations of RQ4 that this server has the models for.
 function searchSetups() {
   const { embedding_top, rerank_top, direct_top } = searchSettingDefaults;
-  return { fast: { rerank_top: 0, direct_top }, balanced: { embedding_top, rerank_top } };
+  return [["Fast", { rerank_top: 0, direct_top }], ["Balanced", { embedding_top, rerank_top }]];
 }
 
 function showSearchSettings(values) {
@@ -1930,10 +1930,16 @@ function showSearchSettings(values) {
   });
 }
 
-$("#search-setup").addEventListener("change", (event) => showSearchSettings(searchSetups()[event.target.value]));
+// "click" too: from Custom, the wanted end can be where the knob already sits, which fires no "input".
+["input", "click"].forEach((type) => $("#search-setup").addEventListener(type, (event) => showSearchSettings(searchSetups()[event.target.value][1])));
+
+function fillSlider(input) {
+  input.style.setProperty("--fill", (input.value - input.min) / (input.max - input.min));
+}
 
 $("#search-settings").addEventListener("input", (event) => {
-  if (event.target.type !== "range") return;
+  if (event.target.type !== "range" || event.target.id === "search-setup") return;
+  fillSlider(event.target);
   const off = event.target.name === "rerank_top" && event.target.value === "0";
   event.target.closest(".ss-card").querySelector("output").textContent = off ? "Off" : event.target.value;
   // Only the settings the current mode uses stay lit.
@@ -1943,8 +1949,13 @@ $("#search-settings").addEventListener("input", (event) => {
     card.classList.toggle("is-unused", (name === "embedding_top") !== reranking);
   });
   const elements = $("#search-settings").elements;
-  $("#search-setup").value = Object.entries(searchSetups()).find(([, values]) =>
-    Object.entries(values).every(([name, value]) => Number(elements[name].value) === value))?.[0] || "custom";
+  const label = searchSetups().find(([, values]) =>
+    Object.entries(values).every(([name, value]) => Number(elements[name].value) === value))?.[0] || "Custom";
+  const setup = $("#search-setup");
+  setup.value = reranking ? 1 : 0;
+  setup.setAttribute("aria-valuetext", label);
+  setup.closest(".ss-card").querySelector("output").textContent = label;
+  fillSlider(setup);
 });
 
 async function refreshSearchSettings() {

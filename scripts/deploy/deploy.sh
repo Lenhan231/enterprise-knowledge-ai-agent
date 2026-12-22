@@ -116,8 +116,12 @@ if [ "$before" != "$target" ]; then
         # The semantic-data allowlist in this file is consumed by the backend image.
         add_build_service backend-api
         ;;
-      docker-compose.yml|pyproject.toml|uv.lock)
+      docker-compose.yml)
         for service in "${all_services[@]}"; do add_build_service "$service"; done
+        ;;
+      pyproject.toml|uv.lock)
+        # chunking and document-processing pin their packages in their own Dockerfiles.
+        for service in backend-api retrieval-api embeddings reranker; do add_build_service "$service"; done
         ;;
       src/core/services/runtime.py)
         # This runtime is copied into every API image.
@@ -150,6 +154,9 @@ if [ "$before" != "$target" ]; then
   done < <(git diff --name-only "$before" "$target")
 fi
 
+# A rerun on the same commit finishes a deployment that stopped halfway; containers that are current stay untouched.
+if [ "$before" = "$target" ]; then deploy_services=("${all_services[@]}"); fi
+
 # Recover stopped or unhealthy services with their existing image even when their source did not change.
 for service in "${all_services[@]}"; do
   container_id=$(docker compose ps -q "$service")
@@ -166,11 +173,18 @@ done
 
 if [ "${#build_services[@]}" -gt 0 ]; then
   say "Building: ${build_services[*]}"
-  docker compose build "${build_services[@]}"
+  # Attestations carry the build time: with them even a fully cached build is a new image and restarts its service.
+  BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build "${build_services[@]}"
 fi
 if [ "${#deploy_services[@]}" -gt 0 ]; then
   say "Starting: ${deploy_services[*]}"
-  docker compose up -d --no-deps "${deploy_services[@]}"
+  # backend-api goes last: the old one keeps serving while the services it depends on load their models.
+  others=()
+  for service in "${deploy_services[@]}"; do [ "$service" = backend-api ] || others+=("$service"); done
+  if [ "${#others[@]}" -gt 0 ]; then
+    docker compose up -d --no-deps --wait --wait-timeout 900 "${others[@]}"
+  fi
+  if [ "${#others[@]}" -lt "${#deploy_services[@]}" ]; then docker compose up -d --no-deps backend-api; fi
 else
   say "No service changes or unhealthy containers; checking the current stack"
 fi

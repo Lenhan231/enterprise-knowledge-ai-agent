@@ -1,9 +1,18 @@
-FROM python:3.11-slim
+# This stage reduces uv.lock to the exact versions this service installs. A lock change that leaves them alone gives the
+# same file, so the slow install below stays cached and the image (and its running container) does not change.
+FROM python:3.11-slim AS lock
 WORKDIR /app
 RUN python -m pip install --no-cache-dir uv==0.12.15
 COPY pyproject.toml uv.lock ./
-RUN uv export --locked --no-dev --no-hashes --no-emit-project --extra docling --output-file /constraints.txt > /dev/null
-RUN uv venv && uv pip install --no-cache --torch-backend cpu -c /constraints.txt fastapi uvicorn sentence-transformers
+RUN uv export --locked --no-dev --no-hashes --no-emit-project --extra docling --output-file /constraints.txt > /dev/null \
+    && printf '%s\n' fastapi uvicorn sentence-transformers \
+    | uv pip compile --no-cache --no-header --no-annotate --torch-backend cpu -c /constraints.txt - -o /requirements.txt > /dev/null
+
+FROM python:3.11-slim
+WORKDIR /app
+RUN python -m pip install --no-cache-dir uv==0.12.15
+COPY --from=lock /requirements.txt /requirements.txt
+RUN uv venv && uv pip install --no-cache --torch-backend cpu -r /requirements.txt
 # Only what SERVICE_KIND=reranker imports, so unrelated code changes do not rebuild/restart this service
 # (and reload its model). tests/infrastructure/test_model_service_images.py fails if an import is added without a COPY here.
 COPY src/core/services/__init__.py src/core/services/client.py src/core/services/runtime.py ./src/core/services/

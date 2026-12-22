@@ -10,6 +10,7 @@ Ba câu đầu dùng dữ liệu công khai Zalo Legal. RQ4 kết hợp hai thà
 | RQ2 | Fine-tune embedding trên tập train Zalo có hơn dense và hybrid công khai tốt nhất của RQ1 không? | [`rq2/`](rq2/README.md) (đóng băng 17/12; G + BM25 hybrid chấm lại sau mốc đóng băng) |
 | RQ3 | Thêm reranker có cải thiện truy hồi trên cùng pool `aiteam` không? Reranker nhỏ sau chưng cất gần tới mức nào so với reranker lớn về chất lượng và độ trễ? | [`rq3/`](rq3/README.md) (đóng băng 2026-12-13; chấm lại MaxP trên dev ngày 17/12) |
 | RQ4 | Embedding RQ2 và reranker RQ3 có cộng dồn không, và pipeline nhỏ sau chưng cất có giữ được chất lượng khi chuyển sang văn bản luật khác nguồn (ALQAC) và các miền ngoài luật không? | [`rq4/`](rq4/README.md) (đã chạy 15–16/12, audit và đóng băng 16/12; ngoài Zalo: 7 bộ công khai, 3 seed) |
+| RQ5 | Khi tài liệu doanh nghiệp nhiều định dạng đi qua luồng upload thật, thứ hạng các cấu hình ở RQ1–RQ4 có còn giữ không, và hệ thống trả lời đúng, có nguồn, đúng quyền tới mức nào? | [`rq5/`](rq5/README.md) (bản nháp, thêm 22/12/2026 sau mốc đóng băng; không dùng dữ liệu Zalo, không đổi số RQ1–RQ4; chưa có kết quả) |
 
 Thư mục `../trunglam/` giữ nguyên, phần RQ1 ở đó đã đóng băng. Code ở đây chỉ import lại các hàm của `../trunglam/rq1/` (BM25, RRF, rerank, chấm điểm), không sửa chúng.
 

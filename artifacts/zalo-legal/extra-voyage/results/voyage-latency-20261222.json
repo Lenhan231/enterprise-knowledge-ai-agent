@@ -1,0 +1,42 @@
+{
+ "models": [
+  "voyage-4-large",
+  "rerank-3"
+ ],
+ "where": "Voyage API called from Kaggle",
+ "index": {
+  "windows": 87347,
+  "dim": 1024,
+  "corpus_encode_s": 796.3,
+  "billed_tokens": 32873847,
+  "index_fp16_mb": 170.6,
+  "how": "one request at a time, 64 windows each, automatic retries included"
+ },
+ "total": {
+  "median_ms": 617.9,
+  "p95_ms": 1357.5,
+  "mean_ms": 733.3,
+  "n": 100
+ },
+ "query_embed": {
+  "median_ms": 200.8,
+  "p95_ms": 682.3,
+  "mean_ms": 259.3,
+  "n": 100
+ },
+ "search_top30_cpu": {
+  "median_ms": 23.8,
+  "p95_ms": 25.0,
+  "mean_ms": 24.0,
+  "n": 100
+ },
+ "rerank": {
+  "median_ms": 375.3,
+  "p95_ms": 839.5,
+  "mean_ms": 450.0,
+  "n": 100
+ },
+ "rerank_billed_tokens": 2498921,
+ "rate_limited": 0,
+ "questions_split_in_3_requests": 0
+}

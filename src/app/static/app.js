@@ -1916,6 +1916,12 @@ function renderRetrievalLog(data) {
 
 let searchSettingDefaults = {};
 
+// The search configurations of RQ4 that this server has the models for.
+function searchSetups() {
+  const { embedding_top, rerank_top, direct_top } = searchSettingDefaults;
+  return { fast: { rerank_top: 0, direct_top }, balanced: { embedding_top, rerank_top } };
+}
+
 function showSearchSettings(values) {
   const form = $("#search-settings");
   Object.entries(values).forEach(([name, value]) => {
@@ -1924,7 +1930,10 @@ function showSearchSettings(values) {
   });
 }
 
+$("#search-setup").addEventListener("change", (event) => showSearchSettings(searchSetups()[event.target.value]));
+
 $("#search-settings").addEventListener("input", (event) => {
+  if (event.target.type !== "range") return;
   const off = event.target.name === "rerank_top" && event.target.value === "0";
   event.target.closest(".ss-card").querySelector("output").textContent = off ? "Off" : event.target.value;
   // Only the settings the current mode uses stay lit.
@@ -1933,6 +1942,9 @@ $("#search-settings").addEventListener("input", (event) => {
     const card = $(`#ss-${name}`).closest(".ss-card");
     card.classList.toggle("is-unused", (name === "embedding_top") !== reranking);
   });
+  const elements = $("#search-settings").elements;
+  $("#search-setup").value = Object.entries(searchSetups()).find(([, values]) =>
+    Object.entries(values).every(([name, value]) => Number(elements[name].value) === value))?.[0] || "custom";
 });
 
 async function refreshSearchSettings() {

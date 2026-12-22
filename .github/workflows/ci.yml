@@ -55,6 +55,7 @@ jobs:
               command -v soffice
               python -c "import docling"
               python -m unittest discover -s tests/documents -t . -p test_document_formats.py -v
+              python -m unittest discover -s tests/documents -t . -p test_docling_ocr_postprocessing.py -v
             '
       - name: Validate Nginx configuration
         run: docker run --rm --add-host backend-api:127.0.0.1 -v "$PWD/docker/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.27-alpine nginx -t

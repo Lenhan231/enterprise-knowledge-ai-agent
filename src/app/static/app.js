@@ -1899,11 +1899,27 @@ const RETRIEVAL_MODEL_NAMES = {
   "zalo-legal-mminilm/s42": "mMiniLM distill (nhóm, RQ3)",
 };
 
+function retrievalReply(llm) {
+  if (!llm) return '<p class="retrieval-reply-note">No reply yet, or this search only gathered sources for a report.</p>';
+  const note = llm.error ? `No answer was shown: the request stopped with ${llm.error}.`
+    : !llm.reply ? "The model was not asked. The user saw the text below."
+    : llm.shown === undefined ? "Checking the reply…"
+    : llm.shown === llm.reply ? "Shown to the user as is."
+    : "The user saw a different text, below the model's reply.";
+  return `<div class="retrieval-reply">
+    <header><span>LLM reply</span><strong>${escapeHtml(llm.model || (llm.error ? "Failed" : "Not used"))}</strong><em>${llm.elapsed_ms == null ? "—" : `${formatNumber(llm.elapsed_ms)} ms`}</em></header>
+    ${llm.reply ? `<p>${escapeHtml(llm.reply)}</p>` : ""}
+    <small>${escapeHtml(note)}</small>
+    ${llm.shown && llm.shown !== llm.reply ? `<p>${escapeHtml(llm.shown)}</p>` : ""}
+  </div>`;
+}
+
 function renderRetrievalLog(data) {
   const entries = data.entries || [];
+  const open = new Set(Array.from(document.querySelectorAll(".retrieval-entry[open]"), (item) => item.dataset.at));
   $("#monitor-count-retrieval").textContent = formatNumber(entries.length);
   const model = (label, name, ms) => `<div><span>${label}</span><strong>${escapeHtml(name ? RETRIEVAL_MODEL_NAMES[name.replace(/^\/models\//, "")] || name.replace(/^\/models\//, "") : "Not used")}</strong><em>${ms == null ? "—" : `${formatNumber(ms)} ms`}</em></div>`;
-  $("#monitoring-retrieval").innerHTML = entries.map((entry) => `<details class="retrieval-entry">
+  $("#monitoring-retrieval").innerHTML = entries.map((entry) => `<details class="retrieval-entry" data-at="${escapeHtml(entry.at)}"${open.has(entry.at) ? " open" : ""}>
     <summary><strong>${escapeHtml(entry.query)}</strong>
       <small>${escapeHtml(new Date(entry.at).toLocaleTimeString())} · ${escapeHtml(entry.roles.map((role) => displayName(ROLE_NAMES, role)).join(", "))} · ${formatNumber(entry.latency_ms)} ms total · ${entry.results.length} chunk${entry.results.length === 1 ? "" : "s"}${entry.candidates ? ` from ${formatNumber(entry.candidates)} candidates` : ""}</small></summary>
     <div class="retrieval-models">${model("Embedding", entry.embedding_model, entry.embedding_ms)}${model("Reranker", entry.reranker_model, entry.reranker_ms)}</div>
@@ -1912,6 +1928,7 @@ function renderRetrievalLog(data) {
         <small>${result.page ? `page ${formatNumber(result.page)} · ` : ""}passage ${formatNumber(result.chunk_index + 1)}</small>
         <code title="Reranker score (raw logit): higher is more relevant">${Number(result.score).toFixed(2)}</code></summary>
       <p>${escapeHtml(result.preview)}</p></details>`).join("") || "<p>No chunks were returned.</p>"}</div>
+    ${retrievalReply(entry.llm)}
   </details>`).join("") || '<p class="analysis-empty">No searches since the server started.</p>';
 }
 

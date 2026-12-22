@@ -5,6 +5,7 @@ import time
 
 from core.database import search_settings
 from core.llm import usage_log
+from core.retrieval import retrieval_log
 from core.agents.base import BaseAgent
 from core.models.agents import (
     AgentRequest,
@@ -95,6 +96,7 @@ class KnowledgeAgent(BaseAgent):
         method = request.metadata.get("retrieval_method", "dense_rerank")
         if saved["rerank_top"] == 0:  # no reranking: the answer model reads the best dense hits
             method, depth = "dense", {"limit": saved["direct_top"]}
+        retrieval_log.start_question()
         try:
             result = await run_sync(
                 self.rag.generate_answer,
@@ -106,6 +108,10 @@ class KnowledgeAgent(BaseAgent):
                 roles=sorted(request.identity.document_roles) if request.identity and request.identity.document_roles else None,
                 retrieval_method=method,
             )
+            retrieval_log.record_reply(shown=result.answer)
+        except Exception as error:
+            retrieval_log.record_reply(error=type(error).__name__)
+            raise
         finally:
             deadline.reset(token)
         cited = set(result.source_ids)

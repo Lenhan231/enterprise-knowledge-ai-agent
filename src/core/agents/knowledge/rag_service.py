@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 from core.database import search_settings
 from core.llm.groq_provider import GroqProvider
 from core.agents.knowledge.claim_verification import VerificationOutcome, VERIFICATION_UNAVAILABLE_ANSWER, is_source_gap_answer, verify_answer
+from core.retrieval import retrieval_log
 from core.retrieval.amounts import annotate_amounts
 from core.latency import measure
 from core.agents.runtime import deadline, remaining
@@ -314,8 +315,11 @@ class RAGService:
         prompt = answer_prompt(search_settings.instruction(), _format_contexts(contexts)[:_context_limit()], question)
         prompt_sha256 = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         with measure("answer_generation"):
-            answer = _normalize_source_citations(self._answer_llm().generate(prompt, **{key: value for key, value in search_settings.generation().items()
-                                                                              if key == "max_output_tokens"}).strip())
+            llm, started = self._answer_llm(), time.monotonic()
+            answer = _normalize_source_citations(llm.generate(prompt, **{key: value for key, value in search_settings.generation().items()
+                                                                         if key == "max_output_tokens"}).strip())
+            retrieval_log.record_reply(model=getattr(llm, "model_name", None), reply=answer[:20_000],
+                                       elapsed_ms=round((time.monotonic() - started) * 1000))
         # The model sometimes ends a cited partial answer with the stock "not enough" sentence, contradicting it.
         if answer != INSUFFICIENT_ANSWER and answer.endswith(INSUFFICIENT_ANSWER):
             answer = answer[:-len(INSUFFICIENT_ANSWER)].rstrip()

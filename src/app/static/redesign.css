@@ -1003,6 +1003,13 @@
 
 :root .retrieval-entry{padding:10px 0;border-bottom:1px solid var(--line)}
 :root .retrieval-entry summary{cursor:pointer}
+:root .retrieval-reply{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+:root .retrieval-reply header{display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+:root .retrieval-reply header span{grid-column:1/-1;color:var(--muted);font-size:11px}
+:root .retrieval-reply header strong{font-size:12px;overflow-wrap:anywhere}
+:root .retrieval-reply em{font-style:normal;font-size:12px;font-variant-numeric:tabular-nums}
+:root .retrieval-reply p{max-height:420px;overflow:auto;margin:8px 0;font-size:13.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+:root .retrieval-reply-note{margin:8px 0 0;color:var(--muted);font-size:12px}
 :root .retrieval-entry small{display:block;color:var(--muted);font-size:11px}
 :root .retrieval-models{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:10px 0}
 :root .retrieval-models>div{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}

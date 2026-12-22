@@ -1,5 +1,8 @@
 """File extensions and media types accepted by document processing."""
 
+from io import BytesIO
+from zipfile import is_zipfile
+
 LEGACY_OFFICE_FORMATS = {".doc": ".docx", ".xls": ".xlsx", ".ppt": ".pptx"}
 NORMALIZED_RASTER_FORMATS = {
     ".bmp": "BMP", ".gif": "GIF", ".webp": "WEBP",
@@ -120,3 +123,28 @@ def matches_signature(content: bytes, suffix: str) -> bool:
         return not brands & _AVIF_BRANDS and bool(brands & _HEIF_BRANDS)
     signatures = _SIGNATURES.get(suffix)
     return signatures is None or content.startswith(signatures)
+
+
+def unreadable_reason(content: bytes, suffix: str) -> str | None:
+    """Explain why a file cannot be read, or return None when it looks readable."""
+    if not content.strip():
+        return "This file is empty."
+    if suffix in LEGACY_OFFICE_FORMATS.values():
+        if content.startswith(_OFFICE_SIGNATURE):
+            return "This Office file is password-protected or saved in an older format. Save it again without a password and upload it."
+        if not is_zipfile(BytesIO(content)):
+            return "This Office file is damaged. Open it, save it again and upload the new copy."
+    if suffix in {".txt", ".md", ".csv"} and b"\0" in content and not content.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return "This file contains binary data, not text."
+    if suffix == ".pdf":
+        import fitz
+
+        try:
+            with fitz.open(stream=content, filetype="pdf") as source:
+                if source.needs_pass:
+                    return "This PDF is password-protected. Remove the password and upload it again."
+                if not any(page.get_images() or page.get_text().strip() or page.get_drawings() for page in source):
+                    return "This PDF has no text or images: its pages are blank or the file is damaged."
+        except (fitz.FileDataError, fitz.EmptyFileError):
+            return "This PDF is damaged and cannot be opened."
+    return None

@@ -1,12 +1,18 @@
-"""The last retrievals of this process, for Agent Monitoring. Kept in memory only: a restart clears it."""
+"""The last retrievals, for Agent Monitoring. The deployed backend also keeps them in the database."""
 
+import logging
+import uuid
 from collections import deque
 from contextvars import ContextVar
 from datetime import datetime, timezone
+from threading import Lock
 
+from core.database import monitoring_log
 from core.latency import latency_events
 
 _ENTRIES = deque(maxlen=50)
+_restored = False
+_restore_lock = Lock()
 # The searches of the question being answered, so the model's reply is stored with them.
 _question: ContextVar[list | None] = ContextVar("retrieval_log_question", default=None)
 
@@ -19,6 +25,7 @@ def record_reply(**fields) -> None:
     """Add what the answer model did (model, elapsed_ms, reply, shown or error) to this question's searches."""
     for entry in _question.get() or []:
         entry["llm"] = {**(entry["llm"] or {}), **fields}  # replaced whole: another thread may be reading it
+        monitoring_log.save(entry["id"], "retrieval", entry)
 
 
 def record(request, roles, response) -> None:
@@ -28,6 +35,7 @@ def record(request, roles, response) -> None:
                          if event.get("stage") == "embedding"), None)
     rerank_ms = details.get("reranker_latency_ms")
     entry = {
+        "id": uuid.uuid4().hex,
         "at": datetime.now(timezone.utc).isoformat(),
         "query": request.query[:500],
         "roles": sorted(roles or []),
@@ -48,7 +56,25 @@ def record(request, roles, response) -> None:
     _ENTRIES.append(entry)
     if (searches := _question.get()) is not None:
         searches.append(entry)
+    monitoring_log.save(entry["id"], "retrieval", entry)
+
+
+def _restore() -> None:
+    """Once per process, put the entries saved before the last restart behind the new ones."""
+    global _restored
+    with _restore_lock:
+        if _restored or not monitoring_log.enabled():
+            return
+        try:
+            for entry in monitoring_log.earlier("retrieval", _ENTRIES.maxlen):
+                if len(_ENTRIES) < _ENTRIES.maxlen:
+                    _ENTRIES.appendleft(entry)
+            _restored = True
+            monitoring_log.keep_newest("retrieval", _ENTRIES.maxlen)
+        except Exception as error:  # the next refresh tries again
+            logging.getLogger(__name__).warning("Could not read earlier retrievals: %s", type(error).__name__)
 
 
 def entries() -> list[dict]:
+    _restore()
     return list(reversed(_ENTRIES))

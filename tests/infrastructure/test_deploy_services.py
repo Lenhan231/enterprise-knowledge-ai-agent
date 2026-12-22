@@ -33,7 +33,7 @@ def _deploy(tmp_path, *changed, **extra):
         (tmp_path / name).mkdir()
     for name in ("git", "docker", "curl"):
         path = tmp_path / "bin" / name
-        path.write_text(f"#!{sys.executable}\n{STUB}")
+        path.write_text(f"#!{sys.executable} -IS\n{STUB}")
         path.chmod(0o755)
     calls = tmp_path / "calls"
     calls.touch()
@@ -71,3 +71,24 @@ def test_a_rerun_on_the_same_commit_finishes_every_service_without_building(tmp_
     code, calls = _deploy(tmp_path)
     assert code == 0 and [call[0] for call in calls] == ["up", "up"]
     assert len(_services(calls[0]) | _services(calls[1])) == 7
+
+
+def test_a_service_is_rebuilt_when_any_file_it_imports_changes():
+    from tests.infrastructure.test_model_service_images import SERVICES, needed_files
+
+    # Only the part of the script that maps changed files to services, once per file.
+    script = SCRIPT.read_text(encoding="utf-8")
+    choose = script[script.index("all_services=("):script.index("# A rerun on the same commit")]
+    needs = {}
+    for service, entries in SERVICES.items():
+        for path in needed_files(entries, service):
+            needs.setdefault(path, {"backend-api"} if path.startswith("src/core/retrieval/") else set()).add(
+                "retrieval-api" if service == "retrieval" else service)
+    stale = {}
+    for path, services in needs.items():
+        built = subprocess.run(
+            ["bash", "-euc", f'git() {{ echo "$CHANGED"; }}\nbefore=old target=new\n{choose}\necho "${{build_services[@]}}"'],
+            env={**os.environ, "CHANGED": path}, capture_output=True, text=True, check=True).stdout.split()
+        if services - set(built):
+            stale[path] = sorted(services - set(built))
+    assert stale == {}

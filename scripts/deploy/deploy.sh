@@ -123,15 +123,19 @@ if [ "$before" != "$target" ]; then
         # chunking and document-processing pin their packages in their own Dockerfiles.
         for service in backend-api retrieval-api embeddings reranker; do add_build_service "$service"; done
         ;;
-      src/core/services/runtime.py)
-        # This runtime is copied into every API image.
+      src/core/services/*|src/core/latency.py|src/document_processing/diagnostics.py)
+        # The API runtime and its helpers are copied into every API image.
         for service in backend-api document-processing retrieval-api embeddings reranker; do add_build_service "$service"; done
         ;;
-      src/document_processing/diagnostics.py)
-        add_build_service document-processing
-        add_build_service backend-api
-        ;;
       src/document_processing/*) add_build_service document-processing ;;
+      src/core/database/connection_limit.py|src/core/database/parser_chunks_repository.py)
+        for service in backend-api retrieval-api chunking; do add_build_service "$service"; done
+        ;;
+      src/core/database/*|src/core/llm/*|src/core/prompts/*|src/core/agents/runtime.py|src/core/agents/sql/*)
+        # Imported by the search service too; without a rebuild it would silently keep the old code.
+        add_build_service backend-api
+        add_build_service retrieval-api
+        ;;
       src/app/*|data/semantic/*|src/core/agents/*|src/core/agents/dashboard/*|src/core/auth/*)
         add_build_service backend-api
         ;;
@@ -142,8 +146,13 @@ if [ "$before" != "$target" ]; then
         add_build_service backend-api
         add_build_service retrieval-api
         ;;
-      src/core/retrieval/reranker.py) add_build_service reranker ;;
-      src/core/retrieval/*) add_build_service retrieval-api ;;
+      src/core/retrieval/__init__.py|src/core/retrieval/reranker.py)
+        for service in backend-api retrieval-api reranker; do add_build_service "$service"; done
+        ;;
+      src/core/retrieval/*)
+        add_build_service backend-api
+        add_build_service retrieval-api
+        ;;
       src/core/chunking/*)
         # backend-api chunks standard uploads in-process, so it needs the same code as the worker.
         add_build_service chunking

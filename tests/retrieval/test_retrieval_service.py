@@ -247,6 +247,13 @@ class NeighbourExpansionTest(unittest.TestCase):
         # 7 has no window of its own in the fake, so it stays as is.
         self.assertEqual([r.text for r in result.results], ["c4\nc5\nc6", "c7"])
 
+    def test_text_shared_by_overlapping_chunks_is_sent_once(self):
+        from core.retrieval.retrieval_service import _join_chunks
+        text = " ".join(f"từ{i}" for i in range(300))
+        self.assertEqual(_join_chunks([text[:800], text[400:1200], text[800:]]), text)
+        self.assertEqual(_join_chunks(["kết thúc a", "a khác"]), "kết thúc a\na khác")
+        self.assertEqual(_join_chunks(["một"]), "một")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -25,6 +25,16 @@ def _parent_key(chunk):
     return (chunk.document_id, title) if title else (chunk.document_id, "chunk", chunk.chunk_index)
 
 
+def _join_chunks(texts: list[str]) -> str:
+    """Join consecutive chunks, writing the text they share (the chunk overlap) only once."""
+    joined = texts[0]
+    for previous, text in zip(texts, texts[1:]):
+        # Shorter matches are chance (a shared letter or word), not the overlap.
+        shared = next((size for size in range(min(len(previous), len(text)), 19, -1) if previous.endswith(text[:size])), 0)
+        joined += text[shared:] if shared else "\n" + text
+    return joined
+
+
 def _expand_neighbours(repository, chunks, radius, company, roles):
     """Attach same-page/section neighbours to reranked chunks; ACL is rechecked by the repository.
 
@@ -41,8 +51,8 @@ def _expand_neighbours(repository, chunks, radius, company, roles):
         if window:
             fresh = [i for i in window["chunk_indices"] if (chunk.document_id, i) not in covered]
             texts = dict(zip(window["chunk_indices"], window.get("texts") or []))
-            if texts and len(fresh) < len(window["chunk_indices"]):
-                window = {**window, "text": "\n".join(texts[i] for i in fresh), "chunk_indices": fresh,
+            if texts:
+                window = {**window, "text": _join_chunks([texts[i] for i in fresh]), "chunk_indices": fresh,
                           "parent_chunk_count": len(fresh)}
             contexts[key] = window
             covered.update((chunk.document_id, i) for i in window["chunk_indices"])

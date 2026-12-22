@@ -1040,15 +1040,20 @@
     linear-gradient(#3b82f6,#3b82f6) 0 0/calc(var(--knob)/2 + (100% - var(--knob))*var(--fill,0)) 100% no-repeat,
     var(--line)}
 /* Only the highest value turns violet and sparkles. */
-@property --twinkle{syntax:"<number>";inherits:false;initial-value:.9}
-@keyframes ss-twinkle{50%{--twinkle:.15}}
+@property --twinkle{syntax:"<number>";inherits:false;initial-value:1}
+@keyframes ss-twinkle{50%{--twinkle:0;filter:drop-shadow(0 0 9px #a77bfae6)}}
+@keyframes ss-drift{
+  from{background-position:-60% 0,0 -4px,19px 5px,41px 8px,0 0}
+  to{background-position:160% 0,67px -4px,102px 5px,94px 8px,0 0}}
 :root .search-settings .ss-card input[type=range].is-max{
   background:
-    radial-gradient(circle,rgb(255 255 255/var(--twinkle)) 1.3px,#0000 2px) 0 -3px/67px 26px,
-    radial-gradient(circle,rgb(255 255 255/calc(1.05 - var(--twinkle))) 1.5px,#0000 2.2px) 19px 5px/83px 26px,
-    radial-gradient(circle,rgb(255 255 255/var(--twinkle)) .9px,#0000 1.5px) 41px 8px/53px 26px,
+    linear-gradient(105deg,#0000 35%,#ffffff8c 50%,#0000 65%) -60% 0/45% 100% no-repeat,
+    radial-gradient(circle,rgb(255 255 255/var(--twinkle)) 1.8px,#0000 2.8px) 0 -4px/67px 26px,
+    radial-gradient(circle,rgb(255 255 255/calc(1 - var(--twinkle))) 2.2px,#0000 3.2px) 19px 5px/83px 26px,
+    radial-gradient(circle,rgb(255 255 255/var(--twinkle)) 1.4px,#0000 2.2px) 41px 8px/53px 26px,
     linear-gradient(90deg,#3563dc,#a77bfa);
-  animation:ss-twinkle 1.8s ease-in-out infinite}
+  filter:drop-shadow(0 0 3px #a77bfa80);
+  animation:ss-twinkle 1.1s ease-in-out infinite,ss-drift 2.6s linear infinite}
 @media (prefers-reduced-motion:reduce){:root .search-settings .ss-card input[type=range].is-max{animation:none}}
 :root .search-settings .ss-card input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:var(--knob);height:var(--knob);border:0;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0f172a4d}
 :root .search-settings .ss-card input[type=range]::-moz-range-thumb{width:var(--knob);height:var(--knob);border:0;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0f172a4d}

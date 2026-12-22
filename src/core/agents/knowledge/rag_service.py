@@ -25,9 +25,9 @@ from core.retrieval.retrieval import RetrievalRequest
 from core.retrieval.retrieval_service import RetrievalService
 
 
-# Groq's on-demand tier rejects one request over 7,000 input tokens (~25k Vietnamese chars incl. the prompt);
-# with top-k 8 plus neighbour passages set KNOWLEDGE_CONTEXT_MAX_CHARS=20000.
-MAX_CONTEXT_CHARS = int(os.getenv("KNOWLEDGE_CONTEXT_MAX_CHARS", "24000"))
+# Used until an administrator saves a limit. Groq's on-demand tier rejects one request over 7,000 input tokens,
+# instruction and question included, so the documents get 6,000.
+MAX_CONTEXT_CHARS = int(os.getenv("KNOWLEDGE_CONTEXT_MAX_CHARS") or 6000 * search_settings.CHARS_PER_TOKEN)
 _log = logging.getLogger(__name__)
 
 
@@ -99,7 +99,8 @@ class RAGResult(BaseModel):
 
 
 def _context_limit() -> int:
-    return search_settings.generation().get("max_context_chars", MAX_CONTEXT_CHARS)
+    tokens = search_settings.generation().get("max_context_tokens")
+    return int(tokens * search_settings.CHARS_PER_TOKEN) if tokens else MAX_CONTEXT_CHARS
 
 
 def _format_contexts(contexts: list[dict]) -> str:

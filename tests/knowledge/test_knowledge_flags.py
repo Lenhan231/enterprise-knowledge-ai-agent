@@ -65,7 +65,7 @@ class KnowledgeFlagTest(unittest.TestCase):
         from core.agents.knowledge import rag_service
         with patch.dict(os.environ, {"KNOWLEDGE_CONTEXT_MAX_CHARS": "20000"}):
             self.assertEqual(importlib.reload(rag_service).MAX_CONTEXT_CHARS, 20000)
-        self.assertEqual(importlib.reload(rag_service).MAX_CONTEXT_CHARS, 24000)
+        self.assertEqual(importlib.reload(rag_service).MAX_CONTEXT_CHARS, 14400)
 
 
     def test_withheld_answer_keeps_its_draft_for_diagnosis(self):

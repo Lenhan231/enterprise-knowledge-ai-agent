@@ -16,6 +16,7 @@ _log = logging.getLogger(__name__)
 LIMITS = {"chunk_size": (64, 512), "chunk_overlap": (0, 448), "embedding_top": (5, 50), "rerank_top": (0, 10),
           "direct_top": (1, 10)}  # rerank_top 0 turns the reranker off; direct_top is used then
 INSTRUCTION_MAX_CHARS = 4000
+CHARS_PER_TOKEN = 2.4  # Vietnamese text, measured on a real prompt: 14,801 characters were 6,177 Groq tokens
 # Chat models this deployment can answer with (Groq).
 ANSWER_MODELS = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b")
 _cache: tuple[float, dict] | None = None
@@ -129,12 +130,12 @@ def generation() -> dict:
         options["top_p"] = float(saved["top_p"])
     if saved.get("reasoning_effort") in REASONING_EFFORTS:
         options["reasoning_effort"] = saved["reasoning_effort"]
-    if type(saved.get("max_context_chars")) is int and saved["max_context_chars"]:
-        options["max_context_chars"] = saved["max_context_chars"]
+    if type(saved.get("max_context_tokens")) is int and saved["max_context_tokens"]:
+        options["max_context_tokens"] = saved["max_context_tokens"]
     return options
 
 
-def save_generation(temperature, max_output_tokens, top_p=1, reasoning_effort="", max_context_chars=0,
+def save_generation(temperature, max_output_tokens, top_p=1, reasoning_effort="", max_context_tokens=0,
                     session_token_limit=0) -> None:
     if type(temperature) not in (int, float) or not 0 <= temperature <= 1:
         raise ValueError("Temperature must be from 0 to 1")
@@ -145,12 +146,12 @@ def save_generation(temperature, max_output_tokens, top_p=1, reasoning_effort=""
     if reasoning_effort not in ("", *REASONING_EFFORTS):
         raise ValueError("Unknown reasoning effort")
     # 0 keeps the server's own limit.
-    if type(max_context_chars) is not int or not (max_context_chars == 0 or 2000 <= max_context_chars <= 24000):
-        raise ValueError("The input limit must be 0 (server default) or from 2000 to 24000 characters")
+    if type(max_context_tokens) is not int or not (max_context_tokens == 0 or 500 <= max_context_tokens <= 20000):
+        raise ValueError("The input limit must be 0 (server default) or from 500 to 20000 tokens")
     if type(session_token_limit) is not int or not 0 <= session_token_limit <= 1_000_000:
         raise ValueError("The session limit must be 0 (no limit) or up to 1000000 tokens")
     _merge({"session_token_limit": session_token_limit, "temperature": temperature, "max_output_tokens": max_output_tokens, "top_p": top_p,
-            "reasoning_effort": reasoning_effort, "max_context_chars": max_context_chars})
+            "reasoning_effort": reasoning_effort, "max_context_tokens": max_context_tokens})
 
 
 def session_token_limit() -> int:

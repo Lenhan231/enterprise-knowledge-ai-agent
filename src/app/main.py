@@ -1917,6 +1917,7 @@ def write_answer_instruction(body: dict, user: dict = Depends(_require_admin)):
 
 @app.get("/api/admin/llm-usage")
 def llm_usage(user: dict = Depends(require_permission("view_agent_monitoring"))):
+    from core.agents.knowledge.rag_service import _context_limit
     from core.llm import usage_log
 
     return {**usage_log.snapshot(), "model": search_settings.answer_model(),
@@ -1926,7 +1927,7 @@ def llm_usage(user: dict = Depends(require_permission("view_agent_monitoring")))
             "max_output_tokens": search_settings.generation().get("max_output_tokens", 1000),
             "top_p": search_settings.generation().get("top_p", 1),
             "reasoning_effort": search_settings.generation().get("reasoning_effort", ""),
-            "max_context_chars": search_settings.generation().get("max_context_chars", 0),
+            "max_context_tokens": round(_context_limit() / search_settings.CHARS_PER_TOKEN),
             "session_token_limit": search_settings.session_token_limit()}
 
 
@@ -1998,7 +1999,7 @@ def write_ocr_engine(body: dict, user: dict = Depends(_require_admin)):
 def write_answer_generation(body: dict, user: dict = Depends(_require_admin)):
     try:
         search_settings.save_generation(body.get("temperature"), body.get("max_output_tokens"), body.get("top_p", 1),
-                                        body.get("reasoning_effort", ""), body.get("max_context_chars", 0),
+                                        body.get("reasoning_effort", ""), body.get("max_context_tokens", 0),
                                         body.get("session_token_limit", 0))
     except ValueError as error:
         raise HTTPException(422, str(error)) from None

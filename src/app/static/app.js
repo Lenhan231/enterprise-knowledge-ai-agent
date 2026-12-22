@@ -2092,7 +2092,7 @@ async function refreshAnswerModel() {
     $("#answer-max-tokens").value = data.max_output_tokens;
     $("#answer-top-p").value = data.top_p;
     $("#answer-effort").value = data.reasoning_effort;
-    $("#answer-context").value = data.max_context_chars;
+    $("#answer-context").value = data.max_context_tokens;
     $("#answer-session-limit").value = data.session_token_limit;
     $("#answer-model-status").textContent = "";
   } catch (error) {
@@ -2102,7 +2102,7 @@ async function refreshAnswerModel() {
 
 ["#answer-temperature", "#answer-max-tokens", "#answer-top-p", "#answer-effort", "#answer-context", "#answer-session-limit"].forEach((selector) => $(selector).addEventListener("change", async () => {
   const body = { temperature: Number($("#answer-temperature").value), max_output_tokens: Number($("#answer-max-tokens").value),
-    top_p: Number($("#answer-top-p").value), reasoning_effort: $("#answer-effort").value, max_context_chars: Number($("#answer-context").value), session_token_limit: Number($("#answer-session-limit").value) };
+    top_p: Number($("#answer-top-p").value), reasoning_effort: $("#answer-effort").value, max_context_tokens: Number($("#answer-context").value), session_token_limit: Number($("#answer-session-limit").value) };
   try {
     await api("/api/admin/answer-generation", { method: "PUT", body: JSON.stringify(body) });
     $("#answer-model-status").textContent = "Saved. It applies from the next question.";

@@ -158,7 +158,7 @@ class DocumentRepository:
         """Every passage indexed for one document, in order, for the admin chunk review."""
         with self.conn.cursor() as cursor:
             cursor.execute(
-                """SELECT chunk_index, content, metadata
+                """SELECT chunk_index, content, metadata, status IS DISTINCT FROM 'disabled' AS enabled
                    FROM public.document_chunks
                    WHERE metadata->>'document_id' = %s
                    ORDER BY chunk_index""",
@@ -168,8 +168,20 @@ class DocumentRepository:
             rows = [dict(row) if isinstance(row, dict) else dict(zip(columns, row)) for row in cursor.fetchall()]
         keep = ("page_number", "section_title", "article_title", "token_count",
                 "element_type", "embedding_model")
-        return [{"chunk_index": row["chunk_index"], "content": row["content"],
+        return [{"chunk_index": row["chunk_index"], "content": row["content"], "enabled": row["enabled"],
                  **{key: (row["metadata"] or {}).get(key) for key in keep}} for row in rows]
+
+    def set_chunk_enabled(self, document_id: str, chunk_index: int, enabled: bool) -> bool:
+        """Let searches use one passage, or leave it out. False when the passage does not exist."""
+        with self.conn.cursor() as cursor:
+            cursor.execute(
+                """UPDATE public.document_chunks SET status = %s
+                   WHERE metadata->>'document_id' = %s AND chunk_index = %s RETURNING id""",
+                ("active" if enabled else "disabled", document_id, chunk_index),
+            )
+            found = cursor.fetchone() is not None
+        self.conn.commit()
+        return found
 
     def upsert_document(self, document: dict) -> None:
         with self.conn.cursor() as cursor:

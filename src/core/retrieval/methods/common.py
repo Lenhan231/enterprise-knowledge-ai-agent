@@ -82,7 +82,8 @@ def eligible_cte(
             FROM document_chunks AS c
             JOIN documents AS d ON d.document_id = c.metadata->>'document_id'
             WHERE d.processing_status = 'ready'
-              AND d.knowledge_base_active IS TRUE {filters}
+              AND d.knowledge_base_active IS TRUE
+              AND c.status IS DISTINCT FROM 'disabled' {filters}
         )
     """
     return cte, parameters

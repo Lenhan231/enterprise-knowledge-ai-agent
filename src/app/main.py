@@ -14,7 +14,7 @@ import traceback
 from typing import Annotated, Literal
 import jwt
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -431,6 +431,26 @@ def admin_knowledge_document_chunks(
         raise HTTPException(503, "Indexed chunks could not be loaded") from error
     finally:
         repository.close()
+
+
+@app.put("/api/admin/knowledge-documents/{document_id}/chunks/{chunk_index}")
+def admin_set_knowledge_chunk_enabled(
+    document_id: str, chunk_index: int, request: Request,
+    enabled: bool = Body(embed=True),
+    user: dict = Depends(require_permission("manage_knowledge")),
+):
+    _require_same_origin(request)
+    repository = DocumentRepository()
+    try:
+        found = repository.set_chunk_enabled(document_id, chunk_index, enabled)
+    except Exception as error:
+        logger.exception("Could not switch chunk %s of %s", chunk_index, document_id)
+        raise HTTPException(503, "The chunk could not be changed") from error
+    finally:
+        repository.close()
+    if not found:
+        raise HTTPException(404, "Chunk not found")
+    return {"document_id": document_id, "chunk_index": chunk_index, "enabled": enabled}
 
 
 def _synthetic_policy_file_response(document_id: str) -> Response:

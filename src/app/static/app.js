@@ -222,20 +222,24 @@ function renderKnowledgeProcessingReview(doc) {
     const title = chunk.article_title || chunk.section_title || "";
     const where = chunk.page_number != null ? ` · page ${escapeHtml(chunk.page_number)}` : "";
     const parent = "";
-    const metadata = { ...chunk }; delete metadata.content;
-    return `<details class="knowledge-output-element">
+    return `<div class="knowledge-chunk${chunk.enabled === false ? " is-off" : ""}"><details class="knowledge-output-element">
       <summary>#${formatNumber(chunk.chunk_index)}${parent}${where} · ${formatNumber(chunk.token_count ?? "?")} tokens · ${formatNumber(String(chunk.content).length)} chars${title ? ` · ${escapeHtml(String(title).slice(-70))}` : ""}</summary>
       <pre>${escapeHtml(chunk.content)}</pre>
-    </details>`;
+    </details><input type="checkbox" role="switch" class="chunk-switch" data-chunk-switch="${escapeHtml(chunk.chunk_index)}"${chunk.enabled === false ? "" : " checked"} aria-label="Use chunk #${escapeHtml(chunk.chunk_index)} in searches" title="Use this chunk in searches"></div>`;
   }).join("");
 
   return `<section class="knowledge-output-review" aria-label="Chunk review">
-    <header><div><strong>Indexed chunks</strong><span>${formatNumber(chunks.length)} chunks · ${formatNumber(parents.size)} articles · median ${formatNumber(median)} tokens · max ${formatNumber(tokens[tokens.length - 1] ?? 0)} tokens</span></div>
+    <header><div><strong>Indexed chunks</strong><span>${formatNumber(chunks.length)} chunks · ${formatNumber(parents.size)} articles · median ${formatNumber(median)} tokens · max ${formatNumber(tokens[tokens.length - 1] ?? 0)} tokens<span data-chunks-off role="status">${chunksOffLabel(chunks)}</span></span></div>
       ${originalLink ? `<div class="knowledge-output-original">${originalLink.trim()}</div>` : ""}
       <button type="button" class="secondary-button" data-close-knowledge-review>Close review</button></header>
     <div class="knowledge-output-columns"${sourcePreview ? "" : ' style="grid-template-columns:1fr"'}>${sourcePreview ? `<div class="knowledge-output-source-pane">${sourcePreview}</div>` : ""}
       <div class="knowledge-output-evidence"><h3>Chunks</h3>${chunkList || '<p class="corpus-note">No indexed chunks yet. Quick PDF uploads are review-only; upload through the standard route to index them.</p>'}</div></div>
   </section>`;
+}
+
+function chunksOffLabel(chunks) {
+  const off = chunks.filter((chunk) => chunk.enabled === false).length;
+  return off ? ` · ${formatNumber(off)} off` : "";
 }
 
 function renderKnowledgeDocuments() {
@@ -1889,7 +1893,7 @@ function renderRetrievalLog(data) {
         <code title="Reranker score (raw logit): higher is more relevant">${Number(result.score).toFixed(2)}</code></summary>
       <p>${escapeHtml(result.preview)}</p></details>`).join("") || "<p>No chunks were returned.</p>"}</div>
     ${retrievalReply(entry.llm)}
-  </details>`).join("") || '<p class="analysis-empty">No searches since the server started.</p>';
+  </details>`).join("") || '<p class="analysis-empty">No searches yet.</p>';
 }
 
 let searchSettingDefaults = {};
@@ -2140,7 +2144,7 @@ function renderTokenUsage(data) {
   $("#monitoring-tokens").innerHTML = data.calls.length
     ? table(["Model", "Calls", "Input tokens", "Output tokens"], data.totals.map((row) => [row.model, formatNumber(row.calls), formatNumber(row.input_tokens), formatNumber(row.output_tokens)]))
       + table(["Time", "Model", "Input", "Output", "Latency"], data.calls.map((call) => [formatDateTime(call.at), call.model, formatNumber(call.input_tokens), formatNumber(call.output_tokens), formatSeconds(call.elapsed_ms)]))
-    : '<p class="analysis-empty">No model calls since the server started.</p>';
+    : '<p class="analysis-empty">No model calls yet.</p>';
 }
 
 $("#answer-model").addEventListener("change", async (event) => {
@@ -2941,6 +2945,28 @@ $("#knowledge-documents-list").addEventListener("click", async (event) => {
     $("#knowledge-documents-status").textContent = error.message;
     button.disabled = false;
   }
+});
+
+$("#knowledge-documents-list").addEventListener("change", async (event) => {
+  const box = event.target.closest("[data-chunk-switch]");
+  if (!box || !activeKnowledgeReview?.output) return;
+  const { document_id: documentId, output } = activeKnowledgeReview;
+  const chunk = output.chunks.find((item) => String(item.chunk_index) === box.dataset.chunkSwitch);
+  box.disabled = true;
+  try {
+    const saved = await api(`/api/admin/knowledge-documents/${encodeURIComponent(documentId)}/chunks/${chunk.chunk_index}`, {
+      method: "PUT", body: JSON.stringify({ enabled: box.checked }),
+    });
+    chunk.enabled = saved.enabled;
+  } catch (error) {
+    $("#knowledge-documents-status").textContent = error.message;
+  }
+  // Only this row changes, so chunks someone has opened stay open.
+  box.checked = chunk.enabled !== false;
+  box.disabled = false;
+  box.closest(".knowledge-chunk").classList.toggle("is-off", !box.checked);
+  const label = box.closest(".knowledge-output-review")?.querySelector("[data-chunks-off]");
+  if (label) label.textContent = chunksOffLabel(output.chunks);
 });
 
 $("#knowledge-documents-list").addEventListener("submit", async (event) => {

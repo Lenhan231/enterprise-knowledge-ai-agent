@@ -256,7 +256,8 @@ class DocumentChunkRepository:
              AND c.metadata->>'section_title' IS NOT DISTINCT FROM a.section_title
              AND c.metadata->>'page_number' IS NOT DISTINCT FROM a.page_number
             WHERE d.processing_status = 'ready'
-              AND d.knowledge_base_active IS TRUE{filter_sql}
+              AND d.knowledge_base_active IS TRUE
+              AND c.status IS DISTINCT FROM 'disabled'{filter_sql}
             ORDER BY a.document_id, a.chunk_index, c.chunk_index
         """
         with self.conn.cursor() as cursor:

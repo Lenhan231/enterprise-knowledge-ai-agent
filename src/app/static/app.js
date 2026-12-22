@@ -1915,6 +1915,9 @@ function renderRetrievalLog(data) {
 }
 
 let searchSettingDefaults = {};
+let savedSearchSettings = {};
+const settingForms = ["#search-settings", "#index-settings"].map((selector) => $(selector));
+const settingInput = (name) => $(`#ss-${name}`);
 
 // The search configurations of RQ4 that this server has the models for.
 function searchSetups() {
@@ -1923,10 +1926,9 @@ function searchSetups() {
 }
 
 function showSearchSettings(values) {
-  const form = $("#search-settings");
   Object.entries(values).forEach(([name, value]) => {
-    form.elements[name].value = value;
-    form.elements[name].dispatchEvent(new Event("input", { bubbles: true }));
+    settingInput(name).value = value;
+    settingInput(name).dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 
@@ -1942,7 +1944,7 @@ function fillSlider(input) {
   input.classList.toggle("is-max", input.value === input.max);
 }
 
-$("#search-settings").addEventListener("input", (event) => {
+settingForms.forEach((form) => form.addEventListener("input", (event) => {
   if (event.target.type !== "range" || event.target.id === "search-setup") return;
   fillSlider(event.target);
   const off = event.target.name === "rerank_top" && event.target.value === "0";
@@ -1961,16 +1963,15 @@ $("#search-settings").addEventListener("input", (event) => {
   setup.setAttribute("aria-valuetext", label);
   setup.closest(".ss-card").querySelector("output").textContent = label;
   fillSlider(setup);
-});
+}));
 
 async function refreshSearchSettings() {
-  const form = $("#search-settings");
   if (currentUser?.role !== "admin") return;
   try {
     const data = await api("/api/admin/search-settings");
     searchSettingDefaults = data.defaults;
     Object.entries(data.limits).forEach(([name, [low, high]]) => {
-      const input = form.elements[name];
+      const input = settingInput(name);
       input.min = low;
       input.max = high;
       const card = input.closest(".ss-card");
@@ -1978,24 +1979,30 @@ async function refreshSearchSettings() {
       card.querySelector("[data-max]").textContent = high;
       card.querySelector("[data-default]").textContent = data.defaults[name];
     });
+    savedSearchSettings = data.values;
     showSearchSettings(data.values);
-    $("#search-settings-status").textContent = "";
+    settingForms.forEach((form) => { $(`#${form.id}-status`).textContent = ""; });
   } catch (error) {
-    $("#search-settings-status").textContent = error.message;
+    settingForms.forEach((form) => { $(`#${form.id}-status`).textContent = error.message; });
   }
 }
 
-$("#search-settings-reset").addEventListener("click", () => showSearchSettings(searchSettingDefaults));
-$("#search-settings").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const values = Object.fromEntries(Object.keys(searchSettingDefaults).map((name) => [name, Number(form.elements[name].value)]));
-  try {
-    await api("/api/admin/search-settings", { method: "PUT", body: JSON.stringify(values) });
-    $("#search-settings-status").textContent = "Saved for the whole system.";
-  } catch (error) {
-    $("#search-settings-status").textContent = error.message;
-  }
+settingForms.forEach((form) => {
+  const names = () => Object.keys(searchSettingDefaults).filter((name) => form.elements[name]);
+  const status = $(`#${form.id}-status`);
+  $(`#${form.id}-reset`).addEventListener("click", () => showSearchSettings(Object.fromEntries(names().map((name) => [name, searchSettingDefaults[name]]))));
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    // The server saves all values at once; the other tab's unsaved edits stay out.
+    const values = { ...savedSearchSettings, ...Object.fromEntries(names().map((name) => [name, Number(form.elements[name].value)])) };
+    try {
+      await api("/api/admin/search-settings", { method: "PUT", body: JSON.stringify(values) });
+      savedSearchSettings = values;
+      status.textContent = "Saved for the whole system.";
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
 });
 
 let defaultInstruction = "";

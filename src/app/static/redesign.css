@@ -1024,6 +1024,7 @@
 .search-settings[hidden]{display:none}
 .search-settings header h3{margin:0}
 .search-settings header p{margin:4px 0 0;font-size:13px;opacity:.65}
+.search-settings header+.ss-grid{margin-top:16px}
 .search-settings h4{margin:20px 0 10px;font-size:13px;font-weight:600}
 .search-settings h4 small{margin-left:8px;font-weight:400;opacity:.6}
 .ss-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}

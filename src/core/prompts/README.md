@@ -18,7 +18,6 @@ format these constants, call providers, and validate results.
 | `sql.py` | SQL generation and validation-repair instructions |
 | `report.py` | Grounded report sections and repair instructions |
 | `translation.py` | Automatic language detection/translation and explicit-language translation |
-| `financial_extraction.py` | Page-grounded financial metric extraction |
 | `evaluation.py` | RAGAS structured-judge instructions |
 | `examples.py` | Groq provider smoke-test prompt |
 

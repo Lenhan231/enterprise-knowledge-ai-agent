@@ -190,7 +190,6 @@ def chart_svg(chart, *, currency=None, granularity=None, vi=False, wide=False):
                 if len(series) == 1 and j and series[0].values[j - 1] not in (None, 0):
                     change = (series[0].values[j] - series[0].values[j - 1]) / abs(series[0].values[j - 1]) * 100
                     rows.append(('Change' if not vi else 'Thay đổi', f'{"↑" if change >= 0 else "↓"} {abs(change):.1f}%', 'up' if change >= 0 else 'down'))
-                first = next(v for v in (s.values[j] for s in series) if v is not None)
                 overlay.append(f'<g class="pt" role="img" aria-label="{text(label_text(labels[j]))}: ' + text(', '.join(f'{n} {v}' for n, v, *_ in rows)) + '">'
                            f'<rect class="hit" x="{lo:.2f}" y="20" width="{max(1, hi - lo):.2f}" height="225" fill="transparent"/>'
                            f'<line class="cross" x1="{x:.2f}" x2="{x:.2f}" y1="20" y2="{y(0):.2f}"/>' + ''.join(dots)

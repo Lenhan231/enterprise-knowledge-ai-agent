@@ -14,7 +14,6 @@ from core.prompts.sql import SQL_GENERATION_PROMPT, SQL_REPAIR_PROMPT, INVENTORY
 from core.agents.sql.sql_validation import (
     APPROVED_COLUMNS,
     APPROVED_DATE_COLUMNS,
-    FORBIDDEN_NODES,
     APPROVED_FUNCTIONS,
     APPROVED_JOINS,
     INVENTORY_SOURCES,
@@ -24,7 +23,6 @@ from core.agents.sql.sql_validation import (
     SQLJoinValidationError,
     SQLSecurityError,
     SQLValidationError,
-    ValidatedSQL,
     approved_join_path,
     current_year_month_range,
     decode_query_plan,
@@ -41,7 +39,6 @@ from core.agents.sql.sql_validation import (
     validate_current_year_month_range,
     validate_rolling_days_range,
     validate_latest_month_query,
-    validate_sql_schema,
     validate_sql_security,
 )
 

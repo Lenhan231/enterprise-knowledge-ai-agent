@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import inspect
 import json
 import logging
 import os
@@ -19,12 +18,7 @@ from core.agents.base import BaseAgent
 from core.agents.decision_support.intent_classifier import select_jev_schema_tables
 from core.agents.sql.compiler_dispatch import (
     CompilationSelection,
-    _annual_revenue_plan,
     _completed_months_revenue_plan,
-    _explicit_month_revenue_plan,
-    _has_unrepresented_scope,
-    _month_over_month_revenue_plan,
-    _promotion_query_plan,
     compile_fixed_query,
     compile_inventory_mapping as _compile_inventory_mapping,
     match_fixed_query,
@@ -57,7 +51,6 @@ from core.agents.sql.text_to_sql import (
     approved_join_path,
     QueryPlan,
     SQLValidationError,
-    SQLSecurityError,
     SQLSchemaMismatchError,
     SQLJoinValidationError,
     build_sql_prompt,

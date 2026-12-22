@@ -9,7 +9,6 @@ import time
 import uuid
 from io import BytesIO
 from pathlib import Path
-from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response

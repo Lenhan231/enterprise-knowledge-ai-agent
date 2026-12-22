@@ -9,7 +9,7 @@ from core.agents.language import is_vietnamese
 from core.agents.report.labels import localize_labels, localize_metrics, uses_vietnamese_labels
 
 CONTRACT_PATH = Path(__file__).resolve().parents[4] / 'data/semantic/sales_performance_strict.json'
-from core.agents.report.calendar_scope import FINANCIAL_OVERVIEW, parse_request, scope_text, has_sales_period, month_start
+from core.agents.report.calendar_scope import FINANCIAL_OVERVIEW, parse_request, scope_text, month_start
 
 
 def load_contract():

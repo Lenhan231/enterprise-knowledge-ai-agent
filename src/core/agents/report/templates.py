@@ -248,7 +248,6 @@ def _render_markdown(template: ReportTemplate, sections: dict[str, str],
             continue
         if (index + 1 < len(source_lines) and line.strip().startswith("|")
                 and _TABLE_SEPARATOR.match(source_lines[index + 1].strip())):
-            headers = template.table_headers[table_index]
             rows = tables[table_index]
             for start in range(0, max(1, len(rows)), 50):
                 if len(rows) > 50:

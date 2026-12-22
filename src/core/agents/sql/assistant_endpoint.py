@@ -122,7 +122,6 @@ async def run_sql_assistant(agent, question: str, *, mode: str = "draft", sql: s
     provider = agent._provider()
     prompt = _sql_prompt(question, schema_columns, approved_joins, primary_keys, date_columns,
                          inventory_only=inventory_only)
-    previous_response = None
     output_limit = ({"max_output_tokens": 900}
                     if "max_output_tokens" in inspect.signature(provider.generate).parameters
                     else {})
@@ -144,7 +143,6 @@ async def run_sql_assistant(agent, question: str, *, mode: str = "draft", sql: s
                 "message": "Review this SQL, then resend it with mode='execute' to run it."}
             return result
         except (SQLValidationError, ValueError) as error:
-            previous_response = raw
             if attempt == 0:
                 prompt = _sql_prompt(question, schema_columns, approved_joins, primary_keys, date_columns,
                     inventory_only=inventory_only, validation_error=str(error), previous_response=raw)

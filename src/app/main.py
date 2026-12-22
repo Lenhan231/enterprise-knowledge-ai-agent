@@ -15,7 +15,6 @@ from typing import Annotated, Literal
 import jwt
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -26,9 +25,9 @@ from core.database.document_repository import DocumentRepository
 from core.agents.sql.commerce_decision_support import COMMERCE_DECISION_PROFILES
 from supabase import create_client
 from app.security import (
-    DOCUMENT_ROLES, PERMISSION_CATALOG, ROLE_PERMISSIONS, _current_user, _is_trusted_frontend_origin,
+    DOCUMENT_ROLES, PERMISSION_CATALOG, ROLE_PERMISSIONS, _is_trusted_frontend_origin,
     _require_same_origin, _roles_with_permission,
-    auth_scheme, get_role_permission_matrix, get_role_permissions,
+    get_role_permission_matrix, get_role_permissions,
     require_permission, require_roles,
 )
 from app.agents import router as agents_router
@@ -42,8 +41,7 @@ from app.pdf_processing import (
 )
 from core.database.pdf_job_repository import PdfJobRepository, pdf_jobs
 from app.upload_test import (
-    create_upload_test, get_upload_test_preview, inspect_upload_test,
-    list_upload_tests, router as upload_test_router,
+    router as upload_test_router,
 )
 from core.services.client import post as post_internal_service
 from document_processing.formats import (

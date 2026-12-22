@@ -4,7 +4,7 @@ import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from core.agents.runtime import generate, generate_with_codex_cli, remaining
+from core.agents.runtime import generate, generate_with_codex_cli
 from core.models.agents import AgentResult
 from core.prompts.agents import SYNTHESIS_PROMPT
 from core.agents.knowledge.arithmetic import verified_results
@@ -229,7 +229,7 @@ def _calendar_year_comparison_sql_finding(item, question):
         return None
     column, values = numeric_columns[0]
     earlier, later = years
-    left, right = format(values[earlier], ',f'), format(values[later], ',f')
+    left = format(values[earlier], ',f')
     label = {'revenue': 'Doanh thu' if _is_vietnamese(question) else 'Revenue',
              'cogs': 'Giá vốn' if _is_vietnamese(question) else 'COGS'}.get(column.casefold(), column)
     refs = ' '.join(f'[{citation}]' for citation in citations)

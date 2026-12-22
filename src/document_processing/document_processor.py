@@ -9,7 +9,6 @@ import logging
 import os
 import time
 from typing import Any
-import re
 
 from document_processing.diagnostics import component_errors, document_log_context
 from document_processing.element_taxonomy import normalize_element_label

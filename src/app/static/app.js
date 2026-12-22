@@ -1196,11 +1196,6 @@ const AGENT_NAMES = {
   knowledge: "Knowledge", sql: "Analytics", sql_analytics: "Analytics", analytics: "Analytics", auto: "Auto", agentic: "Auto (planner)",
   hybrid: "Knowledge + analytics", dashboard: "Dashboard", report: "Report", general: "General chat",
 };
-const RETRIEVAL_NAMES = {
-  translated_hybrid_rerank: "Bilingual search + rerank", translated_hybrid: "Bilingual search", hybrid: "Hybrid search",
-  dense: "Semantic search", bm25: "Keyword search", parent: "Parent passages", "-": "—", "": "—",
-};
-const CLAIM_CHECK_NAMES = { supported: "Passed", insufficient: "Withheld", contradicted: "Withheld", unavailable: "Not checked" };
 function displayName(names, key) {
   if (key == null) return "—";
   return names[key] ?? String(key).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
@@ -1217,27 +1212,6 @@ function formatFinancialValue(value) {
   return Number.isFinite(parsed)
     ? new Intl.NumberFormat("vi-VN", { useGrouping: true, maximumFractionDigits: 3 }).format(parsed)
     : "—";
-}
-
-function formatCommerceValue(value) {
-  const parsed = typeof value === "number" ? value : Number(String(value ?? "").trim());
-  return Number.isFinite(parsed)
-    ? new Intl.NumberFormat("en-US", { useGrouping: true, maximumFractionDigits: 2 }).format(parsed)
-    : "—";
-}
-
-function commerceTable(rows, columns) {
-  if (!rows.length) return '<p class="analysis-empty">No observations for this year.</p>';
-  const headings = columns.map(([, label]) => `<th>${escapeHtml(label)}</th>`).join("");
-  const body = rows.map((row) => `<tr>${columns.map(([key, , format]) => {
-    const value = row[key];
-    const rendered = format ? format(value, row)
-      : value == null ? "—"
-        : key === "year" ? String(value)
-          : typeof value === "number" ? formatCommerceValue(value) : value;
-    return `<td>${escapeHtml(rendered)}</td>`;
-  }).join("")}</tr>`).join("");
-  return `<table><thead><tr>${headings}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
 function renderCommerceEvidence(rows, group) {
@@ -1372,18 +1346,6 @@ const OUTCOME_TEXT = {
     rephrase: "Hỏi lại cách khác",
   },
 };
-const VERIFICATION_REASONS_VI = {
-  insufficient: "có ý chưa được nguồn xác nhận",
-  contradicted: "có ý mâu thuẫn với nguồn",
-  unsupported_arithmetic: "phép tính không khớp với nguồn",
-  uncited_answer: "câu trả lời không trích dẫn nguồn",
-  arithmetic_mismatch: "phép tính trong bản nháp không khớp với số liệu nguồn",
-  invalid_arithmetic: "bản nháp có phép tính không hợp lệ",
-  unverified_arithmetic: "chưa kiểm được phép tính trong bản nháp",
-  unknown_citation: "bản nháp trích một đoạn không có trong kết quả tìm",
-  uncited_or_oversized_draft: "bản nháp quá dài hoặc không trích nguồn nên chưa kiểm được",
-  verification_input_budget: "bản nháp và nguồn quá dài để kiểm",
-};
 function answerOutcome(data, citations) {
   const check = data.claim_verification;
   const vi = VI_LETTERS.test(data.answer || "");
@@ -1409,8 +1371,6 @@ function answerOutcome(data, citations) {
     return { title: text.unverifiedTitle, badge: pill("is-withheld", text.unverified), next: "" };
   }
   if (data.citation_validation_failed || (check && check.status !== "supported")) {
-    const reason = (vi && VERIFICATION_REASONS_VI[check?.reason])
-      || (vi ? "chưa đối chiếu được với nguồn" : VERIFICATION_REASONS[check?.reason] || "the answer could not be matched to its sources");
     // Only admins receive withheld_draft; it is shown collapsed and marked as not checked.
     const draft = data.withheld_draft ? `<details class="answer-diagnostic"><summary>Admin: withheld draft (not shown to users)</summary><p>${escapeHtml(data.withheld_draft)}</p></details>` : "";
     return { title: text.withheldTitle, gap: true, badge: draft, next: rephrase };
@@ -2551,70 +2511,6 @@ function swapStageText(heading, text) {
     heading.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0)" }],
       { duration: 260, easing: "ease-out", id: "stage-swap" });
   }).catch(() => { heading.textContent = text; });
-}
-
-const RUN_STAGE_LABELS = {
-  routing: "Routing", knowledge_search_planning: "Search planning", query_translation: "Translation",
-  embedding: "Query embedding", database_retrieval: "Database search", reranking: "Reranking",
-  answer_generation: "Answer writing", claim_verification: "Claim check", sql_planning: "SQL planning",
-  sql_execution: "SQL execution", answer_synthesis: "Synthesis",
-};
-const VERIFICATION_REASONS = {
-  all_claims_supported: "every claim is supported by its cited passage",
-  insufficient: "a claim is not supported by the cited passages",
-  contradicted: "a claim contradicts a cited passage",
-  unsupported_arithmetic: "a calculation does not match the sources",
-  unverified_arithmetic: "a calculation could not be checked",
-  uncited_or_oversized_draft: "the draft was too long or not cited, so it could not be checked",
-  uncited_answer: "the draft cited no source",
-  unknown_citation: "the draft cited a passage that was not retrieved",
-  arithmetic_mismatch: "a calculation in the draft does not match the source figures",
-  invalid_arithmetic: "the draft contains an invalid calculation",
-  verification_input_budget: "the draft and its sources were too long to check",
-};
-
-// What the system actually did for this answer: route, search queries, passages, claim check, time.
-function renderRunDetails(data) {
-  const rows = [];
-  if (data.selected_route) rows.push(`<p><strong>Route:</strong> ${escapeHtml(data.selected_route)}</p>`);
-  if (Array.isArray(data.task_trace) && data.task_trace.length) {
-    rows.push(`<ul>${data.task_trace.map((task) => {
-      const error = task.error_detail ? `<br><small>${escapeHtml(task.error_detail)}</small>` : "";
-      const repair = task.sql_repair_reason ? `<br><small>SQL repair: ${escapeHtml(task.sql_repair_reason)}</small>` : "";
-      return `<li>${escapeHtml(task.agent)} · ${escapeHtml(task.status)} · ${formatNumber(task.elapsed_ms)} ms${task.error_type ? ` · ${escapeHtml(task.error_type)}` : ""}${error}${repair}</li>`;
-    }).join("")}</ul>`);
-  }
-  const search = data.search;
-  if (search) {
-    const queries = search.lexical_queries || {};
-    const lines = [["Vietnamese", queries.vn], ["English", queries.en]].filter(([, text]) => text);
-    if (lines.length) {
-      rows.push(`<p><strong>Searched as:</strong></p><ul>${lines.map(([label, text]) => `<li>${label}: “${escapeHtml(text)}”</li>`).join("")}</ul>`);
-    }
-    const counts = [
-      search.candidate_count ? `${formatNumber(search.candidate_count)} candidates reranked` : "",
-      `${formatNumber(search.passages_to_model)} passages given to the model${search.context_radius ? " (with neighbouring text)" : ""}`,
-      `${formatNumber((data.citations || []).length)} cited`,
-    ].filter(Boolean);
-    rows.push(`<p><strong>Passages:</strong> ${counts.join(" → ")}${search.reranker_model ? ` · reranker ${escapeHtml(String(search.reranker_model).split("/").pop())}` : ""}</p>`);
-  }
-  const check = data.claim_verification;
-  if (check) {
-    const verdict = check.status === "supported" ? "Passed" : check.audit_failed ? "Could not run (answer shown unverified)" : "Answer withheld";
-    const reason = VERIFICATION_REASONS[check.reason] || check.reason || "";
-    const counted = [check.claim_count ? `${formatNumber(check.claim_count)} claims checked` : "",
-      check.arithmetic_checked ? `${formatNumber(check.arithmetic_checked)} calculations checked` : ""].filter(Boolean);
-    rows.push(`<p><strong>Claim check:</strong> ${verdict}${reason ? `: ${escapeHtml(reason)}` : ""}${counted.length ? ` (${counted.join(", ")})` : ""}</p>`);
-  }
-  const latency = data.latency || {};
-  const stages = Object.entries(latency.stages_ms || {})
-    .filter(([stage, ms]) => ms != null && RUN_STAGE_LABELS[stage])
-    .sort((a, b) => b[1] - a[1]);
-  if (stages.length || latency.request_total_ms) {
-    const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
-    rows.push(`<p><strong>Time:</strong> ${latency.request_total_ms ? `${seconds(latency.request_total_ms)} on the server` : ""}</p>${stages.length ? `<ul>${stages.map(([stage, ms]) => `<li>${RUN_STAGE_LABELS[stage]}: ${seconds(ms)}</li>`).join("")}</ul><small>Some stages overlap, so they do not add up to the total.</small>` : ""}`);
-  }
-  return rows.length ? `<details class="agent-diagnostics"><summary>Run details</summary>${rows.join("")}</details>` : "";
 }
 
 // Reveals an already verified, fully rendered answer; markup and citation links stay intact

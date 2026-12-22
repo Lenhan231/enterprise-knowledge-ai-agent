@@ -2,7 +2,6 @@
 
 import logging
 import os
-import time
 
 import jwt
 from fastapi import Depends, HTTPException, Request, WebSocket

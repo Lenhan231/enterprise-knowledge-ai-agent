@@ -16,7 +16,6 @@ from sqlglot.optimizer.scope import Scope, traverse_scope
 
 from core.agents.sql.invoices import is_invoice_question, validate_invoice_currency
 from core.agents.sql.join_validation import PRIMARY_KEYS, validate_join_aggregations, approved_derived_join, column_origin
-from core.agents.sql.metric_ontology import get_metric_definition, resolve_metric_names
 from core.agents.sql.metric_validation import _single_snapshot
 from core.agents.sql.business_ontology import validate_request_contract
 

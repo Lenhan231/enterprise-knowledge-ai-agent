@@ -1920,6 +1920,48 @@ def write_answer_model(body: dict, user: dict = Depends(_require_admin)):
         raise HTTPException(422, str(error)) from None
 
 
+@app.get("/api/admin/groq-keys")
+def read_groq_keys(user: dict = Depends(_require_admin)):
+    from core.llm import key_store
+
+    return key_store.public_list()
+
+
+@app.post("/api/admin/groq-keys")
+def add_groq_key(body: dict, user: dict = Depends(_require_admin)):
+    from core.llm import key_store
+
+    try:
+        key_store.add(body.get("label"), body.get("key"))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return key_store.public_list()
+
+
+@app.put("/api/admin/groq-keys/{key_id}")
+def update_groq_key(key_id: str, body: dict, user: dict = Depends(_require_admin)):
+    from core.llm import key_store
+
+    try:
+        key_store.update(key_id, body.get("label"), body.get("key"))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from None
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return key_store.public_list()
+
+
+@app.delete("/api/admin/groq-keys/{key_id}")
+def delete_groq_key(key_id: str, user: dict = Depends(_require_admin)):
+    from core.llm import key_store
+
+    try:
+        key_store.remove(key_id)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from None
+    return key_store.public_list()
+
+
 @app.get("/api/admin/ocr-engine")
 def read_ocr_engine(user: dict = Depends(_require_admin)):
     return {"engine": search_settings.ocr_engine() or os.getenv("DOCUMENT_PROCESSING_OCR_ENGINE", "vietocr")}

@@ -82,6 +82,7 @@ function selectWorkspaceTab(name) {
     void refreshAnswerInstruction();
     void refreshAnswerModel();
     void refreshOcrEngine();
+    void refreshGroqKeys();
   }
   $("#workspace-main").classList.toggle("invoice-review-active", name === "invoice-review");
   const isKnowledgeTab = name === "knowledge";
@@ -2030,6 +2031,72 @@ $("#ocr-engine").addEventListener("change", async (event) => {
   } catch (error) {
     $("#ocr-engine-status").textContent = error.message;
   }
+});
+
+function showGroqKeys(data) {
+  const row = (name, hint, note, action = "") => `<li><strong>${escapeHtml(name)}</strong><code>…${escapeHtml(hint)}</code><small>${escapeHtml(note)}</small>${action}</li>`;
+  $("#groq-key-list").innerHTML = data.server.map((hint, index) => row(`Server key ${index + 1}`, hint, "Set on the server")).join("")
+    + data.web.map((key) => row(key.label, key.hint, key.readable ? `Added ${formatDateTime(key.added_at)}` : "This server cannot read this key. Remove it and add it again.",
+      `<button type="button" class="secondary-button" data-edit-key="${escapeHtml(key.id)}" data-label="${escapeHtml(key.label)}" aria-label="Edit ${escapeHtml(key.label)}">Edit</button><button type="button" class="secondary-button" data-remove-key="${escapeHtml(key.id)}" aria-label="Remove ${escapeHtml(key.label)}">Remove</button>`)).join("")
+    || "<li>No Groq key is set. Questions cannot be answered until one is added.</li>";
+}
+
+async function changeGroqKeys(path, options, done) {
+  const status = $("#groq-keys-status");
+  const button = $("#groq-keys").querySelector("[type=submit]");
+  button.disabled = true;
+  try {
+    showGroqKeys(await api(path, options));
+    status.textContent = done;
+    return true;
+  } catch (error) {
+    status.textContent = error.message;
+    return false;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+let editedGroqKey = "";
+
+// The same form adds a key or, after Edit, changes one.
+function editGroqKey(id = "", label = "") {
+  editedGroqKey = id;
+  $("#groq-key-heading").textContent = id ? `Edit ${label}` : "Add a key";
+  $("#groq-key-label").value = label;
+  $("#groq-key-value").value = "";
+  $("#groq-key-value").required = !id;
+  $("#groq-key-value").placeholder = id ? "Leave empty to keep the current key" : "gsk_…";
+  $("#groq-key-cancel").hidden = !id;
+  $("#groq-keys").querySelector("[type=submit]").textContent = id ? "Save key" : "Add key";
+}
+
+$("#groq-key-cancel").addEventListener("click", () => editGroqKey());
+
+async function refreshGroqKeys() {
+  if (currentUser?.role === "admin") await changeGroqKeys("/api/admin/groq-keys", {}, "");
+}
+
+$("#groq-keys").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const body = JSON.stringify({ label: $("#groq-key-label").value, key: $("#groq-key-value").value });
+  $("#groq-keys-status").textContent = $("#groq-key-value").value ? "Checking the key with Groq…" : "";
+  if (await (editedGroqKey
+    ? changeGroqKeys(`/api/admin/groq-keys/${editedGroqKey}`, { method: "PUT", body }, "Saved. It applies within 30 seconds.")
+    : changeGroqKeys("/api/admin/groq-keys", { method: "POST", body }, "Added. It is in use within 30 seconds."))) editGroqKey();
+});
+
+$("#groq-key-list").addEventListener("click", (event) => {
+  const edit = event.target.closest("[data-edit-key]");
+  if (edit) {
+    editGroqKey(edit.dataset.editKey, edit.dataset.label);
+    $("#groq-key-label").focus();
+    return;
+  }
+  const button = event.target.closest("[data-remove-key]");
+  if (!button || !window.confirm(`${button.getAttribute("aria-label")}? It cannot be shown again.`)) return;
+  if (button.dataset.removeKey === editedGroqKey) editGroqKey();
+  void changeGroqKeys(`/api/admin/groq-keys/${button.dataset.removeKey}`, { method: "DELETE" }, "Removed.");
 });
 
 async function refreshAnswerModel() {

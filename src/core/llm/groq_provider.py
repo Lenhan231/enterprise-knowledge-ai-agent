@@ -5,9 +5,9 @@ import time
 from types import SimpleNamespace
 
 from dotenv import load_dotenv
-from openai import InternalServerError, OpenAI, RateLimitError
+from openai import AuthenticationError, InternalServerError, OpenAI, RateLimitError
 
-from core.llm import usage_log
+from core.llm import key_store, usage_log
 from core.llm.llm_interface import LLMInterface
 from core.agents.runtime import remaining
 from core.prompts.examples import GROQ_SMOKE_PROMPT
@@ -24,9 +24,9 @@ class GroqProvider(LLMInterface):
 
     def __init__(self, model: str | None = None, temperature: float = 0, api_key: str | None = None,
                  *, api_keys: list[str] | None = None):
+        self._shared_keys = api_keys is None and api_key is None  # the server's keys plus those added on the page
         keys = api_keys if api_keys is not None else ([api_key] if api_key is not None else [
-            os.getenv('GROQ_API_KEY'), *(os.environ[name] for name in sorted(os.environ)
-                                       if re.fullmatch(r'GROQ_API_KEY_\d+', name))])
+            *key_store.server_keys(), *key_store.web_keys()])
         keys = list(dict.fromkeys(key for key in keys if key))
         if not keys:
             raise ValueError("GROQ_API_KEY is not set")
@@ -40,25 +40,48 @@ class GroqProvider(LLMInterface):
         self.last_usage: dict[str, int | None] | None = None
         # Evaluation only: GROQ_BASE_URL points the same calls at a self-hosted copy of the model (vLLM).
         self._self_hosted = bool(os.getenv('GROQ_BASE_URL'))
-        self._clients = [OpenAI(api_key=key, base_url=os.getenv('GROQ_BASE_URL') or 'https://api.groq.com/openai/v1')
-                         for key in keys]
+        self._server_key_count = len(key_store.server_keys()) if self._shared_keys else len(keys)
+        self._keys = keys
+        self._usable = set(range(len(keys)))
+        self._clients = [self._connect(key) for key in keys]
         self.client = self._clients[0]
         self._active = 0
         self._cooldowns = [0.0] * len(keys)
         self._lock = threading.Lock()
         self._last_rate_error = None
 
+    @staticmethod
+    def _connect(key: str) -> OpenAI:
+        return OpenAI(api_key=key, base_url=os.getenv('GROQ_BASE_URL') or 'https://api.groq.com/openai/v1')
+
+    def _sync_web_keys(self) -> None:
+        """Follow keys added or removed on the page. Positions never change: a call in progress may hold one."""
+        if not self._shared_keys:
+            return
+        web = key_store.web_keys()
+        with self._lock:
+            for key in web:
+                if key not in self._keys:
+                    self._keys.append(key)
+                    self._cooldowns.append(0.0)
+                    self._clients.append(self._connect(key))
+            self._usable = {index for index, key in enumerate(self._keys)
+                            if index < self._server_key_count or key in web}
+
     def generate(self, prompt: str, *, max_output_tokens: int = 1000, response_schema: dict | None = None) -> str:
         if not 1 <= max_output_tokens <= 4096:
             raise ValueError("Output token budget must be between 1 and 4096")
         self.last_usage = None
         started = time.monotonic()
+        self._sync_web_keys()
         with self._lock:
-            order = [(self._active + offset) % len(self._clients) for offset in range(len(self._clients))]
+            order = [index for offset in range(len(self._clients))
+                     if (index := (self._active + offset) % len(self._clients)) in self._usable]
         response = None
         last_rate_error = self._last_rate_error
         last_rate_index = None
         rate_limited_this_call = False
+        rejected = None
         for index in order:
             remaining(CALL_TIMEOUT)
             with self._lock:
@@ -70,6 +93,8 @@ class GroqProvider(LLMInterface):
                 with self._lock:
                     self._active = index
                 break
+            except AuthenticationError as error:  # one revoked key must not stop the others
+                rejected = error
             except RateLimitError as error:
                 try:
                     cooldown = max(1, float(error.response.headers.get('retry-after', 60)))
@@ -96,7 +121,7 @@ class GroqProvider(LLMInterface):
                     with self._lock:
                         self._active = last_rate_index
         if response is None:
-            raise last_rate_error or RuntimeError('No Groq key is currently available')
+            raise last_rate_error or rejected or RuntimeError('No Groq key is currently available')
 
         answer = response.output_text.strip()
         usage = getattr(response, "usage", None)

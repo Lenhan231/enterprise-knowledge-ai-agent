@@ -1063,6 +1063,10 @@
 .search-settings footer{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:16px}
 .search-settings footer span{margin-right:auto;font-size:13px}
 .search-settings textarea{width:100%;box-sizing:border-box;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;font:13px/1.6 "JetBrains Mono",monospace;resize:vertical}
+.key-list{margin:16px 0 0;padding:0;list-style:none;border:1px solid var(--line);border-radius:12px}
+.key-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 16px;font-size:14px}
+.key-list li+li{border-top:1px solid var(--line)}
+.key-list small{margin-right:auto;font-size:12px;opacity:.65}
 .ss-note{margin:8px 0 0;font-size:12px;opacity:.65}
 .ss-card{transition:opacity .15s,border-color .15s}
 .ss-card.is-unused{opacity:.38;border-style:dashed}

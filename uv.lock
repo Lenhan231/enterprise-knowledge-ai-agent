@@ -1425,6 +1425,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "asyncpg" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "groq" },
     { name = "huggingface-hub" },
@@ -1477,6 +1478,7 @@ ocr-paddle = [
 [package.metadata]
 requires-dist = [
     { name = "asyncpg", specifier = ">=0.32.0" },
+    { name = "cryptography", specifier = "==50.0.1" },
     { name = "doclayout-yolo", marker = "extra == 'layout-yolo'", specifier = "==0.0.4" },
     { name = "docling", marker = "extra == 'docling'", specifier = "==2.129.0" },
     { name = "fastapi", specifier = "==0.136.3" },

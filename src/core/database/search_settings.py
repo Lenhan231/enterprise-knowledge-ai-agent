@@ -159,6 +159,19 @@ def session_token_limit() -> int:
     return value if type(value) is int and value > 0 else 0
 
 
+def groq_keys(fresh: bool = False) -> list[dict]:
+    """Encrypted entries of core.llm.key_store. fresh reads the database and raises when it cannot, so an edit
+    never starts from a wrongly empty list."""
+    if not fresh:
+        return _saved().get("groq_keys", [])
+    row = _query("SELECT settings FROM public.search_settings")
+    return ((row["settings"] if isinstance(row, dict) else row[0]) if row else {}).get("groq_keys", [])
+
+
+def save_groq_keys(entries: list[dict]) -> None:
+    _merge({"groq_keys": entries})
+
+
 OCR_ENGINES = ("vietocr", "tesseract")
 
 

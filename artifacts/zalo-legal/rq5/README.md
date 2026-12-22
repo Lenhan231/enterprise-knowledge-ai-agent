@@ -1,6 +1,6 @@
 # RQ5: Tài liệu doanh nghiệp qua toàn bộ luồng upload
 
-> **BẢN NHÁP 22/12/2026.** Chưa có dữ liệu, chưa có kết quả. Thiết kế phải được nhóm chốt và commit trước khi chạy.
+> **BẢN NHÁP 22/12/2026.** Đã có 100 tài liệu; chưa có câu hỏi, nhãn và kết quả. Thiết kế phải được nhóm chốt và commit trước khi chạy.
 
 ## Câu hỏi
 
@@ -12,7 +12,7 @@ RQ4 đã thử ngoài miền luật, nhưng trên các bộ công khai có sẵn
 
 ## Dữ liệu
 
-50 tài liệu (chính sách, manual, hỗ trợ khách hàng, quy trình nội bộ), 100 câu hỏi, 3 người gán nhãn. Chỉ để test, không train. Cách làm: [HUONG_DAN.md](HUONG_DAN.md).
+100 tài liệu công khai (chính sách, manual, hỗ trợ khách hàng, quy trình nội bộ), nằm trong [`files/`](files/), 100 câu hỏi, 3 người gán nhãn. Chỉ để test, không train. Cách làm: [HUONG_DAN.md](HUONG_DAN.md).
 
 ## Cấu hình so sánh
 
@@ -33,14 +33,15 @@ G, D, F, B giữ mã của bảng độ trễ RQ4.
 - **Chính:** nDCG@10 trên 85 câu có đáp án. So sánh chính: **D với S0** (fine-tune có giúp trên tài liệu doanh nghiệp không). Bootstrap theo cặp, gom cụm theo tài liệu, CI 95%.
 - **Phụ:** recall@30; các cặp cấu hình còn lại; tách PDF có chữ với scan/ảnh.
 - **Trả lời**, chỉ trên cấu hình đang triển khai: độ đúng, trích dẫn đúng, tỷ lệ từ chối đúng (10 câu), số lần lộ thông tin sai role (5 câu).
-- **Upload:** số file đọc thành công trên 50, theo từng định dạng.
+- **Upload:** số file đọc thành công trên 100, theo từng định dạng.
 
 ## Hạn chế biết trước
 
 - 100 câu chỉ thấy được chênh lệch lớn. Không kết luận "tương đương" từ việc không thấy khác biệt.
 - Recall tính trên các đoạn được gộp để chấm, nên có thể sót đoạn đúng.
 - 5 câu phân quyền chỉ để phát hiện lỗi, không chứng minh an toàn.
-- File gốc không nằm trong repo; người khác tải lại theo `source_url` và đối chiếu SHA-256.
+- Tài liệu lấy từ cơ quan nhà nước, Odoo và Wikimedia, không phải của doanh nghiệp tư nhân. PPTX, XLSX, CSV và phần lớn bản scan được dựng lại từ trang web.
+- Tài liệu có sẵn trên mạng, nên model công khai có thể đã thấy khi pretrain.
 
 ## Cần chốt trước khi chạy
 

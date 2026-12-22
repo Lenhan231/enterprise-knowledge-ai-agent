@@ -1,0 +1,74 @@
+﻿STT,Mục,Nội dung
+1,Lương,"Trong Odoo, lương được tính toán và xác định bởi năm yếu tố: loại cấu trúc lương, cấu trúc lương, quy tắc, tham số quy tắc và loại đầu vào khác. Cùng nhau, những yếu tố này xác định cách tính lương của mỗi nhân viên."
+2,Lương,"Mỗi loại cấu trúc chứa một hoặc nhiều cấu trúc bên trong nó. Mỗi cấu trúc chứa một tập hợp các quy tắc, và mỗi quy tắc sử dụng tham số để xác định cách tính toán các số tiền cụ thể. Các đầu vào bổ sung (chẳng hạn như tiền thưởng hoặc khoản khấu trừ) cũng có thể được bao gồm để điều chỉnh mức lương cuối cùng."
+3,Lương,"Khi tính toán phiếu lương, Odoo tính thời gian làm việc của nhân viên từ các bút toán làm việc của họ, sau đó áp dụng cấu trúc, quy tắc và tham số liên quan từ loại cấu trúc được gán cho nhân viên để xác định tổng lương của họ."
+4,Loại cấu trúc,"Trong Odoo, một loại cấu trúc nhóm các cấu trúc lương liên quan. Khi một hợp đồng chỉ định một loại cấu trúc, chỉ các cấu trúc trong loại đó được sử dụng để tính lương của nhân viên. Mỗi loại cấu trúc chứa các cấu trúc riêng lẻ bên trong, mỗi cấu trúc chứa một tập hợp các quy tắc để xử lý một bút toán chấm công."
+5,Loại cấu trúc,"Loại cấu trúc xác định các khía cạnh chính của cấu hình bảng lương, bao gồm tần suất trả lương cho nhân viên, giờ làm việc của họ, cấu trúc lương mặc định và liệu tiền lương là cố định (theo lương) hay biến đổi (theo giờ)."
+6,Loại cấu trúc,Example
+7,Loại cấu trúc,"Một loại cấu trúc có tên Employee chứa hai cấu trúc khác nhau bên trong nó: một cấu trúc Regular Pay bao gồm tất cả các quy tắc riêng biệt để xử lý lương thường xuyên, và một cấu trúc End of Year Bonus bao gồm các quy tắc chỉ cho tiền thưởng cuối năm. Cả hai đều thuộc cùng loại cấu trúc Employee."
+8,Loại cấu trúc,Xem các loại cấu trúc hiện có bằng cách điều hướng đến Ứng dụng Bảng lương ‣ Cấu hình ‣ Loại cấu trúc.
+9,Loại cấu trúc,Hai loại cấu trúc mặc định được cấu hình sẵn trong Odoo: Nhân viên và Công nhân.
+10,Loại cấu trúc,"Thông thường, Nhân viên được sử dụng cho nhân viên hưởng lương, đó là lý do tại sao Loại tiền lương mặc định là Lương cố định, và Công nhân thường được sử dụng cho nhân viên được trả lương theo giờ, do đó loại tiền lương là Lương theo giờ."
+11,Loại cấu trúc,Ghi chú
+12,Loại cấu trúc,"Nếu sử dụng bản địa hóa bảng lương dành riêng cho quốc gia, nên sử dụng cấu trúc trong tài liệu bản địa hóa quốc gia tương ứng."
+13,Loại cấu trúc mới,"Nếu các loại cấu trúc mặc định không đáp ứng nhu cầu của công ty, hãy vào Ứng dụng Bảng lương ‣ Cấu hình ‣ Loại cấu trúc và nhấp vào Mới để tạo loại cấu trúc tùy chỉnh."
+14,Loại cấu trúc mới,Cảnh báo
+15,Loại cấu trúc mới,"Khi tạo loại cấu trúc lương mới, hãy đảm bảo tất cả các luật địa phương và quốc gia đều được tính đến. Xác nhận với bộ phận kế toán khi cấu hình cấu trúc bảng lương để đảm bảo tất cả các yêu cầu được đáp ứng."
+16,Loại cấu trúc mới,Tiến hành nhập thông tin sau vào các trường:
+17,Loại cấu trúc mới,"Loại cơ cấu: Nhập tên cho loại cơ cấu mới, chẳng hạn như Nhân viên hoặc Công nhân."
+18,Loại cấu trúc mới,Quốc gia: Chọn quốc gia mà loại cơ cấu mới áp dụng từ menu thả xuống.
+19,Loại cấu trúc mới,Loại lương: Chọn loại lương cho cơ cấu:
+20,Loại cấu trúc mới,Lương cố định: Dành cho nhân viên hưởng lương cố định nhận cùng một mức lương mỗi kỳ trả lương.
+21,Loại cấu trúc mới,Lương theo giờ: Dành cho nhân viên được trả lương dựa trên số giờ làm việc trong kỳ trả lương.
+22,Loại cấu trúc mới,Lịch trả lương mặc định: Chọn lịch trả lương thông thường cho loại cơ cấu mới từ menu thả xuống. Mục này cho biết tần suất trả lương cho loại cơ cấu cụ thể này.
+23,Loại cấu trúc mới,"Giờ làm việc mặc định: Chọn giờ làm việc mặc định cho loại cơ cấu mới từ menu thả xuống. Tất cả giờ làm việc khả dụng cho công ty hiện được chọn sẽ xuất hiện trong menu thả xuống. Giờ làm việc mặc định là tùy chọn 40 giờ/tuần tiêu chuẩn. Nếu giờ làm việc cần thiết không xuất hiện trong danh sách, có thể tạo bộ giờ làm việc mặc định mới."
+24,Loại cấu trúc mới,Cơ cấu lương thường xuyên: Nhập tên cho cơ cấu lương thường xuyên. Nó được sử dụng làm tùy chọn mặc định khi tạo phiếu lương.
+25,Loại cấu trúc mới,Loại mục công việc mặc định: Chọn loại mục công việc mặc định được sử dụng để tạo tất cả mục công việc cho nhân viên.
+26,Giờ làm việc mặc định mới,"Để tạo giờ làm việc mặc định mới, nhập tên cho giờ làm việc mới vào trường Giờ làm việc mặc định trên biểu mẫu loại cơ cấu mới. Nhấp Tạo và chỉnh sửa. Biểu mẫu giờ làm việc mặc định sẽ xuất hiện. Biểu mẫu giờ làm việc mặc định có hai phần: phần thông tin chung và tab liệt kê tất cả giờ làm việc cụ thể theo ngày và giờ. Khi hoàn thành biểu mẫu, nhấp Lưu và đóng."
+27,Giờ làm việc mặc định mới,"Tên: Nhập tên cho giờ làm việc mặc định mới. Tên này nên mô tả rõ ràng và dễ hiểu, chẳng hạn như 20 giờ/tuần tiêu chuẩn."
+28,Giờ làm việc mặc định mới,Giờ linh hoạt: Đánh dấu vào ô để cho phép nhân viên điều chỉnh thời gian bắt đầu và kết thúc nhưng vẫn duy trì cùng tổng số giờ làm việc hàng ngày.
+29,Giờ làm việc mặc định mới,"Toàn thời gian của công ty: Nhập số giờ mỗi tuần mà nhân viên cần làm việc để được coi là nhân viên toàn thời gian. Thông thường, con số này khoảng 40 giờ và nó ảnh hưởng đến các loại phúc lợi mà nhân viên có thể nhận được, dựa trên tình trạng việc làm của họ (toàn thời gian hoặc bán thời gian)."
+30,Giờ làm việc mặc định mới,Số giờ trung bình mỗi ngày: Tự động điền dựa trên giờ làm việc trong tab Giờ làm việc. Mục này ảnh hưởng đến lập kế hoạch nguồn lực bằng cách xác định có thể sử dụng bao nhiêu nguồn lực mỗi ngày làm việc.
+31,Giờ làm việc mặc định mới,"Tỷ lệ thời gian làm việc: Tỷ lệ phần trăm này được tự động tạo dựa trên mục Toàn thời gian của công ty và giờ làm việc được cấu hình trong tab Giờ làm việc. Con số này phải nằm trong khoảng từ 0,00% đến 100%, do đó nếu tỷ lệ phần trăm trên 100%, đó là dấu hiệu cho thấy thời gian làm việc và/hoặc số giờ Toàn thời gian của công ty cần được điều chỉnh."
+32,Giờ làm việc mặc định mới,Công ty: Chọn công ty có thể sử dụng giờ làm việc mặc định mới này từ menu thả xuống. Để trống trường này nếu giờ làm việc khả dụng cho tất cả các công ty.
+33,Giờ làm việc mặc định mới,Múi giờ: Chọn múi giờ được sử dụng cho giờ làm việc mặc định mới từ menu thả xuống.
+34,Giờ làm việc mặc định mới,"Tab Giờ làm việc: Tab này là nơi liệt kê các giờ làm việc cụ thể của từng ngày. Khi tạo biểu mẫu giờ làm việc mặc định mới, tab Giờ làm việc được điền sẵn với tuần làm việc 40 giờ mặc định, với mỗi ngày được chia thành ba phần theo thời gian. Mỗi ngày bao gồm các khoảng thời gian buổi sáng (8:00–12:00), ăn trưa (12:00–13:00) và buổi chiều (13:00–17:00), được cấu hình theo định dạng giờ 24 giờ. Để điều chỉnh bất kỳ giờ nào trong số này, nhấp vào trường và sửa đổi thời gian bằng menu thả xuống, hoặc nhập trực tiếp thời gian mong muốn. Ghi chúGiờ làm việc là dành riêng cho từng công ty và không thể chia sẻ giữa các công ty. MẹoNếu giờ làm việc không ổn định mỗi tuần và giờ làm việc theo lịch hai tuần, hãy nhấp vào nút Chuyển sang lịch 2 tuần ở đầu biểu mẫu giờ làm việc mặc định mới. Điều này thay đổi tab Giờ làm việc để hiển thị hai tuần thời gian làm việc có thể điều chỉnh."
+35,Cấu trúc,Cơ cấu lương là các tình huống khác nhau trong đó nhân viên có thể được trả lương trong một cơ cấu cụ thể và được xác định cụ thể bởi các quy tắc khác nhau.
+36,Cấu trúc,Số lượng cơ cấu mà công ty cần cho mỗi loại cơ cấu phụ thuộc vào có bao nhiêu cách khác nhau để trả lương cho nhân viên và cách tính lương của họ. Một ví dụ phổ biến về cơ cấu bổ sung là Thưởng.
+37,Cấu trúc,"Để xem tất cả các cơ cấu khác nhau cho mỗi loại cơ cấu, truy cập ứng dụng Bảng lương ‣ Cấu hình ‣ Cơ cấu."
+38,Cấu trúc,Mỗi loại cấu trúc liệt kê các cấu trúc khác nhau được liên kết với nó. Mỗi cấu trúc chứa một tập hợp các quy tắc xác định cấu trúc đó.
+39,Cấu trúc,Nhấp vào một cấu trúc để xem Quy tắc lương của nó. Các quy tắc này xác định cách tính phiếu lương cho nhân viên.
+40,Cấu trúc,Ghi chú
+41,Cấu trúc,"Sau khi cài đặt bản địa hóa bảng lương, các cơ cấu liên quan được cài đặt và xuất hiện trong danh sách này."
+42,Quy tắc lương,Mỗi cơ cấu có một bộ quy tắc lương được sử dụng để tính toán các khoản khác nhau được xem xét trong tiền lương. Các quy tắc này được cấu hình bởi bản địa hóa và ảnh hưởng đến việc tính toán lương.
+43,Quy tắc lương,Cảnh báo
+44,Quy tắc lương,Việc sửa đổi hoặc tạo quy tắc chỉ nên được thực hiện khi cần thiết.
+45,Quy tắc lương,"Để xem tất cả các quy tắc, truy cập ứng dụng Bảng lương ‣ Cấu hình ‣ Quy tắc. Nhấp vào một cơ cấu (chẳng hạn như Lương thường xuyên) để xem tất cả các quy tắc."
+46,Quy tắc lương,"Để tạo quy tắc mới, nhấp vào Mới. Một biểu mẫu quy tắc mới xuất hiện. Nhập thông tin sau vào các trường."
+47,Phần trên cùng,Tên quy tắc: Nhập tên cho quy tắc. Trường này là bắt buộc.
+48,Phần trên cùng,Danh mục: Chọn danh mục mà quy tắc áp dụng từ menu thả xuống hoặc nhập danh mục mới. Trường này là bắt buộc.
+49,Phần trên cùng,Mã: Nhập mã sẽ sử dụng cho quy tắc mới này. Trường này là bắt buộc.
+50,Phần trên cùng,Thứ tự: Nhập một số cho biết thứ tự tính toán quy tắc này trong chuỗi tất cả các quy tắc khác.
+51,Phần trên cùng,Cấu trúc lương: Chọn cấu trúc lương mà quy tắc áp dụng từ menu thả xuống hoặc nhập cấu trúc mới. Trường này là bắt buộc.
+52,Phần trên cùng,Có hiệu lực: Bật công tắc này để quy tắc sẵn sàng sử dụng. Tắt công tắc để tiếp tục hiển thị quy tắc trên phiếu lương nhưng bỏ qua việc tính toán.
+53,Phần trên cùng,Hiển thị trên phiếu lương: Tắt công tắc vẫn sẽ hiển thị quy tắc trên phiếu lương nhưng quy tắc sẽ không được tính toán.
+54,Phần trên cùng,"Xem trên Bảng điều khiển chi phí người sử dụng lao động: Đánh dấu vào ô để quy tắc xuất hiện trên báo cáo Chi phí người sử dụng lao động, nằm trên bảng điều khiển của ứng dụng Bảng lương."
+55,Phần trên cùng,Xem trên Báo cáo bảng lương: Đánh dấu vào ô để quy tắc xuất hiện trên các báo cáo bảng lương.
+56,Điều kiện,"Điều kiện dựa trên: Chọn từ menu thả xuống xem quy tắc là Luôn đúng (luôn áp dụng), Khoảng (áp dụng cho một khoảng cụ thể được nhập bên dưới lựa chọn), Đầu vào khác (điều kiện được nhập bên dưới trường) hay Biểu thức Python (mã được nhập bên dưới lựa chọn). Trường này là bắt buộc."
+57,Tính toán,"Loại số tiền: Chọn từ menu thả xuống xem số tiền là Số tiền cố định, Tỷ lệ phần trăm (%), Đầu vào khác hay Mã Python. Tùy thuộc vào lựa chọn, bạn sẽ cần nhập số tiền cố định, tỷ lệ phần trăm, đầu vào khác hoặc mã Python tiếp theo. Trường này là bắt buộc."
+58,Đóng góp của công ty,"Đối tác: Nếu một công ty khác đóng góp tài chính cho quy tắc này, hãy chọn công ty đó từ menu thả xuống."
+59,Tab mô tả,Cung cấp bất kỳ thông tin bổ sung nào trong tab này để giúp làm rõ quy tắc. Tab này chỉ xuất hiện trong biểu mẫu quy tắc.
+60,Tab kế toán,Tài khoản nợ: Chọn tài khoản nợ bị ảnh hưởng bởi quy tắc từ menu thả xuống.
+61,Tab kế toán,Tài khoản thẻ tín dụng: Chọn tài khoản thẻ tín dụng từ menu thả xuống mà quy tắc này ảnh hưởng.
+62,Tab kế toán,Tách dòng tài khoản theo tên: Đánh dấu vào ô để tách bút toán kế toán theo tên dòng phiếu lương.
+63,Tab kế toán,"Không tính vào hạch toán ròng: Nếu được chọn, số tiền của quy tắc sẽ được hiển thị độc lập với lương thực nhận để phục vụ báo cáo tốt hơn trong ứng dụng Kế toán."
+64,Tham số quy tắc,"Tham số quy tắc cho Odoo biết cách tính toán từng dòng của phiếu lương. Để xem các tham số quy tắc đã cấu hình, điều hướng đến ứng dụng Bảng lương ‣ Cấu hình ‣ Tham số quy tắc."
+65,Tham số quy tắc,Tất cả các tham số quy tắc được hiển thị. Nhấp vào một tham số quy tắc riêng lẻ để xem chi tiết.
+66,Tham số quy tắc,"Mỗi tham số quy tắc hiển thị tên của quy tắc, mã, khi quy tắc đang hoạt động và giá trị tham số."
+67,Tham số quy tắc,Example
+68,Tham số quy tắc,Các tham số quy tắc cho lương làm thêm giờ thông báo cho Odoo rằng nhân viên nhận được một rưỡi lần khi làm việc quá 40 giờ.
+69,Các loại đầu vào khác,"Khi tạo phiếu lương, đôi khi cần phải thêm các mục khác cho các trường hợp cụ thể, như tiền boa, hoa hồng, chi phí hoặc khoản khấu trừ. Các đầu vào khác này có thể được tìm thấy bằng cách điều hướng đến ứng dụng Bảng lương ‣ Cấu hình ‣ Các loại đầu vào khác."
+70,Các loại đầu vào khác,"Nếu cần một loại đầu vào mới không xuất hiện trong danh sách, nhấp vào nút Mới để tạo loại đầu vào mới. Nhập Mô tả, Mã và chọn cơ cấu mà nó áp dụng trong trường Khả dụng trong cơ cấu."
+71,Các loại đầu vào khác,Đánh dấu vào ô Khả dụng trong tệp đính kèm nếu khoản nhập này phải là một khoản đính kèm lương.
+72,Các loại đầu vào khác,Quan trọng
+73,Các loại đầu vào khác,"Mã được sử dụng trong các quy tắc lương để tính phiếu lương. Nếu trường Khả dụng trong cấu trúc để trống, điều này cho biết loại đầu vào mới có sẵn cho tất cả các phiếu lương và không riêng cho một cấu trúc cụ thể."

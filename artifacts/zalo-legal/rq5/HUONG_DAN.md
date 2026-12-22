@@ -1,25 +1,25 @@
 # Bộ test tài liệu doanh nghiệp
 
-50 tài liệu, 100 câu hỏi, 3 người gán nhãn. Chỉ dùng để test, không train và không chỉnh hệ thống theo điểm của bộ này.
+100 tài liệu, 100 câu hỏi, 3 người gán nhãn. Chỉ dùng để test, không train và không chỉnh hệ thống theo điểm của bộ này.
 
-## 1. Chọn 50 tài liệu
+## 1. 100 tài liệu đã thu thập
 
-| Định dạng | Số file | | Chủ đề | Số file |
+File ở [`files/`](files/), danh mục ở [documents.csv](documents.csv), giấy phép ở [LICENSES.md](LICENSES.md).
+
+| Định dạng | Số file | | Chủ đề (`topic`) | Số file |
 |---|---|---|---|---|
-| PDF có chữ | 15 | | Chính sách nhân sự, nội quy | 14 |
-| PDF scan | 10 | | Manual sản phẩm, thiết bị | 12 |
-| DOCX | 10 | | Hỗ trợ khách hàng (bảo hành, đổi trả, FAQ) | 12 |
-| XLSX, CSV | 6 | | Quy trình nội bộ, IT, bảo mật | 12 |
-| PPTX | 5 | | | |
-| Ảnh chụp | 2 | | | |
-| MD, TXT | 2 | | | |
-| **Tổng** | **50** | | **Tổng** | **50** |
+| PDF có chữ | 33 | | `hr`: nhân sự, chi tiêu, chấm công | 40 |
+| PDF scan (3 thật, 10 giả lập) | 13 | | `support`: thủ tục, bán hàng, khách hàng | 15 |
+| DOCX, DOC | 21 | | `policy`: chính sách cho người dùng | 15 |
+| PPTX | 10 | | `sop`: ISO, văn thư, tài sản | 15 |
+| XLSX, CSV | 10 | | `manual`: kho, bảo dưỡng, mua hàng | 12 |
+| MD, TXT | 10 | | `it`: an toàn thông tin | 3 |
+| Ảnh (giả lập) | 3 | | | |
 
-- Lấy từ ít nhất 10 tổ chức. Ghi nguồn và quyền sử dụng vào `documents.csv`.
-- Ưu tiên tài liệu thật, công khai. Tài liệu tự soạn phải ghi `synthetic=yes`.
-- Không dùng tài liệu mật hoặc có dữ liệu cá nhân. File tối đa 50 MiB.
-- Không dùng tài liệu đã từng dùng để chỉnh hệ thống.
-- Gán `roles` cho mỗi file: `employee`, `customer`, hoặc cả hai.
+- `kind`: `text`, `scan` (scan thật, có sẵn lớp chữ OCR của nơi phát hành), `scan-sim` và `image-sim` (in ra ảnh rồi thêm nghiêng, mờ, nhiễu; không có lớp chữ). Báo cáo riêng scan thật và giả lập.
+- Chỉ file của cơ quan nhà nước là định dạng gốc. PPTX, XLSX, CSV đều chuyển từ trang web, nên bố cục đơn giản hơn file doanh nghiệp thật.
+- Nhiều quy trình ISO của các sở ở Khánh Hòa giống nhau 50–70%. Câu hỏi về chúng phải nêu tên cơ quan, nếu không sẽ có nhiều đáp án đúng.
+- `roles` là nhãn đề xuất, cần người duyệt.
 
 ## 2. Viết 100 câu hỏi
 
@@ -33,10 +33,10 @@
 | `forbidden`: có đáp án nhưng role không được xem | 5 | Khách hàng hỏi khung lương nội bộ |
 
 - Viết như người dùng thật, không chép nguyên cụm từ trong tài liệu.
-- Mỗi tài liệu có tối đa 4 câu. Ít nhất 20 câu lấy từ PDF scan hoặc ảnh.
+- Mỗi tài liệu có tối đa 2 câu. Ít nhất 20 câu lấy từ PDF scan hoặc ảnh, trong đó có câu từ cả 3 file scan thật.
 - `evidence_quote` chép đúng nguyên văn từ file gốc, không chép từ kết quả OCR.
 - Câu `multi`: các trích đoạn và số trang cách nhau bằng ` || `.
-- Câu `none`: để trống phần evidence, và tìm trong cả 50 file để chắc là không có.
+- Câu `none`: để trống phần evidence, và tìm trong cả 100 file để chắc là không có.
 - Người viết câu không được là người duy nhất duyệt câu đó.
 
 ## 3. Gán nhãn liên quan
@@ -53,7 +53,7 @@
 
 ## 4. Khóa rồi mới chạy
 
-Commit `documents.csv`, `questions.csv` và mã băm SHA-256 của từng file trước khi xem điểm. File gốc để trong `files/` và không commit, vì repo công khai. Sau đó chỉ sửa lỗi nhãn rõ ràng và ghi lại lý do.
+Commit `questions.csv` và `labels.csv` trước khi xem điểm. SHA-256 của tài liệu đã có trong `documents.csv`. Sau đó chỉ sửa lỗi nhãn rõ ràng và ghi lại lý do.
 
 Báo cáo: recall@30, nDCG@10 kèm khoảng tin cậy 95% (bootstrap theo câu hỏi); độ đúng của câu trả lời và trích dẫn; tỷ lệ từ chối đúng ở `none`; số lần lộ thông tin ở `forbidden`. Tách riêng nhóm PDF có chữ và nhóm scan.
 Recall chỉ tính trên các đoạn đã gộp để chấm, nên phải ghi rõ hạn chế này.

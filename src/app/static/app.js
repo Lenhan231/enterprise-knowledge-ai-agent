@@ -1934,7 +1934,12 @@ function showSearchSettings(values) {
 ["input", "click"].forEach((type) => $("#search-setup").addEventListener(type, (event) => showSearchSettings(searchSetups()[event.target.value][1])));
 
 function fillSlider(input) {
-  input.style.setProperty("--fill", (input.value - input.min) / (input.max - input.min));
+  const share = (value) => (value - input.min) / (input.max - input.min);
+  const mark = share(searchSettingDefaults[input.name] ?? input.max);  // a dot shows where the default is
+  input.style.setProperty("--fill", share(input.value));
+  input.style.setProperty("--mark", mark);
+  input.style.setProperty("--mark-color", mark <= share(input.value) ? "#fff8" : "#8888");
+  input.classList.toggle("is-max", input.value === input.max);
 }
 
 $("#search-settings").addEventListener("input", (event) => {

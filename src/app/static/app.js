@@ -2055,21 +2055,22 @@ async function refreshServer() {
 }
 
 function showServer(before) {
-  const { at, cores, memory, cpu, disk, services } = serverReading;
+  const { at, cores, memory, cpu, disk, gpu, services } = serverReading;
   const size = (bytes) => bytes === null ? "–" : bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GB` : `${Math.round(bytes / 2 ** 20)} MB`;
   const share = (part, whole) => Math.max(0, Math.min(100, Math.round(100 * part / whole)));
   const age = (seconds) => seconds === null ? "–" : seconds < 3600 ? `${Math.floor(seconds / 60)} min` : seconds < 172800 ? `${Math.floor(seconds / 3600)} h` : `${Math.floor(seconds / 86400)} days`;
   const busy = before && cpu.total > before.cpu.total ? share(1 - (cpu.idle - before.cpu.idle) / (cpu.total - before.cpu.total), 1) : null;
   const meters = [["RAM", share(memory.used, memory.total), `${size(memory.used)} of ${size(memory.total)}`],
-    ["CPU", busy, `${cores} cores`], ["Disk", share(disk.used, disk.total), `${size(disk.used)} of ${size(disk.total)}`]];
+    ["CPU", busy, `${cores} cores`], ["Disk", share(disk.used, disk.total), `${size(disk.used)} of ${size(disk.total)}`],
+    gpu ? ["GPU", gpu.percent, `${gpu.name}${gpu.total ? ` · ${size(gpu.used)} of ${size(gpu.total)}` : " · use not readable"}`, "–"] : ["GPU", null, "This server runs on its CPU", "none"]];
   const running = services.filter((service) => service.running).length;
   const strip = $("#server-strip");
   strip.hidden = false;
   strip.classList.toggle("is-failed", running < services.length);
   strip.querySelector("b").textContent = `${running} of ${services.length} services running`;
-  $("#server-meters").innerHTML = meters.map(([name, value]) => `<span>${name} <b>${value === null ? "…" : `${value}%`}</b><em class="${value >= 90 ? "is-high" : ""}"><i style="width:${value || 0}%"></i></em></span>`).join("");
+  $("#server-meters").innerHTML = meters.map(([name, value, , empty]) => value === null && empty ? `<span>${name} <b>${empty}</b></span>` : `<span>${name} <b>${value === null ? "…" : `${value}%`}</b><em class="${value >= 90 ? "is-high" : ""}"><i style="width:${value || 0}%"></i></em></span>`).join("");
   if ($("#server-status").hidden) return;
-  const ring = ([name, value, note]) => `<div class="server-ring"><svg viewBox="0 0 100 100" role="img" aria-label="${name} ${value ?? "unknown"}%"><circle cx="50" cy="50" r="42"/><circle class="is-value${value >= 90 ? " is-high" : ""}" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${value || 0} 100" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle">${value === null ? "…" : `${value}%`}</text></svg><b>${name}</b><small>${note}</small></div>`;
+  const ring = ([name, value, note, empty = "…"]) => `<div class="server-ring"><svg viewBox="0 0 100 100" role="img" aria-label="${name} ${value === null ? empty : `${value}%`}"><circle cx="50" cy="50" r="42"/><circle class="is-value${value >= 90 ? " is-high" : ""}" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${value || 0} 100" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle">${value === null ? empty : `${value}%`}</text></svg><b>${name}</b><small>${escapeHtml(note)}</small></div>`;
   const known = services.reduce((sum, service) => sum + (service.memory || 0), 0);
   const rows = services.map((service, index) => {
     const earlier = before?.services.find((item) => item.name === service.name);

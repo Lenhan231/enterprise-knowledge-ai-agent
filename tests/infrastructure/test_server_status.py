@@ -52,3 +52,17 @@ def test_only_an_administrator_reads_the_server():
 
     from app.main import app
     assert TestClient(app).get("/api/admin/server").status_code == 401
+
+
+def test_gpu_is_read_named_or_none(tmp_path, monkeypatch):
+    tool = tmp_path / "nvidia-smi"
+    tool.write_text("#!/bin/sh\necho 'NVIDIA L4, 37, 2048, 23034'\n")
+    tool.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    monkeypatch.setattr(server_status, "NVIDIA_DRIVER", tmp_path / "gpus")
+    assert server_status.gpu() == {"name": "NVIDIA L4", "percent": 37, "used": 2048 * 2**20, "total": 23034 * 2**20}
+    tool.write_text("#!/bin/sh\nexit 9\n")
+    assert server_status.gpu() is None
+    (tmp_path / "gpus/0000").mkdir(parents=True)
+    (tmp_path / "gpus/0000/information").write_text("Model: \t\t NVIDIA L4\nIRQ: 5\n")
+    assert server_status.gpu() == {"name": "NVIDIA L4", "percent": None, "used": None, "total": None}

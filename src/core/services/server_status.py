@@ -1,6 +1,7 @@
 """The server and its services, for the Configuration page. Counters only: the page turns two readings into a rate."""
 import os
 import shutil
+import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -17,6 +18,7 @@ SERVICES = (
     ("Fast PDF", "quick preview", "http://fast-pdf:8000"),
     ("Chunking", "background worker", "http://chunking:8000"),
 )
+NVIDIA_DRIVER = Path("/proc/driver/nvidia/gpus")
 
 
 def _ask(service) -> dict:
@@ -25,6 +27,24 @@ def _ask(service) -> dict:
         return {"name": name, "role": role, "running": True, **post(url, "/usage", {}, timeout=3)}
     except (RuntimeError, OSError):
         return {"name": name, "role": role, "running": False, "memory": None, "cpu_usec": None, "uptime": None}
+
+
+def gpu() -> dict | None:
+    """The first NVIDIA card. Use and memory are None when the server has one but this container was not given it."""
+    # shortcut: NVIDIA only and one card, read more when a server has something else
+    try:
+        line = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=3, check=True).stdout.splitlines()[0]
+        name, *numbers = (part.strip() for part in line.rsplit(",", 3))
+        percent, used, total = (int(number) if number.isdigit() else None for number in numbers)
+        return {"name": name, "percent": percent, "used": used and used * 2**20, "total": total and total * 2**20}
+    except (OSError, subprocess.SubprocessError, IndexError, ValueError):
+        pass
+    for card in NVIDIA_DRIVER.glob("*/information"):
+        model = next((line.split(":", 1)[1].strip() for line in card.read_text().splitlines() if line.startswith("Model")), "NVIDIA")
+        return {"name": model, "percent": None, "used": None, "total": None}
+    return None
 
 
 def snapshot() -> dict:
@@ -41,5 +61,6 @@ def snapshot() -> dict:
         "memory": {"total": memory["MemTotal"], "used": memory["MemTotal"] - memory["MemAvailable"]},
         "cpu": {"total": sum(ticks), "idle": ticks[3] + ticks[4]},
         "disk": {"total": disk.used + disk.free, "used": disk.used},
+        "gpu": gpu(),
         "services": [{"name": "Backend API", "role": "web and chat", "running": True, **usage()}, *others],
     }

@@ -1167,14 +1167,15 @@
 .server-strip em.is-high i{background:var(--danger)}
 .server-strip small{margin-left:auto;color:var(--accent-ink);font-size:13px}
 .server-strip+.try-question{margin-top:12px}
-.server-rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
-.server-ring{display:grid;justify-items:center;padding:16px 8px;border:1px solid var(--line);border-radius:14px}
+.server-rings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+.server-ring{display:grid;align-content:start;justify-items:center;padding:16px 8px;border:1px solid var(--line);border-radius:14px}
 .server-ring svg{width:108px;margin-bottom:8px}
 .server-ring circle{fill:none;stroke:var(--surface-3);stroke-width:9}
 .server-ring .is-value{stroke:var(--accent);stroke-linecap:round}
 .server-ring .is-value[stroke-dasharray^="0 "]{stroke:none}
 .server-ring .is-high{stroke:var(--danger)}
 .server-ring text{fill:var(--ink);font:650 20px var(--font)}
+.server-ring small{text-align:center}
 .server-ring small,.server-services small{color:var(--muted);font-size:13px}
 .server-memory{display:flex;gap:2px;height:18px;border-radius:6px;overflow:hidden}
 .server-memory i{flex:0 1 0;min-width:2px}
@@ -1187,7 +1188,7 @@
 .server-services li>span{color:var(--muted);font-variant-numeric:tabular-nums}
 .server-services li>.is-up{color:var(--ok-ink)}.server-services li>.is-down{color:var(--danger-ink);font-weight:600}
 .is-up::before,.is-down::before{content:"● "}
-@media (max-width:700px){.server-services li{grid-template-columns:12px minmax(0,1fr) auto}.server-services li>span:nth-of-type(n+3){display:none}.server-services li>.is-up,.server-services li>.is-down{grid-column:2}}
+@media (max-width:700px){.server-rings{grid-template-columns:1fr 1fr}.server-services li{grid-template-columns:12px minmax(0,1fr) auto}.server-services li>span:nth-of-type(n+3){display:none}.server-services li>.is-up,.server-services li>.is-down{grid-column:2}}
 /* A trial question passing through the pipeline */
 @property --turn{syntax:"<angle>";inherits:false;initial-value:0deg}
 .try-question{margin:18px 0;padding:16px 18px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}

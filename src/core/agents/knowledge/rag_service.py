@@ -19,7 +19,9 @@ from core.retrieval import retrieval_log
 from core.retrieval.amounts import annotate_amounts
 from core.latency import measure
 from core.agents.runtime import deadline, remaining
-from core.prompts.knowledge_search import REWRITE_FORMAT, SEARCH_PLAN_PROMPT, SEARCH_PLAN_PROMPT_THREE
+from core.prompts.knowledge_search import (
+    NEEDS_SEARCH, NO_SOURCES, REWRITE_FORMAT, SEARCH_PLAN_PROMPT, SEARCH_PLAN_PROMPT_THREE, SMALL_TALK_RULE,
+)
 from core.prompts.Knowledge import answer_prompt, INSUFFICIENT_ANSWER, NO_MATCHING_DOCUMENTS_ANSWER
 from core.retrieval.retrieval import RetrievalRequest
 from core.retrieval.retrieval_service import RetrievalService
@@ -33,7 +35,7 @@ _log = logging.getLogger(__name__)
 
 class SearchPlan(BaseModel):
     model_config = {"extra": "forbid"}
-    questions: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]] = Field(min_length=1, max_length=3)
+    questions: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]] = Field(max_length=3)
 
     @field_validator("questions")
     @classmethod
@@ -251,6 +253,10 @@ class RAGService:
         if decompose:
             retrieval_log.typed_question.set(None)
             questions = self._search_questions(question)
+            if not questions:
+                if (answer := self._small_talk(question)) is not None:
+                    return RAGResult(answer=answer)
+                questions = [question]
             groups = []
             for query in questions:
                 remaining()
@@ -289,23 +295,40 @@ class RAGService:
             return RAGResult(answer=INSUFFICIENT_ANSWER, insufficient_context=True)
         return self.generate_from_contexts(question, contexts, verify_claims=verify_claims)
 
+    def _small_talk(self, question: str) -> str | None:
+        """Answer without documents, or None when the answer model says the question needs them."""
+        remaining()
+        with measure("answer_generation"):
+            llm = self._answer_llm()
+            answer = _normalize_source_citations(llm.generate(
+                answer_prompt(search_settings.instruction(), NO_SOURCES, question),
+                # Short on purpose: Groq's free tier allows 1,000 output tokens a minute. gpt-oss thinks first.
+                max_output_tokens=1000 if str(getattr(llm, "model_name", "")).startswith("openai/") else 256).strip())
+        if NEEDS_SEARCH in answer or set(extract_source_ids(answer)) != {"S0"}:
+            return None
+        return re.sub(r"[ \t]*\[S0\]", "", answer).strip() or None
+
     def _search_questions(self, question: str) -> list[str]:
+        """What to search for; empty when the message is small talk that the answer instruction handles."""
         token = deadline.set(time.monotonic() + remaining(15))
         try:
             most = 3 if os.getenv("KNOWLEDGE_MULTIQUERY_MAX", "2") == "3" else 2
             prompt = SEARCH_PLAN_PROMPT_THREE if most == 3 else SEARCH_PLAN_PROMPT
             rewrite = search_settings.rewrite_question()
             quoted = json.dumps(question, ensure_ascii=False)
+            small_talk = SMALL_TALK_RULE if "[S0]" in search_settings.instruction() else ""
             chosen = search_settings.rewrite_model()
             llm = self._llm_for(chosen) if chosen else self.llm
             with measure("knowledge_search_planning"):
                 raw = llm.generate(
-                    search_settings.rewrite_instruction() + REWRITE_FORMAT + quoted if rewrite
-                    else prompt.format(question=quoted),
+                    search_settings.rewrite_instruction() + small_talk + REWRITE_FORMAT + quoted if rewrite
+                    else small_talk + prompt.format(question=quoted),
                     # The gpt-oss models think first, and that counts as output.
                     max_output_tokens=1000 if chosen.startswith("openai/") else 256,
                 )
             plan = SearchPlan.model_validate_json(raw)
+            if not plan.questions:
+                return [] if small_talk else [question]
             if rewrite:
                 retrieval_log.typed_question.set(question)
                 return plan.questions[:most]

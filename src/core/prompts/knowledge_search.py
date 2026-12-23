@@ -54,3 +54,20 @@ Ví dụ:
 REWRITE_FORMAT = """
 Trả về đúng JSON dạng {"questions": ["..."]} với một hoặc hai câu, không giải thích.
 QUESTION: """
+
+
+# Added to either prompt when the answer instruction handles small talk with "[S0]"; without it every question is searched.
+SMALL_TALK_RULE = """
+Exception, no search: return {"questions": []} when the current message is ONLY a greeting, thanks, goodbye,
+compliment, joke, or a question about the chatbot itself (who are you, what can you do, are you a bot).
+Examples: "hello bạn", "bạn là gì", "cảm ơn nha", "m là ai z", "ok bye".
+Anything else is searched, even when it starts with a greeting ("chào bạn, nghỉ phép mấy ngày?"), is short,
+unclear or seems unrelated to documents, or names any person, company, product, rule or event.
+When unsure, search.
+"""
+
+# Takes the place of the sources, so a real question that was let through by mistake is still searched.
+NEEDS_SEARCH = "NEED_SEARCH"
+NO_SOURCES = f"""(Không có nguồn nào vì câu này được xem là câu xã giao.
+Nếu là chào hỏi, cảm ơn, tạm biệt, đùa vui hoặc hỏi về chính chatbot thì trả lời theo chỉ dẫn trên và ghi [S0].
+Nếu thật ra cần thông tin từ tài liệu thì chỉ ghi đúng một từ: {NEEDS_SEARCH})"""

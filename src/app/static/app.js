@@ -2112,7 +2112,7 @@ function showTrial() {
     node.classList.remove("is-off");
     const time = step.ms === undefined ? "" : trialSeconds(step.ms + (step.state === "now" ? performance.now() - step.since : 0));
     const done = trial.result && {
-      rewrite: trial.result.metadata.trace?.some((search) => search.query !== trial.question) ? "rewritten" : "kept as typed",
+      rewrite: !trial.result.metadata.trace?.length ? "no search needed" : trial.result.metadata.trace.some((search) => search.query !== trial.question) ? "rewritten" : "kept as typed",
       find: `${formatNumber(trialPassages())} found`,
       rank: `${formatNumber(trial.result.metadata.retrieved?.length || 0)} kept`,
       done: `${formatNumber(trial.result.evidence.length)} ${trial.result.evidence.length === 1 ? "source" : "sources"}`,
@@ -2229,7 +2229,7 @@ function trialDetails(name) {
   const cited = (passage) => result.evidence.some((item) => same(item.metadata, passage));
   const row = (rank, passage, note, extra = "") => `<li class="${cited(passage) ? "is-cited" : ""}"><b>${rank}</b><div><p>${escapeHtml(passage.text)}…</p><small>${note}${passage.page ? ` · page ${escapeHtml(passage.page)}` : ""}${cited(passage) ? " · <strong>cited in the answer</strong>" : ""}</small>${extra}</div></li>`;
   if (name === "rewrite") {
-    return `<div class="try-rewrite"><div><small>Typed</small><p>${escapeHtml(question)}</p></div><i aria-hidden="true">→</i><div><small>Searched for</small>${searches.map((search) => `<p>${escapeHtml(search.query)}</p>`).join("")}</div></div>`;
+    return `<div class="try-rewrite"><div><small>Typed</small><p>${escapeHtml(question)}</p></div><i aria-hidden="true">→</i><div><small>Searched for</small>${searches.map((search) => `<p>${escapeHtml(search.query)}</p>`).join("") || "<p>Nothing. This message needs no document, so Search and Rerank were skipped.</p>"}</div></div>`;
   }
   if (name === "model") return `<div class="try-rewrite is-single"><div><small>Answer</small><p>${escapeHtml(result.answer)}</p></div></div>`;
   return searches.map((search) => {

@@ -43,14 +43,17 @@ Hiệu hai cấu hình: bootstrap theo cặp, gom cụm theo tài liệu, CI 95%
 
 **Phần cứng:** tổng thời gian mỗi câu (median, p95); mã hóa câu hỏi; tìm; rerank; số cặp rerank mỗi câu; VRAM đỉnh (không gồm chỉ mục); dung lượng chỉ mục; thời gian mã hóa kho; số tham số. Đo trên GPU (100 câu, FP16) và CPU 4 luồng (10 câu, FP32), từng câu một. Máy chạy là RTX 2060, nên không ghép chung bảng với số T4 của RQ4.
 
-## Phần 2: chốt một cấu hình, rồi thử bước rewrite
+## Phần 2: bước rewrite, tắt và bật trên cả 7 cấu hình
 
-1. **Chốt một cấu hình** từ phần 1: nDCG@10 cao nhất. Nếu CI 95% của hiệu với một cấu hình nhanh hơn chứa 0 thì chọn cái nhanh hơn, và ghi rõ đây là lựa chọn vì tốc độ, không phải "tương đương".
-2. **Rewrite tắt và bật** trên đúng cấu hình đó. Rewrite dùng nguyên chỉ dẫn mặc định của `main` ở commit trên, không sửa theo câu hỏi RQ5. Các câu viết lại được tạo một lần và lưu lại.
-3. Bốn chỉ số chất lượng như phần 1, báo riêng nhóm câu teencode/sai chính tả/không dấu và nhóm viết chuẩn, kèm thời gian LLM thêm vào.
-4. Chấm bằng cùng bộ chunk bằng chứng như phần 1.
+**Đổi ngày 23/12/2026, sau khi xem điểm phần 1, trước khi viết lại câu nào:** bản đầu chỉ thử trên một cấu hình đã chốt. Nhóm quyết định đo cả 7.
 
-Cấu hình được chốt sau khi xem điểm phần 1 trên cùng bộ câu hỏi, nên phần này chỉ mang tính thăm dò.
+1. Rewrite dùng nguyên chỉ dẫn mặc định của `main` ở `bd9dde3f`. `main` sau đó (`51c0064a`) thêm vài chữ teencode, trong đó `bn` và `r` có trong đề RQ5, nên **không** dùng bản đó.
+2. Mỗi câu được LLM viết lại một lần và lưu lại ([`rewrite.py`](rewrite.py)). Cả 7 cấu hình dùng chung các câu này.
+3. So bật với tắt trên từng cấu hình: bốn chỉ số như phần 1, cùng chunk bằng chứng, bootstrap như trên. Báo riêng nhóm teencode/sai chính tả/không dấu và nhóm viết chuẩn. Có 7 phép so, nên một CI lẻ không chứa 0 chưa đủ để kết luận.
+4. Báo thời gian LLM thêm vào, và số câu bị tách làm hai (tìm hai lần).
+5. Cấu hình cho phần 3: nDCG@10 cao nhất ở phần 1; nếu CI 95% của hiệu với một cấu hình nhanh hơn chứa 0 thì chọn cái nhanh hơn, và ghi rõ là chọn vì tốc độ, không phải "tương đương".
+
+Phần này được thiết kế sau khi xem điểm phần 1 trên cùng bộ câu hỏi, nên chỉ mang tính thăm dò.
 
 ## Phần 3: câu trả lời của LLM
 

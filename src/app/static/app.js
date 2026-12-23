@@ -2050,8 +2050,10 @@ function drawPipelineWires() {
       end = down ? [start[0], b.top - y] : [b.left - x, start[1]];
       path = `M${start}L${end}`;
     }
-    const port = ([cx, cy]) => `<circle class="port" cx="${cx}" cy="${cy}" r="3.5"/>`;
-    return `<g data-from="${from}" data-to="${to}" class="${unused ? "is-unused" : ""}" style="--turn-at:${turn}"><path class="wire" d="${path}"/><path class="pulse" pathLength="100" d="${path}"/>${stacked ? "" : port(start) + port(end)}</g>`;
+    // The arrow head points the way the last piece of the wire goes.
+    const [tipX, tipY] = end, turned = end[0] === start[0] ? 90 : around ? -90 : 0;
+    const head = `<path d="M-5 -4L0 0L-5 4" transform="translate(${tipX - (turned ? 0 : 1)} ${tipY + (turned === 90 ? -1 : turned ? 1 : 0)}) rotate(${turned})"/>`;
+    return `<g data-from="${from}" data-to="${to}" class="${unused ? "is-unused" : ""}" style="--turn-at:${turn}"><path class="wire" d="${path}"/><path class="pulse" pathLength="100" d="${path}"/>${head}</g>`;
   };
   const wires = PIPELINE_WIRES.filter(([from]) => !(stacked && ["store", "keys"].includes(from)))
     .map(([from, to, turn]) => line(from, to, turn, (noRerank && (from === "rank" || to === "rank")) || (noSearch && [from, to].some((name) => ["find", "rank"].includes(name)))));
@@ -2184,7 +2186,7 @@ function showTrialAnswer() {
   $("#try-output").innerHTML = `<p class="try-answer">${escapeHtml(result.answer)}</p>${sources ? `<ul class="try-sources">${sources}</ul>` : ""}
     <div class="try-times" aria-hidden="true">${timed.map(([name]) => `<i data-step="${name}" style="flex-grow:${steps[name].ms / total}"></i>`).join("")}</div>
     <ul class="try-legend">${timed.map(([name, label]) => `<li data-step="${name}">${label} <b>${trialSeconds(steps[name].ms)}</b></li>`).join("")}<li>Total <b>${trialSeconds(total)}</b></li></ul>
-    <p class="try-hint">Click a green node to see what it did.</p>`;
+    <p class="try-hint">Click a ticked node to see what it did.</p>`;
 }
 
 function clearTrial() {

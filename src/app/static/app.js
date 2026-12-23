@@ -2036,29 +2036,30 @@ function drawPipelineWires() {
   const x = frame.left, y = frame.top;
   const noRerank = $('[data-node="rank"]').classList.contains("is-off");
   const noSearch = Boolean(trial?.steps.model && !trial.steps.find);
-  const line = (from, to, turn, unused, around) => {
+  const line = (from, to, turn, unused) => {
     const a = box(from), b = box(to);
+    const down = b.top >= a.bottom;
     let start, end, path;
-    if (around) { // under the nodes that were left out
+    if (down) {
       start = [a.left + a.width / 2 - x, a.bottom - y];
-      end = [b.left + b.width / 2 - x, b.bottom - y];
-      const low = start[1] + 28;
-      path = `M${start}V${low - 14}q0 14 14 14H${end[0] - 14}q14 0 14 -14V${end[1]}`;
-    } else {
-      const down = b.top >= a.bottom;
-      start = down ? [a.left + a.width / 2 - x, a.bottom - y] : [a.right - x, a.top + a.height / 2 - y];
-      end = down ? [start[0], b.top - y] : [b.left - x, start[1]];
+      end = [start[0], b.top - y];
       path = `M${start}L${end}`;
+    } else { // under the row, so a wire can also pass nodes that are left out
+      start = [a.left + a.width / 2 + 16 - x, a.bottom - y];
+      end = [b.left + b.width / 2 - 16 - x, b.bottom - y];
+      path = `M${start}V${start[1] + 14}q0 14 14 14H${end[0] - 14}q14 0 14 -14V${end[1]}`;
     }
-    // The arrow head points the way the last piece of the wire goes.
-    const [tipX, tipY] = end, turned = end[0] === start[0] ? 90 : around ? -90 : 0;
-    const head = `<path d="M-5 -4L0 0L-5 4" transform="translate(${tipX - (turned ? 0 : 1)} ${tipY + (turned === 90 ? -1 : turned ? 1 : 0)}) rotate(${turned})"/>`;
+    // The arrow head points into the node.
+    const turned = down ? 90 : -90;
+    const head = `<path d="M-5 -4L0 0L-5 4" transform="translate(${end[0]} ${end[1] + (down ? -1 : 1)}) rotate(${turned})"/>`;
     return `<g data-from="${from}" data-to="${to}" class="${unused ? "is-unused" : ""}" style="--turn-at:${turn}"><path class="wire" d="${path}"/><path class="pulse" pathLength="100" d="${path}"/>${head}</g>`;
   };
-  const wires = PIPELINE_WIRES.filter(([from]) => !(stacked && ["store", "keys"].includes(from)))
-    .map(([from, to, turn]) => line(from, to, turn, (noRerank && (from === "rank" || to === "rank")) || (noSearch && [from, to].some((name) => ["find", "rank"].includes(name)))));
-  if (!stacked && noSearch) wires.push(line("rewrite", "rules", 3, false, true));
-  else if (!stacked && noRerank) wires.push(line("find", "rules", 4, false, true));
+  const skipped = noSearch ? ["find", "rank"] : noRerank ? ["rank"] : [];
+  const wires = PIPELINE_WIRES.map(([from, to, turn]) => [from, to, turn, skipped.includes(from) || skipped.includes(to)])
+    .filter(([from, , , unused]) => (stacked ? !["store", "keys"].includes(from) : !unused || from === "store"))
+    .map((wire) => line(...wire));
+  if (!stacked && noSearch) wires.push(line("rewrite", "rules", 3));
+  else if (!stacked && noRerank) wires.push(line("find", "rules", 4));
   const drawing = wires.join("");
   const layer = $(".pipeline-wires");
   if (layer.dataset.drawing !== drawing) { // drawing again would restart the pulses

@@ -1105,11 +1105,12 @@
 .configuration-page>header h2{margin:0}
 .configuration-page>header p{margin:4px 0 0;color:var(--muted)}
 :root .configuration-page{max-width:1240px}
-.pipeline{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:104px clamp(18px,1.7vw,32px);padding:44px 16px 46px}
+.pipeline{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:134px clamp(18px,1.7vw,32px);padding:44px 16px 46px}
 /* The two jobs of the pipeline, drawn as panels behind their nodes. */
-.pipeline-lane{position:relative;margin:-44px -16px -16px;border:1px solid var(--line);border-radius:16px;background:light-dark(#f6f7f9,#1b1b1e)}
-.pipeline-lane.is-answer{margin-bottom:-46px}
-.pipeline-lane span{position:absolute;top:13px;left:16px;color:var(--muted);font-size:13px;font-weight:600}
+.pipeline{--zone:light-dark(#a04a6c,#d592ae)}
+.pipeline :is(.pipeline-lane:not(.is-answer),[data-node=docs],[data-node=ocr],[data-node=chunk],[data-node=store]){--zone:light-dark(#1f7286,#79bccd)}
+.pipeline-lane{position:relative;margin:-44px -16px -46px;border:1px solid color-mix(in srgb,var(--zone) 28%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--zone) 8%,var(--bg))}
+.pipeline-lane span{position:absolute;top:13px;left:16px;color:var(--zone);font-size:13px;font-weight:600}
 .pipeline-node,.pipeline-wires{z-index:1}
 .pipeline-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pipeline-wires path{fill:none;stroke:light-dark(#a9afba,#66666e);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -1124,7 +1125,7 @@
 :root .pipeline-node:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 :root .pipeline-node.is-fixed{border-style:dashed;cursor:default}
 .pipeline-node.is-off>*{opacity:.45}
-.pipeline-node svg{flex:none;box-sizing:border-box;width:34px;height:34px;margin:0 0 10px;padding:7px;border-radius:9px;background:light-dark(#eceef2,#35353b);fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:background .2s,stroke .2s}
+.pipeline-node svg{flex:none;box-sizing:border-box;width:34px;height:34px;margin:0 0 10px;padding:7px;border-radius:9px;background:color-mix(in srgb,var(--zone) 16%,transparent);fill:none;stroke:var(--zone);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:background .2s,stroke .2s}
 .pipeline-node b{color:var(--muted);font-size:13px;line-height:1.25;font-weight:500}
 .pipeline-node span{align-self:stretch;margin-top:3px;color:var(--muted);font-size:13px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-line}
 .pipeline-node span::first-line{color:var(--ink);font-size:14px;font-weight:600;letter-spacing:-.01em}

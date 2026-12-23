@@ -456,7 +456,6 @@
 :root .ocr-run-button span,
 :root .ocr-test-table h5 span,
 :root .ocr-test-empty,
-:root .knowledge-management-section>p,
 :root .knowledge-search-label,
 :root .knowledge-filters label,
 :root .knowledge-filters select,
@@ -748,7 +747,6 @@
 :root .knowledge-filters.tool-toolbar label.knowledge-search-label{flex:1 1 320px}
 :root .knowledge-filters.tool-toolbar select{min-width:200px}
 :root .knowledge-filters.tool-toolbar input,:root .knowledge-filters.tool-toolbar select{width:100%;margin:0}
-:root .knowledge-management-section>.tool-count{margin:0 0 10px;padding:0}
 :root .knowledge-documents-list{display:block;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
 :root .knowledge-documents-list>.loading-card{margin:0;border:0;border-radius:0}
 :root .knowledge-document-entry+.knowledge-document-entry{border-top:1px solid var(--line)}
@@ -828,8 +826,8 @@
 :root .knowledge-document-actions>[data-knowledge-toggle][data-active="false"]:hover{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-ink)}
 
 /* knowledge rows: one fixed action column, equal-width buttons, safe action on top */
-:root .knowledge-documents-list .knowledge-document-row{grid-template-columns:minmax(0,1fr) 232px}
-:root .knowledge-document-actions{display:grid;grid-template-columns:1fr;align-content:start;gap:8px}
+:root .knowledge-documents-list .knowledge-document-row{grid-template-columns:minmax(0,1fr) 170px}
+:root .knowledge-document-actions{display:grid;width:100%;grid-template-columns:1fr;align-content:start;gap:8px}
 :root .knowledge-document-actions button{width:100%;justify-content:center;text-align:center}
 :root .knowledge-retry-note{padding:4px 8px;color:var(--ink-2);font-size:12px;line-height:1.4}
 @media(max-width:780px){
@@ -1093,15 +1091,25 @@
 :root[data-theme="dark"] .ss-card .is-warning{color:#fbbf24}
 .ss-size{margin:8px 0 0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 
+/* The files of the knowledge base, opened from the Documents node */
+.config-dialog:has(#knowledge-files:not([hidden])){width:min(1100px,calc(100vw - 32px))}
+#knowledge-files .knowledge-filters{display:flex;align-items:end;gap:12px;margin:18px 0 0}
+#knowledge-files .knowledge-filters label[hidden]{display:none}
+#knowledge-files #knowledge-upload{min-height:44px;white-space:nowrap}
+#knowledge-files .tool-count{margin:14px 0 10px;padding:0}
+:root .knowledge-access-options{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:0}
+:root .knowledge-access-options label{display:flex;align-items:center;gap:8px;min-height:32px;margin:0;cursor:pointer}
+:root .pipeline-node.is-warn{border-color:var(--warn-ink)}
+:root .pipeline-node.is-warn span{color:var(--warn-ink)}
 /* Configuration drawn as a pipeline: each node opens its settings in a dialog */
 .configuration-page>header h2{margin:0}
 .configuration-page>header p{margin:4px 0 0;color:var(--muted)}
 :root .configuration-page{max-width:1240px}
-.pipeline{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:84px 26px;padding:26px 20px;border:1px solid var(--line);border-radius:18px;background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/20px 20px}
+.pipeline{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:84px 18px;padding:26px 20px;border:1px solid var(--line);border-radius:18px;background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/20px 20px}
 .pipeline-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pipeline-wires path{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:5 6;opacity:.75;animation:pipeline-flow 1.1s linear infinite}
 @keyframes pipeline-flow{to{stroke-dashoffset:-11}}
-:root .pipeline-node{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:150px;padding:14px 8px 12px;border:1px solid var(--line-strong);border-radius:16px;background:var(--surface);color:var(--ink);font:inherit;text-align:center;cursor:pointer;transition:border-color .15s,transform .15s}
+:root .pipeline-node{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:150px;padding:14px 4px 12px;border:1px solid var(--line-strong);border-radius:16px;background:var(--surface);color:var(--ink);font:inherit;text-align:center;cursor:pointer;transition:border-color .15s,transform .15s}
 :root button.pipeline-node:hover{transform:translateY(-2px);border-color:var(--accent)}
 :root .pipeline-node:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 :root .pipeline-node.is-fixed{border-style:dashed;cursor:default}
@@ -1144,7 +1152,7 @@
 :root .vector-chunks .chunk-switch,:root .rewrite-switch .chunk-switch{margin:0}
 .rewrite-switch{display:flex;align-items:center;gap:12px;margin:18px 0 14px;font-weight:600;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.pipeline-wires path,.config-dialog[open],.is-running .vector-tick{animation:none}}
-@media (max-width:900px){
+@media (max-width:1180px){
   .pipeline{grid-template-columns:minmax(0,1fr);gap:26px;padding:20px 16px}
   :root .pipeline-node{display:grid;grid-area:auto!important;grid-template-columns:34px minmax(0,1fr) minmax(0,auto);justify-content:stretch;min-height:0;padding:12px 14px;text-align:left}
   .pipeline-node svg{width:26px;height:26px;margin:0}

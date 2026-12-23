@@ -66,10 +66,9 @@ stated scope.
 
 ## Admin review and file access
 
-In **Knowledge Management**, search for a source and filter by Commerce
-decision domain or retrieval state (available, removed, or needing attention).
-Inspect its publisher/domain and processing status, edit its reader roles, or
-remove/restore it from AI retrieval. Removing a source keeps the original file
+In **Configuration**, open the **Documents** node and search for a source.
+Inspect its processing status and chunks, tick the roles that can read it
+(saved at once), or remove/restore it from AI retrieval. Removing a source keeps the original file
 and parser output; it does not delete them. Ready user uploads expose an
 **Open uploaded file** link; the server checks the document's role access before
 streaming the original. Use **Document Processing** to
@@ -85,7 +84,7 @@ To inspect the full Admin upload path, upload
 from **Upload Documents**, then open the result in **Document Processing**.
 Expect two OCR pages, three passages, and one structured table (three rows by
 four columns); the fixture is invented test data, so deactivate it in
-**Knowledge Management** after review. For an isolated full-pipeline run, use
+**Configuration → Documents** after review. For an isolated full-pipeline run, use
 the same file in **Upload Test** instead.
 
 **Upload Test** runs a selected parser and saves page previews, parser chunks,

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=redesign-20261115a">
-  <link rel="stylesheet" href="/static/redesign.css?v=pipeline-20261223d">
+  <link rel="stylesheet" href="/static/redesign.css?v=pipeline-20261223e">
   <link rel="stylesheet" href="/static/neutral.css?v=rq2link-20261220">
   <script>
     (function() {
@@ -61,7 +61,6 @@
         <button id="tab-button-invoice-review" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-invoice-review" data-tab-target="invoice-review" hidden aria-label="Invoice Upload" title="Invoice Upload"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6"/></svg><span class="nav-label">Invoice Upload</span></button>
         <button id="tab-button-processing" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-processing" data-tab-target="processing" hidden aria-label="Document Processing" title="Document Processing"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4V4Zm4 4h8m-8 4h8m-8 4h4"/></svg><span class="nav-label">Document Processing</span></button>
         <button id="tab-button-ocr-lab" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-ocr-lab" data-tab-target="ocr-lab" hidden aria-label="Upload Test" title="Upload Test"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 12h10"/></svg><span class="nav-label">Upload Test</span></button>
-        <button id="tab-button-knowledge-management" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-knowledge-management" data-tab-target="knowledge-management" hidden aria-label="Knowledge Management" title="Knowledge Management"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h7l2 2h9v13H3V5Z"/></svg><span class="nav-label">Knowledge Management</span></button>
         <button id="tab-button-access" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-access" data-tab-target="access" hidden aria-label="Access Control" title="Access Control"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10h12v11H6V10Zm3 0V6a3 3 0 0 1 6 0v4"/></svg><span class="nav-label">Access Control</span></button>
         <button id="tab-button-monitoring" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-monitoring" data-tab-target="monitoring" hidden aria-label="Agent Monitoring" title="Agent Monitoring"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="nav-label">Agent Monitoring</span></button>
         <button id="tab-button-configuration" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-configuration" data-tab-target="configuration" hidden aria-label="Configuration" title="Configuration"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="nav-label">Configuration</span></button>
@@ -436,39 +435,6 @@
 
     </section>
 
-    <section id="tab-knowledge-management" class="tab-panel" role="tabpanel" aria-labelledby="tab-button-knowledge-management" hidden>
-      <section class="candidate-review knowledge-management-section">
-        <div class="section-heading">
-          <div><h2>Knowledge-base files</h2><p class="tool-intro">Choose which roles can retrieve each file. Removing a file from AI retrieval keeps the original and its parser output, so it can be restored.</p></div>
-          <button id="knowledge-documents-refresh" class="secondary-button" type="button">Refresh</button>
-        </div>
-        <div class="knowledge-filters tool-toolbar">
-          <label class="knowledge-search-label" for="knowledge-documents-search">Find
-            <input id="knowledge-documents-search" class="knowledge-search" type="search" autocomplete="off" placeholder="Title, publisher, domain or ID">
-          </label>
-          <label for="knowledge-domain-filter" hidden>Decision domain
-            <select id="knowledge-domain-filter">
-              <option value="all">All domains</option>
-              <option value="inventory_allocation">Inventory allocation</option>
-              <option value="promotion_planning">Promotion planning</option>
-              <option value="nationwide_logistics">Nationwide logistics</option>
-              <option value="general">General / unclassified</option>
-            </select>
-          </label>
-          <label for="knowledge-state-filter" hidden>Source state
-            <select id="knowledge-state-filter">
-              <option value="all">All states</option>
-              <option value="available">Available to AI</option>
-              <option value="removed">Removed from AI retrieval</option>
-              <option value="attention">Needs attention</option>
-            </select>
-          </label>
-        </div>
-        <p id="knowledge-documents-status" class="tool-count" aria-live="polite"></p>
-        <div id="knowledge-documents-list" class="knowledge-documents-list"></div>
-      </section>
-    </section>
-
     <section id="tab-ocr-lab" class="tab-panel" role="tabpanel" aria-labelledby="tab-button-ocr-lab" hidden>
       <section class="candidate-review">
         <div class="section-heading">
@@ -502,9 +468,8 @@
         <div class="section-heading">
           <div>
             <h2>Role permissions matrix</h2>
-            <p class="corpus-note">What each role can do in the workspace. Who can read a single document is set per file in Knowledge Management.</p>
+            <p class="corpus-note">What each role can do in the workspace. Who can read a single document is set per file in Configuration, under Documents.</p>
           </div>
-          <button class="secondary-button" type="button" data-open-tab="knowledge-management">Manage file access</button>
         </div>
         <div id="access-matrix" class="access-matrix"></div>
         <div class="access-matrix-actions">
@@ -520,20 +485,49 @@
         <header><h2>Configuration</h2><p>Click a node to change it. Each node shows the value in use.</p></header>
         <div id="pipeline" class="pipeline" role="group" aria-label="Answer pipeline">
           <svg class="pipeline-wires" aria-hidden="true"></svg>
-          <button type="button" aria-haspopup="dialog" data-panel="ocr-settings" class="pipeline-node" data-node="ocr" style="grid-area:1/1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></svg><b>OCR</b><span>…</span></button>
-          <button type="button" aria-haspopup="dialog" data-panel="index-settings" class="pipeline-node" data-node="chunk" style="grid-area:1/2"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="5" rx="1.5"/><rect x="4" y="11" width="16" height="5" rx="1.5"/><path d="M4 20h16"/></svg><b>Chunking</b><span>…</span></button>
-          <button type="button" aria-haspopup="dialog" data-panel="vector-store" class="pipeline-node" data-node="store" style="grid-area:1/3"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.100 3 7 3s7-1.300 7-3"/></svg><b>Vector database</b><span>…</span></button>
-          <button type="button" aria-haspopup="dialog" data-panel="groq-keys" class="pipeline-node" data-node="keys" style="grid-area:1/6"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg><b>Groq keys</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="knowledge-files" class="pipeline-node" data-node="docs" style="grid-area:1/1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v11H7z"/><path d="M14 3v4h4M4 7v14h11"/></svg><b>Documents</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="ocr-settings" class="pipeline-node" data-node="ocr" style="grid-area:1/2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></svg><b>OCR</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="index-settings" class="pipeline-node" data-node="chunk" style="grid-area:1/3"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="5" rx="1.5"/><rect x="4" y="11" width="16" height="5" rx="1.5"/><path d="M4 20h16"/></svg><b>Chunking</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="vector-store" class="pipeline-node" data-node="store" style="grid-area:1/4"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.100 3 7 3s7-1.300 7-3"/></svg><b>Vector database</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="groq-keys" class="pipeline-node" data-node="keys" style="grid-area:1/7"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg><b>Groq keys</b><span>…</span></button>
           <div class="pipeline-node is-fixed" data-node="ask" style="grid-area:2/1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h6"/></svg><b>Question</b><span>from the chat</span></div>
           <button type="button" aria-haspopup="dialog" data-panel="rewrite-settings" class="pipeline-node" data-node="rewrite" style="grid-area:2/2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM13 8l3 3"/></svg><b>Rewrite + split</b><span>…</span></button>
-          <button type="button" aria-haspopup="dialog" data-panel="search-settings" class="pipeline-node" data-node="find" style="grid-area:2/3"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg><b>Search</b><span>…</span></button>
-          <button type="button" aria-haspopup="dialog" data-panel="search-settings" class="pipeline-node" data-node="rank" style="grid-area:2/4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h9M5 18h5M18 11v8M15.500 16.500L18 19l2.500-2.500"/></svg><b>Rerank</b><span>…</span></button>
-          <button type="button" aria-haspopup="dialog" data-panel="answer-instruction" class="pipeline-node" data-node="rules" style="grid-area:2/5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg><b>Instruction</b><span>…</span></button>
-          <button type="button" aria-haspopup="dialog" data-panel="answer-model-settings" class="pipeline-node" data-node="model" style="grid-area:2/6"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.500"/><path d="M10 2v4M14 2v4M10 18v4M14 18v4M2 10h4M2 14h4M18 10h4M18 14h4"/></svg><b>Answer model</b><span>…</span></button>
-          <div class="pipeline-node is-fixed" data-node="done" style="grid-area:2/7"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.500 10.500l2.300 2.300L15.500 8"/></svg><b>Answer</b><span>with sources</span></div>
+          <button type="button" aria-haspopup="dialog" data-panel="search-settings" class="pipeline-node" data-node="find" style="grid-area:2/4"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg><b>Search</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="search-settings" class="pipeline-node" data-node="rank" style="grid-area:2/5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h9M5 18h5M18 11v8M15.500 16.500L18 19l2.500-2.500"/></svg><b>Rerank</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="answer-instruction" class="pipeline-node" data-node="rules" style="grid-area:2/6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg><b>Instruction</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="answer-model-settings" class="pipeline-node" data-node="model" style="grid-area:2/7"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.500"/><path d="M10 2v4M14 2v4M10 18v4M14 18v4M2 10h4M2 14h4M18 10h4M18 14h4"/></svg><b>Answer model</b><span>…</span></button>
+          <div class="pipeline-node is-fixed" data-node="done" style="grid-area:2/8"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.500 10.500l2.300 2.300L15.500 8"/></svg><b>Answer</b><span>with sources</span></div>
         </div>
         <dialog id="config-dialog" class="config-dialog" aria-label="Settings">
           <button type="button" id="config-close" aria-label="Close">✕</button>
+          <div id="knowledge-files" class="search-settings" hidden>
+            <header><h3>Documents</h3><p>Administrator only. Files the assistant can answer from, and who can read each one. Removing a file keeps the original, so it can be restored.</p></header>
+            <div class="knowledge-filters tool-toolbar">
+              <label class="knowledge-search-label" for="knowledge-documents-search">Find
+                <input id="knowledge-documents-search" class="knowledge-search" type="search" autocomplete="off" placeholder="Title, publisher, domain or ID">
+              </label>
+              <label for="knowledge-domain-filter" hidden>Decision domain
+                <select id="knowledge-domain-filter">
+                  <option value="all">All domains</option>
+                  <option value="inventory_allocation">Inventory allocation</option>
+                  <option value="promotion_planning">Promotion planning</option>
+                  <option value="nationwide_logistics">Nationwide logistics</option>
+                  <option value="general">General / unclassified</option>
+                </select>
+              </label>
+              <label for="knowledge-state-filter" hidden>Source state
+                <select id="knowledge-state-filter">
+                  <option value="all">All states</option>
+                  <option value="available">Available to AI</option>
+                  <option value="removed">Removed from AI retrieval</option>
+                  <option value="attention">Needs attention</option>
+                </select>
+              </label>
+              <button id="knowledge-upload" class="primary-button" type="button">Upload files</button>
+            </div>
+            <p id="knowledge-documents-status" class="tool-count" aria-live="polite"></p>
+            <div id="knowledge-documents-list" class="knowledge-documents-list"></div>
+          </div>
           <div id="ocr-settings" class="search-settings" hidden>
             <header><h3>OCR</h3><p>Administrator only. Reads scanned pages of files uploaded from now on.</p></header>
             <div class="ss-grid">
@@ -800,7 +794,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=pipeline-20261223d" defer></script>
+  <script src="/static/app.js?v=pipeline-20261223e" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

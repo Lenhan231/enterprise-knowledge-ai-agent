@@ -119,7 +119,6 @@ function syncWorkspaceTabs(user = currentUser) {
     "invoice-review": false,  // hidden, like dashboard and reports
     processing: hasPermission(user, "process_documents"),
     "ocr-lab": hasPermission(user, "run_upload_tests") || hasPermission(user, "review_upload_tests"),
-    "knowledge-management": hasPermission(user, "manage_knowledge"),
     access: false,  // hidden
     monitoring: hasPermission(user, "view_agent_monitoring"),
     configuration: user?.role === "admin",
@@ -270,12 +269,11 @@ function renderKnowledgeDocuments() {
   $("#knowledge-documents-status").textContent = `Showing ${formatNumber(matches.length)} of ${formatNumber(knowledgeDocuments.length)} sources · ${formatNumber(retrievableCount)} retrievable · ${formatNumber(removedCount)} removed · ${formatNumber(attentionCount)} need attention`;
   $("#knowledge-documents-list").innerHTML = matches.map((doc) => {
     const domainLabel = (key) => $(`#knowledge-domain-filter option[value="${CSS.escape(key)}"]`)?.textContent || displayName({}, key);
-    const domains = (doc.knowledge_domains || []).map(domainLabel).join(", ") || "General";
+    const domains = (doc.knowledge_domains || []).map(domainLabel).join(", ");
     const retrievable = knowledgeDocumentIsRetrievable(doc);
     const state = retrievable ? ["ok", "Available to AI"] : doc.knowledge_base_active
       ? doc.processing_status === "failed" ? ["warn", "Processing failed"] : doc.processing_status === "ready" ? ["warn", "No passages yet"] : ["warn is-live", "Still processing"]
       : ["off", "Removed from AI retrieval"];
-    const roles = (doc.allowed_roles || []).map((role) => displayName(ROLE_NAMES, role)).join(", ") || "No roles";
     const href = validSourceUrl(doc.source_url);
     const sourceKind = doc.synthetic_company_policy
       ? "Synthetic demo policy · fictional Commerce Demo only"
@@ -297,17 +295,13 @@ function renderKnowledgeDocuments() {
     return `<div class="knowledge-document-entry"><article class="knowledge-document-row ${doc.knowledge_base_active ? "" : "is-removed"}">
       <div class="knowledge-document-copy"><strong>${escapeHtml(doc.title)}</strong>
         <span class="knowledge-doc-badges"><span class="knowledge-state is-${state[0]}">${escapeHtml(state[1])}</span>${sourceKind === "Knowledge source" ? "" : `<span class="knowledge-source-kind ${doc.synthetic_company_policy ? "is-synthetic" : ""}">${escapeHtml(sourceKind)}</span>`}</span>
-        <span>${escapeHtml(doc.source_publisher || "Unknown publisher")} · ${escapeHtml(doc.format || "File")} · ${formatNumber(doc.chunk_count)} passages · ${escapeHtml(domains)}</span>
+        <span>${[doc.source_publisher, doc.format || "File", `${formatNumber(doc.chunk_count)} chunks`, domains].filter(Boolean).map(escapeHtml).join(" · ")}</span>
         <small><code>${escapeHtml(doc.document_id)}</code>${sourceLink}</small>
-        <details class="knowledge-access-editor"><summary>Readers: ${escapeHtml(roles)}</summary>
-          <form class="knowledge-access-form" data-document-id="${escapeHtml(doc.document_id)}">
-            <div class="knowledge-access-options">${Object.entries(UPLOAD_ROLE_LABELS).map(([role, [label]]) => !SHARED_ROLE_CHOICES.includes(role)
-              ? ((doc.allowed_roles || []).includes(role) ? `<input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}" checked hidden>` : "")
-              : `<label${role === "admin" ? ' style="opacity:.5" title="Administrators can always read every active document"' : ""}><input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}" ${role === "admin" || (doc.allowed_roles || []).includes(role) ? "checked" : ""}${role === "admin" ? " disabled" : ""}><span>${escapeHtml(label)}</span></label>`).join("")}</div>
-            <button class="secondary-button" type="submit">Save access</button>
-            <small data-access-status aria-live="polite"></small>
-          </form>
-        </details>
+        <form class="knowledge-access-form" aria-label="Who can read ${escapeHtml(doc.title)}" data-document-id="${escapeHtml(doc.document_id)}">
+          <div class="knowledge-access-options"><span>Who can read it</span>${Object.entries(UPLOAD_ROLE_LABELS).map(([role, [label]]) => !SHARED_ROLE_CHOICES.includes(role)
+            ? ((doc.allowed_roles || []).includes(role) ? `<input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}" checked hidden>` : "")
+            : `<label${role === "admin" ? ' style="opacity:.5" title="Administrators can always read every active document"' : ""}><input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}" ${role === "admin" || (doc.allowed_roles || []).includes(role) ? "checked" : ""}${role === "admin" ? " disabled" : ""}><span>${escapeHtml(label)}</span></label>`).join("")}</div>
+        </form>
       </div>
       <div class="knowledge-document-actions">
         ${doc.has_processing_output ? `<button class="secondary-button" type="button" data-review-elements="${escapeHtml(doc.document_id)}" aria-expanded="${reviewOpen ? "true" : "false"}">${reviewOpen ? "Hide chunk review" : "Review chunks"}</button>` : ""}
@@ -315,10 +309,11 @@ function renderKnowledgeDocuments() {
         ${canRetryEmbedding ? `<button class="secondary-button" type="button" data-retry-embedding="${escapeHtml(doc.document_id)}">Retry embedding</button>` : ""}
         ${needsReuploadForProcessing ? `<small class="knowledge-retry-note" role="note">No saved parser passages. Re-upload to process this file.</small>` : ""}
         ${doc.knowledge_base_active === false && ["user_upload", "parser_preview"].includes(doc.source_type) ? `<button class="danger-button" type="button" data-knowledge-delete="${escapeHtml(doc.document_id)}" data-title="${escapeHtml(doc.title)}">Delete permanently</button>` : ""}
-        <button class="${doc.knowledge_base_active ? "danger-button" : "secondary-button"}" type="button" data-knowledge-toggle="${escapeHtml(doc.document_id)}" data-active="${doc.knowledge_base_active ? "true" : "false"}">${doc.knowledge_base_active ? "Remove from knowledge base" : "Restore to knowledge base"}</button>
+        <button class="${doc.knowledge_base_active ? "danger-button" : "secondary-button"}" type="button" data-knowledge-toggle="${escapeHtml(doc.document_id)}" data-active="${doc.knowledge_base_active ? "true" : "false"}">${doc.knowledge_base_active ? "Remove" : "Restore"}</button>
       </div>
     </article>${reviewOpen ? renderKnowledgeProcessingReview(doc) : ""}</div>`;
-  }).join("") || '<p class="loading-card">No matching indexed sources.</p>';
+  }).join("") || '<p class="loading-card">No matching files.</p>';
+  showPipeline();
 }
 
 const INVOICE_REVIEW_FIELDS = [
@@ -1995,7 +1990,11 @@ function showPipeline() {
   const { job, total, model, models } = vectorData || {};
   const modelName = models?.find((item) => item.id === model)?.label.replace("distilled (RQ2)", "RQ2") || "";
   const instruction = $("#answer-instruction-text").defaultValue;
+  const ready = knowledgeDocuments.filter(knowledgeDocumentIsRetrievable).length;
+  const removed = knowledgeDocuments.filter((doc) => !doc.knowledge_base_active).length;
+  const notReady = knowledgeDocuments.length - ready - removed;
   const values = {
+    docs: `${formatNumber(ready)} ${ready === 1 ? "file" : "files"} ready${notReady ? `\n${formatNumber(notReady)} not ready` : removed ? `\n${formatNumber(removed)} removed` : ""}`,
     ocr: $("#ocr-engine").selectedOptions[0]?.textContent,
     chunk: chunk_size && `${chunk_size} / ${chunk_overlap} tokens`,
     store: job?.running ? `Re-embedding ${Math.floor(100 * job.done / (job.total || 1))}%`
@@ -2008,6 +2007,7 @@ function showPipeline() {
     model: ($("#answer-model").value || defaultAnswerModel).split("/").pop(),
   };
   Object.entries(values).forEach(([name, value]) => { if (value) $(`[data-node="${name}"] span`).textContent = value; });
+  $('[data-node="docs"]').classList.toggle("is-warn", notReady > 0);
   $('[data-node="rewrite"]').classList.toggle("is-off", !pipelineRewrite);
   $('[data-node="rank"]').classList.toggle("is-off", !reranking);
   $('[data-node="store"]').classList.toggle("is-done", vectorChanged && !job?.running);
@@ -2018,7 +2018,7 @@ function drawPipelineWires() {
   if (!frame.width) return;
   const box = (name) => $(`[data-node="${name}"]`).getBoundingClientRect();
   const stacked = box("ocr").bottom <= box("chunk").top;
-  $(".pipeline-wires").innerHTML = [["ocr", "chunk"], ["chunk", "store"], ["store", "find", true], ["keys", "model", true], ["ask", "rewrite"],
+  $(".pipeline-wires").innerHTML = [["docs", "ocr"], ["ocr", "chunk"], ["chunk", "store"], ["store", "find", true], ["keys", "model", true], ["ask", "rewrite"],
     ["rewrite", "find"], ["find", "rank"], ["rank", "rules"], ["rules", "model"], ["model", "done"]]
     .filter(([, , crossing]) => !(stacked && crossing)).map(([from, to]) => {
       const a = box(from), b = box(to), x = frame.left + 1, y = frame.top + 1;
@@ -2052,6 +2052,7 @@ $("#pipeline").addEventListener("click", (event) => {
   configDialog.showModal();
   configDialog.scrollTop = 0;
   if (node.dataset.node === "store") void refreshVectorStore();
+  if (node.dataset.node === "docs") void refreshKnowledgeDocuments().catch((error) => { $("#knowledge-documents-status").textContent = error.message; });
 });
 $("#config-close").addEventListener("click", closeConfig);
 configDialog.addEventListener("cancel", (event) => { event.preventDefault(); closeConfig(); });
@@ -2980,7 +2981,6 @@ async function loadWorkspace(user) {
   delete $("#processing-upload-status").dataset.state;
   $("#admin-section").hidden = true;
   $("#monitoring-section").hidden = true;
-  $("[data-open-tab='knowledge-management']").hidden = !hasPermission(user, "manage_knowledge");
   syncWorkspaceTabs();
   if (hasPermission(user, "upload_documents")) {
     const roles = SHARED_ROLE_CHOICES;
@@ -3138,9 +3138,9 @@ $("#workspace-tabs").addEventListener("keydown", (event) => {
 $("#knowledge-documents-search").addEventListener("input", renderKnowledgeDocuments);
 $("#knowledge-domain-filter").addEventListener("change", renderKnowledgeDocuments);
 $("#knowledge-state-filter").addEventListener("change", renderKnowledgeDocuments);
-$("#knowledge-documents-refresh").addEventListener("click", async () => {
-  try { await refreshKnowledgeDocuments(); }
-  catch (error) { $("#knowledge-documents-status").textContent = error.message; }
+$("#knowledge-upload").addEventListener("click", () => {
+  configDialog.close();
+  selectWorkspaceTab("upload");
 });
 $("#knowledge-documents-list").addEventListener("click", async (event) => {
   const deleteButton = event.target.closest("[data-knowledge-delete]");
@@ -3152,6 +3152,7 @@ $("#knowledge-documents-list").addEventListener("click", async (event) => {
     try {
       const result = await api(`/api/admin/knowledge-documents/${encodeURIComponent(documentId)}`, { method: "DELETE" });
       await refreshKnowledgeDocuments();
+      void refreshVectorStore();
       $("#knowledge-documents-status").textContent = result.source_file_removed
         ? `Permanently deleted “${title}” and its source file.`
         : `Deleted “${title}” from the knowledge base, but private-file cleanup failed. Check application logs.`;
@@ -3229,6 +3230,26 @@ $("#knowledge-documents-list").addEventListener("click", async (event) => {
 });
 
 $("#knowledge-documents-list").addEventListener("change", async (event) => {
+  const form = event.target.closest(".knowledge-access-form");
+  if (form) {
+    const roles = [...form.querySelectorAll('input[name="allowed_roles"]:checked')].map((input) => input.value);
+    const { value } = event.target;
+    const { documentId } = form.dataset;
+    form.querySelectorAll("input").forEach((input) => { input.disabled = true; });
+    let message = "Saved who can read it.";
+    try {
+      await api(`/api/admin/knowledge-documents/${encodeURIComponent(documentId)}/access`, {
+        method: "PATCH", body: JSON.stringify({allowed_roles: roles}),
+      });
+      await refreshKnowledgeDocuments();
+    } catch (error) {
+      message = error.message;
+      renderKnowledgeDocuments(); // the boxes go back to what is saved
+    }
+    $("#knowledge-documents-status").textContent = message;
+    $(`.knowledge-access-form[data-document-id="${CSS.escape(documentId)}"] input[value="${CSS.escape(value)}"]`)?.focus();
+    return;
+  }
   const box = event.target.closest("[data-chunk-switch]");
   if (!box || !activeKnowledgeReview?.output) return;
   const { document_id: documentId, output } = activeKnowledgeReview;
@@ -3248,30 +3269,6 @@ $("#knowledge-documents-list").addEventListener("change", async (event) => {
   box.closest(".knowledge-chunk").classList.toggle("is-off", !box.checked);
   const label = box.closest(".knowledge-output-review")?.querySelector("[data-chunks-off]");
   if (label) label.textContent = chunksOffLabel(output.chunks);
-});
-
-$("#knowledge-documents-list").addEventListener("submit", async (event) => {
-  const form = event.target.closest(".knowledge-access-form");
-  if (!form) return;
-  event.preventDefault();
-  const roles = [...form.querySelectorAll('input[name="allowed_roles"]:checked')].map((input) => input.value);
-  const status = form.querySelector("[data-access-status]");
-  const button = form.querySelector('button[type="submit"]');
-  if (!roles.length) {
-    status.textContent = "Select at least one role.";
-    return;
-  }
-  button.disabled = true;
-  status.textContent = "Saving…";
-  try {
-    await api(`/api/admin/knowledge-documents/${encodeURIComponent(form.dataset.documentId)}/access`, {
-      method: "PATCH", body: JSON.stringify({allowed_roles: roles}),
-    });
-    await refreshKnowledgeDocuments();
-  } catch (error) {
-    status.textContent = error.message;
-    button.disabled = false;
-  }
 });
 
 $("#parsed-chunk-form").addEventListener("submit", async (event) => {
@@ -4069,6 +4066,7 @@ $("#pdf-job-list").addEventListener("click", async (event) => {
 
 $("#knowledge-documents-list").addEventListener("click", (event) => {
   if (!event.target.closest("[data-open-pdf-jobs]")) return;
+  configDialog.close();
   selectWorkspaceTab("upload");
   $("#pdf-jobs").scrollIntoView({ block: "nearest" });
 });

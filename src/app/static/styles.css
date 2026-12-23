@@ -42,7 +42,6 @@
 .run-status.failed,.run-status.rate_limited{background:var(--danger-soft);color:var(--danger-ink)}
 .secondary-button{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font:600 11px "Be Vietnam Pro",sans-serif;cursor:pointer}
 .secondary-button:disabled{opacity:.55;cursor:wait}
-.knowledge-management-section>p{max-width:850px;color:var(--muted);font-size:11px;line-height:1.6}
 .knowledge-search-label{display:block;margin:18px 0 6px;color:var(--muted);font-size:11px;font-weight:600}
 .knowledge-search{width:min(520px,100%);height:38px;padding:0 11px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);font:12px "Be Vietnam Pro",sans-serif}
 .knowledge-filters{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}

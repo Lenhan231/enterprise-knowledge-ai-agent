@@ -1924,6 +1924,7 @@ settingForms.forEach((form) => form.addEventListener("input", (event) => {
   fillSlider(event.target);
   const off = event.target.name === "rerank_top" && event.target.value === "0";
   event.target.closest(".ss-card").querySelector("output").textContent = off ? "Off" : event.target.value;
+  if (form.id === "index-settings") showChunking();
   // Only the settings the current mode uses stay lit.
   const reranking = $("#search-settings").elements.rerank_top.value !== "0";
   ["embedding_top", "direct_top"].forEach((name) => {
@@ -1963,6 +1964,7 @@ settingForms.forEach((form) => {
     event.preventDefault();
     // The server saves all values at once; the other form's unsaved edits stay out.
     const values = { ...savedSearchSettings, ...Object.fromEntries(names().map((name) => [name, Number(form.elements[name].value)])) };
+    if (form.id === "index-settings") return void rechunk(values);
     try {
       await api("/api/admin/search-settings", { method: "PUT", body: JSON.stringify(values) });
       savedSearchSettings = values;
@@ -1988,6 +1990,7 @@ let vectorChanged = false; // a run has finished since this page was opened
 
 function showPipeline() {
   const { chunk_size, chunk_overlap, embedding_top, rerank_top, direct_top } = savedSearchSettings;
+  const jobShare = () => `${Math.floor(100 * job.done / (job.total || 1))}%`;
   const reranking = rerank_top !== 0;
   const { job, total, model, models } = vectorData || {};
   const modelName = models?.find((item) => item.id === model)?.label.replace("distilled (RQ2)", "RQ2") || "";
@@ -2000,9 +2003,9 @@ function showPipeline() {
     ask: "from the chat",
     done: "with sources",
     ocr: $("#ocr-engine").selectedOptions[0]?.textContent,
-    chunk: chunk_size && `${chunk_size} / ${chunk_overlap} tokens`,
-    store: job?.running ? `Re-embedding ${Math.floor(100 * job.done / (job.total || 1))}%`
-      : vectorData && `${vectorChanged ? "✓ Re-embedded" : `${formatNumber(total)} chunks`}\n${modelName}`,
+    chunk: job?.running && job.chunks ? `Re-chunking ${jobShare()}` : chunk_size && `${chunk_size} / ${chunk_overlap} tokens`,
+    store: job?.running && !job.chunks ? `Re-embedding ${jobShare()}`
+      : vectorData && `${vectorChanged ? (job.chunks ? `✓ ${formatNumber(total)} chunks` : "✓ Re-embedded") : `${formatNumber(total)} chunks`}\n${modelName}`,
     keys: pipelineKeys,
     rewrite: `${pipelineRewrite ? "On" : "Split only"}\n${pipelineRewriteModel}`.trim(),
     find: chunk_size && `top ${reranking ? embedding_top : direct_top}\n${modelName}`.trim(),
@@ -2255,7 +2258,7 @@ function hasUnsavedConfig() {
   const box = $("#answer-instruction-text");
   const rewrite = $("#rewrite-instruction");
   return box.value !== box.defaultValue || rewrite.value !== rewrite.defaultValue || $("#groq-key-value").value !== ""
-    || Object.entries(savedSearchSettings).some(([name, value]) => Number(settingInput(name).value) !== value);
+    || Object.entries(savedSearchSettings).some(([name, value]) => Number(settingInput(name).value) !== value && !(name.startsWith("chunk_") && vectorData?.job.running));
 }
 
 function closeConfig() {
@@ -2292,7 +2295,8 @@ function openConfig(node, showsTrial) {
   if (!configDialog.open) configDialog.showModal();
   configDialog.scrollTop = 0;
   if (showsTrial) return;
-  if (node.dataset.node === "store") void refreshVectorStore();
+  if (node.dataset.node === "store" || node.dataset.node === "chunk") void refreshVectorStore();
+  if (node.dataset.node === "chunk") void openChunking();
   if (node.dataset.node === "docs") void refreshKnowledgeDocuments().catch((error) => { $("#knowledge-documents-status").textContent = error.message; });
 }
 $("#config-close").addEventListener("click", closeConfig);
@@ -2400,10 +2404,80 @@ $("#rewrite-settings").addEventListener("submit", (event) => {
   });
 });
 
-function showVectorState(title, note, look = "") {
-  $("#vector-state").className = `vector-state ${look}`;
-  $("#vector-state b").textContent = title;
-  $("#vector-state small").textContent = note;
+function showVectorState(title, note, look = "", box = $("#vector-state")) {
+  box.className = `vector-state ${look}`;
+  box.querySelector("b").textContent = title;
+  box.querySelector("small").textContent = note;
+}
+
+function showVectorProgress(progress, running, job, total) {
+  progress.max = running ? job.total || total || 1 : 1;
+  progress.value = running ? job.done : 1;
+  progress.classList.toggle("is-ready", !running && !job.error);
+}
+
+// Token length of each document's saved text; from it the page counts the chunks a setting would give.
+let chunkLengths = null;
+
+function showChunking() {
+  const size = Number(settingInput("chunk_size").value), overlap = Number(settingInput("chunk_overlap").value);
+  const { job, total } = vectorData || {};
+  const running = Boolean(job?.running), allowed = overlap <= size - 32;
+  const shared = Math.min(overlap, size), stride = size - shared, scale = 100 / Math.max(1024, size + 2 * stride);
+  $("#chunk-bars").innerHTML = [0, 1, 2].map((index) => `<div style="margin-left:${index * stride * scale}%;width:${size * scale}%"><i style="width:${index ? 100 * shared / size : 0}%"></i><span>${index + 1}</span></div>`).join("");
+  let after = "…";
+  if (chunkLengths) {
+    const window = Math.min(size, chunkLengths.window);
+    after = formatNumber(chunkLengths.lengths.reduce((sum, length) => sum + (length <= window ? 1 : Math.ceil((length - window) / Math.min(window, stride)) + 1), 0));
+  }
+  const changed = size !== savedSearchSettings.chunk_size || overlap !== savedSearchSettings.chunk_overlap;
+  $("#chunks-now").textContent = vectorData ? formatNumber(total) : "…";
+  $("#chunks-now-setting").textContent = `chunks · ${savedSearchSettings.chunk_size} / ${savedSearchSettings.chunk_overlap}`;
+  $("#chunks-after").textContent = allowed ? after : "–";
+  $("#chunks-after").classList.toggle("is-new", changed);
+  $("#chunks-after-setting").textContent = allowed ? `chunks · ${size} / ${overlap}` : "Overlap must be at least 32 tokens below the chunk size";
+  $("#chunk-rerank").textContent = `${size > 448 ? "With the question added, a full chunk is too long for the reranker, so it reads each one in two parts." : "The reranker can usually read each chunk in one part, which is faster."} Chunks you turned off are turned on again.`;
+  $("#rechunk").disabled = running || !allowed || !vectorData || Boolean(chunkLengths?.without_text);
+  $("#rechunk").textContent = running && job.chunks ? "Re-chunking…" : "Re-chunk all";
+  ["chunk_size", "chunk_overlap"].forEach((name) => { settingInput(name).disabled = running; });
+  $("#index-settings-reset").disabled = running;
+  if (!vectorData) return;
+  const box = $("#chunk-state");
+  if (running && !job.chunks) showVectorState("Re-embedding is running", "Wait until it is done, then re-chunk.", "is-running", box);
+  else if (running) showVectorState(job.total ? `Embedding ${formatNumber(job.done)} of ${formatNumber(job.total)} new chunks` : "Cutting the saved text", "Search still uses the old chunks.", "is-running", box);
+  else if (chunkLengths?.without_text) showVectorState("Some documents cannot be cut again", `${formatNumber(chunkLengths.without_text)} have no saved text. Remove them or upload them again first.`, "is-failed", box);
+  else if (job.error && job.chunks) showVectorState("Re-chunking stopped", job.error, "is-failed", box);
+  else showVectorState(`All documents use ${savedSearchSettings.chunk_size} / ${savedSearchSettings.chunk_overlap}`, "No upload or OCR needed: the text already read is kept.", "is-ready", box);
+  showVectorProgress($("#chunk-progress"), running, job, total);
+}
+
+async function openChunking() {
+  const job = vectorData?.job;
+  if (job?.running && job.chunks) showSearchSettings({ chunk_size: job.chunks[0], chunk_overlap: job.chunks[1] });
+  chunkLengths = null;
+  showChunking();
+  try {
+    chunkLengths = await api("/api/admin/chunk-lengths");
+  } catch (error) {
+    $("#index-settings-status").textContent = error.message;
+  }
+  showChunking();
+}
+
+async function rechunk({ chunk_size, chunk_overlap }) {
+  if (!window.confirm(`Cut every document again at ${chunk_size} / ${chunk_overlap} and embed it? All current chunks are replaced when it is done.`)) return;
+  $("#rechunk").disabled = true;
+  $("#index-settings-status").textContent = "";
+  vectorChanged = false;
+  try {
+    const job = await api("/api/admin/re-chunk", { method: "POST", body: JSON.stringify({ chunk_size, chunk_overlap }) });
+    vectorData = { ...vectorData, job: { ...job, running: true } }; // a very short run may already be over
+    showChunking();
+    await refreshVectorStore();
+  } catch (error) {
+    $("#rechunk").disabled = false;
+    $("#index-settings-status").textContent = error.message;
+  }
 }
 
 function showVectorStore() {
@@ -2415,16 +2489,14 @@ function showVectorStore() {
   select.innerHTML = models.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}${item.id === model ? " (in use)" : ""}</option>`).join("");
   select.value = picked;
   select.disabled = $("#vector-reembed").disabled = job.running;
-  $("#vector-reembed").textContent = job.running ? "Re-embedding…" : "Re-embed all";
+  $("#vector-reembed").textContent = job.running && !job.chunks ? "Re-embedding…" : "Re-embed all";
   const name = models.find((item) => item.id === model)?.label || model;
-  if (job.running) showVectorState(`Re-embedding ${formatNumber(job.done)} of ${formatNumber(job.total || total)} chunks`, "Search still uses the old vectors.", "is-running");
-  else if (job.error) showVectorState("Re-embedding stopped", job.error, "is-failed");
+  if (job.running && job.chunks) showVectorState("Re-chunking is running", "Search still uses the old chunks.", "is-running");
+  else if (job.running) showVectorState(`Re-embedding ${formatNumber(job.done)} of ${formatNumber(job.total || total)} chunks`, "Search still uses the old vectors.", "is-running");
+  else if (job.error && !job.chunks) showVectorState("Re-embedding stopped", job.error, "is-failed");
   else showVectorState(`${formatNumber(total)} of ${formatNumber(total)} chunks embedded`,
     `${name} · ${formatNumber(documents)} document${documents === 1 ? "" : "s"}${embedded_at ? ` · ${formatDateTime(embedded_at)}` : ""}`, "is-ready");
-  const progress = $("#vector-progress");
-  progress.max = job.running ? job.total || total || 1 : 1;
-  progress.value = job.running ? job.done : 1;
-  progress.classList.toggle("is-ready", !job.running && !job.error);
+  showVectorProgress($("#vector-progress"), job.running, job, total);
   const number = (value) => `${value < 0 ? "-" : " "}${Math.abs(value).toFixed(3)}`;
   $("#vector-chunks").innerHTML = chunks.map((chunk) => `<li class="${chunk.enabled ? "" : "is-off"}">
     <b>${formatNumber(chunk.chunk_index)}</b>
@@ -2442,9 +2514,15 @@ async function refreshVectorStore() {
   try {
     const data = await api(`/api/admin/vector-database?offset=${offset}`);
     if (offset !== vectorOffset) return; // another page was asked for meanwhile
-    if (vectorData?.job.running && !data.job.running && !data.job.error) vectorChanged = true;
+    const finished = vectorData?.job.running && !data.job.running;
+    if (finished && !data.job.error) vectorChanged = true;
     vectorData = data;
+    if (finished && data.job.chunks && !data.job.error) {
+      await refreshSearchSettings();
+      if (offset) { vectorOffset = 0; return void refreshVectorStore(); }
+    }
     showVectorStore();
+    showChunking();
     showPipeline();
   } catch (error) {
     showVectorState("Could not read the vector database", error.status === 404 ? "The server is still updating. Try again in a few minutes." : error.message, "is-failed");

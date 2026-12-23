@@ -44,7 +44,7 @@ def run(database, embed):
          patch.object(reembedding, "EmbeddingService", return_value=service), \
          patch.object(reembedding.time, "sleep"), \
          patch.object(search_settings, "save_embedding_model") as save:
-        reembedding._state.update(running=True, done=0, total=0, model="new", error="")
+        reembedding._state.update(running=True, done=0, total=0, model="new", error="", chunks=None)
         reembedding._run("new")
     return save
 
@@ -55,7 +55,8 @@ def test_every_passage_is_switched_together_with_the_model():
     assert [parameters[1] for parameters in database.updates] == [[1, 2, 3]]  # passage 3 came during the run
     assert database.updates[0][2] == ["[97.0]", "[98.0]", "[99.0]"]
     save.assert_called_once()
-    assert reembedding.status() == {"running": False, "done": 3, "total": 3, "model": "new", "error": ""}
+    assert reembedding.status() == {"running": False, "done": 3, "total": 3, "model": "new", "error": "",
+                                    "chunks": None}
 
 
 def test_a_failure_leaves_the_old_vectors_and_model():

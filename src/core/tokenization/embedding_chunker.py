@@ -53,9 +53,8 @@ def _window_size(token_counter: TokenCounter, max_sequence_tokens: int, model_na
     return max_sequence_tokens + 4 - token_counter.tokenizer.num_special_tokens_to_add(pair=False) - passage_prefix
 
 
-def _filled_chunks(parser_chunks, token_counter, max_sequence_tokens, model_name, chunk_size, chunk_overlap):
-    """Every chunk has the configured length: the document's blocks are joined and cut into equal windows, so a
-    chunk may span several sections or pages. It keeps the page and section where it starts."""
+def _joined_blocks(parser_chunks) -> tuple[str, list[tuple[int, dict]]]:
+    """The document as one text, and where each parser chunk starts in it."""
     text, starts = "", []
     for parser_chunk in parser_chunks:
         block = parser_chunk.get("text", parser_chunk.get("content", ""))
@@ -65,6 +64,20 @@ def _filled_chunks(parser_chunks, token_counter, max_sequence_tokens, model_name
         starts.append((len(text), dict(parser_chunk.get("metadata") or {})))
         # One running line: the lines an OCR pass or parser produced are separated by "|", not by newlines.
         text += " | ".join(line.strip() for line in block.splitlines() if line.strip())
+    return text, starts
+
+
+def filled_length(parser_chunks, token_counter: TokenCounter, max_sequence_tokens: int, model_name: str) -> tuple[int, int]:
+    """Tokens in the joined document and the longest window, enough to count its chunks at any setting."""
+    text, _ = _joined_blocks(parser_chunks)
+    encoded = token_counter.tokenizer(text, add_special_tokens=False, truncation=False, verbose=False)
+    return len(encoded["input_ids"]), _window_size(token_counter, max_sequence_tokens, model_name)
+
+
+def _filled_chunks(parser_chunks, token_counter, max_sequence_tokens, model_name, chunk_size, chunk_overlap):
+    """Every chunk has the configured length: the document's blocks are joined and cut into equal windows, so a
+    chunk may span several sections or pages. It keeps the page and section where it starts."""
+    text, starts = _joined_blocks(parser_chunks)
     if not text:
         return []
     window = _window_size(token_counter, max_sequence_tokens, model_name)

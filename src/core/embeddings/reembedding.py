@@ -1,4 +1,5 @@
-"""Compute every indexed passage's vector again with another model, then switch the whole system to it at once."""
+"""Compute every indexed passage's vector again, with another model or after cutting the saved text into other
+chunks, then switch the whole system to the result at once."""
 
 import logging
 import os
@@ -8,6 +9,7 @@ import time
 from datetime import datetime, timezone
 
 import numpy as np
+from psycopg.types.json import Jsonb
 
 from core.database import search_settings
 from core.database.connection_limit import close_database_connection, connect_database
@@ -20,7 +22,7 @@ BATCH = 4
 index_lock = threading.Lock()
 # shortcut: progress and new vectors live in this one API process; a restart drops the run and keeps the old
 # vectors. Move them to a table if API workers are added or the store passes about 100,000 passages.
-_state = {"running": False, "done": 0, "total": 0, "model": "", "error": ""}
+_state = {"running": False, "done": 0, "total": 0, "model": "", "error": "", "chunks": None}
 _vectors: dict[int, np.ndarray] = {}
 _start_lock = threading.Lock()
 
@@ -29,27 +31,32 @@ def status() -> dict:
     return dict(_state)
 
 
-def start(model: str) -> None:
+def start(model: str, chunks: tuple[int, int] | None = None) -> None:
+    """Embed again with `model`; with `chunks` (size, overlap) cut every document again first."""
     with _start_lock:
         if _state["running"]:
-            raise RuntimeError("Re-embedding is already running")
+            raise RuntimeError(("Re-chunking" if _state["chunks"] else "Re-embedding") + " is already running")
         _vectors.clear()
-        _state.update(running=True, done=0, total=0, model=model, error="")
-    threading.Thread(target=_run, args=(model,), daemon=True).start()
+        _state.update(running=True, done=0, total=0, model=model, error="", chunks=chunks)
+    threading.Thread(target=_run, args=(model, chunks), daemon=True).start()
 
 
-def _run(model: str) -> None:
+def _run(model: str, chunks: tuple[int, int] | None = None) -> None:
     connection = None
     try:
         connection = connect_database(autocommit=True)
         service = EmbeddingService(model)
+        if chunks:
+            _rechunk(connection, service, *chunks)
+            return
         _embed_missing(connection, service)
         with index_lock:
             _embed_missing(connection, service)  # passages indexed while the first pass ran
             _switch(connection, model)
     except Exception:
         _log.exception("Re-embedding with %s stopped; the previous vectors stay in use", model)
-        _state["error"] = "Re-embedding stopped. Search still uses the previous vectors."
+        _state["error"] = ("Re-chunking stopped. Search still uses the previous chunks." if chunks
+                           else "Re-embedding stopped. Search still uses the previous vectors.")
     finally:
         if connection is not None:
             close_database_connection(connection)
@@ -96,6 +103,86 @@ def _switch(connection, model: str) -> None:
         if left := cursor.fetchone()[0]:
             raise RuntimeError(f"{left} passages were indexed by another server during the switch")
         search_settings.save_embedding_model(cursor, model, datetime.now(timezone.utc).isoformat())
+    search_settings.forget()
+
+
+def _saved_texts(connection) -> list[tuple[str, str, list[dict]]]:
+    """Every indexed document: its id, file name and the text kept from parsing (empty when none was kept)."""
+    documents = connection.execute("""SELECT metadata->>'document_id', max(document_name) FROM public.document_chunks
+                                      GROUP BY 1 ORDER BY 1""").fetchall()
+    return [(document_id, name, [{"text": text, "metadata": metadata} for text, metadata in connection.execute(
+        """SELECT content, metadata FROM public.document_parser_chunks
+           WHERE document_id = %s ORDER BY chunk_index""", (document_id,)).fetchall()])
+            for document_id, name in documents]
+
+
+def chunk_lengths() -> dict:
+    """Token length of every indexed document, so the page can show how many chunks a setting gives."""
+    from core.tokenization.embedding_chunker import filled_length
+    from core.tokenization.token_counter import TokenCounter
+
+    service = EmbeddingService(search_settings.embedding_model())
+    connection = connect_database(autocommit=True)
+    try:
+        texts = [blocks for _, _, blocks in _saved_texts(connection)]
+    finally:
+        close_database_connection(connection)
+    counter = TokenCounter(service.model_name)
+    lengths = [filled_length(blocks, counter, service.max_sequence_length, service.model_name) for blocks in texts if blocks]
+    return {"lengths": [length for length, _ in lengths], "window": lengths[0][1] if lengths else 0,
+            "without_text": sum(not blocks for blocks in texts)}
+
+
+def _rechunk(connection, service, size: int, overlap: int) -> None:
+    from core.tokenization.embedding_chunker import build_embedding_chunks
+    from core.tokenization.token_counter import TokenCounter
+
+    counter = TokenCounter(service.model_name)
+    vectors: dict[str, list[float]] = {}
+
+    def cut_and_embed():
+        documents = []
+        for document_id, name, blocks in _saved_texts(connection):
+            chunks = build_embedding_chunks(blocks, counter, service.max_sequence_length, service.model_name,
+                                            chunk_size=size, chunk_overlap=overlap, fill=True)
+            if not chunks:
+                raise RuntimeError(f"No saved text for {document_id}")
+            documents.append((document_id, name, chunks))
+        texts = [chunk["text"] for _, _, chunks in documents for chunk in chunks]
+        missing = [text for text in dict.fromkeys(texts) if text not in vectors]
+        _state.update(total=len(texts), done=len(texts) - len(missing))
+        for start_at in range(0, len(missing), BATCH):
+            batch = missing[start_at:start_at + BATCH]
+            vectors.update(zip(batch, _embed(service, batch), strict=True))
+            _state["done"] += len(batch)
+        return documents
+
+    cut_and_embed()
+    with index_lock:
+        # Again for documents added or removed during the first pass; everything already embedded is reused.
+        _replace_chunks(connection, cut_and_embed(), vectors, size, overlap)
+
+
+def _replace_chunks(connection, documents, vectors, size: int, overlap: int) -> None:
+    with connection.transaction(), connection.cursor() as cursor:
+        cursor.execute("SELECT document_id, allowed_roles FROM public.documents WHERE document_id = ANY(%s) FOR UPDATE",
+                       ([document_id for document_id, _, _ in documents],))
+        roles = dict(cursor.fetchall())  # a document deleted meanwhile is missing here and stays deleted
+        cursor.execute("DELETE FROM public.document_chunks WHERE metadata->>'document_id' = ANY(%s)", (list(roles),))
+        for document_id, name, chunks in documents:
+            if document_id not in roles:
+                continue
+            cursor.executemany(
+                """INSERT INTO public.document_chunks (document_name, chunk_index, content, metadata, embedding)
+                   VALUES (%s, %s, %s, %s, %s::vector)""",
+                [(name, index, chunk["text"],
+                  Jsonb({**chunk["metadata"], "document_id": document_id, "allowed_roles": roles[document_id]}),
+                  "[" + ",".join(map(str, vectors[chunk["text"]])) + "]") for index, chunk in enumerate(chunks)])
+        cursor.execute("SELECT count(*) FROM public.document_chunks WHERE (metadata->>'document_id' = ANY(%s)) IS NOT TRUE",
+                       (list(roles),))
+        if left := cursor.fetchone()[0]:
+            raise RuntimeError(f"{left} passages belong to documents this run did not cut")
+        search_settings.save_chunking(cursor, size, overlap, datetime.now(timezone.utc).isoformat())
     search_settings.forget()
 
 

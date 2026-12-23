@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=redesign-20261115a">
-  <link rel="stylesheet" href="/static/redesign.css?v=pipeline-20261223k">
+  <link rel="stylesheet" href="/static/redesign.css?v=pipeline-20261223l">
   <link rel="stylesheet" href="/static/neutral.css?v=rq2link-20261220">
   <script>
     (function() {
@@ -562,7 +562,7 @@
               <button type="button" id="vector-reembed" class="primary-button" disabled>Re-embed all</button>
             </div>
             <div id="vector-state" class="vector-state"><span class="vector-tick" aria-hidden="true"></span><div role="status"><b></b><small></small></div></div>
-            <progress id="vector-progress" max="1" value="0" aria-label="Chunks embedded"></progress>
+            <progress id="vector-progress" class="vector-progress" max="1" value="0" aria-label="Chunks embedded"></progress>
             <ul id="vector-chunks" class="vector-chunks"></ul>
             <footer>
               <span id="vector-range"></span>
@@ -595,7 +595,7 @@
             </footer>
           </form>
           <form id="index-settings" class="search-settings" hidden>
-            <header><h3>Chunking</h3><p>Administrator only. Applies to files uploaded from now on.</p></header>
+            <header><h3>Chunking</h3><p>Administrator only. Cuts every document into overlapping passages, then embeds them.</p></header>
             <div class="ss-grid">
               <div class="ss-card">
                 <div class="ss-top"><label for="ss-chunk_size">Chunk size</label><span class="ss-when">tokens</span></div>
@@ -612,10 +612,20 @@
                 <p>Shared between neighbouring windows.</p>
               </div>
             </div>
+            <div id="chunk-bars" class="chunk-bars" aria-hidden="true"></div>
+            <p class="try-hint">The solid blue part repeats the end of the chunk before it.</p>
+            <div class="chunk-count">
+              <div><small>Now</small><b id="chunks-now"></b><small id="chunks-now-setting"></small></div>
+              <span aria-hidden="true">→</span>
+              <div><small>After</small><b id="chunks-after"></b><small id="chunks-after-setting"></small></div>
+            </div>
+            <p id="chunk-rerank" class="try-hint"></p>
+            <div id="chunk-state" class="vector-state"><span class="vector-tick" aria-hidden="true"></span><div role="status"><b></b><small></small></div></div>
+            <progress id="chunk-progress" class="vector-progress" max="1" value="0" aria-label="New chunks embedded"></progress>
             <footer>
               <span id="index-settings-status" role="status"></span>
               <button type="button" id="index-settings-reset" class="secondary-button">Use defaults</button>
-              <button type="submit" class="primary-button">Save changes</button>
+              <button type="submit" id="rechunk" class="primary-button">Re-chunk all</button>
             </footer>
           </form>
           <form id="search-settings" class="search-settings" hidden>
@@ -829,7 +839,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=pipeline-20261223k" defer></script>
+  <script src="/static/app.js?v=pipeline-20261223l" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

@@ -1137,10 +1137,17 @@
 .is-failed .vector-tick{background:var(--danger);color:#fff}.is-failed .vector-tick::before{content:"!"}
 .is-running .vector-tick{border:3px solid var(--line-strong);border-top-color:var(--accent);background:none;animation:vector-spin .9s linear infinite}
 @keyframes vector-spin{to{transform:rotate(1turn)}}
-#vector-progress{appearance:none;display:block;width:100%;height:8px;margin-top:14px;border:0;border-radius:4px;background:var(--surface-3);overflow:hidden}
-#vector-progress::-webkit-progress-bar{background:var(--surface-3)}
-#vector-progress::-webkit-progress-value{background:var(--accent)}#vector-progress::-moz-progress-bar{background:var(--accent)}
-#vector-progress.is-ready::-webkit-progress-value{background:#1f9d55}#vector-progress.is-ready::-moz-progress-bar{background:#1f9d55}
+.vector-progress{appearance:none;display:block;width:100%;height:8px;margin-top:14px;border:0;border-radius:4px;background:var(--surface-3);overflow:hidden}
+.vector-progress::-webkit-progress-bar{background:var(--surface-3)}
+.vector-progress::-webkit-progress-value{background:var(--accent)}.vector-progress::-moz-progress-bar{background:var(--accent)}
+.vector-progress.is-ready::-webkit-progress-value{background:#1f9d55}.vector-progress.is-ready::-moz-progress-bar{background:#1f9d55}
+.chunk-bars{display:grid;gap:6px;margin-top:20px}
+.chunk-bars div{position:relative;height:28px;border-radius:7px;background:color-mix(in srgb,var(--accent) 28%,var(--surface));overflow:hidden}
+.chunk-bars i{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--accent) 70%,var(--surface))}
+.chunk-bars span{position:absolute;top:5px;right:10px;font-size:13px;line-height:18px}
+.chunk-count{display:grid;grid-template-columns:1fr auto 1fr;gap:20px;align-items:center;margin-top:16px;padding:14px 18px;border:1px solid var(--line);border-radius:14px}
+.chunk-count b{display:block;font-size:26px;line-height:1.25}.chunk-count small,.chunk-count>span{color:var(--muted);font-size:13px}
+.chunk-count .is-new{color:var(--accent-ink)}
 .vector-chunks{margin:20px 0 0;padding:0;list-style:none;border:1px solid var(--line);border-radius:12px}
 .vector-chunks:empty{display:none}
 .vector-chunks li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 14px}

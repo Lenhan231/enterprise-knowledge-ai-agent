@@ -197,6 +197,11 @@ def save_embedding_model(cursor, model: str, at: str) -> None:
     cursor.execute(_MERGE, (Jsonb({"embedding_model": model, "embedded_at": at}),))
 
 
+def save_chunking(cursor, size: int, overlap: int, at: str) -> None:
+    """In the caller's transaction, so the setting and the chunks change together. Call forget() after it commits."""
+    cursor.execute(_MERGE, (Jsonb({"chunk_size": size, "chunk_overlap": overlap, "embedded_at": at}),))
+
+
 def reranker() -> str:
     """The reranker an administrator chose; empty keeps the one the reranker service started with."""
     saved = _saved().get("reranker")

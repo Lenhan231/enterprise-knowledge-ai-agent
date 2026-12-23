@@ -1906,7 +1906,10 @@ def read_search_settings(user: dict = Depends(_require_admin)):
 @app.put("/api/admin/search-settings")
 def write_search_settings(values: dict, user: dict = Depends(_require_admin)):
     try:
-        return {"values": search_settings.save(values)}
+        # Chunking changes only together with the stored chunks, through /api/admin/re-chunk.
+        current = search_settings.load()
+        return {"values": search_settings.save({**values, "chunk_size": current["chunk_size"],
+                                                "chunk_overlap": current["chunk_overlap"]})}
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
 
@@ -2059,6 +2062,35 @@ def reembed_all(body: dict, request: Request, user: dict = Depends(_require_admi
         raise HTTPException(422, "Unknown embedding model")
     try:
         reembedding.start(body["model"])
+    except RuntimeError as error:
+        raise HTTPException(409, str(error)) from None
+    return reembedding.status()
+
+
+@app.get("/api/admin/chunk-lengths")
+def read_chunk_lengths(user: dict = Depends(_require_admin)):
+    from core.embeddings import reembedding
+
+    try:
+        return reembedding.chunk_lengths()
+    except Exception as error:
+        logger.exception("Could not measure the saved text")
+        raise HTTPException(503, "The saved text could not be read") from error
+
+
+@app.post("/api/admin/re-chunk", status_code=202)
+def rechunk_all(body: dict, request: Request, user: dict = Depends(_require_admin)):
+    """Cut every document's saved text again and embed it; searches keep the old chunks until all are ready."""
+    from core.embeddings import reembedding
+
+    _require_same_origin(request)
+    try:
+        values = search_settings.validate({**search_settings.load(), "chunk_size": body.get("chunk_size"),
+                                           "chunk_overlap": body.get("chunk_overlap")})
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    try:
+        reembedding.start(search_settings.embedding_model(), (values["chunk_size"], values["chunk_overlap"]))
     except RuntimeError as error:
         raise HTTPException(409, str(error)) from None
     return reembedding.status()

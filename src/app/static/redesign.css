@@ -1105,20 +1105,24 @@
 .configuration-page>header h2{margin:0}
 .configuration-page>header p{margin:4px 0 0;color:var(--muted)}
 :root .configuration-page{max-width:1240px}
-.pipeline{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:134px clamp(18px,1.7vw,32px);padding:44px 16px 46px}
+.pipeline{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:104px clamp(18px,1.7vw,32px);padding:44px 16px 46px}
 /* The two jobs of the pipeline, drawn as panels behind their nodes. */
 .pipeline{--zone:light-dark(#a04a6c,#d592ae)}
-.pipeline :is(.pipeline-lane:not(.is-answer),[data-node=docs],[data-node=ocr],[data-node=chunk],[data-node=store]){--zone:light-dark(#1f7286,#79bccd)}
-.pipeline-lane{position:relative;margin:-44px -16px -46px;border:1px solid color-mix(in srgb,var(--zone) 28%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--zone) 8%,var(--bg))}
+.pipeline :is(.pipeline-lane:not(.is-answer),[data-node=docs],[data-node=ocr],[data-node=chunk],[data-node=store],[data-to=ocr],[data-to=chunk],[data-to=store]){--zone:light-dark(#1f7286,#79bccd)}
+.pipeline-lane{position:relative;margin:-44px -16px -16px;border:1px solid color-mix(in srgb,var(--zone) 28%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--zone) 8%,var(--bg))}
+.pipeline-lane.is-answer{margin-bottom:-46px}
 .pipeline-lane span{position:absolute;top:13px;left:16px;color:var(--zone);font-size:13px;font-weight:600}
-.pipeline-node,.pipeline-wires{z-index:1}
+.pipeline-node{z-index:1}.pipeline-wires{z-index:2}
 .pipeline-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.pipeline-wires path{fill:none;stroke:light-dark(#a9afba,#66666e);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pipeline-wires g{--wire:color-mix(in srgb,var(--zone) 55%,var(--bg))}
+.pipeline-wires path{fill:none;stroke:var(--wire);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pipeline-wires .head{fill:var(--wire)}
+.pipeline-wires circle{fill:var(--bg);stroke:var(--wire);stroke-width:2}
 .pipeline-wires .is-unused{opacity:.45}
 .pipeline-wires .is-unused .wire{stroke-dasharray:2 5}
-.pipeline-wires .pulse{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:22 178;stroke-dashoffset:23;animation:pipeline-dot 6s linear calc(var(--turn-at)*.5s) infinite}
+.pipeline-wires .pulse{stroke:light-dark(var(--zone),color-mix(in srgb,var(--zone) 55%,#fff));stroke-width:3.5;stroke-dasharray:34 166;stroke-dashoffset:35;animation:pipeline-dot 6s linear calc(var(--turn-at)*.5s) infinite}
 .pipeline-wires .is-unused .pulse{display:none}
-@keyframes pipeline-dot{0%{stroke-dashoffset:23}12%,to{stroke-dashoffset:-101}}
+@keyframes pipeline-dot{0%{stroke-dashoffset:35}12%,to{stroke-dashoffset:-101}}
 @keyframes pipeline-dots{to{stroke-dashoffset:-50}}
 :root .pipeline-node{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-width:0;min-height:142px;padding:12px 2px 12px 11px;border:1px solid light-dark(#dcdfe5,#36363b);border-radius:12px;background:light-dark(#fff,#26262a);box-shadow:0 1px 2px #0002,0 6px 14px -10px #0005;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 :root button.pipeline-node:hover{border-color:var(--muted);transform:translateY(-2px);box-shadow:0 2px 4px #0002,0 14px 22px -12px #0007}
@@ -1233,8 +1237,8 @@
 .pipeline-node.is-ran::after{content:"✓";position:absolute;top:12px;right:12px;color:var(--ok-ink);font-size:15px;font-weight:700;line-height:34px;animation:tickIn .25s var(--ease) both}
 .pipeline-node.is-ran svg{background:color-mix(in srgb,var(--ok) 20%,transparent);stroke:var(--ok-ink)}
 .pipeline.is-running .pipeline-wires g:not(.is-past,.is-live){opacity:.45}.pipeline.is-running .pipeline-wires g:not(.is-live) .pulse{display:none}
-.pipeline-wires .is-past path:not(.pulse){stroke:var(--ok)}
-.pipeline-wires .is-live .pulse{display:inline;stroke-width:3;stroke-dasharray:18 32;animation:pipeline-dots .7s linear infinite}
+.pipeline-wires .is-past{--wire:var(--ok)}
+.pipeline-wires .is-live{--wire:var(--accent)}.pipeline-wires .is-live .wire{stroke-width:7;opacity:.3}.pipeline-wires .is-live .pulse{display:inline;stroke:var(--accent);stroke-width:3.5;stroke-dasharray:24 26;animation:pipeline-dots .7s linear infinite}
 .try-rewrite{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:center;margin-top:18px}
 .try-rewrite.is-single{grid-template-columns:minmax(0,1fr)}
 .try-rewrite>div{padding:16px 18px;border:1px solid var(--line);border-radius:14px}

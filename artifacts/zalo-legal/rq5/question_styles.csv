@@ -1,101 +1,101 @@
-question_id,style
-Q001,nodia
-Q002,genz
-Q003,std
-Q004,std
-Q005,typo
-Q006,std
-Q007,genz
-Q008,std
-Q009,genz
-Q010,std
-Q011,typo
-Q012,std
-Q013,std
-Q014,std
-Q015,nodia
-Q016,std
-Q017,genz
-Q018,std
-Q019,typo
-Q020,std
-Q021,genz
-Q022,std
-Q023,genz
-Q024,std
-Q025,genz
-Q026,std
-Q027,typo
-Q028,std
-Q029,genz
-Q030,std
-Q031,genz
-Q032,std
-Q033,std
-Q034,genz
-Q035,std
-Q036,nodia
-Q037,std
-Q038,typo
-Q039,std
-Q040,std
-Q041,std
-Q042,genz
-Q043,std
-Q044,typo
-Q045,std
-Q046,nodia
-Q047,std
-Q048,genz
-Q049,std
-Q050,std
-Q051,genz
-Q052,std
-Q053,typo
-Q054,std
-Q055,std
-Q056,std
-Q057,nodia
-Q058,genz
-Q059,std
-Q060,std
-Q061,typo
-Q062,std
-Q063,std
-Q064,std
-Q065,genz
-Q066,std
-Q067,genz
-Q068,std
-Q069,typo
-Q070,std
-Q071,std
-Q072,genz
-Q073,std
-Q074,std
-Q075,std
-Q076,genz
-Q077,std
-Q078,genz
-Q079,std
-Q080,std
-Q081,typo
-Q082,std
-Q083,std
-Q084,genz
-Q085,std
-Q086,std
-Q087,genz
-Q088,std
-Q089,typo
-Q090,std
-Q091,genz
-Q092,std
-Q093,genz
-Q094,nodia
-Q095,std
-Q096,std
-Q097,genz
-Q098,std
-Q099,typo
-Q100,std
+question_id,style,standard_spelling
+Q001,nodia,"Sao lưu cấu hình hệ thống mạng nội bộ ở xã, phường bên Khánh Hòa thì mấy lâu phải làm một lần vậy?"
+Q002,genz,Gửi file .exe qua mail cơ quan bên thi hành án Điện Biên có bị cấm không?
+Q003,std,
+Q004,std,
+Q005,typo,Lớp đào tạo bên Quản lý thi hành án dân sự bế mạc xong thì bao nhiêu ngày phải quyết toán kinh phí?
+Q006,std,
+Q007,genz,Viên chức Viện Khoa học Tổ chức nhà nước phải kiểm tra hệ thống văn bản mỗi ngày mấy lần mới đủ?
+Q008,std,
+Q009,genz,Sở Tư pháp Hà Tĩnh: không đủ tiêu chuẩn mà muốn xin xe cơ quan đi công tác thì đoàn phải mấy người trở lên?
+Q010,std,
+Q011,typo,Hồ sơ lưu trữ có thời hạn ở Sở Nội vụ Lạng Sơn giữ lâu nhất là bao nhiêu năm?
+Q012,std,
+Q013,std,
+Q014,std,
+Q015,nodia,Quy trình đăng ký thường trú của công an Khánh Hòa dựa trên Luật Cư trú số mấy?
+Q016,std,
+Q017,genz,"Trong Odoo có mấy cách để đưa chi phí lên hệ thống, kể ra?"
+Q018,std,
+Q019,typo,"Kế hoạch nghỉ việc (offboarding) mặc định của Odoo có mấy bước, nếu có cài Đội xe thì sao?"
+Q020,std,
+Q021,genz,Tự bỏ tiền túi ra rồi muốn công ty hoàn lại thì dùng mục Đơn thanh toán trong app Phê duyệt được không?
+Q022,std,
+Q023,genz,Cookie tạm thời của Wikimedia khi nào mất?
+Q024,std,
+Q025,genz,"Định lấy bản đồ Wikimedia gắn vào app bán hàng của shop mình, được không?"
+Q026,std,
+Q027,typo,"Odoo kết nối được với mấy hãng vận chuyển bên ngoài, là những hãng nào?"
+Q028,std,
+Q029,genz,Màn hình cho khách xem ở quầy POS tối thiểu bao nhiêu inch mới dùng được?
+Q030,std,
+Q031,genz,"Chứng chỉ của nhân viên hiện màu cam là sao, có nghiêm trọng không?"
+Q032,std,
+Q033,std,
+Q034,genz,Quyên góp cho Wiki xong có bị bán thông tin cho bên khác không?
+Q035,std,
+Q036,nodia,"Tạo phiếu dịch vụ cho xe trong Odoo thì bắt buộc điền mấy ô, là ô nào?"
+Q037,std,
+Q038,typo,"Lỡ lộ mã ví điện tử rồi, có đổi lại được không?"
+Q039,std,
+Q040,std,
+Q041,std,
+Q042,genz,Chỉ cách cấp quyền portal (cổng thông tin) cho khách trong Odoo.
+Q043,std,
+Q044,typo,Tạo phòng ban mới trong Odoo làm sao?
+Q045,std,
+Q046,nodia,Muốn tạo yêu cầu báo giá mới gửi nhà cung cấp thì bấm vào đâu?
+Q047,std,
+Q048,genz,Khách trả hàng hư cần sửa thì quy trình xử lý từ đầu đến cuối là sao?
+Q049,std,
+Q050,std,
+Q051,genz,"Mai có việc gấp xin nghỉ 1 ngày thì phải báo ai, ở bên thi hành án Lai Châu?"
+Q052,std,
+Q053,typo,Đăng tin tuyển vị trí mới trên Odoo bấm chỗ nào?
+Q054,std,
+Q055,std,
+Q056,std,
+Q057,nodia,"Trong danh mục cắt giảm thời gian của Sở Nông nghiệp và Môi trường, thẩm định báo cáo đánh giá tác động môi trường được rút từ mấy ngày xuống mấy ngày?"
+Q058,genz,"Nghỉ việc rồi, xin trợ cấp thất nghiệp bên Sở Nội vụ bao lâu mới xong?"
+Q059,std,
+Q060,std,
+Q061,typo,Công nhận trường tiểu học đạt chuẩn quốc gia ở An Giang mất bao lâu?
+Q062,std,
+Q063,std,
+Q064,std,
+Q065,genz,Thời gian trung bình giữa 2 lần máy hư tính bằng giờ hay ngày?
+Q066,std,
+Q067,genz,"Công ty đặt mức 15 phút có lợi cho công ty, tan làm 5h mà 5h14 mới bấm ra thì có được tính tăng ca không?"
+Q068,std,
+Q069,typo,Đơn nghỉ phép màu xanh lá với màu vàng khác gì nhau?
+Q070,std,
+Q071,std,
+Q072,genz,"Mới mua 1 ô tô và 1 xe máy ở Khánh Hòa, đăng ký lần đầu mỗi xe thì ra đâu?"
+Q073,std,
+Q074,std,
+Q075,std,
+Q076,genz,"Wikimedia giữ thông tin cá nhân của mình khoảng mấy ngày, và muốn đổi chính sách thì phải hỏi ý kiến mọi người ít nhất bao lâu?"
+Q077,std,
+Q078,genz,"Lái xe đi làm 48 dặm thì Odoo tính ra bao nhiêu tiền, và công ty có thể trả lại qua đường nào?"
+Q079,std,
+Q080,std,
+Q081,typo,Khiếu nại lần đầu và lần hai ở Thanh tra Ninh Bình thì hạn giải quyết là bao nhiêu ngày?
+Q082,std,
+Q083,std,
+Q084,genz,"Đặt cơm trưa trên Odoo thì bị trừ tiền ở đâu, và lúc cơm tới thì mình được báo bằng cách nào?"
+Q085,std,
+Q086,std,
+Q087,genz,
+Q088,std,
+Q089,typo,
+Q090,std,
+Q091,genz,
+Q092,std,
+Q093,genz,
+Q094,nodia,
+Q095,std,
+Q096,std,
+Q097,genz,
+Q098,std,
+Q099,typo,
+Q100,std,

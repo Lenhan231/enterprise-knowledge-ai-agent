@@ -1,6 +1,25 @@
 # RQ5: Tài liệu doanh nghiệp qua toàn bộ luồng upload
 
-> **BẢN NHÁP 23/12/2026.** Đã có 100 tài liệu, 100 câu hỏi (AI viết, ba người duyệt hai vòng) và 7 lượt chạy của phần 1; chưa tính điểm khi viết dòng này. Cách chấm được đổi sau khi chạy nhưng trước khi tính điểm, xem mục "Cách chấm".
+> **Trạng thái 23/12/2026.** Xong phần 1 (7 cấu hình) và phần 2 (rewrite), trừ tốc độ của B và E trên VPS đang đo. Chưa làm phần 3 (câu trả lời của LLM). Số đầy đủ: [ket-qua.md](ket-qua.md).
+
+## Kết quả chính
+
+nDCG@10 trên 85 câu có đáp án. Thời gian là median mỗi câu của bước tìm và rerank, chưa gồm LLM, mạng và database.
+
+| Mã | Không rewrite | Có rewrite | Hiệu, CI 95% | GPU nhà (s) | CPU nhà (s) | CPU VPS (s) |
+|---|---|---|---|---|---|---|
+| B | 0.736 | 0.767 | +0.032 [−0.011; 0.077] | 0.82 | 50.0 | đang đo |
+| C | 0.698 | 0.738 | +0.040 [0.003; 0.080] | 0.23 | 5.2 | 12.2 |
+| E | 0.664 | 0.718 | +0.054 [0.005; 0.107] | 0.81 | 51.4 | đang đo |
+| D | 0.621 | 0.698 | +0.077 [0.034; 0.125] | 0.22 | 5.1 | 11.0 |
+| S0 | 0.599 | 0.643 | +0.045 [−0.003; 0.100] | 0.22 | 5.2 | 13.3 |
+| F | 0.526 | 0.567 | +0.041 [−0.000; 0.085] | 0.02 | 0.15 | 0.43 |
+| G | 0.453 | 0.520 | +0.067 [0.024; 0.114] | 0.01 | 0.04 | 0.14 |
+
+- **D so với S0** (so sánh chính, không rewrite): +0.023, CI 95% [−0.051; 0.090]. Dự đoán "D hơn S0" chưa được xác nhận.
+- **Theo luật chọn cấu hình ở phần 2 thì ra C:** B cao nhất, nhưng CI của B − C chứa 0 ([−0.012; 0.086]) và C nhanh hơn. Nhóm chưa chốt.
+- **Rewrite** giúp chủ yếu ở câu teencode, sai chính tả, không dấu. Phần này là thăm dò.
+- Các cột thời gian là lượt không rewrite: GPU 100 câu, CPU 10 câu. Câu đã viết lại: [questions-rewritten.csv](questions-rewritten.csv).
 
 ## Câu hỏi
 
@@ -41,7 +60,7 @@ B đến G giữ mã của bảng độ trễ RQ4. RQ2 và RQ3 dùng seed 42, l�
 
 Hiệu hai cấu hình: bootstrap theo cặp, gom cụm theo tài liệu, CI 95%. Tách thêm PDF có chữ với scan/ảnh.
 
-**Phần cứng:** tổng thời gian mỗi câu (median, p95); mã hóa câu hỏi; tìm; rerank; số cặp rerank mỗi câu; VRAM đỉnh (không gồm chỉ mục); dung lượng chỉ mục; thời gian mã hóa kho; số tham số. Đo trên GPU (100 câu, FP16) và CPU 4 luồng (10 câu, FP32), từng câu một. Máy chạy là RTX 2060, nên không ghép chung bảng với số T4 của RQ4.
+**Phần cứng:** tổng thời gian mỗi câu (median, p95); mã hóa câu hỏi; tìm; rerank; số cặp rerank mỗi câu; VRAM đỉnh (không gồm chỉ mục); dung lượng chỉ mục; thời gian mã hóa kho; số tham số. Đo trên GPU (100 câu, FP16) và CPU 4 luồng (10 câu, FP32), từng câu một. Đo thêm trên CPU của VPS (10 câu, 5 luồng như production, web vẫn chạy). Máy chạy là RTX 2060, nên không ghép chung bảng với số T4 của RQ4.
 
 ## Phần 2: bước rewrite, tắt và bật trên cả 7 cấu hình
 

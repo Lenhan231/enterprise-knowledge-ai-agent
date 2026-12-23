@@ -123,6 +123,11 @@ if [ "$before" != "$target" ]; then
         # chunking and document-processing pin their packages in their own Dockerfiles.
         for service in backend-api retrieval-api embeddings reranker; do add_build_service "$service"; done
         ;;
+      src/core/services/usage.py)
+        # Every service reports its own usage, the chunking worker included.
+        for service in "${all_services[@]}"; do add_build_service "$service"; done
+        ;;
+      src/core/services/server_status.py) add_build_service backend-api ;;
       src/core/services/*|src/core/latency.py|src/document_processing/diagnostics.py)
         # The API runtime and its helpers are copied into every API image.
         for service in backend-api document-processing retrieval-api embeddings reranker; do add_build_service "$service"; done

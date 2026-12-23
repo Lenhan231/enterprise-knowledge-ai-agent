@@ -86,6 +86,7 @@ function selectWorkspaceTab(name) {
     void refreshRewrite();
     void refreshReranker();
     void refreshVectorStore();
+    void refreshServer();
   }
   $("#workspace-main").classList.toggle("invoice-review-active", name === "invoice-review");
   const isKnowledgeTab = name === "knowledge";
@@ -2030,6 +2031,65 @@ function drawPipelineWires() {
     }).join("") + '<circle r="5" hidden></circle>';
   showTrial();
 }
+
+// Two readings of the server's counters give the CPU use between them.
+const SERVER_COLORS = ["#a06bf0", "#e58a1f", "#17a398", "#3d8bff", "#d9588f", "#8a94a6", "#c2a83e"];
+let serverReading = null;
+let serverTimer = 0;
+
+async function refreshServer() {
+  window.clearTimeout(serverTimer);
+  if (currentUser?.role !== "admin" || activeTab !== "configuration") return;
+  const before = serverReading;
+  if (!document.hidden) {
+    try {
+      serverReading = await api("/api/admin/server");
+      showServer(before);
+    } catch (error) {
+      $("#server-strip").hidden = true;
+      $("#server-body").innerHTML = `<p class="try-hint">${escapeHtml(error.message)}</p>`;
+    }
+  }
+  window.clearTimeout(serverTimer);
+  serverTimer = window.setTimeout(refreshServer, before ? 5000 : 1000);
+}
+
+function showServer(before) {
+  const { at, cores, memory, cpu, disk, services } = serverReading;
+  const size = (bytes) => bytes === null ? "–" : bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GB` : `${Math.round(bytes / 2 ** 20)} MB`;
+  const share = (part, whole) => Math.max(0, Math.min(100, Math.round(100 * part / whole)));
+  const age = (seconds) => seconds === null ? "–" : seconds < 3600 ? `${Math.floor(seconds / 60)} min` : seconds < 172800 ? `${Math.floor(seconds / 3600)} h` : `${Math.floor(seconds / 86400)} days`;
+  const busy = before && cpu.total > before.cpu.total ? share(1 - (cpu.idle - before.cpu.idle) / (cpu.total - before.cpu.total), 1) : null;
+  const meters = [["RAM", share(memory.used, memory.total), `${size(memory.used)} of ${size(memory.total)}`],
+    ["CPU", busy, `${cores} cores`], ["Disk", share(disk.used, disk.total), `${size(disk.used)} of ${size(disk.total)}`]];
+  const running = services.filter((service) => service.running).length;
+  const strip = $("#server-strip");
+  strip.hidden = false;
+  strip.classList.toggle("is-failed", running < services.length);
+  strip.querySelector("b").textContent = `${running} of ${services.length} services running`;
+  $("#server-meters").innerHTML = meters.map(([name, value]) => `<span>${name} <b>${value === null ? "…" : `${value}%`}</b><em class="${value >= 90 ? "is-high" : ""}"><i style="width:${value || 0}%"></i></em></span>`).join("");
+  if ($("#server-status").hidden) return;
+  const ring = ([name, value, note]) => `<div class="server-ring"><svg viewBox="0 0 100 100" role="img" aria-label="${name} ${value ?? "unknown"}%"><circle cx="50" cy="50" r="42"/><circle class="is-value${value >= 90 ? " is-high" : ""}" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${value || 0} 100" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle">${value === null ? "…" : `${value}%`}</text></svg><b>${name}</b><small>${note}</small></div>`;
+  const known = services.reduce((sum, service) => sum + (service.memory || 0), 0);
+  const rows = services.map((service, index) => {
+    const earlier = before?.services.find((item) => item.name === service.name);
+    // A restarted service counts from zero again, so its first reading has no rate.
+    const used = earlier && service.cpu_usec !== null && earlier.cpu_usec !== null && service.cpu_usec >= earlier.cpu_usec && at > before.at
+      ? share((service.cpu_usec - earlier.cpu_usec) / 1e6, (at - before.at) * cores) : null;
+    return `<li><i style="background:${SERVER_COLORS[index % SERVER_COLORS.length]}"></i><div><b>${escapeHtml(service.name)}</b><small>${escapeHtml(service.role)}</small></div>
+      <span class="${service.running ? "is-up" : "is-down"}">${service.running ? "running" : "not answering"}</span><span>${size(service.memory)}</span><span>CPU ${used === null ? "–" : `${used}%`}</span><span>up ${age(service.uptime)}</span></li>`;
+  }).join("");
+  $("#server-body").innerHTML = `<div class="server-rings">${meters.map(ring).join("")}</div>
+    <h4>Where the RAM goes</h4>
+    <div class="server-memory" aria-hidden="true">${services.map((service, index) => `<i style="flex-grow:${service.memory || 0};background:${SERVER_COLORS[index % SERVER_COLORS.length]}"></i>`).join("")}<i class="is-other" style="flex-grow:${Math.max(0, memory.used - known)}"></i><i class="is-free" style="flex-grow:${memory.total - memory.used}"></i></div>
+    <p class="try-hint">Grey is the system itself, the empty part is free. CPU is a share of the whole server.</p>
+    <ul class="server-services">${rows}</ul>`;
+}
+
+$("#server-strip").addEventListener("click", (event) => {
+  openConfig(event.currentTarget, false);
+  void refreshServer();
+});
 
 // A trial question goes through the same chat route as everyone's; the nodes show each step as it happens.
 const TRIAL_STAGES = { knowledge_search_planning: "rewrite", embedding: "find", database_retrieval: "find", reranking: "rank", answer_generation: "model" };

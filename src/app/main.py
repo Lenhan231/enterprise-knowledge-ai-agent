@@ -1992,6 +1992,12 @@ def delete_groq_key(key_id: str, user: dict = Depends(_require_admin)):
     return key_store.public_list()
 
 
+@app.get("/api/admin/server")
+def read_server(user: dict = Depends(_require_admin)):
+    from core.services.server_status import snapshot
+    return snapshot()
+
+
 @app.get("/api/admin/reranker")
 def read_reranker(user: dict = Depends(_require_admin)):
     from core.retrieval.reranker import SWITCHABLE

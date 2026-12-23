@@ -15,6 +15,7 @@ from core.chunking.processing_output import map_output
 from core.chunking.processor import ChunkingProcessor
 from core.database.connection_limit import close_database_connection, connect_database
 from core.database.parser_chunks_repository import ParserChunksRepository
+from core.services import usage
 
 log = logging.getLogger(__name__)
 
@@ -99,6 +100,11 @@ def main() -> int:
     stop = Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
+    if not args.once:
+        try:
+            usage.serve()
+        except OSError:  # the status page only; chunking works without it
+            log.warning("Usage reporting is off: port 8000 is taken")
     while not stop.is_set():
         try:
             connection = connect_database(autocommit=True)

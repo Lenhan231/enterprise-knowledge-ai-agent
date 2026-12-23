@@ -15,7 +15,7 @@ COPY --from=lock /requirements.txt /requirements.txt
 RUN uv venv && uv pip install --no-cache --torch-backend cpu -r /requirements.txt
 # Only what SERVICE_KIND=reranker imports, so unrelated code changes do not rebuild/restart this service
 # (and reload its model). tests/infrastructure/test_model_service_images.py fails if an import is added without a COPY here.
-COPY src/core/services/__init__.py src/core/services/client.py src/core/services/runtime.py ./src/core/services/
+COPY src/core/services/__init__.py src/core/services/client.py src/core/services/runtime.py src/core/services/usage.py ./src/core/services/
 COPY src/core/latency.py ./src/core/
 COPY src/core/retrieval/__init__.py src/core/retrieval/reranker.py ./src/core/retrieval/
 COPY src/document_processing/diagnostics.py ./src/document_processing/diagnostics.py

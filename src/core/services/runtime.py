@@ -84,6 +84,12 @@ def health():
     return {"status": "ok"}
 
 
+@app.post("/usage")
+def service_usage():
+    from core.services.usage import usage
+    return usage()
+
+
 class Texts(BaseModel):
     texts: list[str] = Field(min_length=1, max_length=300)
     model_name: str | None = Field(default=None, max_length=255)

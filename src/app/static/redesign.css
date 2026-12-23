@@ -1151,6 +1151,43 @@
 .vector-chunks code.is-new{color:var(--ok-ink)}
 :root .vector-chunks .chunk-switch,:root .rewrite-switch .chunk-switch{margin:0}
 .rewrite-switch{display:flex;align-items:center;gap:12px;margin:18px 0 14px;font-weight:600;cursor:pointer}
+/* The server under the pipeline */
+:root .server-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;width:100%;margin:18px 0 0;padding:12px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:400 14px/1.4 var(--font);text-align:left;cursor:pointer}
+:root .server-strip[hidden]{display:none}
+:root .server-strip:hover{border-color:var(--accent)}
+.server-strip b{font-weight:600}
+.server-strip>i{width:10px;height:10px;margin-right:-12px;border-radius:50%;background:#2fa467;box-shadow:0 0 0 4px #2fa46733}
+.server-strip.is-failed>i{background:var(--danger);box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 25%,transparent)}
+.server-strip.is-failed>b{color:var(--danger-ink)}
+.server-strip>span{display:flex;flex-wrap:wrap;gap:8px 24px}
+.server-strip span span{display:flex;align-items:center;gap:7px;color:var(--muted);font-variant-numeric:tabular-nums}
+.server-strip span b{min-width:34px;color:var(--ink)}
+.server-strip em{width:64px;height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden}
+.server-strip em i{display:block;height:100%;background:var(--accent);transition:width .5s var(--ease)}
+.server-strip em.is-high i{background:var(--danger)}
+.server-strip small{margin-left:auto;color:var(--accent-ink);font-size:13px}
+.server-strip+.try-question{margin-top:12px}
+.server-rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.server-ring{display:grid;justify-items:center;padding:16px 8px;border:1px solid var(--line);border-radius:14px}
+.server-ring svg{width:108px;margin-bottom:8px}
+.server-ring circle{fill:none;stroke:var(--surface-3);stroke-width:9}
+.server-ring .is-value{stroke:var(--accent);stroke-linecap:round}
+.server-ring .is-value[stroke-dasharray^="0 "]{stroke:none}
+.server-ring .is-high{stroke:var(--danger)}
+.server-ring text{fill:var(--ink);font:650 20px var(--font)}
+.server-ring small,.server-services small{color:var(--muted);font-size:13px}
+.server-memory{display:flex;gap:2px;height:18px;border-radius:6px;overflow:hidden}
+.server-memory i{flex:0 1 0;min-width:2px}
+.server-memory .is-other{background:var(--faint)}.server-memory .is-free{background:var(--surface-3)}
+.server-services{margin:16px 0 0;padding:0;list-style:none;border:1px solid var(--line);border-radius:14px}
+.server-services li{display:grid;grid-template-columns:12px minmax(0,1fr) 120px 70px 80px 84px;gap:12px;align-items:center;padding:10px 16px;font-size:13.5px}
+.server-services li+li{border-top:1px solid var(--line)}
+.server-services li>i{width:12px;height:12px;border-radius:4px}
+.server-services b,.server-services small{display:block}
+.server-services li>span{color:var(--muted);font-variant-numeric:tabular-nums}
+.server-services li>.is-up{color:var(--ok-ink)}.server-services li>.is-down{color:var(--danger-ink);font-weight:600}
+.is-up::before,.is-down::before{content:"● "}
+@media (max-width:700px){.server-services li{grid-template-columns:12px minmax(0,1fr) auto}.server-services li>span:nth-of-type(n+3){display:none}.server-services li>.is-up,.server-services li>.is-down{grid-column:2}}
 /* A trial question passing through the pipeline */
 @property --turn{syntax:"<angle>";inherits:false;initial-value:0deg}
 .try-question{margin:18px 0;padding:16px 18px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}

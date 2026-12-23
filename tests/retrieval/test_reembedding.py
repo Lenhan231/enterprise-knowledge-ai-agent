@@ -100,3 +100,10 @@ def test_rewrite_switch_changes_the_search_text_and_logs_the_typed_one():
         service.llm.generate.return_value = "not json"
         assert service._search_questions("q k") == ["q k"]
     retrieval_log.typed_question.set(None)
+
+
+def test_supabase_link_only_for_a_supabase_project(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://abc123.supabase.co")
+    assert reembedding._supabase_table(42) == "https://supabase.com/dashboard/project/abc123/editor/42"
+    monkeypatch.setenv("SUPABASE_URL", "http://localhost:54321")
+    assert reembedding._supabase_table(42) == ""

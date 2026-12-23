@@ -1,6 +1,8 @@
 """Compute every indexed passage's vector again with another model, then switch the whole system to it at once."""
 
 import logging
+import os
+import re
 import threading
 import time
 from datetime import datetime, timezone
@@ -97,12 +99,19 @@ def _switch(connection, model: str) -> None:
     search_settings.forget()
 
 
+def _supabase_table(table_id: int) -> str:
+    """The passages' table in the Supabase dashboard, which asks for its own sign-in; empty on another host."""
+    project = re.fullmatch(r"https://([a-z0-9]+)\.supabase\.co/?", os.getenv("SUPABASE_URL", ""))
+    return f"https://supabase.com/dashboard/project/{project[1]}/editor/{table_id}" if project else ""
+
+
 def page(offset: int, limit: int) -> dict:
     """A few passages with the start of their vectors; the new vector as soon as a running job has it."""
     connection = connect_database(autocommit=True)
     try:
-        total, documents = connection.execute(
-            "SELECT count(*), count(DISTINCT metadata->>'document_id') FROM public.document_chunks").fetchone()
+        total, documents, table_id = connection.execute(
+            """SELECT count(*), count(DISTINCT metadata->>'document_id'), 'public.document_chunks'::regclass::oid::bigint
+               FROM public.document_chunks""").fetchone()
         rows = connection.execute(
             """SELECT c.id, c.metadata->>'document_id', coalesce(d.title, c.document_name), c.chunk_index,
                       left(c.content, 240), (c.embedding::real[])[1:16], c.status IS DISTINCT FROM 'disabled'
@@ -116,4 +125,5 @@ def page(offset: int, limit: int) -> dict:
         chunks.append({"document_id": document_id, "title": title, "chunk_index": index, "text": text,
                        "enabled": enabled, "is_new": new is not None,
                        "vector": [round(float(x), 3) for x in (vector if new is None else new[:16])]})
-    return {"total": total, "documents": documents, "offset": offset, "chunks": chunks}
+    return {"total": total, "documents": documents, "offset": offset, "chunks": chunks,
+            "supabase_url": _supabase_table(table_id)}

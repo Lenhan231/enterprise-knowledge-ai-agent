@@ -1907,21 +1907,12 @@ let savedSearchSettings = {};
 const settingForms = ["#search-settings", "#index-settings"].map((selector) => $(selector));
 const settingInput = (name) => $(`#ss-${name}`);
 
-// The search configurations of RQ4 that this server has the models for.
-function searchSetups() {
-  const { embedding_top, rerank_top, direct_top } = searchSettingDefaults;
-  return [["Fast", { rerank_top: 0, direct_top }], ["Balanced", { embedding_top, rerank_top }]];
-}
-
 function showSearchSettings(values) {
   Object.entries(values).forEach(([name, value]) => {
     settingInput(name).value = value;
     settingInput(name).dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-
-// "click" too: from Custom, the wanted end can be where the knob already sits, which fires no "input".
-["input", "click"].forEach((type) => $("#search-setup").addEventListener(type, (event) => showSearchSettings(searchSetups()[event.target.value][1])));
 
 function fillSlider(input) {
   const share = (value) => (value - input.min) / (input.max - input.min);
@@ -1933,7 +1924,7 @@ function fillSlider(input) {
 }
 
 settingForms.forEach((form) => form.addEventListener("input", (event) => {
-  if (event.target.type !== "range" || event.target.id === "search-setup") return;
+  if (event.target.type !== "range") return;
   fillSlider(event.target);
   const off = event.target.name === "rerank_top" && event.target.value === "0";
   event.target.closest(".ss-card").querySelector("output").textContent = off ? "Off" : event.target.value;
@@ -1943,14 +1934,6 @@ settingForms.forEach((form) => form.addEventListener("input", (event) => {
     const card = $(`#ss-${name}`).closest(".ss-card");
     card.classList.toggle("is-unused", (name === "embedding_top") !== reranking);
   });
-  const elements = $("#search-settings").elements;
-  const label = searchSetups().find(([, values]) =>
-    Object.entries(values).every(([name, value]) => Number(elements[name].value) === value))?.[0] || "Custom";
-  const setup = $("#search-setup");
-  setup.value = reranking ? 1 : 0;
-  setup.setAttribute("aria-valuetext", label);
-  setup.closest(".ss-card").querySelector("output").textContent = label;
-  fillSlider(setup);
 }));
 
 async function refreshSearchSettings() {
@@ -2140,7 +2123,9 @@ function showVectorState(title, note, look = "") {
 }
 
 function showVectorStore() {
-  const { job, total, documents, offset, chunks, model, models, embedded_at } = vectorData;
+  const { job, total, documents, offset, chunks, model, models, embedded_at, supabase_url } = vectorData;
+  $("#vector-supabase").hidden = !supabase_url;
+  if (supabase_url) $("#vector-supabase").href = supabase_url;
   const select = $("#vector-model");
   const picked = job.running ? job.model : select.value || model;
   select.innerHTML = models.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}${item.id === model ? " (in use)" : ""}</option>`).join("");

@@ -2005,12 +2005,15 @@ function showPipeline() {
       : vectorData && `${vectorChanged ? "✓ Re-embedded" : `${formatNumber(total)} chunks`}\n${modelName}`,
     keys: pipelineKeys,
     rewrite: `${pipelineRewrite ? "On" : "Split only"}\n${pipelineRewriteModel}`.trim(),
-    find: chunk_size && `top ${reranking ? embedding_top : direct_top}`,
+    find: chunk_size && `top ${reranking ? embedding_top : direct_top}\n${modelName}`.trim(),
     rank: chunk_size && (reranking ? `keeps ${rerank_top}\n${$("#reranker-model").selectedOptions[0]?.textContent.replace("distilled (RQ3)", "RQ3") || ""}`.trim() : "Off"),
     rules: instruction && `~${formatNumber(estimateTokens(instruction))} tokens`,
     model: ($("#answer-model").value || defaultAnswerModel).split("/").pop(),
   };
   Object.entries(values).forEach(([name, value]) => { if (value) $(`[data-node="${name}"] span`).textContent = value; });
+  $("#search-model").hidden = !modelName;
+  $("#search-model b").textContent = modelName;
+  $("#search-model a").hidden = !modelName.includes("RQ2");
   $('[data-node="docs"]').classList.toggle("is-warn", notReady > 0);
   $('[data-node="rewrite"]').classList.toggle("is-off", !pipelineRewrite);
   $('[data-node="rank"]').classList.toggle("is-off", !reranking);

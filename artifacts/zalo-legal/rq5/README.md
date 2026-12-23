@@ -82,4 +82,4 @@ Cấu hình được chốt sau khi xem điểm phần 1 trên cùng bộ câu h
 - [ ] Cách tính FE@5 và quy tắc chấm `1` ở trên
 - [ ] Cách chốt một cấu hình cho phần 2 và 3
 - [ ] Ba người gán nhãn: Huy, An, Nhân
-- [ ] Dự đoán kết quả, ghi ngày
+- [x] Dự đoán (23/12/2026, ghi trước khi chạy và trước khi có nhãn): **D hơn S0** ở nDCG@10

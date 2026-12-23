@@ -194,18 +194,25 @@ def rerank(body: Texts):
     if any(len(text) > 131072 for text in body.texts):
         raise HTTPException(413, "Reranker text exceeds limit")
     import torch
-    from core.retrieval.reranker import MAX_LENGTH, MODEL_ID, REVISION, maxp_pairs, maxp_scores
+    from core.retrieval.reranker import (
+        MAX_LENGTH, MODEL_ID, MODELS, REVISION, SWITCHABLE, _load_model, maxp_pairs, maxp_scores,
+    )
+    encoder, (model_id, revision, max_length) = app.state.encoder, (MODEL_ID, REVISION, MAX_LENGTH)
+    if body.model_name is not None and MODELS.get(body.model_name) != (model_id, revision, max_length):
+        if body.model_name not in SWITCHABLE:
+            raise HTTPException(409, "Unknown reranker model")
+        encoder, (model_id, revision, max_length) = _load_model(body.model_name), MODELS[body.model_name]
     pairs, owner = [(body.query, text) for text in body.texts], list(range(len(body.texts)))
     if body.maxp:
-        pairs, owner = maxp_pairs(app.state.encoder.tokenizer, MAX_LENGTH, body.query, body.texts)
+        pairs, owner = maxp_pairs(encoder.tokenizer, max_length, body.query, body.texts)
     with LOCK:
-        scores = app.state.encoder.predict(
+        scores = encoder.predict(
             pairs, batch_size=4, show_progress_bar=False, convert_to_numpy=True, activation_fn=torch.nn.Identity())
     if body.maxp:
         scores = maxp_scores(owner, scores, len(body.texts))
     # The caller's own env does not say which model this service loaded, so report it.
-    return {"scores": [float(score) for score in scores], "model": MODEL_ID, "revision": REVISION,
-            "max_pair_tokens": MAX_LENGTH, "quantize": os.getenv("RERANKER_QUANTIZE", "")}
+    return {"scores": [float(score) for score in scores], "model": model_id, "revision": revision,
+            "max_pair_tokens": max_length, "quantize": os.getenv("RERANKER_QUANTIZE", "")}
 
 
 class Parse(BaseModel):

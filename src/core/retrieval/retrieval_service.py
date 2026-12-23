@@ -175,7 +175,8 @@ class RetrievalService:
             rerank_query = retrieval_details.get("normalized_query") or request.query
             chunks, rerank_details = self.reranker.rerank(
                 rerank_query, chunks, len(chunks) if method == "dense_rerank" else request.top_k,
-                **({"maxp": True} if method == "dense_rerank" else {}))
+                **({"maxp": True} if method == "dense_rerank" else {}),
+                **({"model_name": name} if (name := search_settings.reranker()) else {}))
             retrieval_details.update(rerank_details)
             if method == "dense_rerank":
                 best = {}

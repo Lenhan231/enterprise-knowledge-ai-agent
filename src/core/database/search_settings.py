@@ -196,6 +196,18 @@ def save_embedding_model(cursor, model: str, at: str) -> None:
     cursor.execute(_MERGE, (Jsonb({"embedding_model": model, "embedded_at": at}),))
 
 
+def reranker() -> str:
+    """The reranker an administrator chose; empty keeps the one the reranker service started with."""
+    saved = _saved().get("reranker")
+    return saved if saved in RERANKERS else ""
+
+
+def save_reranker(name: str) -> None:
+    if name not in RERANKERS:
+        raise ValueError("Unknown reranker model")
+    _merge({"reranker": name})
+
+
 def rewrite_question() -> bool:
     """Whether the search plan also turns chat spelling into standard Vietnamese. Off unless switched on."""
     return _saved().get("rewrite_question") is True
@@ -207,6 +219,8 @@ def save_rewrite_question(enabled: bool) -> None:
     _merge({"rewrite_question": enabled})
 
 
+# Names in core.retrieval.reranker.SWITCHABLE.
+RERANKERS = ("mminilm-zalo", "mminilm")
 OCR_ENGINES = ("vietocr", "tesseract")
 
 

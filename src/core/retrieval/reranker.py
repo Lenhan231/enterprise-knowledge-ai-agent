@@ -13,19 +13,22 @@ MODELS = {  # name -> (model id, pinned revision, max pair tokens)
     # RQ3 distilled mMiniLM (seed 42), output of Kaggle kernel ltrngnhn/zalo-rq3-test: 7_distill-seed42/best.
     "mminilm-zalo": ("/models/zalo-legal-mminilm/s42", None, 512),
 }
+# Models an administrator may switch to, with their labels; the reranker service loads the second on first use.
+SWITCHABLE = {"mminilm-zalo": "mMiniLM distilled (RQ3)", "mminilm": "mMiniLM original"}
 MODEL_ID, REVISION, MAX_LENGTH = MODELS[os.getenv("RERANKER_MODEL", "bge")]
 _INFERENCE_LOCK = Lock()
 
 
-@lru_cache(maxsize=1)
-def _load_model():
+@lru_cache(maxsize=2)
+def _load_model(name=None):
     import torch
     from sentence_transformers import CrossEncoder
     quantize, device = os.getenv("RERANKER_QUANTIZE", ""), os.getenv("RERANKER_DEVICE", "cpu")
     if quantize not in ("", "int8") or (quantize and device != "cpu"):
         raise ValueError("RERANKER_QUANTIZE supports only int8 on cpu")
+    model_id, revision, max_length = MODELS[name] if name else (MODEL_ID, REVISION, MAX_LENGTH)
     model = CrossEncoder(
-        MODEL_ID, revision=REVISION, max_length=MAX_LENGTH, device=device,
+        model_id, revision=revision, max_length=max_length, device=device,
         local_files_only=os.getenv("RERANKER_ALLOW_DOWNLOAD", "0") != "1",
         model_kwargs={"torch_dtype": torch.float32},
     )
@@ -65,7 +68,7 @@ class BGEReranker:
         self.model = model
 
     @measure("reranking")
-    def rerank(self, query, chunks, top_k, maxp=False):
+    def rerank(self, query, chunks, top_k, maxp=False, model_name=None):
         details = {"reranker_model": MODEL_ID, "reranker_revision": REVISION,
                    "reranker_candidate_count": len(chunks), "reranker_max_pair_tokens": MAX_LENGTH,
                    "reranker_score_type": "raw_logit", "reranker_maxp": maxp, "reranker_applied": False}
@@ -76,6 +79,7 @@ class BGEReranker:
             from core.services.client import post
             response = post(os.environ["RERANKER_URL"], "/rerank", {
                 "query": query, "texts": [chunk.content for chunk in chunks], "maxp": maxp,
+                **({"model_name": model_name} if model_name else {}),
             })
             scores = response["scores"]
             # This process's RERANKER_MODEL is not the service's; never label remote scores with it.

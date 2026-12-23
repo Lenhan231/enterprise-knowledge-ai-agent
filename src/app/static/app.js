@@ -84,6 +84,7 @@ function selectWorkspaceTab(name) {
     void refreshOcrEngine();
     void refreshGroqKeys();
     void refreshRewrite();
+    void refreshReranker();
     void refreshVectorStore();
   }
   $("#workspace-main").classList.toggle("invoice-review-active", name === "invoice-review");
@@ -1863,6 +1864,7 @@ function renderAgentMonitoring(data) {
 const RETRIEVAL_MODEL_NAMES = {
   "zalo-legal-e5small/s42": "e5-small distill (nhóm, RQ2)",
   "intfloat/multilingual-e5-small": "e5-small gốc",
+  "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1": "mMiniLM gốc",
   "zalo-legal-mminilm/s42": "mMiniLM distill (nhóm, RQ3)",
 };
 
@@ -2018,7 +2020,7 @@ function showPipeline() {
     keys: pipelineKeys,
     rewrite: pipelineRewrite ? "On" : "Split only",
     find: chunk_size && `top ${reranking ? embedding_top : direct_top}`,
-    rank: chunk_size && (reranking ? `keeps ${rerank_top}` : "Off"),
+    rank: chunk_size && (reranking ? `keeps ${rerank_top}\n${$("#reranker-model").selectedOptions[0]?.textContent.replace("distilled (RQ3)", "RQ3") || ""}`.trim() : "Off"),
     rules: instruction && `~${formatNumber(estimateTokens(instruction))} tokens`,
     model: ($("#answer-model").value || defaultAnswerModel).split("/").pop(),
   };
@@ -2082,6 +2084,29 @@ configDialog.addEventListener("close", () => {
   showInstructionSize();
   editGroqKey();
   showPipeline();
+});
+
+async function refreshReranker() {
+  if (currentUser?.role !== "admin") return;
+  try {
+    const data = await api("/api/admin/reranker");
+    $("#reranker-model").innerHTML = data.models.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}</option>`).join("");
+    $("#reranker-model").value = data.model;
+    showPipeline();
+  } catch (error) {
+    $("#reranker-status").textContent = error.message;
+  }
+}
+
+$("#reranker-model").addEventListener("change", async (event) => {
+  try {
+    await api("/api/admin/reranker", { method: "PUT", body: JSON.stringify({ model: event.target.value }) });
+    $("#reranker-status").textContent = "Saved. It applies within 30 seconds; the first question after a change is slower.";
+    showPipeline();
+  } catch (error) {
+    $("#reranker-status").textContent = error.message;
+    void refreshReranker();
+  }
 });
 
 async function refreshRewrite() {

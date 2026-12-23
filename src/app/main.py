@@ -1992,6 +1992,22 @@ def delete_groq_key(key_id: str, user: dict = Depends(_require_admin)):
     return key_store.public_list()
 
 
+@app.get("/api/admin/reranker")
+def read_reranker(user: dict = Depends(_require_admin)):
+    from core.retrieval.reranker import SWITCHABLE
+    return {"model": search_settings.reranker() or os.getenv("RERANKER_MODEL", "mminilm"),
+            "models": [{"id": name, "label": label} for name, label in SWITCHABLE.items()]}
+
+
+@app.put("/api/admin/reranker")
+def write_reranker(body: dict, user: dict = Depends(_require_admin)):
+    try:
+        search_settings.save_reranker(body.get("model"))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return body
+
+
 @app.get("/api/admin/question-rewrite")
 def read_question_rewrite(user: dict = Depends(_require_admin)):
     return {"enabled": search_settings.rewrite_question()}

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=redesign-20261115a">
-  <link rel="stylesheet" href="/static/redesign.css?v=pipeline-20261223n">
+  <link rel="stylesheet" href="/static/redesign.css?v=pipeline-20261223o">
   <link rel="stylesheet" href="/static/neutral.css?v=rq2link-20261220">
   <script>
     (function() {
@@ -492,6 +492,8 @@
           <div id="try-output" role="status"></div>
         </form>
         <div id="pipeline" class="pipeline" role="group" aria-label="Answer pipeline">
+          <div class="pipeline-lane" style="grid-area:1/1/2/5"><span>Prepare documents</span></div>
+          <div class="pipeline-lane is-answer" style="grid-area:2/1/3/9"><span>Answer a question</span></div>
           <svg class="pipeline-wires" aria-hidden="true"></svg>
           <button type="button" aria-haspopup="dialog" data-panel="knowledge-files" class="pipeline-node" data-node="docs" style="grid-area:1/1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v11H7z"/><path d="M14 3v4h4M4 7v14h11"/></svg><b>Documents</b><span>…</span></button>
           <button type="button" aria-haspopup="dialog" data-panel="ocr-settings" class="pipeline-node" data-node="ocr" style="grid-area:1/2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></svg><b>OCR</b><span>…</span></button>
@@ -839,7 +841,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=pipeline-20261223n" defer></script>
+  <script src="/static/app.js?v=pipeline-20261223o" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

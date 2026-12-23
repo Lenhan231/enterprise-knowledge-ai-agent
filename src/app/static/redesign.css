@@ -1105,26 +1105,31 @@
 .configuration-page>header h2{margin:0}
 .configuration-page>header p{margin:4px 0 0;color:var(--muted)}
 :root .configuration-page{max-width:1240px}
-.pipeline{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:72px clamp(18px,1.7vw,32px);padding:24px 20px 48px;border:1px solid var(--line);border-radius:14px}
+.pipeline{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:104px clamp(18px,1.7vw,32px);padding:44px 16px 46px}
+/* The two jobs of the pipeline, drawn as panels behind their nodes. */
+.pipeline-lane{position:relative;margin:-44px -16px -16px;border:1px solid var(--line);border-radius:16px;background:light-dark(#f6f7f9,#1b1b1e)}
+.pipeline-lane.is-answer{margin-bottom:-46px}
+.pipeline-lane span{position:absolute;top:13px;left:16px;color:var(--muted);font-size:13px;font-weight:600}
+.pipeline-node,.pipeline-wires{z-index:1}
 .pipeline-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.pipeline-wires path{fill:none;stroke:var(--faint);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.pipeline-wires path{fill:none;stroke:light-dark(#a9afba,#66666e);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pipeline-wires .is-unused{opacity:.45}
 .pipeline-wires .is-unused .wire{stroke-dasharray:2 5}
-/* A dash of no length with round ends is a dot. */
-.pipeline-wires .pulse{stroke:var(--accent);stroke-width:5;stroke-dasharray:0 200;stroke-dashoffset:1;animation:pipeline-dot 6s linear calc(var(--turn-at)*.5s) infinite}
+.pipeline-wires .pulse{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:22 178;stroke-dashoffset:23;animation:pipeline-dot 6s linear calc(var(--turn-at)*.5s) infinite}
 .pipeline-wires .is-unused .pulse{display:none}
-@keyframes pipeline-dot{0%{stroke-dashoffset:0}12%,to{stroke-dashoffset:-101}}
+@keyframes pipeline-dot{0%{stroke-dashoffset:23}12%,to{stroke-dashoffset:-101}}
 @keyframes pipeline-dots{to{stroke-dashoffset:-50}}
-:root .pipeline-node{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;min-width:0;min-height:128px;padding:14px 3px 12px 11px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-:root button.pipeline-node:hover{border-color:var(--muted);background:var(--surface-2)}
+:root .pipeline-node{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-width:0;min-height:142px;padding:12px 2px 12px 11px;border:1px solid light-dark(#dcdfe5,#36363b);border-radius:12px;background:light-dark(#fff,#26262a);box-shadow:0 1px 2px #0002,0 6px 14px -10px #0005;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+:root button.pipeline-node:hover{border-color:var(--muted);transform:translateY(-2px);box-shadow:0 2px 4px #0002,0 14px 22px -12px #0007}
 :root .pipeline-node:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 :root .pipeline-node.is-fixed{border-style:dashed;cursor:default}
 .pipeline-node.is-off>*{opacity:.45}
-.pipeline-node svg{flex:none;width:24px;height:24px;margin:0 0 10px -2px;fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.pipeline-node b{font-size:14px;line-height:1.25;font-weight:600}
-.pipeline-node span{max-width:100%;color:var(--muted);font-size:13px;line-height:1.3;overflow-wrap:anywhere;white-space:pre-line}
+.pipeline-node svg{flex:none;box-sizing:border-box;width:34px;height:34px;margin:0 0 10px;padding:7px;border-radius:9px;background:light-dark(#eceef2,#35353b);fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:background .2s,stroke .2s}
+.pipeline-node b{color:var(--muted);font-size:13px;line-height:1.25;font-weight:500}
+.pipeline-node span{align-self:stretch;margin-top:3px;color:var(--muted);font-size:13px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-line}
+.pipeline-node span::first-line{color:var(--ink);font-size:14px;font-weight:600;letter-spacing:-.01em}
 :root .pipeline-node.is-done{border-color:var(--ok)}
-:root .pipeline-node.is-done span{color:var(--ok-ink)}
+:root .pipeline-node.is-done span::first-line{color:var(--ok-ink)}
 .config-dialog{width:min(860px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 48px);margin:auto;padding:24px;overflow:auto;border:1px solid var(--line-strong);border-radius:20px;background:var(--surface);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.5)}
 .config-dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(4px)}
 .config-dialog[open]{animation:config-pop .2s cubic-bezier(.2,.9,.3,1.2)}
@@ -1218,17 +1223,17 @@
 .try-times i{background:var(--step)}
 .try-legend b{color:var(--ink);font-weight:600}
 .try-legend [data-step]::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:3px;background:var(--step)}
-.pipeline-node{transition:opacity .3s,border-color .2s,background .2s}
+.pipeline-node{transition:opacity .3s,border-color .2s,transform .2s var(--ease),box-shadow .2s}
 .pipeline.is-running .pipeline-node:not(.is-now,.is-ran){opacity:.45}
-:root .pipeline-node.is-now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.pipeline-node.is-now svg{stroke:var(--accent)}
+:root .pipeline-node.is-now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 10px 24px -14px #000a}
+.pipeline-node.is-now svg{background:var(--accent);stroke:#fff}
 :root .pipeline-node.is-now span{color:var(--ink);font-variant-numeric:tabular-nums}
 :root .pipeline-node.is-ran{border-style:solid}
-.pipeline-node.is-ran::after{content:"✓";position:absolute;top:14px;right:12px;color:var(--ok-ink);font-size:15px;font-weight:700;line-height:24px;animation:tickIn .25s var(--ease) both}
-.pipeline-node.is-ran svg{stroke:var(--ink)}
+.pipeline-node.is-ran::after{content:"✓";position:absolute;top:12px;right:12px;color:var(--ok-ink);font-size:15px;font-weight:700;line-height:34px;animation:tickIn .25s var(--ease) both}
+.pipeline-node.is-ran svg{background:color-mix(in srgb,var(--ok) 20%,transparent);stroke:var(--ok-ink)}
 .pipeline.is-running .pipeline-wires g:not(.is-past,.is-live){opacity:.45}.pipeline.is-running .pipeline-wires g:not(.is-live) .pulse{display:none}
 .pipeline-wires .is-past path:not(.pulse){stroke:var(--ok)}
-.pipeline-wires .is-live path:not(.pulse){stroke:var(--accent)}.pipeline-wires .is-live .pulse{display:inline;stroke-dasharray:0 50;animation:pipeline-dots .8s linear infinite}
+.pipeline-wires .is-live .pulse{display:inline;stroke-width:3;stroke-dasharray:18 32;animation:pipeline-dots .7s linear infinite}
 .try-rewrite{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:center;margin-top:18px}
 .try-rewrite.is-single{grid-template-columns:minmax(0,1fr)}
 .try-rewrite>div{padding:16px 18px;border:1px solid var(--line);border-radius:14px}
@@ -1257,9 +1262,13 @@
 @media (max-width:600px){.try-rewrite{grid-template-columns:minmax(0,1fr)}.try-rewrite>i{display:none}.try-question>div:first-of-type{flex-wrap:wrap}:root .try-question input{flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){.pipeline-wires .pulse,.config-dialog[open],.is-running .vector-tick,.pipeline-node.is-ran::after,.try-answer,.try-times i{animation:none!important}.pipeline-wires .pulse{display:none!important}}
 @media (max-width:1180px){
-  .pipeline{grid-template-columns:minmax(0,1fr);gap:28px;padding:20px 16px}
-  :root .pipeline-node{display:grid;grid-area:auto!important;grid-template-columns:32px minmax(0,1fr) minmax(0,auto);justify-content:stretch;min-height:0;padding:12px 14px;text-align:left}
+  .pipeline{grid-template-columns:minmax(0,1fr);gap:28px;padding:0}
+  :root .pipeline-node{display:grid;grid-area:auto!important;grid-template-columns:44px minmax(0,1fr) minmax(0,auto);justify-content:stretch;align-items:center;min-height:0;padding:12px 14px;text-align:left}
   .pipeline-node svg{margin:0}
+  .pipeline-lane{display:none}
+  .pipeline-node span{align-self:center;margin:0;white-space:pre}
+  .pipeline-node span::first-line{font-size:13px;letter-spacing:0}
+  :root .pipeline-node.is-ran{padding-right:38px}
   .pipeline-node span{text-align:right}
 }
 @media (max-width:600px){.vector-model{grid-template-columns:minmax(0,1fr)}.config-dialog{padding:20px 16px}}

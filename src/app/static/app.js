@@ -2033,7 +2033,7 @@ function drawPipelineWires() {
   if (!frame.width) return showTrial();
   const box = (name) => $(`[data-node="${name}"]`).getBoundingClientRect();
   const stacked = box("ocr").bottom <= box("chunk").top;
-  const x = frame.left + 1, y = frame.top + 1;
+  const x = frame.left, y = frame.top;
   const noRerank = $('[data-node="rank"]').classList.contains("is-off");
   const noSearch = Boolean(trial?.steps.model && !trial.steps.find);
   const line = (from, to, turn, unused, around) => {

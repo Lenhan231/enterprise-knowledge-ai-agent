@@ -2153,7 +2153,7 @@ async function refreshVectorStore() {
     showVectorStore();
     showPipeline();
   } catch (error) {
-    showVectorState("Could not read the vector database", error.message, "is-failed");
+    showVectorState("Could not read the vector database", error.status === 404 ? "The server is still updating. Try again in a few minutes." : error.message, "is-failed");
   }
   if (vectorData?.job.running) {
     clearTimeout(vectorTimer);

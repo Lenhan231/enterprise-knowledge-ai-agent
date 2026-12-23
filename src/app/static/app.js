@@ -1978,6 +1978,7 @@ let defaultInstruction = "";
 // Each node of the pipeline shows the value in use and opens its settings in a dialog.
 const configDialog = $("#config-dialog");
 let pipelineRewrite = false;
+let pipelineRewriteModel = "";
 let pipelineKeys = "";
 let vectorData = null;
 let vectorOffset = 0;
@@ -2002,7 +2003,7 @@ function showPipeline() {
     store: job?.running ? `Re-embedding ${Math.floor(100 * job.done / (job.total || 1))}%`
       : vectorData && `${vectorChanged ? "✓ Re-embedded" : `${formatNumber(total)} chunks`}\n${modelName}`,
     keys: pipelineKeys,
-    rewrite: pipelineRewrite ? "On" : "Split only",
+    rewrite: `${pipelineRewrite ? "On" : "Split only"}\n${pipelineRewriteModel}`.trim(),
     find: chunk_size && `top ${reranking ? embedding_top : direct_top}`,
     rank: chunk_size && (reranking ? `keeps ${rerank_top}\n${$("#reranker-model").selectedOptions[0]?.textContent.replace("distilled (RQ3)", "RQ3") || ""}`.trim() : "Off"),
     rules: instruction && `~${formatNumber(estimateTokens(instruction))} tokens`,
@@ -2188,7 +2189,8 @@ new ResizeObserver(drawPipelineWires).observe($("#pipeline"));
 
 function hasUnsavedConfig() {
   const box = $("#answer-instruction-text");
-  return box.value !== box.defaultValue || $("#groq-key-value").value !== ""
+  const rewrite = $("#rewrite-instruction");
+  return box.value !== box.defaultValue || rewrite.value !== rewrite.defaultValue || $("#groq-key-value").value !== ""
     || Object.entries(savedSearchSettings).some(([name, value]) => Number(settingInput(name).value) !== value);
 }
 
@@ -2240,6 +2242,9 @@ configDialog.addEventListener("close", () => {
   showSearchSettings(savedSearchSettings);
   settingForms.forEach((form) => { $(`#${form.id}-status`).textContent = ""; });
   $("#answer-instruction-text").value = $("#answer-instruction-text").defaultValue;
+  $("#rewrite-instruction").value = $("#rewrite-instruction").defaultValue;
+  $("#rewrite-status").textContent = "";
+  showRewriteSize();
   showInstructionSize();
   editGroqKey();
   showPipeline();
@@ -2268,28 +2273,67 @@ $("#reranker-model").addEventListener("change", async (event) => {
   }
 });
 
+let defaultRewrite = "";
+
+function showRewriteSize() {
+  const box = $("#rewrite-instruction");
+  $("#rewrite-size").textContent = `About ${formatNumber(estimateTokens(box.value))} tokens · ${formatNumber(box.value.length)} / ${formatNumber(box.maxLength)} characters. Sent with every question while the switch is on.`;
+}
+
+function showRewrite(data) {
+  const box = $("#rewrite-instruction");
+  const editing = box.value !== box.defaultValue; // never overwrite text the administrator is still editing
+  pipelineRewrite = data.enabled;
+  $("#rewrite-question").checked = data.enabled;
+  $("#rewrite-state").textContent = data.enabled ? "On" : "Off";
+  $("#rewrite-model").innerHTML = `<option value="">Default · ${escapeHtml(data.default_model.split("/").pop())}</option>`
+    + data.models.filter((model) => model !== data.default_model).map((model) => `<option value="${escapeHtml(model)}">${escapeHtml(model.split("/").pop())}</option>`).join("");
+  $("#rewrite-model").value = data.model === data.default_model ? "" : data.model;
+  pipelineRewriteModel = (data.model || data.default_model).split("/").pop();
+  defaultRewrite = data.default_instruction;
+  box.maxLength = data.max_chars;
+  box.defaultValue = data.instruction;
+  if (!editing) box.value = data.instruction;
+  showRewriteSize();
+  showPipeline();
+}
+
 async function refreshRewrite() {
   if (currentUser?.role !== "admin") return;
   try {
-    pipelineRewrite = (await api("/api/admin/question-rewrite")).enabled;
-    $("#rewrite-question").checked = pipelineRewrite;
-    showPipeline();
+    showRewrite(await api("/api/admin/question-rewrite"));
   } catch (error) {
     $("#rewrite-status").textContent = error.message;
   }
 }
 
-$("#rewrite-question").addEventListener("change", async (event) => {
-  const enabled = event.target.checked;
+async function saveRewrite(changes) {
   try {
-    await api("/api/admin/question-rewrite", { method: "PUT", body: JSON.stringify({ enabled }) });
-    pipelineRewrite = enabled;
+    showRewrite(await api("/api/admin/question-rewrite", { method: "PUT", body: JSON.stringify(changes) }));
     $("#rewrite-status").textContent = "Saved for the whole system.";
-    showPipeline();
   } catch (error) {
-    event.target.checked = !enabled;
+    await refreshRewrite(); // the controls go back to what is saved
     $("#rewrite-status").textContent = error.message;
   }
+}
+
+$("#rewrite-question").addEventListener("change", (event) => void saveRewrite({ enabled: event.target.checked }));
+$("#rewrite-model").addEventListener("change", (event) => void saveRewrite({ model: event.target.value }));
+$("#rewrite-instruction").addEventListener("input", showRewriteSize);
+$("#rewrite-reset").addEventListener("click", () => {
+  $("#rewrite-instruction").value = defaultRewrite;
+  showRewriteSize();
+});
+$("#rewrite-settings").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const box = $("#rewrite-instruction");
+  const instruction = box.value;
+  box.value = box.defaultValue; // not "being edited" any more, so the saved text is shown
+  void saveRewrite({ instruction }).then(() => {
+    if ($("#rewrite-status").textContent.startsWith("Saved")) return;
+    box.value = instruction; // not saved: keep what was written
+    showRewriteSize();
+  });
 });
 
 function showVectorState(title, note, look = "") {

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=redesign-20261115a">
-  <link rel="stylesheet" href="/static/redesign.css?v=pipeline-20261223f">
+  <link rel="stylesheet" href="/static/redesign.css?v=pipeline-20261223g">
   <link rel="stylesheet" href="/static/neutral.css?v=rq2link-20261220">
   <script>
     (function() {
@@ -565,13 +565,30 @@
               <button type="button" id="vector-next" class="secondary-button" disabled>Next</button>
             </footer>
           </div>
-          <div id="rewrite-settings" class="search-settings" hidden>
-            <header><h3>Rewrite the question</h3><p>Administrator only. Saved when switched; applies within 30 seconds.</p></header>
-            <label class="rewrite-switch"><input type="checkbox" id="rewrite-question" role="switch" class="chunk-switch"> Rewrite before searching</label>
-            <p class="ss-note">On: chat spelling becomes standard Vietnamese before the search, for example "lan k dc nghỉ phép hả" is searched as "Lan không được nghỉ phép phải không?". The answer model still sees what the user typed.</p>
-            <p class="ss-note">Off: the question is searched as typed, and only split when it asks about two things.</p>
-            <footer><span id="rewrite-status" role="status"></span></footer>
-          </div>
+          <form id="rewrite-settings" class="search-settings" hidden>
+            <header><h3>Rewrite the question</h3><p>Administrator only. Applies to every user within 30 seconds.</p></header>
+            <div class="ss-grid">
+              <div class="ss-card">
+                <div class="ss-top"><label for="rewrite-question">Rewrite before searching</label><span class="ss-when">saved on change</span></div>
+                <label class="rewrite-switch"><input type="checkbox" id="rewrite-question" role="switch" class="chunk-switch"> <span id="rewrite-state">Off</span></label>
+                <p>On: "lan k dc nghỉ phép hả" is searched as "Lan không được nghỉ phép phải không?". Off: searched as typed, and only split when it asks about two things.</p>
+              </div>
+              <div class="ss-card">
+                <div class="ss-top"><label for="rewrite-model">Model</label><span class="ss-when">saved on change</span></div>
+                <select id="rewrite-model" class="ss-field"></select>
+                <p>Prepares the question for the search. The answer model is chosen in its own node and still sees what the user typed.</p>
+              </div>
+            </div>
+            <h4><label for="rewrite-instruction">Instruction</label> <small>used while the switch is on</small></h4>
+            <textarea id="rewrite-instruction" rows="13"></textarea>
+            <p id="rewrite-size" class="ss-size"></p>
+            <p class="ss-note">The reply format and the question are added after it automatically. If the reply cannot be read, the question is searched as typed.</p>
+            <footer>
+              <span id="rewrite-status" role="status"></span>
+              <button type="button" id="rewrite-reset" class="secondary-button">Use default</button>
+              <button type="submit" class="primary-button">Save changes</button>
+            </footer>
+          </form>
           <form id="index-settings" class="search-settings" hidden>
             <header><h3>Chunking</h3><p>Administrator only. Applies to files uploaded from now on.</p></header>
             <div class="ss-grid">
@@ -806,7 +823,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=pipeline-20261223f" defer></script>
+  <script src="/static/app.js?v=pipeline-20261223g" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

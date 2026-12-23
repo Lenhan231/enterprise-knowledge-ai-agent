@@ -1,4 +1,5 @@
 from contextlib import nullcontext
+import pytest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -107,3 +108,30 @@ def test_supabase_link_only_for_a_supabase_project(monkeypatch):
     assert reembedding._supabase_table(42) == "https://supabase.com/dashboard/project/abc123/editor/42"
     monkeypatch.setenv("SUPABASE_URL", "http://localhost:54321")
     assert reembedding._supabase_table(42) == ""
+
+
+def test_rewrite_uses_the_chosen_model_and_instruction_but_keeps_the_format():
+    service = RAGService.__new__(RAGService)
+    service.llm = MagicMock(model_name="qwen/qwen3.8-27b")
+    saved = {"rewrite_question": True, "rewrite_model": "openai/gpt-oss-20b", "rewrite_instruction": "Viết lại cho rõ."}
+    with patch.object(search_settings, "_saved", return_value=saved), \
+            patch("core.agents.knowledge.rag_service.GroqProvider") as provider:
+        provider.return_value.generate.return_value = '{"questions": ["Câu rõ?"]}'
+        assert service._search_questions("cau ro k") == ["Câu rõ?"]
+        assert provider.call_args.kwargs["model"] == "openai/gpt-oss-20b"
+        prompt = provider.return_value.generate.call_args.args[0]
+        assert prompt.startswith("Viết lại cho rõ.") and '{"questions": ["..."]}' in prompt
+        service.llm.generate.assert_not_called()
+
+
+def test_saving_the_rewrite_step_changes_only_what_was_sent():
+    with patch.object(search_settings, "_merge") as merge:
+        search_settings.save_rewrite({"model": "openai/gpt-oss-20b"})
+        search_settings.save_rewrite({"instruction": search_settings.REWRITE_INSTRUCTION})
+        assert [call.args[0] for call in merge.call_args_list] == [
+            {"rewrite_model": "openai/gpt-oss-20b"}, {"rewrite_instruction": ""}]
+        for bad in ({}, {"enabled": 1}, {"model": "gpt-x"}, {"model": None}, {"instruction": None},
+                    {"instruction": "x" * 4001}):
+            with pytest.raises(ValueError):
+                search_settings.save_rewrite(bad)
+        assert merge.call_count == 2

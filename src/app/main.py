@@ -2010,16 +2010,20 @@ def write_reranker(body: dict, user: dict = Depends(_require_admin)):
 
 @app.get("/api/admin/question-rewrite")
 def read_question_rewrite(user: dict = Depends(_require_admin)):
-    return {"enabled": search_settings.rewrite_question()}
+    return {"enabled": search_settings.rewrite_question(), "model": search_settings.rewrite_model(),
+            "default_model": os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b"), "models": search_settings.ANSWER_MODELS,
+            "instruction": search_settings.rewrite_instruction(),
+            "default_instruction": search_settings.REWRITE_INSTRUCTION,
+            "max_chars": search_settings.INSTRUCTION_MAX_CHARS}
 
 
 @app.put("/api/admin/question-rewrite")
 def write_question_rewrite(body: dict, user: dict = Depends(_require_admin)):
     try:
-        search_settings.save_rewrite_question(body.get("enabled"))
+        search_settings.save_rewrite(body)
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
-    return body
+    return read_question_rewrite(user)
 
 
 @app.get("/api/admin/vector-database")

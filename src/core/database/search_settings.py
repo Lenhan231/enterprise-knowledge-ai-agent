@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 from core.database.connection_limit import close_database_connection, connect_database
 from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL, embedding_models
 from core.prompts.Knowledge import DEFAULT_INSTRUCTION
+from core.prompts.knowledge_search import REWRITE_INSTRUCTION
 
 _log = logging.getLogger(__name__)
 # name: (lowest, highest)
@@ -213,10 +214,36 @@ def rewrite_question() -> bool:
     return _saved().get("rewrite_question") is True
 
 
-def save_rewrite_question(enabled: bool) -> None:
-    if type(enabled) is not bool:
-        raise ValueError("enabled must be true or false")
-    _merge({"rewrite_question": enabled})
+def rewrite_instruction() -> str:
+    return _saved().get("rewrite_instruction") or REWRITE_INSTRUCTION
+
+
+def rewrite_model() -> str:
+    """The model that prepares the search question; empty means the server's configured one."""
+    model = _saved().get("rewrite_model", "")
+    return model if model in ANSWER_MODELS else ""
+
+
+def save_rewrite(values: dict) -> None:
+    """Any of enabled, model and instruction; an empty model or instruction restores the default."""
+    changes = {}
+    if "enabled" in values:
+        if type(values["enabled"]) is not bool:
+            raise ValueError("enabled must be true or false")
+        changes["rewrite_question"] = values["enabled"]
+    if "model" in values:
+        if values["model"] not in ("", *ANSWER_MODELS):
+            raise ValueError("Unknown rewrite model")
+        changes["rewrite_model"] = values["model"]
+    if "instruction" in values:
+        text = values["instruction"]
+        if not isinstance(text, str) or len(text) > INSTRUCTION_MAX_CHARS:
+            raise ValueError(f"The instruction can be at most {INSTRUCTION_MAX_CHARS} characters")
+        text = text.strip()
+        changes["rewrite_instruction"] = "" if text == REWRITE_INSTRUCTION else text
+    if not changes:
+        raise ValueError("Nothing to save")
+    _merge(changes)
 
 
 # Names in core.retrieval.reranker.SWITCHABLE.

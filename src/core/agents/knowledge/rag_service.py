@@ -19,7 +19,7 @@ from core.retrieval import retrieval_log
 from core.retrieval.amounts import annotate_amounts
 from core.latency import measure
 from core.agents.runtime import deadline, remaining
-from core.prompts.knowledge_search import REWRITE_PROMPT, SEARCH_PLAN_PROMPT, SEARCH_PLAN_PROMPT_THREE
+from core.prompts.knowledge_search import REWRITE_FORMAT, SEARCH_PLAN_PROMPT, SEARCH_PLAN_PROMPT_THREE
 from core.prompts.Knowledge import answer_prompt, INSUFFICIENT_ANSWER, NO_MATCHING_DOCUMENTS_ANSWER
 from core.retrieval.retrieval import RetrievalRequest
 from core.retrieval.retrieval_service import RetrievalService
@@ -160,7 +160,10 @@ class RAGService:
         temperature, top_p = options.get("temperature", 0), options.get("top_p", 1)
         # Qwen runs with reasoning off; only the gpt-oss models take an effort level.
         effort = "" if str(model).startswith("qwen/") else options.get("reasoning_effort", "")
-        if model == default and not temperature and top_p == 1 and not effort:
+        return self._llm_for(model, temperature, top_p, effort)
+
+    def _llm_for(self, model, temperature=0, top_p=1, effort=""):
+        if model == getattr(self.llm, "model_name", None) and not temperature and top_p == 1 and not effort:
             return self.llm
         others = self.__dict__.setdefault("_other_llms", {})
         key = (model, temperature, top_p, effort)
@@ -293,10 +296,14 @@ class RAGService:
             prompt = SEARCH_PLAN_PROMPT_THREE if most == 3 else SEARCH_PLAN_PROMPT
             rewrite = search_settings.rewrite_question()
             quoted = json.dumps(question, ensure_ascii=False)
+            chosen = search_settings.rewrite_model()
+            llm = self._llm_for(chosen) if chosen else self.llm
             with measure("knowledge_search_planning"):
-                raw = self.llm.generate(
-                    REWRITE_PROMPT + quoted if rewrite else prompt.format(question=quoted),
-                    max_output_tokens=256,
+                raw = llm.generate(
+                    search_settings.rewrite_instruction() + REWRITE_FORMAT + quoted if rewrite
+                    else prompt.format(question=quoted),
+                    # The gpt-oss models think first, and that counts as output.
+                    max_output_tokens=1000 if chosen.startswith("openai/") else 256,
                 )
             plan = SearchPlan.model_validate_json(raw)
             if rewrite:

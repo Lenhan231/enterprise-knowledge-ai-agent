@@ -41,13 +41,15 @@ def test_usage_totals_add_up_and_the_chosen_model_is_used():
 def test_top_p_effort_and_input_limit_apply_only_when_set():
     from core.agents.knowledge import rag_service
 
-    saved = {"model": "openai/gpt-oss-20b", "top_p": 0.5, "reasoning_effort": "high", "max_context_tokens": 1000}
+    saved = {"model": "openai/gpt-oss-20b", "top_p": 0.5, "reasoning_effort": "high", "max_context_tokens": 2000}
     rag = RAGService(SimpleNamespace(), SimpleNamespace(model_name="qwen/qwen3.8-27b"))
     with patch.object(search_settings, "_saved", return_value=saved), \
             patch("core.agents.knowledge.rag_service.GroqProvider") as provider:
         chosen = rag._answer_llm()
         assert (chosen.top_p, chosen.reasoning_effort) == (0.5, "high")
-        assert rag_service._context_limit() == 2400
+        assert rag_service._context_limit() == 4800 - len(search_settings.DEFAULT_INSTRUCTION)
+        with patch.object(search_settings, "instruction", return_value="x" * 4800):
+            assert rag_service._context_limit() == 1200  # a long instruction never leaves the documents without room
         provider.assert_called_once_with(model="openai/gpt-oss-20b", temperature=0)
     with patch.object(search_settings, "_saved", return_value={}):
         assert rag_service._context_limit() == rag_service.MAX_CONTEXT_CHARS

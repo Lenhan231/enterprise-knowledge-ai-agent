@@ -1091,3 +1091,4 @@
 @media(prefers-reduced-motion:reduce){.chunk-switch,.chunk-switch::before{transition:none}}
 .ss-card .is-warning{color:#b45309;font-weight:600}
 :root[data-theme="dark"] .ss-card .is-warning{color:#fbbf24}
+.ss-size{margin:8px 0 0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}

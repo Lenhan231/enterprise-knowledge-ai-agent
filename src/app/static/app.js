@@ -2084,6 +2084,18 @@ const answerEfforts = ["", "low", "medium", "high"];
 const answerSliders = ["#answer-temperature", "#answer-max-tokens", "#answer-top-p", "#answer-effort", "#answer-context", "#answer-session-limit"].map((selector) => $(selector));
 let defaultAnswerModel = "";
 
+let charsPerToken = 2.4;
+const estimateTokens = (text) => Math.ceil(text.length / charsPerToken);
+
+// The counter follows the text being typed; the split uses the saved text, which is what the model gets.
+function showInstructionSize() {
+  const box = $("#answer-instruction-text");
+  if (!box.defaultValue) return;
+  $("#answer-instruction-size").textContent = `About ${formatNumber(estimateTokens(box.value))} tokens · ${formatNumber(box.value.length)} / ${formatNumber(box.maxLength)} characters. Counted in the Input token limit on the Model page.`;
+  const instruction = estimateTokens(box.defaultValue);
+  $("[data-input-split]").textContent = `Instruction ~${formatNumber(instruction)}, documents up to ~${formatNumber(Math.max(500, Number($("#answer-context").value) - instruction))}.`;
+}
+
 function showAnswerSlider(input) {
   const value = Number(input.value);
   const text = input.id === "answer-effort" ? ["Auto", "Low", "Medium", "High"][value]
@@ -2091,7 +2103,10 @@ function showAnswerSlider(input) {
   fillSlider(input);
   input.setAttribute("aria-valuetext", text);
   input.closest(".ss-card").querySelector("output").textContent = text;
-  if (input.id === "answer-context") $("[data-context-note]").classList.toggle("is-warning", value > Number(input.dataset.default));
+  if (input.id === "answer-context") {
+    $("[data-context-note]").classList.toggle("is-warning", value > Number(input.dataset.default));
+    showInstructionSize();
+  }
 }
 
 function showEffortUse() {
@@ -2162,19 +2177,26 @@ async function refreshAnswerInstruction() {
     defaultInstruction = data.default;
     box.maxLength = data.max_chars;
     box.value = box.defaultValue = data.text;
+    charsPerToken = data.chars_per_token || charsPerToken;
+    showInstructionSize();
     $("#answer-instruction-status").textContent = "";
   } catch (error) {
     $("#answer-instruction-status").textContent = error.message;
   }
 }
 
-$("#answer-instruction-reset").addEventListener("click", () => { $("#answer-instruction-text").value = defaultInstruction; });
+$("#answer-instruction-text").addEventListener("input", showInstructionSize);
+$("#answer-instruction-reset").addEventListener("click", () => {
+  $("#answer-instruction-text").value = defaultInstruction;
+  showInstructionSize();
+});
 $("#answer-instruction").addEventListener("submit", async (event) => {
   event.preventDefault();
   const box = $("#answer-instruction-text");
   try {
     const data = await api("/api/admin/answer-instruction", { method: "PUT", body: JSON.stringify({ text: box.value }) });
     box.value = box.defaultValue = data.text;
+    showInstructionSize();
     $("#answer-instruction-status").textContent = "Saved. It applies from the next question.";
   } catch (error) {
     $("#answer-instruction-status").textContent = error.message;

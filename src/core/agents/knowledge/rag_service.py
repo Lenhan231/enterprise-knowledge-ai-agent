@@ -100,7 +100,10 @@ class RAGResult(BaseModel):
 
 def _context_limit() -> int:
     tokens = search_settings.generation().get("max_context_tokens")
-    return int(tokens * search_settings.CHARS_PER_TOKEN) if tokens else MAX_CONTEXT_CHARS
+    if not tokens:
+        return MAX_CONTEXT_CHARS
+    # The saved limit covers the instruction too; the documents always keep some room.
+    return max(1200, int(tokens * search_settings.CHARS_PER_TOKEN) - len(search_settings.instruction()))
 
 
 def _format_contexts(contexts: list[dict]) -> str:

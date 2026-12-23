@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=redesign-20261115a">
-  <link rel="stylesheet" href="/static/redesign.css?v=model-defaults-20261222">
+  <link rel="stylesheet" href="/static/redesign.css?v=input-split-20261223">
   <link rel="stylesheet" href="/static/neutral.css?v=rq2link-20261220">
   <script>
     (function() {
@@ -594,6 +594,7 @@
           <form id="answer-instruction" class="search-settings" hidden>
             <header><h3>Answer instruction</h3><p>Administrator only. The rules the model follows when it answers from documents. The retrieved sources and the question are added after it automatically.</p></header>
             <textarea id="answer-instruction-text" name="text" rows="18" aria-label="Answer instruction"></textarea>
+            <p id="answer-instruction-size" class="ss-size"></p>
             <p class="ss-note">Keep the rule that asks for [S1] citations: an answer without them is not shown.</p>
             <footer>
               <span id="answer-instruction-status" role="status"></span>
@@ -664,7 +665,7 @@
                 <output class="ss-value" for="answer-context"></output>
                 <input id="answer-context" type="range" min="1000" max="10000" step="500" data-default="6000">
                 <div class="ss-range"><span>1,000</span><span>default <b>6,000</b></span><span>10,000</span></div>
-                <p>Most document text sent to the model. <span data-context-note>Groq's free tier refuses more than about 6,000.</span></p>
+                <p>Instruction and documents together. <b data-input-split></b> <span data-context-note>Groq's free tier refuses more than about 6,000.</span></p>
               </div>
               <div class="ss-card">
                 <div class="ss-top"><label for="answer-session-limit">Session token limit</label><span class="ss-when">tokens</span></div>
@@ -763,7 +764,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=model-defaults-20261222" defer></script>
+  <script src="/static/app.js?v=input-split-20261223" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

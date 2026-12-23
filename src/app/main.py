@@ -1908,7 +1908,7 @@ def write_search_settings(values: dict, user: dict = Depends(_require_admin)):
 @app.get("/api/admin/answer-instruction")
 def read_answer_instruction(user: dict = Depends(_require_admin)):
     return {"text": search_settings.instruction(), "default": search_settings.DEFAULT_INSTRUCTION,
-            "max_chars": search_settings.INSTRUCTION_MAX_CHARS}
+            "max_chars": search_settings.INSTRUCTION_MAX_CHARS, "chars_per_token": search_settings.CHARS_PER_TOKEN}
 
 
 @app.put("/api/admin/answer-instruction")
@@ -1921,7 +1921,7 @@ def write_answer_instruction(body: dict, user: dict = Depends(_require_admin)):
 
 @app.get("/api/admin/llm-usage")
 def llm_usage(user: dict = Depends(require_permission("view_agent_monitoring"))):
-    from core.agents.knowledge.rag_service import _context_limit
+    from core.agents.knowledge.rag_service import MAX_CONTEXT_CHARS
     from core.llm import usage_log
 
     return {**usage_log.snapshot(), "model": search_settings.answer_model(),
@@ -1931,7 +1931,8 @@ def llm_usage(user: dict = Depends(require_permission("view_agent_monitoring")))
             "max_output_tokens": search_settings.generation().get("max_output_tokens", 1000),
             "top_p": search_settings.generation().get("top_p", 1),
             "reasoning_effort": search_settings.generation().get("reasoning_effort", ""),
-            "max_context_tokens": round(_context_limit() / search_settings.CHARS_PER_TOKEN),
+            "max_context_tokens": search_settings.generation().get(
+                "max_context_tokens", round(MAX_CONTEXT_CHARS / search_settings.CHARS_PER_TOKEN)),
             "session_token_limit": search_settings.session_token_limit()}
 
 

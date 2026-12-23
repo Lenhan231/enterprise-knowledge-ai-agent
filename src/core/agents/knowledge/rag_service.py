@@ -19,7 +19,7 @@ from core.retrieval import retrieval_log
 from core.retrieval.amounts import annotate_amounts
 from core.latency import measure
 from core.agents.runtime import deadline, remaining
-from core.prompts.knowledge_search import SEARCH_PLAN_PROMPT, SEARCH_PLAN_PROMPT_THREE
+from core.prompts.knowledge_search import REWRITE_PROMPT, SEARCH_PLAN_PROMPT, SEARCH_PLAN_PROMPT_THREE
 from core.prompts.Knowledge import answer_prompt, INSUFFICIENT_ANSWER, NO_MATCHING_DOCUMENTS_ANSWER
 from core.retrieval.retrieval import RetrievalRequest
 from core.retrieval.retrieval_service import RetrievalService
@@ -246,6 +246,7 @@ class RAGService:
         if limit is None:
             limit = int(os.getenv("KNOWLEDGE_TOP_K", "5"))
         if decompose:
+            retrieval_log.typed_question.set(None)
             questions = self._search_questions(question)
             groups = []
             for query in questions:
@@ -290,12 +291,17 @@ class RAGService:
         try:
             most = 3 if os.getenv("KNOWLEDGE_MULTIQUERY_MAX", "2") == "3" else 2
             prompt = SEARCH_PLAN_PROMPT_THREE if most == 3 else SEARCH_PLAN_PROMPT
+            rewrite = search_settings.rewrite_question()
+            quoted = json.dumps(question, ensure_ascii=False)
             with measure("knowledge_search_planning"):
                 raw = self.llm.generate(
-                    prompt.format(question=json.dumps(question, ensure_ascii=False)),
+                    REWRITE_PROMPT + quoted if rewrite else prompt.format(question=quoted),
                     max_output_tokens=256,
                 )
             plan = SearchPlan.model_validate_json(raw)
+            if rewrite:
+                retrieval_log.typed_question.set(question)
+                return plan.questions[:most]
             return plan.questions if 2 <= len(plan.questions) <= most else [question]
         except (APIError, ValueError, RuntimeError) as error:
             _log.warning("Knowledge search plan fallback: %s", type(error).__name__)

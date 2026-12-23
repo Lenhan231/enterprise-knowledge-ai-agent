@@ -7,6 +7,7 @@ from time import perf_counter
 from typing import Literal
 
 from core.database.document_chunks_repository import DocumentChunkRepository
+from core.database import search_settings
 from core.latency import measure
 from core.embeddings import EmbeddingService
 from core.retrieval.amounts import normalize_amounts
@@ -70,6 +71,7 @@ class RetrievalService:
         reranker=None,
     ) -> None:
         self.embedding_service = embedding_service
+        self._own_embeddings = embedding_service is None
         self.repository = repository or DocumentChunkRepository()
         self.query_translator = query_translator
         self.reranker = reranker
@@ -94,6 +96,7 @@ class RetrievalService:
         query_language: str = "auto",
         document_languages: dict[str, str] | None = None,
         candidates: int | None = None,  # how many first-stage hits the reranker sees (default 30)
+        embedding_model: str | None = None,  # the model of the stored vectors, when the caller knows it
     ) -> RetrievalResponse:
         """Run one selected retrieval method and map its chunks to the public contract."""
         if not isinstance(request, RetrievalRequest):
@@ -109,8 +112,10 @@ class RetrievalService:
         query_embedding = None
         if method != "bm25":
             with measure("embedding"):
-                if self.embedding_service is None:
-                    self.embedding_service = EmbeddingService()
+                if getattr(self, "_own_embeddings", False):
+                    model = embedding_model or search_settings.embedding_model()
+                    if getattr(self.embedding_service, "model_name", None) != model:
+                        self.embedding_service = EmbeddingService(model)
                 query_embedding = self.embedding_service.embed_query(request.query)
 
         options = {"company": company, "roles": roles}

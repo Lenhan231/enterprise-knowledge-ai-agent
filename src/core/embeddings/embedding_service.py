@@ -13,7 +13,7 @@ from huggingface_hub import InferenceClient
 
 load_dotenv()
 
-from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL, E5_MODEL, E5_REVISION, E5_STYLE_MODELS
+from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL, E5_STYLE_MODELS, REVISIONS
 
 EMBEDDING_MAX_SEQUENCE_LENGTH = int(os.getenv("EMBEDDING_MAX_SEQUENCE_LENGTH", "512"))
 EMBEDDING_BACKEND = os.getenv("EMBEDDING_BACKEND", "local").strip().lower()
@@ -69,8 +69,8 @@ def _load_backend(model_name: str, backend_name: str = EMBEDDING_BACKEND) -> Emb
         token = os.getenv("HUGGINGFACE_API_KEY")
         options = {"model_kwargs": {"token": token}} if token else {}
         if model_name in E5_STYLE_MODELS:
-            if model_name == E5_MODEL:
-                options.setdefault("model_kwargs", {})["revision"] = E5_REVISION
+            if model_name in REVISIONS:
+                options.setdefault("model_kwargs", {})["revision"] = REVISIONS[model_name]
             options["encode_kwargs"] = {"normalize_embeddings": True}
         backend = HuggingFaceEmbeddings(model_name=model_name, **options)
         encoder = backend._client

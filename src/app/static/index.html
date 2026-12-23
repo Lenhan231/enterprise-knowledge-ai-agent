@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=redesign-20261115a">
-  <link rel="stylesheet" href="/static/redesign.css?v=input-split-20261223">
+  <link rel="stylesheet" href="/static/redesign.css?v=pipeline-20261223">
   <link rel="stylesheet" href="/static/neutral.css?v=rq2link-20261220">
   <script>
     (function() {
@@ -517,15 +517,57 @@
     <!-- TAB 5: MONITORING / AGENT RUNS -->
     <section id="tab-configuration" class="tab-panel" role="tabpanel" aria-labelledby="tab-button-configuration" hidden>
       <div class="configuration-page">
-        <div class="monitoring-tabs" role="tablist" aria-label="Configuration">
-          <button type="button" role="tab" class="monitoring-tab" aria-selected="true" aria-controls="index-settings" data-config-tab="index-settings">Chunking &amp; OCR</button>
-          <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="search-settings" data-config-tab="search-settings">Retrieval</button>
-          <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="answer-instruction" data-config-tab="answer-instruction">Instruction</button>
-          <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="answer-model-settings" data-config-tab="answer-model-settings">Model</button>
-          <button type="button" role="tab" class="monitoring-tab" aria-selected="false" aria-controls="groq-keys" data-config-tab="groq-keys">API keys</button>
+        <header><h2>Configuration</h2><p>Click a node to change it. Each node shows the value in use.</p></header>
+        <div id="pipeline" class="pipeline" role="group" aria-label="Answer pipeline">
+          <svg class="pipeline-wires" aria-hidden="true"></svg>
+          <button type="button" aria-haspopup="dialog" data-panel="ocr-settings" class="pipeline-node" data-node="ocr" style="grid-area:1/1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></svg><b>OCR</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="index-settings" class="pipeline-node" data-node="chunk" style="grid-area:1/2"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="5" rx="1.5"/><rect x="4" y="11" width="16" height="5" rx="1.5"/><path d="M4 20h16"/></svg><b>Chunking</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="vector-store" class="pipeline-node" data-node="store" style="grid-area:1/3"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.100 3 7 3s7-1.300 7-3"/></svg><b>Vector database</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="groq-keys" class="pipeline-node" data-node="keys" style="grid-area:1/6"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg><b>Groq keys</b><span>…</span></button>
+          <div class="pipeline-node is-fixed" data-node="ask" style="grid-area:2/1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h6"/></svg><b>Question</b><span>from the chat</span></div>
+          <button type="button" aria-haspopup="dialog" data-panel="rewrite-settings" class="pipeline-node" data-node="rewrite" style="grid-area:2/2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM13 8l3 3"/></svg><b>Rewrite + split</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="search-settings" class="pipeline-node" data-node="find" style="grid-area:2/3"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg><b>Search</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="search-settings" class="pipeline-node" data-node="rank" style="grid-area:2/4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h9M5 18h5M18 11v8M15.500 16.500L18 19l2.500-2.500"/></svg><b>Rerank</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="answer-instruction" class="pipeline-node" data-node="rules" style="grid-area:2/5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg><b>Instruction</b><span>…</span></button>
+          <button type="button" aria-haspopup="dialog" data-panel="answer-model-settings" class="pipeline-node" data-node="model" style="grid-area:2/6"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.500"/><path d="M10 2v4M14 2v4M10 18v4M14 18v4M2 10h4M2 14h4M18 10h4M18 14h4"/></svg><b>Answer model</b><span>…</span></button>
+          <div class="pipeline-node is-fixed" data-node="done" style="grid-area:2/7"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.500 10.500l2.300 2.300L15.500 8"/></svg><b>Answer</b><span>with sources</span></div>
         </div>
-          <form id="index-settings" class="search-settings">
-            <header><h3>Chunking and OCR</h3><p>Administrator only. Applies to files uploaded from now on.</p></header>
+        <dialog id="config-dialog" class="config-dialog" aria-label="Settings">
+          <button type="button" id="config-close" aria-label="Close">✕</button>
+          <div id="ocr-settings" class="search-settings" hidden>
+            <header><h3>OCR</h3><p>Administrator only. Reads scanned pages of files uploaded from now on.</p></header>
+            <div class="ss-grid">
+              <div class="ss-card">
+                <div class="ss-top"><label for="ocr-engine">OCR engine</label><span class="ss-when">scanned pages</span></div>
+                <select id="ocr-engine" class="ss-field"><option value="vietocr">VietOCR</option><option value="tesseract">Tesseract</option></select>
+                <p id="ocr-engine-status" role="status">VietOCR reads Vietnamese better; Tesseract is the classic engine. Saved on change.</p>
+              </div>
+            </div>
+          </div>
+          <div id="vector-store" class="search-settings" hidden>
+            <header><h3>Vector database</h3><p>Administrator only. Pick a model, then re-embed every chunk with it.</p></header>
+            <div class="vector-model">
+              <div><label for="vector-model">Embedding model</label><select id="vector-model" class="ss-field"></select></div>
+              <button type="button" id="vector-reembed" class="primary-button">Re-embed all</button>
+            </div>
+            <div id="vector-state" class="vector-state"><span class="vector-tick" aria-hidden="true"></span><div role="status"><b></b><small></small></div></div>
+            <progress id="vector-progress" max="1" value="0" aria-label="Chunks embedded"></progress>
+            <ul id="vector-chunks" class="vector-chunks"></ul>
+            <footer>
+              <span id="vector-range"></span>
+              <button type="button" id="vector-previous" class="secondary-button">Previous</button>
+              <button type="button" id="vector-next" class="secondary-button">Next</button>
+            </footer>
+          </div>
+          <div id="rewrite-settings" class="search-settings" hidden>
+            <header><h3>Rewrite the question</h3><p>Administrator only. Saved when switched; applies within 30 seconds.</p></header>
+            <label class="rewrite-switch"><input type="checkbox" id="rewrite-question" role="switch" class="chunk-switch"> Rewrite before searching</label>
+            <p class="ss-note">On: chat spelling becomes standard Vietnamese before the search, for example "lan k dc nghỉ phép hả" is searched as "Lan không được nghỉ phép phải không?". The answer model still sees what the user typed.</p>
+            <p class="ss-note">Off: the question is searched as typed, and only split when it asks about two things.</p>
+            <footer><span id="rewrite-status" role="status"></span></footer>
+          </div>
+          <form id="index-settings" class="search-settings" hidden>
+            <header><h3>Chunking</h3><p>Administrator only. Applies to files uploaded from now on.</p></header>
             <div class="ss-grid">
               <div class="ss-card">
                 <div class="ss-top"><label for="ss-chunk_size">Chunk size</label><span class="ss-when">tokens</span></div>
@@ -541,11 +583,6 @@
                 <div class="ss-range"><span data-min></span><span>default <b data-default></b></span><span data-max></span></div>
                 <p>Shared between neighbouring windows.</p>
               </div>
-              <div class="ss-card">
-                <div class="ss-top"><label for="ocr-engine">OCR engine</label><span class="ss-when">scanned pages</span></div>
-                <select id="ocr-engine" class="ss-field"><option value="vietocr">VietOCR</option><option value="tesseract">Tesseract</option></select>
-                <p id="ocr-engine-status" role="status">VietOCR reads Vietnamese better; Tesseract is the classic engine. Saved on change.</p>
-              </div>
             </div>
             <footer>
               <span id="index-settings-status" role="status"></span>
@@ -554,30 +591,30 @@
             </footer>
           </form>
           <form id="search-settings" class="search-settings" hidden>
-            <header><h3>Retrieval</h3><p>Administrator only. Applies to every user, from the next question.</p></header>
+            <header><h3 id="search-settings-title">Search</h3><p>Administrator only. Applies to every user, from the next question.</p></header>
             <div class="ss-grid">
-              <div class="ss-card">
+              <div class="ss-card" data-view="rank">
                 <div class="ss-top"><label for="search-setup">Search setup</label><span class="ss-when">fills in the values here</span></div>
                 <output class="ss-value" for="search-setup"></output>
                 <input id="search-setup" type="range" min="0" max="1" step="1">
                 <div class="ss-range"><span>Fast</span><span>Balanced</span></div>
                 <p>Fast uses the RQ2 embedding model. Balanced also reranks with the RQ3 model, which is slower. Press Save changes to apply.</p>
               </div>
-              <div class="ss-card">
+              <div class="ss-card" data-view="find">
                 <div class="ss-top"><label for="ss-embedding_top">Embedding top</label><span class="ss-when">articles</span></div>
                 <output class="ss-value" for="ss-embedding_top"></output>
                 <input id="ss-embedding_top" name="embedding_top" type="range" step="5">
                 <div class="ss-range"><span data-min></span><span>default <b data-default></b></span><span data-max></span></div>
                 <p>Sent to the reranker. Lower is faster. <a class="document-link" href="https://huggingface.co/EroEroz/zalo-legal-e5small-distill" target="_blank" rel="noopener noreferrer">Embedding model (RQ2) ↗</a></p>
               </div>
-              <div class="ss-card">
+              <div class="ss-card" data-view="rank">
                 <div class="ss-top"><label for="ss-rerank_top">Rerank top</label><span class="ss-when">passages</span></div>
                 <output class="ss-value" for="ss-rerank_top"></output>
                 <input id="ss-rerank_top" name="rerank_top" type="range" step="1">
                 <div class="ss-range"><span data-min></span><span>default <b data-default></b></span><span data-max></span></div>
                 <p>Passages kept after reranking. Set 0 to turn the reranker off. <a class="document-link" href="https://www.kaggle.com/code/ltrngnhn/zalo-rq3-test" target="_blank" rel="noopener noreferrer">Reranker model (RQ3) ↗</a></p>
               </div>
-              <div class="ss-card">
+              <div class="ss-card" data-view="find">
                 <div class="ss-top"><label for="ss-direct_top">Embedding only top</label><span class="ss-when">passages</span></div>
                 <output class="ss-value" for="ss-direct_top"></output>
                 <input id="ss-direct_top" name="direct_top" type="range" step="1">
@@ -680,6 +717,7 @@
               <button type="button" id="answer-model-reset" class="secondary-button">Use defaults</button>
             </footer>
           </div>
+        </dialog>
       </div>
     </section>
     <section id="tab-monitoring" class="tab-panel" role="tabpanel" aria-labelledby="tab-button-monitoring" hidden>
@@ -764,7 +802,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=input-split-20261223" defer></script>
+  <script src="/static/app.js?v=pipeline-20261223" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

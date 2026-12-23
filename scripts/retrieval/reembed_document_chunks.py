@@ -39,7 +39,8 @@ def main() -> int:
     if not rows:
         raise SystemExit("No document chunks found")
 
-    embedding_service = EmbeddingService()
+    from core.database import search_settings
+    embedding_service = EmbeddingService(search_settings.embedding_model())
     vectors = []
     for offset in range(0, len(rows), args.batch_size):
         batch = rows[offset : offset + args.batch_size]

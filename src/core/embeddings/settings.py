@@ -10,7 +10,19 @@ DEFAULT_EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", E5_MODEL)
 # RQ2 student benchmarked on Zalo Legal (seed 42), downloaded into the embeddings service volume.
 # Source: huggingface.co/EroEroz/zalo-legal-e5small-distill @ 755b5b81d6554db063573305655f628047dd7f30, folder s42.
 E5_SMALL_LEGAL_MODEL = "/models/zalo-legal-e5small/s42"
+# The model it was trained from, so the same passages can be compared before and after training.
+E5_SMALL_MODEL = "intfloat/multilingual-e5-small"
+E5_SMALL_REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
+REVISIONS = {E5_MODEL: E5_REVISION, E5_SMALL_MODEL: E5_SMALL_REVISION}
 # E5-style models: "query: " / "passage: " prefixes, L2-normalised vectors of this dimension.
-E5_STYLE_MODELS = {E5_MODEL: 768, E5_SMALL_LEGAL_MODEL: 384}
+E5_STYLE_MODELS = {E5_MODEL: 768, E5_SMALL_LEGAL_MODEL: 384, E5_SMALL_MODEL: 384}
 # Same XLM-R sentencepiece vocabulary, so chunk windows are counted with the pinned base tokenizer.
-TOKENIZER_FOR = {E5_SMALL_LEGAL_MODEL: (E5_MODEL, E5_REVISION)}
+TOKENIZER_FOR = {E5_SMALL_LEGAL_MODEL: (E5_MODEL, E5_REVISION), E5_SMALL_MODEL: (E5_MODEL, E5_REVISION)}
+
+
+def embedding_models() -> dict[str, str]:
+    """Models an administrator may switch to, with their labels: only those that fit the stored vector size."""
+    labels = {E5_SMALL_LEGAL_MODEL: "E5-small distilled (RQ2)", E5_SMALL_MODEL: "E5-small original"}
+    if DEFAULT_EMBEDDING_MODEL not in labels:
+        return {DEFAULT_EMBEDDING_MODEL: DEFAULT_EMBEDDING_MODEL}
+    return labels

@@ -83,6 +83,8 @@ function selectWorkspaceTab(name) {
     void refreshAnswerModel();
     void refreshOcrEngine();
     void refreshGroqKeys();
+    void refreshRewrite();
+    void refreshVectorStore();
   }
   $("#workspace-main").classList.toggle("invoice-review-active", name === "invoice-review");
   const isKnowledgeTab = name === "knowledge";
@@ -1860,6 +1862,7 @@ function renderAgentMonitoring(data) {
 
 const RETRIEVAL_MODEL_NAMES = {
   "zalo-legal-e5small/s42": "e5-small distill (nhóm, RQ2)",
+  "intfloat/multilingual-e5-small": "e5-small gốc",
   "zalo-legal-mminilm/s42": "mMiniLM distill (nhóm, RQ3)",
 };
 
@@ -1886,6 +1889,7 @@ function renderRetrievalLog(data) {
   $("#monitoring-retrieval").innerHTML = entries.map((entry) => `<details class="retrieval-entry" data-at="${escapeHtml(entry.at)}"${open.has(entry.at) ? " open" : ""}>
     <summary><strong>${escapeHtml(entry.query)}</strong>
       <small>${escapeHtml(new Date(entry.at).toLocaleTimeString())} · ${escapeHtml(entry.roles.map((role) => displayName(ROLE_NAMES, role)).join(", "))} · ${formatNumber(entry.latency_ms)} ms total · ${entry.results.length} chunk${entry.results.length === 1 ? "" : "s"}${entry.candidates ? ` from ${formatNumber(entry.candidates)} candidates` : ""}</small></summary>
+    ${entry.typed ? `<p class="retrieval-reply-note">Rewritten. The user typed: ${escapeHtml(entry.typed)}</p>` : ""}
     <div class="retrieval-models">${model("Embedding", entry.embedding_model, entry.embedding_ms)}${model("Reranker", entry.reranker_model, entry.reranker_ms)}</div>
     <div class="retrieval-chunks">${entry.results.map((result, index) => `<details>
       <summary><b>${index + 1}</b><strong>${escapeHtml(result.source)}</strong>
@@ -1963,6 +1967,7 @@ async function refreshSearchSettings() {
     });
     savedSearchSettings = data.values;
     showSearchSettings(data.values);
+    showPipeline();
     settingForms.forEach((form) => { $(`#${form.id}-status`).textContent = ""; });
   } catch (error) {
     settingForms.forEach((form) => { $(`#${form.id}-status`).textContent = error.message; });
@@ -1975,11 +1980,12 @@ settingForms.forEach((form) => {
   $(`#${form.id}-reset`).addEventListener("click", () => showSearchSettings(Object.fromEntries(names().map((name) => [name, searchSettingDefaults[name]]))));
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    // The server saves all values at once; the other tab's unsaved edits stay out.
+    // The server saves all values at once; the other form's unsaved edits stay out.
     const values = { ...savedSearchSettings, ...Object.fromEntries(names().map((name) => [name, Number(form.elements[name].value)])) };
     try {
       await api("/api/admin/search-settings", { method: "PUT", body: JSON.stringify(values) });
       savedSearchSettings = values;
+      showPipeline();
       status.textContent = "Saved for the whole system.";
     } catch (error) {
       status.textContent = error.message;
@@ -1989,17 +1995,208 @@ settingForms.forEach((form) => {
 
 let defaultInstruction = "";
 
-document.querySelectorAll("[data-config-tab]").forEach((tab) => tab.addEventListener("click", () => {
-  document.querySelectorAll("[data-config-tab]").forEach((other) => {
-    other.setAttribute("aria-selected", String(other === tab));
-    $(`#${other.dataset.configTab}`).hidden = other !== tab;
-  });
+// Each node of the pipeline shows the value in use and opens its settings in a dialog.
+const configDialog = $("#config-dialog");
+let pipelineRewrite = false;
+let pipelineKeys = "";
+let vectorData = null;
+let vectorOffset = 0;
+let vectorTimer = 0;
+let vectorChanged = false; // a run has finished since this page was opened
+
+function showPipeline() {
+  const { chunk_size, chunk_overlap, embedding_top, rerank_top, direct_top } = savedSearchSettings;
+  const reranking = rerank_top !== 0;
+  const { job, total, model, models } = vectorData || {};
+  const modelName = models?.find((item) => item.id === model)?.label.replace("distilled (RQ2)", "RQ2") || "";
+  const instruction = $("#answer-instruction-text").defaultValue;
+  const values = {
+    ocr: $("#ocr-engine").selectedOptions[0]?.textContent,
+    chunk: chunk_size && `${chunk_size} / ${chunk_overlap} tokens`,
+    store: job?.running ? `Re-embedding ${Math.floor(100 * job.done / (job.total || 1))}%`
+      : vectorData && `${vectorChanged ? "✓ Re-embedded" : `${formatNumber(total)} chunks`}\n${modelName}`,
+    keys: pipelineKeys,
+    rewrite: pipelineRewrite ? "On" : "Split only",
+    find: chunk_size && `top ${reranking ? embedding_top : direct_top}`,
+    rank: chunk_size && (reranking ? `keeps ${rerank_top}` : "Off"),
+    rules: instruction && `~${formatNumber(estimateTokens(instruction))} tokens`,
+    model: ($("#answer-model").value || defaultAnswerModel).split("/").pop(),
+  };
+  Object.entries(values).forEach(([name, value]) => { if (value) $(`[data-node="${name}"] span`).textContent = value; });
+  $('[data-node="rewrite"]').classList.toggle("is-off", !pipelineRewrite);
+  $('[data-node="rank"]').classList.toggle("is-off", !reranking);
+  $('[data-node="store"]').classList.toggle("is-done", vectorChanged && !job?.running);
+}
+
+function drawPipelineWires() {
+  const frame = $("#pipeline").getBoundingClientRect();
+  if (!frame.width) return;
+  const box = (name) => $(`[data-node="${name}"]`).getBoundingClientRect();
+  const stacked = box("ocr").bottom <= box("chunk").top;
+  $(".pipeline-wires").innerHTML = [["ocr", "chunk"], ["chunk", "store"], ["store", "find", true], ["keys", "model", true], ["ask", "rewrite"],
+    ["rewrite", "find"], ["find", "rank"], ["rank", "rules"], ["rules", "model"], ["model", "done"]]
+    .filter(([, , crossing]) => !(stacked && crossing)).map(([from, to]) => {
+      const a = box(from), b = box(to), x = frame.left + 1, y = frame.top + 1;
+      return `<path d="${b.top >= a.bottom ? `M${a.left + a.width / 2 - x} ${a.bottom - y}V${b.top - y}` : `M${a.right - x} ${a.top + a.height / 2 - y}H${b.left - x}`}"/>`;
+    }).join("");
+}
+new ResizeObserver(drawPipelineWires).observe($("#pipeline"));
+
+function hasUnsavedConfig() {
+  const box = $("#answer-instruction-text");
+  return box.value !== box.defaultValue || $("#groq-key-value").value !== ""
+    || Object.entries(savedSearchSettings).some(([name, value]) => Number(settingInput(name).value) !== value);
+}
+
+function closeConfig() {
+  if (hasUnsavedConfig() && !window.confirm("Close without saving your changes?")) return;
+  configDialog.close();
+}
+
+$("#pipeline").addEventListener("click", (event) => {
+  const node = event.target.closest("[data-panel]");
+  if (!node) return;
+  configDialog.querySelectorAll(".search-settings").forEach((panel) => { panel.hidden = panel.id !== node.dataset.panel; });
+  // Search and Rerank are saved together, so they share one form and each node shows its own part.
+  $("#search-settings").dataset.show = node.dataset.node;
+  $("#search-settings-title").textContent = node.dataset.node === "rank" ? "Rerank" : "Search";
+  configDialog.setAttribute("aria-label", node.querySelector("b").textContent);
+  const from = node.getBoundingClientRect();
+  configDialog.style.setProperty("--from-x", `${from.left + from.width / 2 - window.innerWidth / 2}px`);
+  configDialog.style.setProperty("--from-y", `${from.top + from.height / 2 - window.innerHeight / 2}px`);
+  configDialog.showModal();
+  configDialog.scrollTop = 0;
+  if (node.dataset.node === "store") void refreshVectorStore();
+});
+$("#config-close").addEventListener("click", closeConfig);
+configDialog.addEventListener("cancel", (event) => { event.preventDefault(); closeConfig(); });
+configDialog.addEventListener("mousedown", (event) => {
+  const area = configDialog.getBoundingClientRect();
+  if (event.target === configDialog && (event.clientX < area.left || event.clientX > area.right || event.clientY < area.top || event.clientY > area.bottom)) closeConfig();
+});
+configDialog.addEventListener("close", () => {
+  // Whatever was not saved goes back to the saved values.
+  showSearchSettings(savedSearchSettings);
+  settingForms.forEach((form) => { $(`#${form.id}-status`).textContent = ""; });
+  $("#answer-instruction-text").value = $("#answer-instruction-text").defaultValue;
+  showInstructionSize();
+  editGroqKey();
+  showPipeline();
+});
+
+async function refreshRewrite() {
+  if (currentUser?.role !== "admin") return;
+  try {
+    pipelineRewrite = (await api("/api/admin/question-rewrite")).enabled;
+    $("#rewrite-question").checked = pipelineRewrite;
+    showPipeline();
+  } catch (error) {
+    $("#rewrite-status").textContent = error.message;
+  }
+}
+
+$("#rewrite-question").addEventListener("change", async (event) => {
+  const enabled = event.target.checked;
+  try {
+    await api("/api/admin/question-rewrite", { method: "PUT", body: JSON.stringify({ enabled }) });
+    pipelineRewrite = enabled;
+    $("#rewrite-status").textContent = "Saved for the whole system.";
+    showPipeline();
+  } catch (error) {
+    event.target.checked = !enabled;
+    $("#rewrite-status").textContent = error.message;
+  }
+});
+
+function showVectorState(title, note, look = "") {
+  $("#vector-state").className = `vector-state ${look}`;
+  $("#vector-state b").textContent = title;
+  $("#vector-state small").textContent = note;
+}
+
+function showVectorStore() {
+  const { job, total, documents, offset, chunks, model, models, embedded_at } = vectorData;
+  const select = $("#vector-model");
+  const picked = job.running ? job.model : select.value || model;
+  select.innerHTML = models.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}${item.id === model ? " (in use)" : ""}</option>`).join("");
+  select.value = picked;
+  select.disabled = $("#vector-reembed").disabled = job.running;
+  $("#vector-reembed").textContent = job.running ? "Re-embedding…" : "Re-embed all";
+  const name = models.find((item) => item.id === model)?.label || model;
+  if (job.running) showVectorState(`Re-embedding ${formatNumber(job.done)} of ${formatNumber(job.total || total)} chunks`, "Search still uses the old vectors.", "is-running");
+  else if (job.error) showVectorState("Re-embedding stopped", job.error, "is-failed");
+  else showVectorState(`${formatNumber(total)} of ${formatNumber(total)} chunks embedded`,
+    `${name} · ${formatNumber(documents)} document${documents === 1 ? "" : "s"}${embedded_at ? ` · ${formatDateTime(embedded_at)}` : ""}`, "is-ready");
+  const progress = $("#vector-progress");
+  progress.max = job.running ? job.total || total || 1 : 1;
+  progress.value = job.running ? job.done : 1;
+  progress.classList.toggle("is-ready", !job.running && !job.error);
+  const number = (value) => `${value < 0 ? "-" : " "}${Math.abs(value).toFixed(3)}`;
+  $("#vector-chunks").innerHTML = chunks.map((chunk) => `<li class="${chunk.enabled ? "" : "is-off"}">
+    <b>${formatNumber(chunk.chunk_index)}</b>
+    <div><p title="${escapeHtml(chunk.title)}">${escapeHtml(chunk.text)}</p><code class="${chunk.is_new || (vectorChanged && !job.running) ? "is-new" : ""}">[${chunk.vector.map(number).join(", ")}, …]</code></div>
+    <input type="checkbox" role="switch" class="chunk-switch" aria-label="Use chunk ${chunk.chunk_index} of ${escapeHtml(chunk.title)}" data-document="${escapeHtml(chunk.document_id)}" data-index="${chunk.chunk_index}"${chunk.enabled ? " checked" : ""}></li>`).join("");
+  $("#vector-range").textContent = total ? `Page ${formatNumber(offset / 4 + 1)} of ${formatNumber(Math.ceil(total / 4))}. Each vector has 384 numbers.` : "No chunks yet. Upload a document first.";
+  $("#vector-previous").disabled = !offset;
+  $("#vector-next").disabled = offset + chunks.length >= total;
+}
+
+async function refreshVectorStore() {
+  if (currentUser?.role !== "admin") return;
+  clearTimeout(vectorTimer);
+  const offset = vectorOffset;
+  try {
+    const data = await api(`/api/admin/vector-database?offset=${offset}`);
+    if (offset !== vectorOffset) return; // another page was asked for meanwhile
+    if (vectorData?.job.running && !data.job.running && !data.job.error) vectorChanged = true;
+    vectorData = data;
+    showVectorStore();
+    showPipeline();
+  } catch (error) {
+    showVectorState("Could not read the vector database", error.message, "is-failed");
+  }
+  if (vectorData?.job.running) {
+    clearTimeout(vectorTimer);
+    vectorTimer = setTimeout(refreshVectorStore, 2000);
+  }
+}
+
+[["#vector-previous", -4], ["#vector-next", 4]].forEach(([selector, step]) => $(selector).addEventListener("click", () => {
+  vectorOffset = Math.max(0, vectorOffset + step);
+  void refreshVectorStore();
 }));
+
+$("#vector-reembed").addEventListener("click", async () => {
+  $("#vector-reembed").disabled = true;
+  vectorChanged = false;
+  try {
+    const job = await api("/api/admin/re-embed", { method: "POST", body: JSON.stringify({ model: $("#vector-model").value }) });
+    vectorData = { ...vectorData, job: { ...job, running: true } }; // a very short run may already be over
+    showVectorStore();
+    await refreshVectorStore();
+  } catch (error) {
+    $("#vector-reembed").disabled = false;
+    showVectorState("Re-embedding did not start", error.message, "is-failed");
+  }
+});
+
+$("#vector-chunks").addEventListener("change", async (event) => {
+  const input = event.target;
+  try {
+    await api(`/api/admin/knowledge-documents/${encodeURIComponent(input.dataset.document)}/chunks/${input.dataset.index}`,
+      { method: "PUT", body: JSON.stringify({ enabled: input.checked }) });
+    input.closest("li").classList.toggle("is-off", !input.checked);
+  } catch (error) {
+    input.checked = !input.checked;
+    $("#vector-range").textContent = error.message;
+  }
+});
 
 async function refreshOcrEngine() {
   if (currentUser?.role !== "admin") return;
   try {
     $("#ocr-engine").value = (await api("/api/admin/ocr-engine")).engine;
+    showPipeline();
   } catch (error) {
     $("#ocr-engine-status").textContent = error.message;
   }
@@ -2009,12 +2206,16 @@ $("#ocr-engine").addEventListener("change", async (event) => {
   try {
     await api("/api/admin/ocr-engine", { method: "PUT", body: JSON.stringify({ engine: event.target.value }) });
     $("#ocr-engine-status").textContent = "Saved. It applies to files uploaded from now on.";
+    showPipeline();
   } catch (error) {
     $("#ocr-engine-status").textContent = error.message;
   }
 });
 
 function showGroqKeys(data) {
+  const count = data.server.length + data.web.length;
+  pipelineKeys = `${count} key${count === 1 ? "" : "s"}`;
+  showPipeline();
   const row = (name, hint, note, action = "") => `<li><strong>${escapeHtml(name)}</strong><code>…${escapeHtml(hint)}</code><small>${escapeHtml(note)}</small>${action}</li>`;
   $("#groq-key-list").innerHTML = data.server.map((hint, index) => row(`Server key ${index + 1}`, hint, "Set on the server")).join("")
     + data.web.map((key) => row(key.label, key.hint, key.readable ? `Added ${formatDateTime(key.added_at)}` : "This server cannot read this key. Remove it and add it again.",
@@ -2091,7 +2292,7 @@ const estimateTokens = (text) => Math.ceil(text.length / charsPerToken);
 function showInstructionSize() {
   const box = $("#answer-instruction-text");
   if (!box.defaultValue) return;
-  $("#answer-instruction-size").textContent = `About ${formatNumber(estimateTokens(box.value))} tokens · ${formatNumber(box.value.length)} / ${formatNumber(box.maxLength)} characters. Counted in the Input token limit on the Model page.`;
+  $("#answer-instruction-size").textContent = `About ${formatNumber(estimateTokens(box.value))} tokens · ${formatNumber(box.value.length)} / ${formatNumber(box.maxLength)} characters. Counted in the Input token limit of the Answer model.`;
   const instruction = estimateTokens(box.defaultValue);
   $("[data-input-split]").textContent = `Instruction ~${formatNumber(instruction)}, documents up to ~${formatNumber(Math.max(500, Number($("#answer-context").value) - instruction))}.`;
 }
@@ -2131,6 +2332,7 @@ async function refreshAnswerModel() {
     defaultAnswerModel = data.default_model;
     answerSliders.forEach(showAnswerSlider);
     showEffortUse();
+    showPipeline();
     $("#answer-model-status").textContent = "";
   } catch (error) {
     $("#answer-model-status").textContent = error.message;
@@ -2161,6 +2363,7 @@ $("#answer-model-reset").addEventListener("click", async () => {
     await api("/api/admin/answer-model", { method: "PUT", body: JSON.stringify({ model: "" }) });
     $("#answer-model").value = "";
     showEffortUse();
+    showPipeline();
   } catch (error) {
     $("#answer-model-status").textContent = error.message;
     return;
@@ -2179,6 +2382,7 @@ async function refreshAnswerInstruction() {
     box.value = box.defaultValue = data.text;
     charsPerToken = data.chars_per_token || charsPerToken;
     showInstructionSize();
+    showPipeline();
     $("#answer-instruction-status").textContent = "";
   } catch (error) {
     $("#answer-instruction-status").textContent = error.message;
@@ -2197,6 +2401,7 @@ $("#answer-instruction").addEventListener("submit", async (event) => {
     const data = await api("/api/admin/answer-instruction", { method: "PUT", body: JSON.stringify({ text: box.value }) });
     box.value = box.defaultValue = data.text;
     showInstructionSize();
+    showPipeline();
     $("#answer-instruction-status").textContent = "Saved. It applies from the next question.";
   } catch (error) {
     $("#answer-instruction-status").textContent = error.message;
@@ -2213,6 +2418,7 @@ function renderTokenUsage(data) {
 
 $("#answer-model").addEventListener("change", async (event) => {
   showEffortUse();
+  showPipeline();
   try {
     await api("/api/admin/answer-model", { method: "PUT", body: JSON.stringify({ model: event.target.value }) });
     $("#answer-model-status").textContent = "Saved. It applies from the next question.";

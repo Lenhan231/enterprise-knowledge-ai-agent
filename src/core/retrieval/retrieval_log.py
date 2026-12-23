@@ -16,6 +16,9 @@ _restore_lock = Lock()
 # The searches of the question being answered, so the model's reply is stored with them.
 _question: ContextVar[list | None] = ContextVar("retrieval_log_question", default=None)
 
+# What the user typed, when the search uses a rewritten question.
+typed_question: ContextVar[str | None] = ContextVar("retrieval_log_typed_question", default=None)
+
 
 def start_question() -> None:
     _question.set([])
@@ -38,6 +41,7 @@ def record(request, roles, response) -> None:
         "id": uuid.uuid4().hex,
         "at": datetime.now(timezone.utc).isoformat(),
         "query": request.query[:500],
+        "typed": (typed_question.get() or "")[:500] or None,
         "roles": sorted(roles or []),
         "method": response.method,
         "latency_ms": round(response.latency_ms),

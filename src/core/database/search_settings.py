@@ -9,6 +9,7 @@ import time
 from psycopg.types.json import Jsonb
 
 from core.database.connection_limit import close_database_connection, connect_database
+from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL, embedding_models
 from core.prompts.Knowledge import DEFAULT_INSTRUCTION
 
 _log = logging.getLogger(__name__)
@@ -67,12 +68,19 @@ def _saved() -> dict:
     return saved
 
 
-def _merge(changes: dict) -> None:
+_MERGE = """INSERT INTO public.search_settings (settings) VALUES (%s)
+            ON CONFLICT (id) DO UPDATE SET settings = search_settings.settings || EXCLUDED.settings"""
+
+
+def forget() -> None:
+    """Read the stored row again on the next use."""
     global _cache
-    _query("""INSERT INTO public.search_settings (settings) VALUES (%s)
-              ON CONFLICT (id) DO UPDATE SET settings = search_settings.settings || EXCLUDED.settings""",
-           (Jsonb(changes),))
     _cache = None
+
+
+def _merge(changes: dict) -> None:
+    _query(_MERGE, (Jsonb(changes),))
+    forget()
 
 
 def load() -> dict:
@@ -171,6 +179,32 @@ def groq_keys(fresh: bool = False) -> list[dict]:
 
 def save_groq_keys(entries: list[dict]) -> None:
     _merge({"groq_keys": entries})
+
+
+def embedding_model() -> str:
+    """The model the stored vectors were made with; questions must be embedded with the same one."""
+    saved = _saved().get("embedding_model")
+    return saved if saved in embedding_models() else DEFAULT_EMBEDDING_MODEL
+
+
+def embedded_at() -> str:
+    return _saved().get("embedded_at") or ""
+
+
+def save_embedding_model(cursor, model: str, at: str) -> None:
+    """In the caller's transaction, so the model and the vectors change together. Call forget() after it commits."""
+    cursor.execute(_MERGE, (Jsonb({"embedding_model": model, "embedded_at": at}),))
+
+
+def rewrite_question() -> bool:
+    """Whether the search plan also turns chat spelling into standard Vietnamese. Off unless switched on."""
+    return _saved().get("rewrite_question") is True
+
+
+def save_rewrite_question(enabled: bool) -> None:
+    if type(enabled) is not bool:
+        raise ValueError("enabled must be true or false")
+    _merge({"rewrite_question": enabled})
 
 
 OCR_ENGINES = ("vietocr", "tesseract")

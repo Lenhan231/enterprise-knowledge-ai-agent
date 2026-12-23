@@ -105,6 +105,7 @@ class Retrieve(BaseModel):
     query_language: Literal["auto", "en", "vn"] = "auto"
     document_languages: dict[str, str] | None = None
     candidates: int | None = Field(default=None, ge=1, le=100)
+    embedding_model: str | None = Field(default=None, max_length=255)
 
 
 @app.post("/retrieve")
@@ -158,6 +159,7 @@ def _run_retrieval(body: Retrieve, events: list[dict], notify=None):
             query_language=body.query_language,
             document_languages=body.document_languages,
             **({"candidates": body.candidates} if body.candidates else {}),
+            **({"embedding_model": body.embedding_model} if body.embedding_model else {}),
         )
     finally:
         latency_events.reset(token)
@@ -173,11 +175,15 @@ def embed(body: Texts):
         raise HTTPException(404)
     if len(body.texts) > 32 or any(len(text) > 32768 for text in body.texts):
         raise HTTPException(413, "Embedding batch exceeds limit")
-    from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL
-    if body.model_name is not None and body.model_name != DEFAULT_EMBEDDING_MODEL:
-        raise HTTPException(409, "Embedding model does not match configured service")
+    from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL, embedding_models
+    encoder = app.state.encoder
+    if body.model_name not in (None, DEFAULT_EMBEDDING_MODEL):
+        if body.model_name not in embedding_models():
+            raise HTTPException(409, "Embedding model does not match configured service")
+        from core.embeddings.embedding_service import _shared_backend
+        encoder = _shared_backend(body.model_name, "local")  # loaded on first use, then kept
     with LOCK:
-        vectors = app.state.encoder.embed_documents(body.texts)
+        vectors = encoder.embed_documents(body.texts)
     return {"vectors": vectors}
 
 

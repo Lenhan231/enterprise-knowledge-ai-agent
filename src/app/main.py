@@ -14,7 +14,7 @@ import traceback
 from typing import Annotated, Literal
 import jwt
 
-from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -660,34 +660,37 @@ def _finish_document_upload(
     from core.embeddings.embedding_service import EmbeddingService
     from core.database.document_chunks_repository import DocumentChunkRepository
     on_stage("create_embeddings")
-    embedding_service = EmbeddingService()
-    from core.tokenization.token_counter import TokenCounter
-    from core.tokenization.embedding_chunker import build_embedding_chunks
+    from core.embeddings.reembedding import index_lock
 
-    token_counter = TokenCounter(embedding_service.model_name)
-    chunks = build_embedding_chunks(
-        chunks,
-        token_counter,
-        embedding_service.max_sequence_length,
-        embedding_service.model_name,
-        fill=True, **search_settings.chunk_options(),
-    )
-    texts = [chunk["text"] for chunk in chunks]
-    cache = _EMBED_CACHE.pop(document_id, {})
-    missing = [text for text in dict.fromkeys(texts) if text not in cache]
-    if missing:
-        cache.update(zip(missing, embedding_service.embed_documents(missing), strict=True))
-    vectors = [cache[text] for text in texts]
-    on_stage("index_document")
-    chunk_repository = DocumentChunkRepository(**database)
-    try:
-        chunk_repository.replace_document(document_id, [
-            (filename, index, chunk["text"],
-             {**chunk["metadata"], "document_id": document_id, "allowed_roles": allowed_roles}, vector)
-            for index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True))
-        ])
-    finally:
-        chunk_repository.close()
+    with index_lock:
+        embedding_service = EmbeddingService(search_settings.embedding_model())
+        from core.tokenization.token_counter import TokenCounter
+        from core.tokenization.embedding_chunker import build_embedding_chunks
+
+        token_counter = TokenCounter(embedding_service.model_name)
+        chunks = build_embedding_chunks(
+            chunks,
+            token_counter,
+            embedding_service.max_sequence_length,
+            embedding_service.model_name,
+            fill=True, **search_settings.chunk_options(),
+        )
+        texts = [chunk["text"] for chunk in chunks]
+        cache = _EMBED_CACHE.pop((document_id, embedding_service.model_name), {})
+        missing = [text for text in dict.fromkeys(texts) if text not in cache]
+        if missing:
+            cache.update(zip(missing, embedding_service.embed_documents(missing), strict=True))
+        vectors = [cache[text] for text in texts]
+        on_stage("index_document")
+        chunk_repository = DocumentChunkRepository(**database)
+        try:
+            chunk_repository.replace_document(document_id, [
+                (filename, index, chunk["text"],
+                 {**chunk["metadata"], "document_id": document_id, "allowed_roles": allowed_roles}, vector)
+                for index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True))
+            ])
+        finally:
+            chunk_repository.close()
     return {
         "document_id": document_id, "storage_path": storage_path,
         "processing_status": "ready", "searchable": True, "sha256": source_hash,
@@ -945,7 +948,7 @@ def _stored_pdf(storage_path):
     return storage.storage.from_(bucket).download(storage_path)
 
 
-_EMBED_CACHE: dict[str, dict[str, list[float]]] = {}
+_EMBED_CACHE: dict[tuple[str, str], dict[str, list[float]]] = {}  # by document and embedding model
 
 
 def _warm_embeddings(job, parsed):
@@ -961,12 +964,12 @@ def _warm_embeddings(job, parsed):
     chunks = ChunkingProcessor(job["parser_config"]).process(parsed)["chunks"]
     if len(chunks) < 2:
         return
-    service = EmbeddingService()
+    service = EmbeddingService(search_settings.embedding_model())
     chunks = build_embedding_chunks(chunks, TokenCounter(service.model_name), service.max_sequence_length,
                                     service.model_name, fill=True, **search_settings.chunk_options())
     tail = chunks[-1]["metadata"].get("article_title")
     stable = [c["text"] for c in chunks[:-1] if not (tail and c["metadata"].get("article_title") == tail)]
-    cache = _EMBED_CACHE.setdefault(job["document_id"], {})
+    cache = _EMBED_CACHE.setdefault((job["document_id"], service.model_name), {})
     todo = [text for text in dict.fromkeys(stable) if text not in cache]
     if todo:
         cache.update(zip(todo, service.embed_documents(todo), strict=True))
@@ -1623,34 +1626,37 @@ def retry_document_embedding(
         from core.tokenization.embedding_chunker import build_embedding_chunks
         from core.database.document_chunks_repository import DocumentChunkRepository
 
-        embedding_service = EmbeddingService()
-        token_counter = TokenCounter(embedding_service.model_name)
-        bounded_chunks = build_embedding_chunks(
-            parsed_chunks,
-            token_counter,
-            embedding_service.max_sequence_length,
-            embedding_service.model_name,
-            fill=True, **search_settings.chunk_options(),
-        )
-        for chunk in bounded_chunks:
-            chunk["metadata"].update({
-                "document_id": document_id,
-                "allowed_roles": allowed_roles,
-            })
-        if not bounded_chunks:
-            raise ValueError("Saved parser output contains no embeddable text")
+        from core.embeddings.reembedding import index_lock
 
-        vectors = embedding_service.embed_documents([chunk["text"] for chunk in bounded_chunks])
-        if len(vectors) != len(bounded_chunks):
-            raise ValueError("Embedding provider returned a different number of vectors than passages")
-        chunk_repository = DocumentChunkRepository()
-        try:
-            chunk_repository.replace_document(document_id, [
-                (filename, index, chunk["text"], chunk["metadata"], vector)
-                for index, (chunk, vector) in enumerate(zip(bounded_chunks, vectors, strict=True))
-            ])
-        finally:
-            chunk_repository.close()
+        with index_lock:
+            embedding_service = EmbeddingService(search_settings.embedding_model())
+            token_counter = TokenCounter(embedding_service.model_name)
+            bounded_chunks = build_embedding_chunks(
+                parsed_chunks,
+                token_counter,
+                embedding_service.max_sequence_length,
+                embedding_service.model_name,
+                fill=True, **search_settings.chunk_options(),
+            )
+            for chunk in bounded_chunks:
+                chunk["metadata"].update({
+                    "document_id": document_id,
+                    "allowed_roles": allowed_roles,
+                })
+            if not bounded_chunks:
+                raise ValueError("Saved parser output contains no embeddable text")
+
+            vectors = embedding_service.embed_documents([chunk["text"] for chunk in bounded_chunks])
+            if len(vectors) != len(bounded_chunks):
+                raise ValueError("Embedding provider returned a different number of vectors than passages")
+            chunk_repository = DocumentChunkRepository()
+            try:
+                chunk_repository.replace_document(document_id, [
+                    (filename, index, chunk["text"], chunk["metadata"], vector)
+                    for index, (chunk, vector) in enumerate(zip(bounded_chunks, vectors, strict=True))
+                ])
+            finally:
+                chunk_repository.close()
 
         document_repository.update_processing_status(document_id, "ready")
         return {
@@ -1984,6 +1990,52 @@ def delete_groq_key(key_id: str, user: dict = Depends(_require_admin)):
     except LookupError as error:
         raise HTTPException(404, str(error)) from None
     return key_store.public_list()
+
+
+@app.get("/api/admin/question-rewrite")
+def read_question_rewrite(user: dict = Depends(_require_admin)):
+    return {"enabled": search_settings.rewrite_question()}
+
+
+@app.put("/api/admin/question-rewrite")
+def write_question_rewrite(body: dict, user: dict = Depends(_require_admin)):
+    try:
+        search_settings.save_rewrite_question(body.get("enabled"))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return body
+
+
+@app.get("/api/admin/vector-database")
+def read_vector_database(offset: int = Query(default=0, ge=0), user: dict = Depends(_require_admin)):
+    from core.embeddings import reembedding
+    from core.embeddings.settings import embedding_models
+
+    job = reembedding.status()  # before the page, so a finished job never comes with old vectors
+    try:
+        page = reembedding.page(offset, reembedding.BATCH)
+    except Exception as error:
+        logger.exception("Could not read the vector database")
+        raise HTTPException(503, "The vector database could not be read") from error
+    return {**page, "job": job, "model": search_settings.embedding_model(),
+            "embedded_at": search_settings.embedded_at(),
+            "models": [{"id": model, "label": label} for model, label in embedding_models().items()]}
+
+
+@app.post("/api/admin/re-embed", status_code=202)
+def reembed_all(body: dict, request: Request, user: dict = Depends(_require_admin)):
+    """Embed every indexed passage again; searches keep the old vectors until all new ones are ready."""
+    from core.embeddings import reembedding
+    from core.embeddings.settings import embedding_models
+
+    _require_same_origin(request)
+    if body.get("model") not in embedding_models():
+        raise HTTPException(422, "Unknown embedding model")
+    try:
+        reembedding.start(body["model"])
+    except RuntimeError as error:
+        raise HTTPException(409, str(error)) from None
+    return reembedding.status()
 
 
 @app.get("/api/admin/ocr-engine")

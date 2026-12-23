@@ -17,7 +17,7 @@ def test_warm_embeds_only_closed_articles_and_skips_cached_text():
         processor.return_value.process.return_value = {"chunks": chunks}
         job = {"document_id": "D", "parser_config": {}}
         main._warm_embeddings(job, {})
-        assert set(main._EMBED_CACHE["D"]) == {"a", "b"}  # the open last article stays out
+        assert set(main._EMBED_CACHE["D", "m"]) == {"a", "b"}  # the open last article stays out
         main._warm_embeddings(job, {})
         assert service.embed_documents.call_count == 1  # second pass finds everything cached
     main._EMBED_CACHE.clear()

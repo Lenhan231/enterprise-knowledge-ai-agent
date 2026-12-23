@@ -9,7 +9,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from core.database import search_settings
 from core.retrieval import retrieval_log
+from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL
 from core.latency import STAGES, latency_events, stage_listener
 from core.retrieval.retrieval import RetrievalRequest, RetrievalResponse
 
@@ -130,6 +132,10 @@ class RemoteRetrievalService:
         if os.getenv("RETRIEVAL_SERVICE_AUTH", "internal") == "session":
             response = _replay_stage_events(self._retrieve_with_session(payload, timeout))
         else:
+            # This process switched the stored vectors, so it knows their model before the retrieval service's
+            # cached settings do.
+            if (model := search_settings.embedding_model()) != DEFAULT_EMBEDDING_MODEL:
+                payload["embedding_model"] = model
             response = _post_streaming(self.url, payload, timeout)
         retrieval_log.record(request, roles, response)
         return response

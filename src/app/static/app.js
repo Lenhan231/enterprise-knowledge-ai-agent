@@ -2021,20 +2021,48 @@ function showPipeline() {
   $('[data-node="rewrite"]').classList.toggle("is-off", !pipelineRewrite);
   $('[data-node="rank"]').classList.toggle("is-off", !reranking);
   $('[data-node="store"]').classList.toggle("is-done", vectorChanged && !job?.running);
-  showTrial();
+  drawPipelineWires();
 }
+
+// Each wire: from, to, and the turn at which the idle pulse passes it, so one light seems to travel the pipeline.
+const PIPELINE_WIRES = [["docs", "ocr", 0], ["ocr", "chunk", 1], ["chunk", "store", 2], ["store", "find", 3], ["ask", "rewrite", 1], ["rewrite", "find", 2],
+  ["find", "rank", 4], ["rank", "rules", 5], ["rules", "model", 6], ["keys", "model", 6], ["model", "done", 7]];
 
 function drawPipelineWires() {
   const frame = $("#pipeline").getBoundingClientRect();
-  if (!frame.width) return;
+  if (!frame.width) return showTrial();
   const box = (name) => $(`[data-node="${name}"]`).getBoundingClientRect();
   const stacked = box("ocr").bottom <= box("chunk").top;
-  $(".pipeline-wires").innerHTML = [["docs", "ocr"], ["ocr", "chunk"], ["chunk", "store"], ["store", "find", true], ["keys", "model", true], ["ask", "rewrite"],
-    ["rewrite", "find"], ["find", "rank"], ["rank", "rules"], ["rules", "model"], ["model", "done"]]
-    .filter(([, , crossing]) => !(stacked && crossing)).map(([from, to]) => {
-      const a = box(from), b = box(to), x = frame.left + 1, y = frame.top + 1;
-      return `<path data-from="${from}" data-to="${to}" d="${b.top >= a.bottom ? `M${a.left + a.width / 2 - x} ${a.bottom - y}V${b.top - y}` : `M${a.right - x} ${a.top + a.height / 2 - y}H${b.left - x}`}"/>`;
-    }).join("") + '<circle r="5" hidden></circle>';
+  const x = frame.left + 1, y = frame.top + 1;
+  const noRerank = $('[data-node="rank"]').classList.contains("is-off");
+  const noSearch = Boolean(trial?.steps.model && !trial.steps.find);
+  const line = (from, to, turn, unused, around) => {
+    const a = box(from), b = box(to);
+    let start, end, path;
+    if (around) { // under the nodes that were left out
+      start = [a.left + a.width / 2 - x, a.bottom - y];
+      end = [b.left + b.width / 2 - x, b.bottom - y];
+      const low = start[1] + 28;
+      path = `M${start}V${low - 14}q0 14 14 14H${end[0] - 14}q14 0 14 -14V${end[1]}`;
+    } else {
+      const down = b.top >= a.bottom;
+      start = down ? [a.left + a.width / 2 - x, a.bottom - y] : [a.right - x, a.top + a.height / 2 - y];
+      end = down ? [start[0], b.top - y] : [b.left - x, start[1]];
+      path = `M${start}L${end}`;
+    }
+    const port = ([cx, cy]) => `<circle class="port" cx="${cx}" cy="${cy}" r="3.5"/>`;
+    return `<g data-from="${from}" data-to="${to}" class="${unused ? "is-unused" : ""}" style="--turn-at:${turn}"><path class="wire" d="${path}"/><path class="pulse" pathLength="100" d="${path}"/>${stacked ? "" : port(start) + port(end)}</g>`;
+  };
+  const wires = PIPELINE_WIRES.filter(([from]) => !(stacked && ["store", "keys"].includes(from)))
+    .map(([from, to, turn]) => line(from, to, turn, (noRerank && (from === "rank" || to === "rank")) || (noSearch && [from, to].some((name) => ["find", "rank"].includes(name)))));
+  if (!stacked && noSearch) wires.push(line("rewrite", "rules", 3, false, true));
+  else if (!stacked && noRerank) wires.push(line("find", "rules", 4, false, true));
+  const drawing = wires.join("");
+  const layer = $(".pipeline-wires");
+  if (layer.dataset.drawing !== drawing) { // drawing again would restart the pulses
+    layer.dataset.drawing = drawing;
+    layer.innerHTML = drawing;
+  }
   showTrial();
 }
 
@@ -2125,21 +2153,13 @@ function showTrial() {
     }[node.dataset.node];
     node.querySelector("span").textContent = [done, time].filter(Boolean).join("\n") || (step.state === "now" ? "working…" : "done");
   });
-  const dot = $(".pipeline-wires circle");
-  if (!dot) return;
-  let live = null;
-  document.querySelectorAll(".pipeline-wires path").forEach((path) => {
-    const from = trial?.steps[path.dataset.from]?.state, to = trial?.steps[path.dataset.to]?.state;
-    const feeds = ["store", "keys"].includes(path.dataset.from);
-    path.classList.toggle("is-live", to === "now");
-    path.classList.toggle("is-past", to === "ran" && (from === "ran" || feeds));
-    if (to === "now" && !feeds) live = path;
+  document.querySelectorAll(".pipeline-wires g").forEach((wire) => {
+    const from = trial?.steps[wire.dataset.from]?.state, to = trial?.steps[wire.dataset.to]?.state;
+    const feeds = ["store", "keys"].includes(wire.dataset.from);
+    const used = !wire.classList.contains("is-unused");
+    wire.classList.toggle("is-live", used && to === "now");
+    wire.classList.toggle("is-past", used && to === "ran" && (from === "ran" || feeds));
   });
-  dot.toggleAttribute("hidden", !live);
-  if (live && dot.dataset.on !== live.getAttribute("d")) {
-    dot.dataset.on = live.getAttribute("d");
-    dot.innerHTML = `<animateMotion dur="1s" repeatCount="indefinite" path="${dot.dataset.on}"/>`;
-  }
 }
 
 function trialStep(name, state) {
@@ -2153,7 +2173,7 @@ function trialStep(name, state) {
   } else if (steps[name]?.state === "now") {
     steps[name] = { state: "ran", ms: steps[name].ms + now - steps[name].since };
   }
-  showTrial();
+  drawPipelineWires();
 }
 
 function showTrialAnswer() {

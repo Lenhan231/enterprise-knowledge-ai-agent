@@ -97,6 +97,7 @@ class RetrievalService:
         document_languages: dict[str, str] | None = None,
         candidates: int | None = None,  # how many first-stage hits the reranker sees (default 30)
         embedding_model: str | None = None,  # the model of the stored vectors, when the caller knows it
+        trace: bool = False,  # also return how every passage found was ranked, for the administrator's trial question
     ) -> RetrievalResponse:
         """Run one selected retrieval method and map its chunks to the public contract."""
         if not isinstance(request, RetrievalRequest):
@@ -167,6 +168,8 @@ class RetrievalService:
                 **fusion_options, **options,
             )
 
+        found = chunks
+        ranked = None
         if method in {"translated_hybrid_rerank", "dense_rerank"}:
             if self.reranker is None:
                 from core.retrieval.reranker import BGEReranker
@@ -178,6 +181,7 @@ class RetrievalService:
                 **({"maxp": True} if method == "dense_rerank" else {}),
                 **({"model_name": name} if (name := search_settings.reranker()) else {}))
             retrieval_details.update(rerank_details)
+            ranked = chunks
             if method == "dense_rerank":
                 best = {}
                 for chunk in chunks:  # reranked best-first: MaxP keeps each article's best passage
@@ -195,6 +199,17 @@ class RetrievalService:
         # Recorded for every search that embedded the question, reranked or not.
         if query_embedding is not None:
             retrieval_details.setdefault("embedding_model", getattr(self.embedding_service, "model_name", None))
+
+        if trace:
+            scores = {(chunk.document_id, chunk.chunk_index): chunk.retrieval_score for chunk in ranked or []}
+            retrieval_details["trace"] = {
+                "vector": [round(float(value), 3) for value in (query_embedding or [])[:10]],
+                "passages": [{  # in the order Search found them
+                    "document_id": chunk.document_id, "chunk_index": chunk.chunk_index,
+                    "page": chunk.metadata.get("page_number"), "similarity": round(chunk.retrieval_score, 4),
+                    "score": scores.get((chunk.document_id, chunk.chunk_index)), "text": chunk.content[:240],
+                } for chunk in found],
+            }
 
         results = []
         for rank, chunk in enumerate(chunks, start=1):

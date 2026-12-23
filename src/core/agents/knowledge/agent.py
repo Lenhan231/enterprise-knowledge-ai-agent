@@ -96,7 +96,9 @@ class KnowledgeAgent(BaseAgent):
         method = request.metadata.get("retrieval_method", "dense_rerank")
         if saved["rerank_top"] == 0:  # no reranking: the answer model reads the best dense hits
             method, depth = "dense", {"limit": saved["direct_top"]}
-        retrieval_log.start_question()
+        trace = (request.metadata.get("trace") is True and request.identity is not None
+                 and "agents:diagnostics" in request.identity.permissions)
+        retrieval_log.start_question(trace)
         try:
             result = await run_sync(
                 self.rag.generate_answer,
@@ -137,6 +139,8 @@ class KnowledgeAgent(BaseAgent):
         ]
 
         metadata = {"ok": not result.insufficient_context, "insufficient_context": result.insufficient_context}
+        if trace:
+            metadata["trace"] = retrieval_log.traces()
         if result.contexts:
             # For the UI's run details; kept even when nothing is cited (e.g. a withheld answer).
             details = result.contexts[0].get("retrieval_details") or {}

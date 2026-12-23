@@ -34,6 +34,16 @@ def test_dense_rerank_keeps_best_passage_per_article():
     assert [r.location.chunk_index for r in response.results] == [2, 1]
 
 
+def test_trace_lists_every_passage_in_search_order_with_its_rerank_score():
+    service = RetrievalService(repository=Repo(), embedding_service=Embedder(), reranker=Reranker())
+    request = RetrievalRequest(query="q", top_k=2)
+    trace = service.retrieve(request, method="dense_rerank", trace=True).retrieval_details["trace"]
+    assert trace["vector"] == [0.0]
+    ranks = {p["chunk_index"]: (p["similarity"], p["score"]) for p in trace["passages"]}
+    assert ranks == {0: (0.5, 1.0), 1: (0.5, 3.0), 2: (0.5, 5.0), 3: (0.5, 2.0)}
+    assert "trace" not in service.retrieve(request, method="dense_rerank").retrieval_details
+
+
 def test_maxp_windows_overlap_by_half_and_take_the_best_window():
     from core.retrieval.reranker import maxp_pairs, maxp_scores
 

@@ -20,8 +20,21 @@ _question: ContextVar[list | None] = ContextVar("retrieval_log_question", defaul
 typed_question: ContextVar[str | None] = ContextVar("retrieval_log_typed_question", default=None)
 
 
-def start_question() -> None:
+# How each search ranked its passages; collected only for an administrator's trial question, never stored.
+_traces: ContextVar[list | None] = ContextVar("retrieval_log_traces", default=None)
+
+
+def start_question(trace: bool = False) -> None:
     _question.set([])
+    _traces.set([] if trace else None)
+
+
+def tracing() -> bool:
+    return _traces.get() is not None
+
+
+def traces() -> list[dict]:
+    return _traces.get() or []
 
 
 def record_reply(**fields) -> None:
@@ -33,6 +46,8 @@ def record_reply(**fields) -> None:
 
 def record(request, roles, response) -> None:
     details = response.retrieval_details or {}
+    if (trace := details.pop("trace", None)) and tracing():
+        _traces.get().append({"query": request.query, **trace})
     # The retrieval service's stage timings are replayed into this request; the last one belongs to this search.
     embedding_ms = next((event["elapsed_ms"] for event in reversed(latency_events.get() or [])
                          if event.get("stage") == "embedding"), None)

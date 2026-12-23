@@ -136,6 +136,8 @@ class RemoteRetrievalService:
             # cached settings do.
             if (model := search_settings.embedding_model()) != DEFAULT_EMBEDDING_MODEL:
                 payload["embedding_model"] = model
+            if retrieval_log.tracing():
+                payload["trace"] = True
             response = _post_streaming(self.url, payload, timeout)
         retrieval_log.record(request, roles, response)
         return response

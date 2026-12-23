@@ -28,7 +28,7 @@ def test_records_models_and_their_times():
     assert (entry["embedding_model"], entry["embedding_ms"], entry["reranker_model"], entry["reranker_ms"]) == ("e", 40, "r", 34)
 
 
-def _ask(question, reply):
+def _ask(question, reply, permissions=("documents:read",), metadata=None):
     """One question through the real agent and answer step, with a fake search and model."""
     import asyncio
     from types import SimpleNamespace
@@ -43,7 +43,8 @@ def _ask(question, reply):
     def retrieve(request, roles=None):
         response = RetrievalResponse(query=request.query, latency_ms=1, method="dense", results=[RankedChunk(
             rank=1, chunk_id=make_chunk_id("d", 0), document_id="d", text="Hoàn tiền trong 7 ngày.", score=.9, source="d.md",
-            location=SourceLocation(chunk_index=0), metadata={"document_id": "d"}, retrieval_method="dense")])
+            location=SourceLocation(chunk_index=0), metadata={"document_id": "d"}, retrieval_method="dense")],
+            retrieval_details={"trace": {"vector": [], "passages": [1]}})
         retrieval_log.record(request, roles, response)
         return response
 
@@ -53,10 +54,10 @@ def _ask(question, reply):
         return reply
 
     rag = RAGService(SimpleNamespace(retrieve=retrieve), SimpleNamespace(generate=generate, model_name="m"))
-    identity = VerifiedIdentity(subject="u", permissions=frozenset({"documents:read"}),
+    identity = VerifiedIdentity(subject="u", permissions=frozenset(permissions),
                                 document_roles=frozenset({"employee"}))
     with patch.object(search_settings, "_saved", return_value={}), patch.object(rag, "_answer_llm", return_value=rag.llm):
-        return asyncio.run(KnowledgeAgent(rag).run(AgentRequest(question=question, identity=identity)))
+        return asyncio.run(KnowledgeAgent(rag).run(AgentRequest(question=question, identity=identity, metadata=metadata or {})))
 
 
 def test_reply_is_stored_with_its_own_search():
@@ -74,3 +75,12 @@ def test_reply_is_stored_with_its_own_search():
     assert second["llm"]["reply"] == "Bảy ngày." and second["llm"]["shown"] == withheld.answer != "Bảy ngày."
     assert failed["llm"] == {"error": "RuntimeError"}
     assert report["llm"] is None
+
+
+def test_only_an_administrator_gets_the_trace_and_it_is_never_stored():
+    retrieval_log._ENTRIES.clear()
+    asked = _ask("q", "Hoàn tiền [S1].", ("documents:read", "agents:diagnostics"), {"trace": True})
+    assert asked.metadata["trace"] == [{"query": "q", "vector": [], "passages": [1]}]
+    assert "trace" not in _ask("q", "Hoàn tiền [S1].", metadata={"trace": True}).metadata
+    assert "trace" not in _ask("q", "Hoàn tiền [S1].", ("documents:read", "agents:diagnostics")).metadata
+    assert all("trace" not in entry for entry in retrieval_log.entries())

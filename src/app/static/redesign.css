@@ -1151,7 +1151,64 @@
 .vector-chunks code.is-new{color:var(--ok-ink)}
 :root .vector-chunks .chunk-switch,:root .rewrite-switch .chunk-switch{margin:0}
 .rewrite-switch{display:flex;align-items:center;gap:12px;margin:18px 0 14px;font-weight:600;cursor:pointer}
-@media (prefers-reduced-motion:reduce){.pipeline-wires path,.config-dialog[open],.is-running .vector-tick{animation:none}}
+/* A trial question passing through the pipeline */
+@property --turn{syntax:"<angle>";inherits:false;initial-value:0deg}
+.try-question{margin:18px 0;padding:16px 18px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.try-question>label{font-size:14px;font-weight:600}
+.try-question>div:first-of-type{display:flex;gap:10px;margin-top:8px}
+:root .try-question input{flex:1;min-width:0;min-height:46px;margin:0;padding:0 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--font)}
+:root .try-question button{min-height:46px}
+.try-hint{margin:12px 0 0;color:var(--muted);font-size:13.5px}
+.try-answer{margin:16px 0 0;font-size:17px;line-height:1.55;white-space:pre-line;animation:riseIn .4s var(--ease) both}
+.try-sources,.try-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0;padding:0;list-style:none;color:var(--muted);font-size:13.5px}
+.try-sources b{color:var(--ok-ink)}
+.try-times{display:flex;gap:3px;height:12px;margin-top:18px}
+.try-times i{flex:0 1 0;min-width:6px;border-radius:4px;transform-origin:left;animation:try-grow .7s var(--ease) both}
+@keyframes try-grow{from{transform:scaleX(0)}}
+[data-step]{--step:#3d8bff}[data-step=find]{--step:#17a398}[data-step=rank]{--step:#e58a1f}[data-step=model]{--step:#a06bf0}
+.try-times i{background:var(--step)}
+.try-legend b{color:var(--ink);font-weight:600}
+.try-legend [data-step]::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:3px;background:var(--step)}
+.pipeline-node{transition:opacity .3s,box-shadow .3s}
+.pipeline.is-running .pipeline-node:not(.is-now,.is-ran){opacity:.45}
+:root .pipeline-node.is-now{border:2px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,conic-gradient(from var(--turn),var(--accent),transparent 35%,transparent 65%,var(--accent)) border-box;box-shadow:0 0 34px -4px color-mix(in srgb,var(--accent) 55%,transparent);animation:try-turn 1.4s linear infinite}
+@keyframes try-turn{to{--turn:360deg}}
+:root .pipeline-node.is-now span{color:var(--ink);font-variant-numeric:tabular-nums}
+:root .pipeline-node.is-ran{border:1px solid #2fa467;background:linear-gradient(color-mix(in srgb,#2fa467 13%,transparent),transparent 70%),var(--surface)}
+.pipeline-node.is-ran::after{content:"✓";position:absolute;top:-9px;right:-7px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1f8a52;color:#fff;font-size:13px;font-weight:700;animation:tickIn .35s var(--ease) both}
+.pipeline-node.is-ran svg{stroke:#2fa467}
+.pipeline.is-running .pipeline-wires path{opacity:.25}
+.pipeline-wires path.is-past,.pipeline.is-running .pipeline-wires path.is-past{stroke:#2fa467;stroke-dasharray:none;opacity:1;animation:none}
+.pipeline.is-running .pipeline-wires path.is-live{stroke-width:3;opacity:1;animation-duration:.4s}
+.pipeline-wires circle{fill:#fff;filter:drop-shadow(0 0 6px var(--accent)) drop-shadow(0 0 3px var(--accent))}
+.pipeline-wires circle[hidden]{display:none}
+.try-rewrite{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:center;margin-top:18px}
+.try-rewrite.is-single{grid-template-columns:minmax(0,1fr)}
+.try-rewrite>div{padding:16px 18px;border:1px solid var(--line);border-radius:14px}
+.try-rewrite>i{color:var(--accent);font-size:24px;font-style:normal}
+.try-rewrite small,.try-passages small,.try-vector{color:var(--muted);font-size:13px}
+.try-rewrite p{margin:6px 0 0;font-size:17px;line-height:1.5;white-space:pre-line}
+.try-vector{margin:16px 0 0}.try-vector code{padding:0;background:none;color:var(--accent-ink);font:13px "JetBrains Mono",ui-monospace,monospace}
+.try-passages{margin:16px 0 0;padding:0;list-style:none;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.try-passages li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;padding:12px 16px}
+.try-passages li+li{border-top:1px solid var(--line)}
+.try-passages p{display:-webkit-box;margin:0 0 3px;overflow:hidden;font-size:14.5px;line-height:1.45;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.try-passages .is-cited{background:color-mix(in srgb,#2fa467 12%,transparent)}
+.try-passages .is-cited strong{color:var(--ok-ink)}
+.try-bar{display:block;height:4px;margin-top:7px;border-radius:2px;background:var(--surface-3)}
+.try-bar i{display:block;height:100%;border-radius:2px;background:#17a398}
+.rank-chart{margin-top:18px;padding:14px 16px;border:1px solid var(--line);border-radius:14px}
+.rank-chart>*{max-width:560px;margin-inline:auto}
+.rank-chart>div{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+.rank-chart svg{display:block;width:100%;max-height:420px;margin-top:4px}
+.rank-chart path{fill:none;stroke:var(--line-strong);stroke-width:1.2;opacity:.55}
+.rank-chart .is-kept,.rank-chart .is-cited{--line-ink:var(--accent)}.rank-chart .is-cited{--line-ink:#2fa467}
+.rank-chart .is-kept path,.rank-chart .is-cited path{stroke:var(--line-ink);stroke-width:2.6;opacity:1}
+.rank-chart circle{fill:var(--line-ink)}
+.rank-chart text{fill:var(--ink);font:600 12px var(--font)}
+.try-rest{margin-top:12px}.try-rest summary{padding:8px 0;color:var(--accent-ink);font-size:14px;cursor:pointer}.try-rest .try-passages{margin-top:4px}
+@media (max-width:600px){.try-rewrite{grid-template-columns:minmax(0,1fr)}.try-rewrite>i{display:none}.try-question>div:first-of-type{flex-wrap:wrap}:root .try-question input{flex-basis:100%}}
+@media (prefers-reduced-motion:reduce){.pipeline-wires path,.config-dialog[open],.is-running .vector-tick,.pipeline-node.is-now,.pipeline-node.is-ran::after,.try-answer,.try-times i{animation:none!important}.pipeline-wires circle{display:none}}
 @media (max-width:1180px){
   .pipeline{grid-template-columns:minmax(0,1fr);gap:26px;padding:20px 16px}
   :root .pipeline-node{display:grid;grid-area:auto!important;grid-template-columns:34px minmax(0,1fr) minmax(0,auto);justify-content:stretch;min-height:0;padding:12px 14px;text-align:left}

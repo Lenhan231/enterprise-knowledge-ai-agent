@@ -1995,6 +1995,8 @@ function showPipeline() {
   const notReady = knowledgeDocuments.length - ready - removed;
   const values = {
     docs: `${formatNumber(ready)} ${ready === 1 ? "file" : "files"} ready${notReady ? `\n${formatNumber(notReady)} not ready` : removed ? `\n${formatNumber(removed)} removed` : ""}`,
+    ask: "from the chat",
+    done: "with sources",
     ocr: $("#ocr-engine").selectedOptions[0]?.textContent,
     chunk: chunk_size && `${chunk_size} / ${chunk_overlap} tokens`,
     store: job?.running ? `Re-embedding ${Math.floor(100 * job.done / (job.total || 1))}%`
@@ -2011,6 +2013,7 @@ function showPipeline() {
   $('[data-node="rewrite"]').classList.toggle("is-off", !pipelineRewrite);
   $('[data-node="rank"]').classList.toggle("is-off", !reranking);
   $('[data-node="store"]').classList.toggle("is-done", vectorChanged && !job?.running);
+  showTrial();
 }
 
 function drawPipelineWires() {
@@ -2022,8 +2025,164 @@ function drawPipelineWires() {
     ["rewrite", "find"], ["find", "rank"], ["rank", "rules"], ["rules", "model"], ["model", "done"]]
     .filter(([, , crossing]) => !(stacked && crossing)).map(([from, to]) => {
       const a = box(from), b = box(to), x = frame.left + 1, y = frame.top + 1;
-      return `<path d="${b.top >= a.bottom ? `M${a.left + a.width / 2 - x} ${a.bottom - y}V${b.top - y}` : `M${a.right - x} ${a.top + a.height / 2 - y}H${b.left - x}`}"/>`;
-    }).join("");
+      return `<path data-from="${from}" data-to="${to}" d="${b.top >= a.bottom ? `M${a.left + a.width / 2 - x} ${a.bottom - y}V${b.top - y}` : `M${a.right - x} ${a.top + a.height / 2 - y}H${b.left - x}`}"/>`;
+    }).join("") + '<circle r="5" hidden></circle>';
+  showTrial();
+}
+
+// A trial question goes through the same chat route as everyone's; the nodes show each step as it happens.
+const TRIAL_STAGES = { knowledge_search_planning: "rewrite", embedding: "find", database_retrieval: "find", reranking: "rank", answer_generation: "model" };
+const TRIAL_STEPS = [["rewrite", "Rewrite + split"], ["find", "Search"], ["rank", "Rerank"], ["model", "Answer model"]];
+let trial = null; // { question, steps: { node: { state, ms, since } }, result, abort }
+let trialTimer = 0;
+
+const trialSeconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
+const trialPassages = () => trial.result.metadata.trace?.reduce((sum, search) => sum + search.passages.length, 0) || 0;
+
+function showTrial() {
+  const running = Boolean(trial && !trial.result && !trial.failed);
+  $("#pipeline").classList.toggle("is-running", running);
+  document.querySelectorAll("#pipeline .pipeline-node").forEach((node) => {
+    const step = trial?.steps[node.dataset.node];
+    node.classList.toggle("is-now", step?.state === "now");
+    node.classList.toggle("is-ran", step?.state === "ran");
+    if (!step) return;
+    node.classList.remove("is-off");
+    const time = step.ms === undefined ? "" : trialSeconds(step.ms + (step.state === "now" ? performance.now() - step.since : 0));
+    const done = trial.result && {
+      rewrite: trial.result.metadata.trace?.some((search) => search.query !== trial.question) ? "rewritten" : "kept as typed",
+      find: `${formatNumber(trialPassages())} found`,
+      rank: `${formatNumber(trial.result.metadata.retrieved?.length || 0)} kept`,
+      done: `${formatNumber(trial.result.evidence.length)} ${trial.result.evidence.length === 1 ? "source" : "sources"}`,
+    }[node.dataset.node];
+    node.querySelector("span").textContent = [done, time].filter(Boolean).join("\n") || (step.state === "now" ? "working…" : "done");
+  });
+  const dot = $(".pipeline-wires circle");
+  if (!dot) return;
+  let live = null;
+  document.querySelectorAll(".pipeline-wires path").forEach((path) => {
+    const from = trial?.steps[path.dataset.from]?.state, to = trial?.steps[path.dataset.to]?.state;
+    const feeds = ["store", "keys"].includes(path.dataset.from);
+    path.classList.toggle("is-live", to === "now");
+    path.classList.toggle("is-past", to === "ran" && (from === "ran" || feeds));
+    if (to === "now" && !feeds) live = path;
+  });
+  dot.toggleAttribute("hidden", !live);
+  if (live && dot.dataset.on !== live.getAttribute("d")) {
+    dot.dataset.on = live.getAttribute("d");
+    dot.innerHTML = `<animateMotion dur="1s" repeatCount="indefinite" path="${dot.dataset.on}"/>`;
+  }
+}
+
+function trialStep(name, state) {
+  const { steps } = trial;
+  const now = performance.now();
+  if (state === "started") {
+    // Whatever comes before the step that has just begun is over.
+    Object.values(steps).forEach((step) => { if (step.state === "now") step.state = "ran"; });
+    if (name === "model") steps.rules ||= { state: "ran" };
+    steps[name] = { state: "now", ms: steps[name]?.ms || 0, since: now };
+  } else if (steps[name]?.state === "now") {
+    steps[name] = { state: "ran", ms: steps[name].ms + now - steps[name].since };
+  }
+  showTrial();
+}
+
+function showTrialAnswer() {
+  const { result, steps } = trial;
+  const timed = TRIAL_STEPS.filter(([name]) => steps[name]?.ms);
+  const total = timed.reduce((sum, [name]) => sum + steps[name].ms, 0);
+  const sources = result.evidence.map((item) => `<li><b>${escapeHtml(item.citation_id)}</b> ${escapeHtml(item.source)}${item.metadata.page_number ? ` · page ${escapeHtml(item.metadata.page_number)}` : ""}</li>`).join("");
+  $("#try-output").innerHTML = `<p class="try-answer">${escapeHtml(result.answer)}</p>${sources ? `<ul class="try-sources">${sources}</ul>` : ""}
+    <div class="try-times" aria-hidden="true">${timed.map(([name]) => `<i data-step="${name}" style="flex-grow:${steps[name].ms / total}"></i>`).join("")}</div>
+    <ul class="try-legend">${timed.map(([name, label]) => `<li data-step="${name}">${label} <b>${trialSeconds(steps[name].ms)}</b></li>`).join("")}<li>Total <b>${trialSeconds(total)}</b></li></ul>
+    <p class="try-hint">Click a green node to see what it did.</p>`;
+}
+
+function clearTrial() {
+  trial?.abort.abort();
+  trial = null;
+  window.clearInterval(trialTimer);
+  $("#try-output").replaceChildren();
+  $("#try-clear").hidden = true;
+  $("#try-run").disabled = false;
+  showPipeline();
+}
+
+$("#try-clear").addEventListener("click", () => { clearTrial(); $("#try-text").focus(); });
+$("#try-question").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const question = $("#try-text").value.trim();
+  if (!question) return;
+  clearTrial();
+  const run = trial = { question, keeps: savedSearchSettings.rerank_top, steps: { ask: { state: "ran" } }, abort: new AbortController() };
+  $("#try-run").disabled = true;
+  $("#try-clear").hidden = false;
+  $("#try-output").innerHTML = '<p class="try-hint">Running…</p>';
+  trialTimer = window.setInterval(showTrial, 100);
+  showTrial();
+  try {
+    const result = await askAgentStream(JSON.stringify({
+      question, agent_mode: "knowledge", retrieval_method: "dense_rerank", metadata: { trace: true },
+    }), run.abort.signal, (stage, state) => { if (trial === run && TRIAL_STAGES[stage]) trialStep(TRIAL_STAGES[stage], state); });
+    if (trial !== run) return;
+    // The server's own timings replace what this page measured over the network.
+    const times = result.metadata.latency?.stages_ms || {};
+    Object.keys(run.steps).forEach((name) => { if (run.steps[name].ms !== undefined) run.steps[name] = { state: "ran", ms: 0 }; });
+    Object.entries(TRIAL_STAGES).forEach(([stage, name]) => { if (times[stage] && run.steps[name]) run.steps[name].ms += times[stage]; });
+    run.steps.done = { state: "ran" };
+    run.result = result;
+    showTrialAnswer();
+  } catch (error) {
+    if (trial !== run) return;
+    run.failed = true;
+    run.steps = {};
+    $("#try-output").innerHTML = `<p class="try-hint">${escapeHtml(error.message)}</p>`;
+    showPipeline();
+  } finally {
+    if (trial === run) {
+      window.clearInterval(trialTimer);
+      $("#try-run").disabled = false;
+      showTrial();
+    }
+  }
+});
+
+// Lines from each passage's place in Search to its place after Rerank.
+function rankChart(passages, kept, cited) {
+  const step = 13, height = passages.length * step + 12, y = (index) => 12 + index * step;
+  const after = [...passages].sort((a, b) => b.score - a.score);
+  const lines = passages.map((passage, from) => {
+    const to = after.indexOf(passage), keep = kept(passage);
+    return { keep, svg: `<g class="${cited(passage) ? "is-cited" : keep ? "is-kept" : ""}"><path d="M52 ${y(from)}C300 ${y(from)} 300 ${y(to)} 548 ${y(to)}"/>${
+      keep ? `<circle cx="52" cy="${y(from)}" r="4"/><circle cx="548" cy="${y(to)}" r="4"/><text x="40" y="${y(from) + 4}" text-anchor="end">#${from + 1}</text><text x="560" y="${y(to) + 4}">#${to + 1}</text>` : ""}</g>` };
+  }).sort((a, b) => a.keep - b.keep).map((line) => line.svg).join("");
+  return `<div class="rank-chart"><div><span>After Search</span><span>After Rerank</span></div><svg viewBox="0 0 600 ${height}" role="img" aria-label="How Rerank moved the passages it kept">${lines}</svg></div>`;
+}
+
+function trialDetails(name) {
+  const { result, question } = trial;
+  const searches = result.metadata.trace || [];
+  const same = (item, passage) => item.document_id === passage.document_id && Number(item.chunk_index) === passage.chunk_index;
+  const cited = (passage) => result.evidence.some((item) => same(item.metadata, passage));
+  const row = (rank, passage, note, extra = "") => `<li class="${cited(passage) ? "is-cited" : ""}"><b>${rank}</b><div><p>${escapeHtml(passage.text)}…</p><small>${note}${passage.page ? ` · page ${escapeHtml(passage.page)}` : ""}${cited(passage) ? " · <strong>cited in the answer</strong>" : ""}</small>${extra}</div></li>`;
+  if (name === "rewrite") {
+    return `<div class="try-rewrite"><div><small>Typed</small><p>${escapeHtml(question)}</p></div><i aria-hidden="true">→</i><div><small>Searched for</small>${searches.map((search) => `<p>${escapeHtml(search.query)}</p>`).join("")}</div></div>`;
+  }
+  if (name === "model") return `<div class="try-rewrite is-single"><div><small>Answer</small><p>${escapeHtml(result.answer)}</p></div></div>`;
+  return searches.map((search) => {
+    const title = searches.length > 1 ? `<h4>${escapeHtml(search.query)}</h4>` : "";
+    if (name === "find") {
+      return `${title}<p class="try-vector">The question as a vector <code>[ ${search.vector.join(", ")}, … ]</code></p><ol class="try-passages">${search.passages.map((passage, index) => row(index + 1, passage, `similarity ${passage.similarity.toFixed(3)}`, `<span class="try-bar"><i style="width:${Math.max(0, Math.min(100, passage.similarity * 100))}%"></i></span>`)).join("")}</ol>`;
+    }
+    const scored = search.passages.filter((passage) => passage.score !== null);
+    const after = [...scored].sort((a, b) => b.score - a.score);
+    const kept = after.slice(0, trial.keeps);
+    const from = (passage) => search.passages.indexOf(passage) + 1;
+    const moved = (passage, index) => row(index + 1, passage, `score ${passage.score.toFixed(2)} · was #${from(passage)} in Search`);
+    return `${title}${rankChart(scored, (passage) => kept.includes(passage), cited)}<ol class="try-passages">${kept.map(moved).join("")}</ol>${
+      after.length > kept.length ? `<details class="try-rest"><summary>${formatNumber(after.length - kept.length)} not kept</summary><ol class="try-passages">${after.slice(kept.length).map((passage, index) => moved(passage, index + kept.length)).join("")}</ol></details>` : ""}`;
+  }).join("");
 }
 new ResizeObserver(drawPipelineWires).observe($("#pipeline"));
 
@@ -2040,8 +2199,23 @@ function closeConfig() {
 
 $("#pipeline").addEventListener("click", (event) => {
   const node = event.target.closest("[data-panel]");
-  if (!node) return;
-  configDialog.querySelectorAll(".search-settings").forEach((panel) => { panel.hidden = panel.id !== node.dataset.panel; });
+  if (node) openConfig(node, Boolean(trial?.result && trial.steps[node.dataset.node]?.ms !== undefined));
+});
+$("#try-settings").addEventListener("click", () => {
+  openConfig($(`[data-node="${$("#try-trace").dataset.node}"]`), false);
+  $("#config-close").focus();
+});
+
+function openConfig(node, showsTrial) {
+  const shown = showsTrial ? "try-trace" : node.dataset.panel;
+  configDialog.querySelectorAll(".search-settings").forEach((panel) => { panel.hidden = panel.id !== shown; });
+  if (showsTrial) {
+    const name = node.dataset.node;
+    $("#try-trace").dataset.node = name;
+    $("#try-trace h3").textContent = node.querySelector("b").textContent;
+    $("#try-trace header p").textContent = `What this node did with your question, in ${trialSeconds(trial.steps[name].ms)}.`;
+    $("#try-trace-body").innerHTML = trialDetails(name);
+  }
   // Search and Rerank are saved together, so they share one form and each node shows its own part.
   $("#search-settings").dataset.show = node.dataset.node;
   $("#search-settings-title").textContent = node.dataset.node === "rank" ? "Rerank" : "Search";
@@ -2049,11 +2223,12 @@ $("#pipeline").addEventListener("click", (event) => {
   const from = node.getBoundingClientRect();
   configDialog.style.setProperty("--from-x", `${from.left + from.width / 2 - window.innerWidth / 2}px`);
   configDialog.style.setProperty("--from-y", `${from.top + from.height / 2 - window.innerHeight / 2}px`);
-  configDialog.showModal();
+  if (!configDialog.open) configDialog.showModal();
   configDialog.scrollTop = 0;
+  if (showsTrial) return;
   if (node.dataset.node === "store") void refreshVectorStore();
   if (node.dataset.node === "docs") void refreshKnowledgeDocuments().catch((error) => { $("#knowledge-documents-status").textContent = error.message; });
-});
+}
 $("#config-close").addEventListener("click", closeConfig);
 configDialog.addEventListener("cancel", (event) => { event.preventDefault(); closeConfig(); });
 configDialog.addEventListener("mousedown", (event) => {
@@ -2920,6 +3095,8 @@ async function askAgentStream(body, signal, onStatus) {
 }
 
 function resetConversationState() {
+  clearTrial();
+  $("#try-text").value = "";
   window.businessOverview?.clear();
   window.dashboardWorkspace?.clear();
   window.reportWorkspace?.clear();

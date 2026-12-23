@@ -1,6 +1,6 @@
 # RQ5: Tài liệu doanh nghiệp qua toàn bộ luồng upload
 
-> **BẢN NHÁP 23/12/2026.** Đã có 100 tài liệu, 100 câu hỏi (AI viết, ba người duyệt hai vòng) và script; chưa có nhãn và kết quả. Thiết kế phải được nhóm chốt và commit trước khi chạy.
+> **BẢN NHÁP 23/12/2026.** Đã có 100 tài liệu, 100 câu hỏi (AI viết, ba người duyệt hai vòng) và 7 lượt chạy của phần 1; chưa tính điểm khi viết dòng này. Cách chấm được đổi sau khi chạy nhưng trước khi tính điểm, xem mục "Cách chấm".
 
 ## Câu hỏi
 
@@ -36,8 +36,8 @@ B đến G giữ mã của bảng độ trễ RQ4. RQ2 và RQ3 dùng seed 42, l�
 
 - **Chính: nDCG@10.** So sánh chính: **D với S0** (fine-tune có giúp trên tài liệu doanh nghiệp không).
 - **FE@5:** top 5 có, cho **mỗi** trích đoạn bằng chứng, ít nhất một chunk chứa nó ([`evidence.json`](evidence.json)). Chunk gối nhau nên một trích đoạn có thể nằm ở vài chunk.
-- **hit@1:** đoạn đứng đầu có liên quan không.
-- **recall@30:** số phụ. Đoạn từ hạng 11 có thể chưa ai chấm và bị tính là 0.
+- **hit@1:** đoạn đứng đầu có chứa bằng chứng không.
+- **recall@30:** số phụ. Tỷ lệ chunk bằng chứng nằm trong top 30.
 
 Hiệu hai cấu hình: bootstrap theo cặp, gom cụm theo tài liệu, CI 95%. Tách thêm PDF có chữ với scan/ảnh.
 
@@ -48,7 +48,7 @@ Hiệu hai cấu hình: bootstrap theo cặp, gom cụm theo tài liệu, CI 95%
 1. **Chốt một cấu hình** từ phần 1: nDCG@10 cao nhất. Nếu CI 95% của hiệu với một cấu hình nhanh hơn chứa 0 thì chọn cái nhanh hơn, và ghi rõ đây là lựa chọn vì tốc độ, không phải "tương đương".
 2. **Rewrite tắt và bật** trên đúng cấu hình đó. Rewrite dùng nguyên chỉ dẫn mặc định của `main` ở commit trên, không sửa theo câu hỏi RQ5. Các câu viết lại được tạo một lần và lưu lại.
 3. Bốn chỉ số chất lượng như phần 1, báo riêng nhóm câu teencode/sai chính tả/không dấu và nhóm viết chuẩn, kèm thời gian LLM thêm vào.
-4. Đoạn mới do rewrite tìm ra được chấm bổ sung (`pool.py --known`), cũng giấu nguồn.
+4. Chấm bằng cùng bộ chunk bằng chứng như phần 1.
 
 Cấu hình được chốt sau khi xem điểm phần 1 trên cùng bộ câu hỏi, nên phần này chỉ mang tính thăm dò.
 
@@ -58,17 +58,18 @@ Cấu hình được chốt sau khi xem điểm phần 1 trên cùng bộ câu h
 
 **Upload:** số file đọc thành công trên 100, theo từng định dạng.
 
-## Gán nhãn
+## Cách chấm
 
-- Danh sách chấm: top 10 của cả 7 cấu hình, cộng các chunk chứa bằng chứng, bỏ trùng, xáo trộn, giấu tên cấu hình ([`pool.py`](pool.py)).
-- Đoạn chứa đáp án nhưng không ghi tên cơ quan: chấm `1`. Tên file hiện ở đầu đoạn.
-- Ba người chấm chung 30 câu, bốc theo tỷ lệ từng loại (seed 42).
-- `questions.csv` và `labels.csv` commit trước khi chạy [`score.py`](score.py).
+- Giống Zalo Legal: đáp án có sẵn, máy tự so. Chunk chứa trích đoạn bằng chứng = `1`, mọi chunk khác = `0`. Không chấm tay từng đoạn.
+- Trích đoạn nằm trong `questions.csv`, đã được ba người duyệt. Phần nối trích đoạn với chunk ([`evidence.json`](evidence.json)) do script làm, riêng Q070 và Q072 nối tay; đã commit trước khi chạy.
+- Một trích đoạn nằm ở vài chunk gối nhau thì mọi chunk đó đều là `1`.
+- **Đổi so với thiết kế đầu (23/12/2026, sau khi chạy, trước khi tính điểm):** bản đầu định cho ba người chấm top 10 của 7 cấu hình (2.315 đoạn). Nhóm bỏ vì quá nhiều. [`pool.py`](pool.py) và [`label_page.py`](label_page.py) vẫn giữ để chấm tay một phần nếu cần.
 
 ## Hạn chế biết trước
 
 - 100 câu chỉ thấy được chênh lệch lớn. Không kết luận "tương đương" từ việc không thấy khác biệt.
-- Recall tính trên các đoạn được gộp để chấm, nên có thể sót đoạn đúng.
+- Chunk khác cũng chứa đáp án nhưng không phải bằng chứng đã chọn vẫn bị tính là 0. Điểm có thể thấp hơn thực tế, và mức thiệt của mỗi cấu hình có thể khác nhau.
+- Không có kappa cho độ liên quan của từng đoạn.
 - 5 câu phân quyền chỉ để phát hiện lỗi, không chứng minh an toàn.
 - Tài liệu lấy từ cơ quan nhà nước, Odoo và Wikimedia, không phải của doanh nghiệp tư nhân. PPTX, XLSX, CSV và phần lớn bản scan được dựng lại từ trang web.
 - S0 dùng e5-base, D dùng e5-small, nên hai bên khác cả cỡ model chứ không chỉ khác fine-tune.
@@ -79,7 +80,7 @@ Cấu hình được chốt sau khi xem điểm phần 1 trên cùng bộ câu h
 ## Cần chốt trước khi chạy
 
 - [ ] 7 cấu hình, seed 42; so sánh chính D với S0
-- [ ] Cách tính FE@5 và quy tắc chấm `1` ở trên
+- [ ] Cách tính FE@5
 - [ ] Cách chốt một cấu hình cho phần 2 và 3
-- [ ] Ba người gán nhãn: Huy, An, Nhân
+- [x] Chấm bằng bằng chứng đã duyệt, không chấm tay (23/12/2026, trước khi tính điểm)
 - [x] Dự đoán (23/12/2026, ghi trước khi chạy và trước khi có nhãn): **D hơn S0** ở nDCG@10

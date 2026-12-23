@@ -41,6 +41,8 @@ File ở [`files/`](files/), danh mục ở [documents.csv](documents.csv), gi�
 
 ## 3. Gán nhãn liên quan
 
+> **Không dùng cho phần 1 (23/12/2026).** Nhóm chấm bằng trích đoạn bằng chứng đã duyệt, xem mục "Cách chấm" trong [README.md](README.md). Các bước dưới đây chỉ dùng nếu cần chấm tay thêm.
+
 1. Chạy mọi cấu hình cần so, gộp top-10 của mỗi cấu hình, bỏ trùng, xáo trộn, giấu tên cấu hình.
 2. Chấm từng cặp câu hỏi và đoạn văn, không trao đổi với nhau:
    - `1`: đoạn chứa ít nhất một phần thông tin cần để trả lời.

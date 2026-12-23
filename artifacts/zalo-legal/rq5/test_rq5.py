@@ -1,7 +1,7 @@
 """python3 test_rq5.py"""
 from label_page import merge
 from pool import pool, shared_questions
-from score import bootstrap, clusters, majority, question_metrics
+from score import bootstrap, clusters, from_evidence, majority, question_metrics
 
 m = question_metrics(["a", "x", "b"], {"a", "b"}, [["a"], ["b", "c"]])
 assert m["hit@1"] == m["fe@5"] == m["recall@30"] == 1 and abs(m["ndcg@10"] - 1.5 / (1 + 1 / 1.5849625007)) < 1e-9
@@ -15,6 +15,7 @@ for bad in (row("", "", ""), row("1", "0", ""), row("2", "", "")):
     except SystemExit:
         continue
     raise AssertionError(bad)
+assert from_evidence({"q": [["a", "b"], ["b", "c"]]}) == {"q": {"a", "b", "c"}}
 assert len(set(clusters([{"doc_ids": "A"}, {"doc_ids": "A;B"}, {"doc_ids": "B"}, {"doc_ids": "C"}]))) == 2
 low, high = bootstrap([0, 1] * 50, list(range(100)))
 assert 0.35 < low < 0.5 < high < 0.65

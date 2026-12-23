@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """RQ5 part 1: the four quality measures of every run, next to its hardware measures.
 
-  python score.py --questions questions.csv --labels labels.csv --evidence evidence.json --runs runs/ --out scores.json
+  python score.py --questions questions.csv --evidence evidence.json --runs runs/ --out scores.json
 
-A passage is relevant when most of its raters gave 1 (three raters, or the one who labelled that question).
-  nDCG@10    relevant passages near the top; the ideal ranking uses every relevant passage in the labelled pool
+A passage is relevant when it holds a reviewed evidence quote. With --labels labels.csv: when most of its raters gave 1
+(three raters, or the one who labelled that question).
+  nDCG@10    relevant passages near the top; the ideal ranking uses every relevant passage
   FE@5       the top 5 hold, for every evidence quote, a chunk that contains it (overlapping chunks: any one is enough)
   hit@1      the first passage is relevant
-  recall@30  share of the relevant pooled passages in the top 30; passages below rank 10 may be unlabelled, counted as 0
+  recall@30  share of the relevant passages in the top 30; with --labels, passages below rank 10 may be unlabelled, counted as 0
 Differences: paired bootstrap, 95% CI, questions about the same documents resampled together.
 """
 import argparse
@@ -42,6 +43,10 @@ def majority(rows):
     return relevant
 
 
+def from_evidence(evidence):
+    return {qid: {c for quote in quotes for c in quote} for qid, quotes in evidence.items()}
+
+
 def clusters(questions):
     """Questions that share a document, directly or through a third question, form one cluster."""
     parent = {}
@@ -66,21 +71,23 @@ def bootstrap(values, groups, n=10000, seed=42):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ("--questions", "--labels", "--evidence", "--runs", "--out"):
+    for name in ("--questions", "--evidence", "--runs", "--out"):
         ap.add_argument(name, required=True)
+    ap.add_argument("--labels", help="hand labels, in place of the evidence quotes")
     ap.add_argument("--reference", default="S0-cuda")
     ap.add_argument("--documents", help="documents.csv: also report text files and scans apart")
     ap.add_argument("--styles", help="question_styles.csv: also report chat spelling and standard spelling apart")
     args = ap.parse_args()
     questions = [q for q in csv.DictReader(open(args.questions, encoding="utf-8-sig")) if q["type"] not in ("none", "forbidden")]
-    relevant = majority(csv.DictReader(open(args.labels, encoding="utf-8-sig")))
     evidence, groups = json.load(open(args.evidence)), clusters(questions)
-    labelled = {(r["question_id"], r["passage_id"]) for r in csv.DictReader(open(args.labels, encoding="utf-8-sig"))}
+    rows = list(csv.DictReader(open(args.labels, encoding="utf-8-sig"))) if args.labels else []
+    relevant = majority(rows) if args.labels else from_evidence(evidence)
+    labelled = {(r["question_id"], r["passage_id"]) for r in rows}
     per, result = {}, {}
     for path in sorted(Path(args.runs).glob("*-cuda.jsonl")):
         run = {r["question_id"]: [c for c, _ in r["ranked"]] for r in map(json.loads, open(path, encoding="utf-8"))}
         missing = [(q["question_id"], c) for q in questions for c in run[q["question_id"]][:10] if (q["question_id"], c) not in labelled]
-        if missing:
+        if args.labels and missing:
             raise SystemExit(f"{path.stem}: {len(missing)} top-10 passages have no label, e.g. {missing[0]}")
         per[path.stem] = [question_metrics(run[q["question_id"]], relevant.get(q["question_id"], set()), evidence[q["question_id"]]) for q in questions]
     for name, rows in per.items():

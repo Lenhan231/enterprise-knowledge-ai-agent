@@ -1,0 +1,17 @@
+{
+ "gpu": "Tesla T4",
+ "A_aiteam_first512": {
+  "vectors": 61425,
+  "dim": 1024,
+  "corpus_encode_s": 827.9,
+  "peak_gpu_mb_encode": 1907,
+  "index_fp16_mb": 120.0
+ },
+ "control_rq2_maxp": {
+  "vectors": 87347,
+  "dim": 384,
+  "corpus_encode_s": 191.1,
+  "peak_gpu_mb_encode": 574,
+  "index_fp16_mb": 64.0
+ }
+}

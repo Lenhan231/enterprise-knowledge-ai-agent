@@ -1295,6 +1295,17 @@
 .rank-chart circle{fill:var(--line-ink)}
 .rank-chart text{fill:var(--ink);font:600 12px var(--font)}
 .try-rest{margin-top:12px}.try-rest summary{padding:8px 0;color:var(--accent-ink);font-size:14px;cursor:pointer}.try-rest .try-passages{margin-top:4px}
+#try-trace h4{margin:22px 0 10px;font-size:15px}
+.why-facts{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:14px}
+.why-facts li{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;padding:11px 16px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.why-facts li+li{border-top:1px solid var(--line)}
+.why-facts span,.why-ask small,.why-count small{color:var(--muted)}
+.why-ask{display:flex;align-items:center;gap:14px;margin-top:16px}.why-ask small,.why-count small{font-size:13px}
+.why-reason{margin:0;font-size:16px;line-height:1.55}
+.why-count{display:flex;align-items:center;gap:14px;margin-top:14px;padding:13px 16px;border:1px solid var(--line);border-radius:14px}
+.why-count i{font-size:28px;font-style:normal;font-weight:700;line-height:1}.why-count b,.why-count small{display:block}
+.why-count.is-none{border-color:var(--warn-ink)}.why-count.is-none i{color:var(--warn-ink)}
+@media (max-width:600px){.why-facts li{grid-template-columns:minmax(0,1fr);gap:2px}}
 @media (max-width:600px){.try-rewrite{grid-template-columns:minmax(0,1fr)}.try-rewrite>i{display:none}.try-question>div:first-of-type{flex-wrap:wrap}:root .try-question input{flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){.node-art>*,.node-keys i{animation:none!important}.pipeline-wires .pulse,.config-dialog[open],.is-running .vector-tick,.pipeline-node.is-ran::after,.try-answer,.try-times i{animation:none!important}.pipeline-wires .pulse{display:none!important}}
 @media (max-width:1300px){

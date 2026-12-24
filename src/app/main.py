@@ -33,6 +33,7 @@ from app.security import (
 from app.agents import router as agents_router
 from app.dashboards import router as dashboards_router
 from app.reports import router as reports_router
+from core.agents.knowledge.explanation import ExplainRequest
 from core.database import search_settings
 from app.retrieval import router as retrieval_router
 from app.pdf_processing import (
@@ -2044,6 +2045,24 @@ def write_question_rewrite(body: dict, user: dict = Depends(_require_admin)):
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
     return read_question_rewrite(user)
+
+
+@app.post("/api/admin/explain-answer")
+def explain_answer(body: ExplainRequest, request: Request, user: dict = Depends(_require_admin)):
+    """Ask the answer model why it replied that way to a trial question. Nothing is stored."""
+    from core.agents.knowledge.explanation import explain
+    from core.llm.groq_provider import GroqProvider
+
+    _require_same_origin(request)
+    try:
+        llm = GroqProvider(model=search_settings.answer_model() or None)
+        try:
+            return explain(llm, body)
+        finally:
+            llm.close()
+    except Exception as error:
+        logger.warning("Could not explain an answer: %s", type(error).__name__)
+        raise HTTPException(503, "The model could not explain this answer. Try again in a minute.") from error
 
 
 @app.get("/api/admin/vector-database")

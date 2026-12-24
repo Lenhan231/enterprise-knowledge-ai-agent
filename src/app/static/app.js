@@ -2262,6 +2262,66 @@ function rankChart(passages, kept, cited) {
   return `<div class="rank-chart"><div><span>After Search</span><span>After Rerank</span></div><svg viewBox="0 0 600 ${height}" role="img" aria-label="How Rerank moved the passages it kept">${lines}</svg></div>`;
 }
 
+// The line of the instruction that spells out this very answer in quotes, if there is one.
+function instructionRule(answer) {
+  const plain = (text) => text.replace(/\[S\d+\]/gi, "").replace(/\s+/g, " ").trim().replace(/[.!\s]+$/, "").toLowerCase();
+  return $("#answer-instruction-text").defaultValue.split("\n").find((line) =>
+    [...line.matchAll(/["“]([^"”]{12,})["”]/g)].some((quote) => plain(quote[1]) === plain(answer)));
+}
+
+function modelDetails() {
+  const { result } = trial;
+  const { metadata } = result;
+  const { reply, passages = [] } = metadata.model_step || {};
+  const facts = [];
+  if (!metadata.trace?.length) facts.push(["Answered without documents", "This message needed no search."]);
+  else if (!reply) facts.push(["Stopped by the system", "No passage reached the answer model, so it was not called."]);
+  else {
+    const held = metadata.claim_verification && metadata.withheld_draft;
+    if (held) facts.push(["Held back by the system", { uncited_answer: "The model answered without naming a source.", unknown_citation: "The model named a source it was not given." }[metadata.claim_verification.reason] || "The claim check did not accept the model's answer."], ["The model wrote", reply]);
+    else if (metadata.insufficient_context) facts.push(["Refused by the model", "It said the passages do not answer this. The system shows its standard sentence."], ["The model wrote", reply]);
+    else facts.push(["Written by the model", "The system did not block or replace this answer."]);
+    facts.push([`Read ${passages.length} ${passages.length === 1 ? "passage" : "passages"}`, `From ${[...new Set(passages.map((passage) => passage.document))].join(", ")}`]);
+    const rule = instructionRule(reply);
+    if (rule) facts.push(["Matches your instruction", rule.replace(/^[-\s]+/, "")]);
+    facts.push(result.evidence.length ? ["Cited", result.evidence.map((item) => item.citation_id).join(", ")]
+      : ["Cited no passage", /\[S0\]/i.test(reply) ? "[S0] means it used no document." : "No source is shown with this answer."]);
+  }
+  const ask = reply && !result.evidence.length;
+  return `<div class="try-rewrite is-single"><div><small>Answer</small><p>${escapeHtml(result.answer)}</p></div></div>
+    <h4>What happened</h4><ul class="why-facts">${facts.map(([label, text]) => `<li><b>${escapeHtml(label)}</b><span>${escapeHtml(text)}</span></li>`).join("")}</ul>
+    ${ask ? `<div id="why" aria-live="polite">${trial.why ? whyDetails() : `<div class="why-ask"><button id="why-ask" type="button" class="secondary-button">Ask the model why</button><small id="why-status">One more request, about ${formatNumber(Math.ceil(passages.reduce((sum, passage) => sum + passage.content.length, 1200) / 2400) * 1000)} tokens.</small></div>`}</div>` : ""}`;
+}
+
+function whyDetails() {
+  const { reason, closest, store } = trial.why;
+  const text = (id) => trial.result.metadata.model_step.passages.find((passage) => passage.source_id === id).content.slice(0, 300);
+  return `<h4>Why, in the model's words</h4><p class="why-reason">${escapeHtml(reason)}</p>
+    ${store.names.map(({ name, chunks }) => `<div class="why-count ${chunks ? "" : "is-none"}"><i>${formatNumber(chunks)}</i><div><b>“${escapeHtml(name)}” is in ${formatNumber(chunks)} of ${formatNumber(store.total)} chunks</b><small>${chunks ? "Counted in the store. If the passages above miss it, look at Search and Rerank." : "Counted in the store, not by the model. It may be misspelt or may not exist."}</small></div></div>`).join("")}
+    ${closest.length ? `<ol class="try-passages">${closest.map((item) => `<li><b>${escapeHtml(item.source)}</b><div><p>${escapeHtml(text(item.source))}…</p><small>${escapeHtml(item.note)}</small></div></li>`).join("")}</ol>` : ""}
+    <p class="try-hint">The model writes this after the answer, so treat it as a clue, not proof.</p>`;
+}
+
+$("#try-trace-body").addEventListener("click", async (event) => {
+  if (event.target.id !== "why-ask") return;
+  const run = trial;
+  const { trace, model_step: { reply, passages } } = run.result.metadata;
+  event.target.disabled = true;
+  $("#why-status").textContent = "Asking…";
+  try {
+    const why = await api("/api/admin/explain-answer", { method: "POST", body: JSON.stringify({
+      question: run.question, searched: trace.map((search) => search.query).slice(0, 3), reply,
+      passages: passages.map(({ source_id, content }) => ({ source_id, content })),
+    }) });
+    run.why = why;
+    if (trial === run && $("#why")) $("#why").innerHTML = whyDetails();
+  } catch (error) {
+    if (trial !== run || !$("#why-ask")) return;
+    $("#why-ask").disabled = false;
+    $("#why-status").textContent = error.message;
+  }
+});
+
 function trialDetails(name) {
   const { result, question } = trial;
   const searches = result.metadata.trace || [];
@@ -2271,7 +2331,7 @@ function trialDetails(name) {
   if (name === "rewrite") {
     return `<div class="try-rewrite"><div><small>Typed</small><p>${escapeHtml(question)}</p></div><i aria-hidden="true">→</i><div><small>Searched for</small>${searches.map((search) => `<p>${escapeHtml(search.query)}</p>`).join("") || "<p>Nothing. This message needs no document, so Search and Rerank were skipped.</p>"}</div></div>`;
   }
-  if (name === "model") return `<div class="try-rewrite is-single"><div><small>Answer</small><p>${escapeHtml(result.answer)}</p></div></div>`;
+  if (name === "model") return modelDetails();
   return searches.map((search) => {
     const title = searches.length > 1 ? `<h4>${escapeHtml(search.query)}</h4>` : "";
     if (name === "find") {

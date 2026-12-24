@@ -360,6 +360,7 @@ class RAGService:
                                                                          if key == "max_output_tokens"}).strip())
             retrieval_log.record_reply(model=getattr(llm, "model_name", None), reply=answer[:20_000],
                                        elapsed_ms=round((time.monotonic() - started) * 1000))
+            retrieval_log.trace_model(answer, contexts)
         # The model sometimes ends a cited partial answer with the stock "not enough" sentence, contradicting it.
         if answer != INSUFFICIENT_ANSWER and answer.endswith(INSUFFICIENT_ANSWER):
             answer = answer[:-len(INSUFFICIENT_ANSWER)].rstrip()

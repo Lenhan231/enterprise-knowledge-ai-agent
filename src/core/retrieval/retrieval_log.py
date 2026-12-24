@@ -22,11 +22,14 @@ typed_question: ContextVar[str | None] = ContextVar("retrieval_log_typed_questio
 
 # How each search ranked its passages; collected only for an administrator's trial question, never stored.
 _traces: ContextVar[list | None] = ContextVar("retrieval_log_traces", default=None)
+# What the answer model read and wrote, under the same rule.
+_model_step: ContextVar[dict | None] = ContextVar("retrieval_log_model_step", default=None)
 
 
 def start_question(trace: bool = False) -> None:
     _question.set([])
     _traces.set([] if trace else None)
+    _model_step.set({} if trace else None)
 
 
 def tracing() -> bool:
@@ -35,6 +38,17 @@ def tracing() -> bool:
 
 def traces() -> list[dict]:
     return _traces.get() or []
+
+
+def trace_model(reply: str, contexts: list[dict]) -> None:
+    if (step := _model_step.get()) is not None:
+        step.update(reply=reply, passages=[{
+            "source_id": context["source_id"], "document": context["document_name"],
+            "content": context["content"]} for context in contexts])
+
+
+def model_step() -> dict:
+    return _model_step.get() or {}
 
 
 def record_reply(**fields) -> None:

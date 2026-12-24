@@ -81,6 +81,9 @@ def test_only_an_administrator_gets_the_trace_and_it_is_never_stored():
     retrieval_log._ENTRIES.clear()
     asked = _ask("q", "Hoàn tiền [S1].", ("documents:read", "agents:diagnostics"), {"trace": True})
     assert asked.metadata["trace"] == [{"query": "q", "vector": [], "passages": [1]}]
-    assert "trace" not in _ask("q", "Hoàn tiền [S1].", metadata={"trace": True}).metadata
+    assert asked.metadata["model_step"] == {"reply": "Hoàn tiền [S1].", "passages": [
+        {"source_id": "S1", "document": "d.md", "content": "Hoàn tiền trong 7 ngày."}]}
+    hidden = _ask("q", "Hoàn tiền [S1].", metadata={"trace": True}).metadata
+    assert "trace" not in hidden and "model_step" not in hidden
     assert "trace" not in _ask("q", "Hoàn tiền [S1].", ("documents:read", "agents:diagnostics")).metadata
     assert all("trace" not in entry for entry in retrieval_log.entries())

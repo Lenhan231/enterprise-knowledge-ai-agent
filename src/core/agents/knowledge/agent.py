@@ -141,6 +141,7 @@ class KnowledgeAgent(BaseAgent):
         metadata = {"ok": not result.insufficient_context, "insufficient_context": result.insufficient_context}
         if trace:
             metadata["trace"] = retrieval_log.traces()
+            metadata["model_step"] = retrieval_log.model_step()
         if result.contexts:
             # For the UI's run details; kept even when nothing is cited (e.g. a withheld answer).
             details = result.contexts[0].get("retrieval_details") or {}

@@ -252,7 +252,7 @@ def save_rewrite(values: dict) -> None:
 
 
 # Names in core.retrieval.reranker.SWITCHABLE.
-RERANKERS = ("mminilm-zalo", "mminilm")
+RERANKERS = ("mminilm-zalo", "mminilm", "aiteamrr")
 OCR_ENGINES = ("vietocr", "tesseract")
 
 

@@ -7,9 +7,11 @@ E5_MODEL = "intfloat/multilingual-e5-base"
 E5_REVISION = "d128750597153bb5987e10b1c3493a34e5a4502a"
 DEFAULT_EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", E5_MODEL)
 
-# RQ2 student benchmarked on Zalo Legal (seed 42), downloaded into the embeddings service volume.
-# Source: huggingface.co/EroEroz/zalo-legal-e5small-distill @ 755b5b81d6554db063573305655f628047dd7f30, folder s42.
+# RQ2 student benchmarked on Zalo Legal (seed 42). Stored vectors carry this name, so it stays although the weights
+# come from the Hugging Face repository below.
 E5_SMALL_LEGAL_MODEL = "/models/zalo-legal-e5small/s42"
+# Models kept in one folder of a repository: name -> (repository, pinned revision, folder).
+FOLDERS = {E5_SMALL_LEGAL_MODEL: ("EroEroz/zalo-legal-e5small-distill", "755b5b81d6554db063573305655f628047dd7f30", "s42")}
 # The model it was trained from, so the same passages can be compared before and after training.
 E5_SMALL_MODEL = "intfloat/multilingual-e5-small"
 E5_SMALL_REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"

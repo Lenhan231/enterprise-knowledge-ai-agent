@@ -13,7 +13,7 @@ from huggingface_hub import InferenceClient
 
 load_dotenv()
 
-from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL, DIMENSIONS, E5_STYLE_MODELS, REVISIONS
+from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL, DIMENSIONS, E5_STYLE_MODELS, FOLDERS, REVISIONS
 
 EMBEDDING_MAX_SEQUENCE_LENGTH = int(os.getenv("EMBEDDING_MAX_SEQUENCE_LENGTH", "512"))
 EMBEDDING_BACKEND = os.getenv("EMBEDDING_BACKEND", "local").strip().lower()
@@ -73,6 +73,11 @@ def _load_backend(model_name: str, backend_name: str = EMBEDDING_BACKEND) -> Emb
             if model_name in REVISIONS:
                 options.setdefault("model_kwargs", {})["revision"] = REVISIONS[model_name]
             options["encode_kwargs"] = {"normalize_embeddings": True}
+        if model_name in FOLDERS:
+            from huggingface_hub import snapshot_download
+            repository, revision, folder = FOLDERS[model_name]
+            path = snapshot_download(repository, revision=revision, allow_patterns=[f"{folder}/*"])
+            model_name = os.path.join(path, folder)
         backend = HuggingFaceEmbeddings(model_name=model_name, **options)
         encoder = backend._client
         architecture_limit = getattr(encoder[0].auto_model.config, "max_position_embeddings", None)

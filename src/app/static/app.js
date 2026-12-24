@@ -1863,6 +1863,8 @@ const RETRIEVAL_MODEL_NAMES = {
   "AITeamVN/Vietnamese_Embedding": "AITeam Vietnamese",
   "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1": "mMiniLM gốc",
   "zalo-legal-mminilm/s42": "mMiniLM distill (nhóm, RQ3)",
+  "lenhanm1/zalo-legal-mminilm-distill": "mMiniLM distill (nhóm, RQ3)",
+  "AITeamVN/Vietnamese_Reranker": "AITeam reranker",
 };
 
 function retrievalReply(llm) {
@@ -2344,12 +2346,22 @@ configDialog.addEventListener("close", () => {
   showPipeline();
 });
 
+let rerankers = [];
+
+function showRerankerLimit() {
+  const limit = rerankers.find((item) => item.id === $("#reranker-model").value)?.max_passages;
+  $("#reranker-limit").hidden = !limit;
+  $("#reranker-limit").textContent = limit ? `Slow without a GPU: about 7 seconds a passage, so it reads only the first ${limit} passages found and at most ${limit} are kept. Expect about 35 seconds more per question.` : "";
+}
+
 async function refreshReranker() {
   if (currentUser?.role !== "admin") return;
   try {
     const data = await api("/api/admin/reranker");
     $("#reranker-model").innerHTML = data.models.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}</option>`).join("");
     $("#reranker-model").value = data.model;
+    rerankers = data.models;
+    showRerankerLimit();
     showPipeline();
   } catch (error) {
     $("#reranker-status").textContent = error.message;
@@ -2359,7 +2371,8 @@ async function refreshReranker() {
 $("#reranker-model").addEventListener("change", async (event) => {
   try {
     await api("/api/admin/reranker", { method: "PUT", body: JSON.stringify({ model: event.target.value }) });
-    $("#reranker-status").textContent = "Saved. It applies within 30 seconds; the first question after a change is slower.";
+    $("#reranker-status").textContent = "Saved. It applies within 30 seconds; the model loads in the background meanwhile.";
+    showRerankerLimit();
     showPipeline();
   } catch (error) {
     $("#reranker-status").textContent = error.message;

@@ -2003,17 +2003,28 @@ def read_server(user: dict = Depends(_require_admin)):
 
 @app.get("/api/admin/reranker")
 def read_reranker(user: dict = Depends(_require_admin)):
-    from core.retrieval.reranker import SWITCHABLE
+    from core.retrieval.reranker import MAX_PASSAGES, SWITCHABLE
     return {"model": search_settings.reranker() or os.getenv("RERANKER_MODEL", "mminilm"),
-            "models": [{"id": name, "label": label} for name, label in SWITCHABLE.items()]}
+            "models": [{"id": name, "label": label, "max_passages": MAX_PASSAGES.get(name)}
+                       for name, label in SWITCHABLE.items()]}
+
+
+def _warm_reranker(name: str) -> None:
+    # Load the model now, so the first question does not wait for it.
+    try:
+        post_internal_service(os.environ["RERANKER_URL"], "/rerank", {"query": "a", "texts": ["a"], "model_name": name})
+    except RuntimeError:
+        logging.getLogger(__name__).warning("The reranker did not load %s ahead of the first question", name)
 
 
 @app.put("/api/admin/reranker")
-def write_reranker(body: dict, user: dict = Depends(_require_admin)):
+def write_reranker(body: dict, background: BackgroundTasks, user: dict = Depends(_require_admin)):
     try:
         search_settings.save_reranker(body.get("model"))
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
+    if os.getenv("RERANKER_URL"):
+        background.add_task(_warm_reranker, body["model"])
     return body
 
 

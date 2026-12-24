@@ -5,7 +5,7 @@ WORKDIR /app
 RUN python -m pip install --no-cache-dir uv==0.12.15
 COPY pyproject.toml uv.lock ./
 RUN uv export --locked --no-dev --no-hashes --no-emit-project --extra docling --output-file /constraints.txt > /dev/null \
-    && printf '%s\n' fastapi uvicorn sentence-transformers \
+    && printf '%s\n' fastapi uvicorn sentence-transformers sentencepiece protobuf \
     | uv pip compile --no-cache --no-header --no-annotate --torch-backend cpu -c /constraints.txt - -o /requirements.txt > /dev/null
 
 FROM python:3.11-slim

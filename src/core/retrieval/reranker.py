@@ -10,11 +10,18 @@ MODELS = {  # name -> (model id, pinned revision, max pair tokens)
     "bge": ("BAAI/bge-reranker-v2-m3", "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e", 1024),
     # ~5x smaller; VietStyle 80-case top-5 evidence 182 vs 183 for BGE, ~1.5x faster than BGE int8 on CPU.
     "mminilm": ("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "1427fd652930e4ba29e8149678df786c240d8825", 512),
-    # RQ3 distilled mMiniLM (seed 42), output of Kaggle kernel ltrngnhn/zalo-rq3-test: 7_distill-seed42/best.
-    "mminilm-zalo": ("/models/zalo-legal-mminilm/s42", None, 512),
+    # The team's distilled mMiniLM; its repository has one folder per training seed.
+    "mminilm-zalo": ("lenhanm1/zalo-legal-mminilm-distill", "3202b81d1d5c87c879bec5bf5bbf91392d8b7f45", 512),
+    # The teacher it was distilled from. 1,024 tokens fit a full chunk and the question in one window.
+    "aiteamrr": ("AITeamVN/Vietnamese_Reranker", "f536976248403314225d7fdfdbc87f0e9516a54e", 1024),
 }
-# Models an administrator may switch to, with their labels; the reranker service loads the second on first use.
-SWITCHABLE = {"mminilm-zalo": "mMiniLM distilled (RQ3)", "mminilm": "mMiniLM original"}
+FOLDERS = {"lenhanm1/zalo-legal-mminilm-distill": "s42"}
+# shortcut: about 7 s a passage on the 6-vCPU server and an answer must finish in 60 s, so this model reads only the
+# first passages found; raise the number when the reranker service runs on a GPU.
+MAX_PASSAGES = {"aiteamrr": 5}
+# Models an administrator may switch to, with their labels; the reranker service loads the others on first use.
+SWITCHABLE = {"mminilm-zalo": "mMiniLM distilled (RQ3)", "mminilm": "mMiniLM original",
+              "aiteamrr": "AITeam reranker"}
 MODEL_ID, REVISION, MAX_LENGTH = MODELS[os.getenv("RERANKER_MODEL", "bge")]
 _INFERENCE_LOCK = Lock()
 
@@ -27,9 +34,14 @@ def _load_model(name=None):
     if quantize not in ("", "int8") or (quantize and device != "cpu"):
         raise ValueError("RERANKER_QUANTIZE supports only int8 on cpu")
     model_id, revision, max_length = MODELS[name] if name else (MODEL_ID, REVISION, MAX_LENGTH)
+    offline = os.getenv("RERANKER_ALLOW_DOWNLOAD", "0") != "1"
+    if folder := FOLDERS.get(model_id):
+        from huggingface_hub import snapshot_download
+        path = snapshot_download(model_id, revision=revision, allow_patterns=[f"{folder}/*"], local_files_only=offline)
+        model_id, revision = os.path.join(path, folder), None
     model = CrossEncoder(
         model_id, revision=revision, max_length=max_length, device=device,
-        local_files_only=os.getenv("RERANKER_ALLOW_DOWNLOAD", "0") != "1",
+        local_files_only=offline,
         model_kwargs={"torch_dtype": torch.float32},
     )
     if quantize:

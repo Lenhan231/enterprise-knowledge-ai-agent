@@ -171,15 +171,17 @@ class RetrievalService:
         found = chunks
         ranked = None
         if method in {"translated_hybrid_rerank", "dense_rerank"}:
+            from core.retrieval.reranker import MAX_PASSAGES, BGEReranker
+            reranker_name = search_settings.reranker()
+            chunks = chunks[:MAX_PASSAGES.get(reranker_name)]
             if self.reranker is None:
-                from core.retrieval.reranker import BGEReranker
                 self.reranker = BGEReranker()
             retrieval_details["candidate_method"] = retrieval_details["effective_method"]
             rerank_query = retrieval_details.get("normalized_query") or request.query
             chunks, rerank_details = self.reranker.rerank(
                 rerank_query, chunks, len(chunks) if method == "dense_rerank" else request.top_k,
                 **({"maxp": True} if method == "dense_rerank" else {}),
-                **({"model_name": name} if (name := search_settings.reranker()) else {}))
+                **({"model_name": reranker_name} if reranker_name else {}))
             retrieval_details.update(rerank_details)
             ranked = chunks
             if method == "dense_rerank":

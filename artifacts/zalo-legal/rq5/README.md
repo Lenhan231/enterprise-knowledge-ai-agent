@@ -36,6 +36,34 @@
 
 ![Giây mỗi câu trên CPU của VPS: G 0.14, F 0.43, D 11.0, C 12.2, S0 13.3, B 132.2, E 172.7](hinh/toc-do.svg)
 
+#### Nhiều người hỏi cùng lúc và RAM (đo 25/12/2026)
+
+Đo trên web đang deploy, gọi thẳng dịch vụ embedding và reranker bằng [`run/vps_load.py`](run/vps_load.py). Script tự gửi 5 yêu cầu cùng lúc, không có người dùng thật. Chỉ tính mã hóa câu hỏi và rerank, **chưa gồm tìm trong database, LLM và mạng**. Mỗi ô ghi lượt 1 / lượt 2, đơn vị giây.
+
+| Cấu hình | Số đoạn rerank | 1 người, median 3 câu | 5 người: câu xong đầu tiên | 5 người: câu xong thứ ba | 5 người: câu xong cuối |
+|---|---|---|---|---|---|
+| D | 30 | 24.8 / 38.8 | 31.9 / 33.1 | 103.5 / 135.8 | 162.3 / 238.3 |
+| D | 20 | 15.0 / 30.4 | 18.3 / 36.6 | 53.6 / 89.3 | 88.6 / 136.8 |
+| D | 10 | 7.9 / 14.6 | chưa đo | chưa đo | chưa đo |
+| C | 30 | 21.9 / 54.9 | 41.6 / 36.6 | 124.4 / 121.5 | 212.4 / 223.7 |
+| C | 20 | 12.2 / 64.2 | 39.4 / 37.8 | 83.7 / 112.5 | 128.5 / 172.6 |
+| C | 10 | 22.1 / 26.8 | chưa đo | chưa đo | chưa đo |
+
+- **5 người cùng lúc thì phải xếp hàng.** Ở cả hai lượt, câu xong cuối luôn quá 60 giây, là giới hạn web chờ một câu.
+- **Rerank ít đoạn hơn thì nhanh hơn** với D: ở cả hai lượt, 10 đoạn mất chưa tới một nửa thời gian của 30 đoạn. Phép đo này không chấm chất lượng, nên chưa biết điểm giảm bao nhiêu.
+- **Đừng so C với D từ bảng này.** Hai lượt cùng script lệch nhau tới 5 lần (C, 20 đoạn: 12.2 và 64.2 giây), và C có ô 10 đoạn chậm hơn 20 đoạn. Lúc đo không có ai hỏi trên web; chưa rõ nguyên nhân.
+- **Đừng so với cột "CPU VPS" ở trên** (D 11.0 s, C 12.2 s): cột đó dùng 10 câu hỏi khác và chạy model trực tiếp, không qua dịch vụ của web.
+- Chỉ có 3 câu hỏi. Lượt 1 bắt đầu ngay sau khi khởi động lại hai dịch vụ.
+
+| RAM của tiến trình trong lượt 2 | Embedding | Reranker nhỏ |
+|---|---|---|
+| D | 1.22–1.24 GB | 0.96–1.13 GB |
+| C, khi embedding nhỏ vẫn còn trong RAM | 2.72–2.75 GB | 1.01–1.13 GB |
+
+- Số này là PSS của tiến trình, đọc mỗi khoảng 20 giây. **Không dùng các dòng `RAM` mà script in ra cho C:** chúng bỏ sót phần model đọc thẳng từ ổ đĩa, nên cùng một cấu hình mà lần 1.46 GB, lần 2.63 GB.
+- Ghi chú trong script nói web đang chạy `aiteam`. Lúc đo, web chạy embedding nhỏ của nhóm.
+- Số gốc: [`results/vps/load/`](results/vps/load/). VPS có 6 vCPU, 11.7 GB RAM, không GPU.
+
 ### Thời gian mã hóa của model embedding
 
 ![So ba model embedding: thời gian mã hóa kho, dung lượng vector, thời gian mã hóa một câu hỏi](hinh/embedding.svg)

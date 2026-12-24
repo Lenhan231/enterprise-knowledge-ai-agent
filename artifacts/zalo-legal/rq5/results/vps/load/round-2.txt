@@ -1,0 +1,17 @@
+Thu Dec 24 19:08:38 UTC 2026
+START server has 6.62 GB available, 6 CPUs
+RAM small pair: embedding service 1.11 GB, reranker service 0.70 GB, together 1.81 GB, server still has 6.63 GB
+TIME small pair, 30 passages, 1 user: median 38.8 s, all [38.8, 32.3, 66.4]
+TIME small pair, 20 passages, 1 user: median 30.4 s, all [30.4, 23.2, 32.7]
+TIME small pair, 10 passages, 1 user: median 14.6 s, all [9.4, 15.0, 14.6]
+TIME small pair, 30 passages, 5 users at once: first 33.1 s, middle 135.8 s, last 238.3 s
+TIME small pair, 20 passages, 5 users at once: first 36.6 s, middle 89.3 s, last 136.8 s
+RAM AITeam embedding + small reranker: embedding service 2.63 GB, reranker service 0.79 GB, together 3.42 GB, server still has 6.00 GB
+TIME AITeam embedding + small reranker, 30 passages, 1 user: median 54.9 s, all [55.9, 54.9, 53.2]
+TIME AITeam embedding + small reranker, 20 passages, 1 user: median 64.2 s, all [59.0, 88.1, 64.2]
+TIME AITeam embedding + small reranker, 10 passages, 1 user: median 26.8 s, all [26.8, 21.3, 27.8]
+TIME AITeam embedding + small reranker, 30 passages, 5 users at once: first 36.6 s, middle 121.5 s, last 223.7 s
+TIME AITeam embedding + small reranker, 20 passages, 5 users at once: first 37.8 s, middle 112.5 s, last 172.6 s
+DONE
+Thu Dec 24 19:33:53 UTC 2026
+FINISHED2

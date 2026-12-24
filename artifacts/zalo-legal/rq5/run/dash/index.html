@@ -1,155 +1,344 @@
 <meta name="dash-one-writer">
-<meta name="dash-form" content="dashboard">
+<meta name="dash-form" content="freeform">
 <style>
-.rq{font-family:var(--font-anthropic-sans);color:var(--color-fg);display:grid;gap:var(--cds-gap-xl);max-width:1180px;margin:0 auto}
-.rq h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);margin:0 0 6px;text-wrap:balance}
-.rq h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0 0 2px}
-.rq p{margin:0;line-height:1.5}.rq .sub{color:var(--color-fg-muted);font-size:var(--cds-font-size-body)}
-.rq .lead{font-size:var(--cds-font-size-heading);max-width:70ch}
-.rq .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:var(--cds-gap-lg)}
-.rq .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:var(--cds-gap-lg)}
-.rq .card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);min-width:0}
-.rq .big{font-family:var(--font-anthropic-serif);font-size:34px;line-height:1.15;font-variant-numeric:tabular-nums;margin:4px 0;white-space:nowrap}
-.rq .bar{display:flex;flex-wrap:wrap;gap:var(--cds-gap-lg);align-items:center}.rq .bar label{display:flex;gap:8px;align-items:center;font-size:var(--cds-font-size-body)}
+.rq{font-family:var(--font-anthropic-sans);color:var(--color-fg);display:grid;grid-template-columns:minmax(0,1fr);gap:28px;max-width:1180px;margin:0 auto}
+.rq h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:clamp(28px,4.4vw,46px);line-height:1.08;margin:0 0 10px;text-wrap:balance;max-width:22ch}
+.rq h2{font-family:var(--font-anthropic-serif);font-weight:400;font-size:clamp(21px,2.6vw,28px);line-height:1.2;margin:0 0 4px;text-wrap:balance}
+.rq h3{font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium);margin:0}
+.rq p{margin:0;line-height:1.5}.rq .sub{color:var(--color-fg-muted);font-size:var(--cds-font-size-body);max-width:78ch}
+.rq .lead{font-size:var(--cds-font-size-heading);max-width:62ch}
+.rq .card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:clamp(14px,2.2vw,24px);min-width:0}
+.rq .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}
+.rq .five{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 32px;margin-top:16px}
+.rq .bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:12px 0}.rq .bar label{display:flex;gap:8px;align-items:center;font-size:var(--cds-font-size-body)}
+.rq label{max-width:100%}.rq label select{min-width:0;flex:0 1 auto}
+.rq .seg{display:inline-flex;border:1px solid var(--color-border-line);border-radius:999px;padding:3px;gap:2px}
+.rq .seg button,.rq .again{font:inherit;font-size:var(--cds-font-size-body);color:var(--color-fg);background:transparent;border:0;border-radius:999px;padding:7px 14px;cursor:pointer}
+.rq .seg button[aria-pressed=true]{background:var(--color-fg);color:var(--color-panel)}
+.rq .again{border:1px solid var(--color-border-line)}
+.rq button:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
 .rq .key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:var(--cds-font-size-caption);color:var(--cds-text-secondary);margin:8px 0 4px}
-.rq .key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;box-sizing:border-box}
-.rq .plot{position:relative;min-height:400px}.rq .plot svg{display:block}
-.rq .plot text{font-family:var(--font-anthropic-sans);font-size:12px;fill:var(--color-fg)}.rq .plot text.m{fill:var(--cds-text-secondary)}.rq .plot text.b{font-weight:600;font-size:14px}
-.rq .tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:var(--cds-radius);padding:8px 10px;font-size:var(--cds-font-size-caption);line-height:1.5;white-space:pre-line;width:max-content;max-width:240px}
-.rq .scroll{overflow-x:auto}.rq table{border-collapse:collapse;width:100%;font-size:var(--cds-font-size-body);font-variant-numeric:tabular-nums}
+.rq .key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;box-sizing:border-box}.rq .key .o{border-radius:50%}
+.rq .plot{position:relative}.rq .plot svg{display:block;overflow:visible}
+.rq .plot text{font-family:var(--font-anthropic-sans);font-size:12px;fill:var(--color-fg)}.rq .plot text.m,.rq .plot tspan.m{fill:var(--cds-text-secondary)}.rq .plot text.b{font-weight:600;font-size:14px}.rq .plot text.n{font-weight:600;font-variant-numeric:tabular-nums}
+.rq .plot text.xl{font-family:var(--font-anthropic-serif);font-size:24px}
+.rq .tip{position:absolute;z-index:2;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:var(--cds-radius);padding:8px 10px;font-size:var(--cds-font-size-caption);line-height:1.5;white-space:pre-line;width:max-content;max-width:min(300px,90%)}
+.rq .ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin:14px 0 6px}
+.rq .ex>div{border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:12px 14px}.rq .ex .q{font-size:17px;margin-top:4px}
+.rq .ex .big{font-family:var(--font-anthropic-serif);font-size:28px;line-height:1.15;font-variant-numeric:tabular-nums}
+.rq .hb{display:grid;grid-template-columns:78px minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:var(--cds-font-size-caption);margin-top:8px}
+.rq .hb i{display:block;height:16px;border-radius:0 4px 4px 0;min-width:2px}.rq .hb b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rq .scroll{overflow-x:auto;margin-top:10px}.rq table{border-collapse:collapse;width:100%;font-size:var(--cds-font-size-body);font-variant-numeric:tabular-nums}
 .rq th,.rq td{padding:8px 10px;border-bottom:1px solid var(--color-border-line);text-align:right;white-space:nowrap}.rq th{font-weight:var(--cds-font-weight-medium);color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);vertical-align:bottom}
-.rq .l{text-align:left}
+.rq .l{text-align:left}.rq .heat td{border:2px solid var(--color-panel);border-radius:6px}
+.rq details summary{cursor:pointer;font-weight:var(--cds-font-weight-medium)}.rq details li{margin:6px 0;line-height:1.5}
+.rq .fly{display:none}
+@media (prefers-reduced-motion:no-preference){
+  .rq .fly{display:inline}
+  .rq .wait *{animation-play-state:paused!important}
+  .rq :is(.wait,.go) .a-grow{animation:rqGrow .8s cubic-bezier(.2,0,0,1) both;animation-delay:calc(var(--i,0)*60ms);transform-box:fill-box;transform-origin:left center}
+  .rq :is(.wait,.go) .a-run{animation:rqGrow var(--t,1s) linear both;transform-box:fill-box;transform-origin:left center}
+  .rq :is(.wait,.go) .a-end{animation:rqFade .3s both;animation-delay:var(--t,1s)}
+  .rq :is(.wait,.go) .a-pop{animation:rqPop .45s cubic-bezier(.2,1.3,.4,1) both;animation-delay:calc(var(--i,0)*60ms);transform-box:fill-box;transform-origin:center}
+  .rq :is(.wait,.go) .a-line{stroke-dasharray:1;animation:rqLine 1.3s cubic-bezier(.2,0,0,1) both;animation-delay:calc(var(--i,0)*60ms)}
+  .rq :is(.wait,.go) .a-cell{animation:rqFade .35s both;animation-delay:calc(var(--i,0)*9ms)}
+}
+@keyframes rqGrow{from{transform:scaleX(0)}}@keyframes rqFade{from{opacity:0}}@keyframes rqPop{from{opacity:0;transform:scale(.3)}}@keyframes rqLine{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 </style>
 <div class="rq" lang="vi">
-  <header>
-    <h1>RQ5: 7 cấu hình tìm kiếm, có và không rewrite</h1>
-    <p class="lead">Bật rewrite, nDCG@10 tăng ở <b data-draw="up" data-source="summary" data-field="up" data-row="0">—</b> trên 7 cấu hình. Chênh lệch đủ rõ (CI 95% không chứa 0) ở <b data-draw="sure" data-source="summary" data-field="sure" data-row="0">—</b> cấu hình.</p>
-    <p class="sub">85 câu có đáp án trên 100 tài liệu. Phần rewrite là thử nghiệm thăm dò, mỗi câu chỉ viết lại một lần.</p>
-  </header>
-
-  <section class="kpis">
-    <div class="card" id="kpi-web" data-embeddable><p class="sub">D, cấu hình web đang dùng: nDCG@10</p><p class="big"><span data-draw="d-off" data-source="rq5" data-field="all_ndcg_off" data-where="code=D">—</span> → <span data-draw="d-on" data-source="rq5" data-field="all_ndcg_on" data-where="code=D">—</span></p><p class="sub">trước và sau khi bật rewrite</p></div>
-    <div class="card" id="kpi-best" data-embeddable><p class="sub">Điểm cao nhất khi bật rewrite: nDCG@10</p><p class="big"><span data-draw="best" data-source="summary" data-field="best" data-row="0">—</span></p><p class="sub">cấu hình <b data-draw="best-code" data-source="summary" data-field="best_code" data-row="0">—</b></p></div>
-    <div class="card" id="kpi-time" data-embeddable><p class="sub">D tìm một câu trên VPS, bật rewrite</p><p class="big"><span data-draw="d-vps" data-source="rq5" data-field="vps_on" data-where="code=D">—</span> giây</p><p class="sub">GPU máy nhà: <b data-draw="d-gpu" data-source="rq5" data-field="gpu_on" data-where="code=D">—</b> giây. Chưa kể LLM.</p></div>
+  <section id="tong-quan">
+    <h1>100 tài liệu doanh nghiệp, 7 cấu hình tìm kiếm</h1>
+    <p class="lead">B cao nhất với nDCG@10 <b data-draw="b-off" data-source="rq5" data-field="all_ndcg_off" data-where="code=B">—</b>. D, bản web đang chạy, đạt <b data-draw="d-off" data-source="rq5" data-field="all_ndcg_off" data-where="code=D">—</b>, và lên <b data-draw="d-on" data-source="rq5" data-field="all_ndcg_on" data-where="code=D">—</b> khi bật rewrite.</p>
+    <div class="bar"><span class="seg" role="group" aria-label="Rewrite"><button type="button" class="js-rw" data-v="off" aria-pressed="true">Không rewrite</button><button type="button" class="js-rw" data-v="on" aria-pressed="false">Có rewrite</button></span><span class="sub">Đổi hình ngay dưới, hình reranker, tốc độ và từng câu.</span></div>
+    <div class="card" id="luong" data-embeddable>
+      <div class="plot dash-skeleton" style="min-height:400px" data-draw="flow" data-source="file rq5"></div>
+      <p class="key" data-draw="flow-key" data-source="file"></p>
+      <p class="key"><span><i class="js-c0 o"></i>embedding aiteam</span><span><i class="js-c1 o"></i>embedding RQ2 của nhóm</span><span><i class="js-c2 o"></i>S0, model gốc chưa train</span></p>
+    </div>
   </section>
 
-  <div class="bar">
-    <label>Chỉ số <select class="dash-select js-metric"><option value="ndcg">nDCG@10 (chính)</option><option value="fe">FE@5: đủ bằng chứng trong top 5</option><option value="hit">hit@1: đoạn đầu tiên đúng</option><option value="recall">recall@30: tìm được bao nhiêu</option></select></label>
-    <label>Nhóm câu <select class="dash-select js-group"><option value="all">Tất cả 85 câu</option><option value="chat">35 câu teencode, sai chính tả, không dấu</option><option value="standard">50 câu viết chuẩn</option></select></label>
-  </div>
+  <section class="card" id="reranker" data-embeddable>
+    <h2>Thêm reranker thì điểm tăng mạnh, mạnh hơn nhiều so với Zalo</h2><p class="sub">nDCG@10: đoạn đúng nằm càng cao trong 10 đoạn đầu thì điểm càng cao, tối đa là 1.</p>
+    <div class="two" style="margin-top:14px">
+      <div><h3>Điểm khi đổi reranker</h3><div class="plot dash-skeleton" style="min-height:330px" data-draw="slope" data-source="rq5"></div></div>
+      <div><h3>Reranker cộng thêm bao nhiêu điểm (không rewrite)</h3><p class="key"><span><i style="background:var(--cds-chart-muted)"></i>Zalo (luật)</span><span><i style="background:var(--color-fg)"></i>Tài liệu doanh nghiệp</span></p><div class="plot dash-skeleton" style="min-height:280px" data-draw="gain" data-source="gain"></div></div>
+    </div>
+  </section>
 
-  <section class="two">
-    <div class="card" id="diem" data-embeddable><h2>Điểm trước và sau rewrite</h2><p class="sub">Càng về bên phải càng tốt.</p>
-      <p class="key"><span><i style="background:var(--cds-chart-muted)"></i>Tắt rewrite</span><span><i class="js-c0"></i>Bật rewrite</span></p>
-      <div class="plot dash-skeleton" data-draw="dumb" data-source="rq5"></div></div>
-    <div class="card" id="chenh-lech" data-embeddable><h2>Rewrite giúp thêm bao nhiêu</h2><p class="sub">Vạch ngang là CI 95%. Vạch cắt số 0 thì chưa đủ để kết luận.</p>
-      <p class="key"><span><i class="js-c0"></i>Đủ rõ</span><span><i style="border:2px solid var(--cds-text-secondary)"></i>Chưa đủ để kết luận</span></p>
-      <div class="plot dash-skeleton" data-draw="forest" data-source="rq5"></div></div>
+  <section class="card" id="rewrite">
+    <h2>Rewrite: LLM viết lại câu hỏi trước khi tìm, giúp nhất ở câu teencode</h2>
+    <div class="ex">
+      <div><h3>Câu người dùng gõ</h3><p class="q">tạo phòg ban mới trog odoo lam sao z ạ</p></div>
+      <div><h3>LLM viết lại</h3><p class="q">Tạo phòng ban mới trong Odoo làm sao vậy?</p></div>
+      <div><h3>Điểm của D ở câu này</h3><p class="big"><span data-draw="ex-off" data-source="cau" data-field="D_off" data-where="id=Q044">—</span> → <span data-draw="ex-on" data-source="cau" data-field="D_on" data-where="id=Q044">—</span></p></div>
+    </div>
+    <div class="bar">
+      <label>Chỉ số <select class="dash-select js-metric" aria-label="Chỉ số"><option value="ndcg">nDCG@10 (chính)</option><option value="fe">FE@5: top 5 đủ bằng chứng</option><option value="hit">hit@1: đoạn đầu tiên đúng</option><option value="recall">recall@30: tìm được bao nhiêu</option></select></label>
+      <label>Nhóm câu <select class="dash-select js-group" aria-label="Nhóm câu"><option value="all">Tất cả 85 câu</option><option value="chat">35 câu teencode, sai chính tả, không dấu</option><option value="standard">50 câu viết chuẩn</option></select></label>
+    </div>
+    <div class="two">
+      <div id="diem" data-embeddable><h3>Điểm trước và sau</h3><p class="key"><span><i class="o" style="background:var(--cds-chart-muted)"></i>Không rewrite</span><span><i class="js-c0 o"></i>Có rewrite</span></p><div class="plot dash-skeleton" style="min-height:396px" data-draw="dumb" data-source="rq5"></div></div>
+      <div id="chenh-lech" data-embeddable><h3>Tăng thêm, kèm CI 95%</h3><p class="key"><span><i class="js-c0 o"></i>Đủ rõ</span><span><i class="o" style="border:2px solid var(--cds-text-secondary)"></i>Vạch chạm 0: chưa đủ để kết luận</span></p><div class="plot dash-skeleton" style="min-height:396px" data-draw="forest" data-source="rq5"></div></div>
+    </div>
+    <p class="sub">Phần này là thăm dò: thiết kế sau khi đã xem điểm lượt đầu, mỗi câu chỉ viết lại một lần.</p>
   </section>
 
   <section class="card" id="toc-do" data-embeddable>
-    <h2>Chất lượng so với tốc độ, khi bật rewrite</h2><p class="sub">Góc trên bên trái là tốt nhất: điểm cao và nhanh. Thời gian là median mỗi câu, chưa gồm LLM, mạng và database.</p>
-    <div class="bar" style="margin-top:10px"><label>Chạy trên <select class="dash-select js-device"><option value="home">CPU máy nhà (i5-12400F, 10 câu)</option><option value="vps">CPU VPS (AMD EPYC, 10 câu)</option><option value="gpu">GPU máy nhà (RTX 2060, 100 câu)</option></select></label></div>
-    <p class="sub" data-draw="missing" style="min-height:1.5em"></p>
-    <div class="plot dash-skeleton" data-draw="scatter" data-source="rq5"></div>
+    <h2>Đua tốc độ: tìm xong một câu mất bao lâu</h2><p class="sub">Các thanh chạy cùng vận tốc, thanh nào dừng trước là xong trước. Median mỗi câu, chưa gồm LLM, mạng và database.</p>
+    <div class="bar"><label>Chạy trên <select class="dash-select js-device" aria-label="Máy"><option value="vps">CPU VPS (AMD EPYC, 10 câu)</option><option value="home">CPU máy nhà (i5-12400F, 10 câu)</option><option value="gpu">GPU máy nhà (RTX 2060, 100 câu)</option></select></label><button type="button" class="again js-again">Chạy lại</button></div>
+    <div class="plot dash-skeleton" style="min-height:300px" data-draw="race" data-source="rq5"></div>
+    <p class="sub">Trên VPS, B và E đo ở hai lúc khác nhau, web chạy cùng lúc. Hai cái dùng chung reranker, nên đừng kết luận E chậm hơn B.</p>
+    <h3 style="margin-top:22px">Điểm so với tốc độ: góc trên bên trái là tốt nhất</h3>
+    <div class="plot dash-skeleton" style="min-height:380px" data-draw="scatter" data-source="rq5"></div>
+  </section>
+
+  <section class="card" id="embedding" data-embeddable>
+    <h2>Embedding: model RQ2 nhỏ và nhanh hơn aiteam</h2><p class="sub">Mã hóa là đổi chữ thành vector để tìm. Cả kho chỉ làm một lần, câu hỏi thì mỗi lần hỏi đều làm.</p>
+    <div class="five">
+      <div><h3>Mã hóa cả kho, GPU (giây)</h3><div class="plot" data-draw="emb-encode_s" data-source="rq5"></div></div>
+      <div><h3>Vector của cả kho (MB)</h3><div class="plot" data-draw="emb-index_mb" data-source="rq5"></div></div>
+      <div><h3>Một câu hỏi, GPU (ms)</h3><div class="plot" data-draw="emb-embed_gpu" data-source="rq5"></div></div>
+      <div><h3>Một câu hỏi, CPU máy nhà (ms)</h3><div class="plot" data-draw="emb-embed_home" data-source="rq5"></div></div>
+      <div><h3>Một câu hỏi, CPU VPS (ms)</h3><div class="plot" data-draw="emb-embed_vps" data-source="rq5"></div></div>
+    </div>
+  </section>
+
+  <section class="card" id="tung-cau" data-embeddable>
+    <h2>Từng câu hỏi: có câu khó với mọi cấu hình, có câu chỉ vài cấu hình tìm ra</h2><p class="sub">Mỗi cột là một câu, mỗi hàng là một cấu hình. Ô càng đậm thì điểm càng cao. Rê chuột hoặc chạm để xem câu hỏi.</p>
+    <div class="plot dash-skeleton" style="min-height:230px;margin-top:14px" data-draw="heat" data-source="cau"></div>
+    <h3 style="margin-top:24px">Theo nhóm câu (nDCG@10, không rewrite)</h3>
+    <div class="scroll"><table class="heat" data-source="nhom" data-row-key="group"><thead><tr><th class="l" data-field="group">Nhóm</th><th data-field="n">Số câu</th><th data-field="B">B</th><th data-field="C">C</th><th data-field="E">E</th><th data-field="D">D</th><th data-field="S0">S0</th><th data-field="F">F</th><th data-field="G">G</th></tr></thead><tbody data-draw="groups"></tbody></table></div>
+  </section>
+
+  <section class="card" id="so-sanh" data-embeddable>
+    <h2>So từng cặp: chênh lệch nào đủ chắc</h2><p class="sub">Không rewrite, 85 câu, bootstrap theo tài liệu. Vạch chạm 0 là chưa đủ để kết luận, không có nghĩa là hai bên bằng nhau.</p>
+    <div class="bar"><label>Chỉ số <select class="dash-select js-pm" aria-label="Chỉ số của phần so cặp"><option value="ndcg">nDCG@10 (chính)</option><option value="fe">FE@5</option><option value="hit">hit@1</option><option value="recall">recall@30</option></select></label></div>
+    <div class="plot dash-skeleton" style="min-height:390px" data-draw="pairs" data-source="sosanh"></div>
+    <p class="sub">D − S0 là so sánh chính. Dự đoán "D hơn S0" ghi trước khi chạy và chưa được xác nhận. Theo luật trong README thì chọn C thay cho B vì nhanh hơn, nhóm chưa chốt.</p>
   </section>
 
   <section class="card" id="bang">
-    <h2>Bảng số</h2><p class="sub">Điểm tính trên tất cả 85 câu. Thời gian là giây mỗi câu khi bật rewrite. Dấu — nghĩa là VPS chưa đo xong.</p>
-    <div class="scroll" style="margin-top:10px"><table data-source="rq5" data-row-key="code"><thead><tr><th class="l" data-field="code">Mã</th><th class="l" data-field="embedding">Model tìm</th><th class="l" data-field="reranker">Xếp hạng lại</th><th data-field="all_ndcg_off">nDCG@10<br>tắt</th><th data-field="all_ndcg_on">nDCG@10<br>bật</th><th data-field="all_fe_on">FE@5<br>bật</th><th data-field="all_hit_on">hit@1<br>bật</th><th data-field="all_recall_on">recall@30<br>bật</th><th data-field="gpu_on">GPU<br>nhà</th><th data-field="home_on">CPU<br>nhà</th><th data-field="vps_on">CPU<br>VPS</th><th data-field="vram_mb">VRAM<br>(MB)</th></tr></thead><tbody data-draw="rows"></tbody></table></div>
-    <p class="sub" style="margin-top:10px">Đoạn chứa bằng chứng đã duyệt tính là đúng, đoạn khác tính là sai, nên điểm thật có thể cao hơn.</p>
+    <h2>Bảng đầy đủ</h2>
+    <div class="scroll"><table data-source="rq5" data-row-key="code"><thead><tr><th class="l" data-field="code">Mã</th><th class="l" data-field="embedding">Embedding</th><th class="l" data-field="reranker">Reranker</th><th data-field="all_ndcg_off">nDCG@10</th><th data-field="all_ndcg_on">nDCG@10<br>có rewrite</th><th data-field="all_fe_off">FE@5</th><th data-field="all_fe_on">FE@5<br>có rewrite</th><th data-field="all_hit_off">hit@1</th><th data-field="all_hit_on">hit@1<br>có rewrite</th><th data-field="all_recall_off">recall@30</th><th data-field="all_recall_on">recall@30<br>có rewrite</th></tr></thead><tbody data-draw="rows"></tbody></table></div>
+    <div class="scroll" style="margin-top:20px"><table data-source="rq5" data-row-key="code"><thead><tr><th class="l" data-field="code">Mã</th><th data-field="gpu_off">GPU nhà<br>(giây)</th><th data-field="gpu_p95">p95</th><th data-field="home_off">CPU nhà<br>(giây)</th><th data-field="home_p95">p95</th><th data-field="vps_off">CPU VPS<br>(giây)</th><th data-field="vps_p95">p95</th><th data-field="vps_on">CPU VPS<br>có rewrite</th><th data-field="vram_mb">VRAM<br>(MB)</th><th data-field="params_m">Tham số<br>(triệu)</th></tr></thead><tbody data-draw="hw"></tbody></table></div>
   </section>
+
+  <details class="card" id="han-che"><summary>Đọc số này cần nhớ gì</summary>
+    <ul><li>Chỉ 85 câu có đáp án được chấm, nên chênh lệch nhỏ khó thấy.</li><li>Đoạn chứa bằng chứng đã duyệt tính là đúng, đoạn khác tính là sai, nên điểm thật có thể cao hơn.</li><li>Tài liệu lấy từ cơ quan nhà nước, Odoo và Wikimedia, không phải của công ty tư nhân. Câu hỏi do AI viết, ba người duyệt.</li><li>S0 dùng e5-base, D dùng e5-small, nên hai bên khác cả cỡ model.</li><li>Điểm Zalo là số của RQ4, cấu hình có model của nhóm lấy trung bình 3 seed. RQ5 dùng một seed (42).</li><li>Chưa chấm câu trả lời của LLM.</li></ul>
+  </details>
 </div>
 <script>
-const WEB = 'D', pick = {metric: 'ndcg', group: 'all', device: 'home'}, c0 = dash.colors[0];
-document.querySelectorAll('.js-c0').forEach((e) => { e.style.background = c0; });
-dash.calc('summary', {inputs: ['rq5'], title: 'Tóm tắt rewrite', description: 'Đếm cấu hình tăng điểm và lấy điểm cao nhất, theo nDCG@10 trên 85 câu.', fn: (rq5) => {
-  if (!rq5.length) return [];
-  const top = rq5.reduce((a, b) => (+b.all_ndcg_on > +a.all_ndcg_on ? b : a));
-  return [{up: rq5.filter((r) => +r.all_ndcg_diff > 0).length, sure: rq5.filter((r) => +r.all_ndcg_lo > 0 || +r.all_ndcg_hi < 0).length, best: top.all_ndcg_on, best_code: top.code}];
-}});
+const WEB = 'D', ORDER = ['B', 'C', 'E', 'D', 'S0', 'F', 'G'], C = dash.colors, c0 = C[0], c1 = C[1] || C[0], c2 = 'var(--cds-text-secondary)';
+const pick = {rw: 'off', metric: 'ndcg', group: 'all', device: 'vps', pm: 'ndcg'};
+[['.js-c0', c0], ['.js-c1', c1], ['.js-c2', c2]].forEach(([q, c]) => document.querySelectorAll(q).forEach((e) => { e.style.background = c; }));
 const f3 = d3.format('.3f'), sg = (x) => (x < 0 ? '−' : '+') + f3(Math.abs(x)), sec = (x) => (x < 1 ? d3.format('.2f')(x) : d3.format('.1f')(x));
-const models = (r) => r.embedding + (r.reranker === 'không có' ? ', không xếp hạng lại' : ' + ' + r.reranker);
-const one = (name, id, get) => dash.draw(name, (el) => { const s = dash.data(id); const v = s.status === 'ok' && s.data.length ? get(s.data) : null; el.textContent = v == null ? '—' : v; });
-one('up', 'summary', (d) => d[0].up); one('sure', 'summary', (d) => d[0].sure); one('best', 'summary', (d) => f3(d[0].best)); one('best-code', 'summary', (d) => d[0].best_code);
-const web = (d) => d.find((r) => r.code === WEB);
-one('d-off', 'rq5', (d) => f3(web(d).all_ndcg_off)); one('d-on', 'rq5', (d) => f3(web(d).all_ndcg_on));
-one('d-vps', 'rq5', (d) => (web(d).vps_on == null ? null : sec(web(d).vps_on))); one('d-gpu', 'rq5', (d) => sec(web(d).gpu_on));
+const fam = (r) => (r.embedding === 'aiteam' ? c0 : r.embedding.includes('RQ2') ? c1 : c2);
+const models = (r) => r.embedding + (r.reranker === 'không có' ? ', không reranker' : ' + ' + r.reranker);
+const score = (r) => +r['all_ndcg_' + pick.rw], still = matchMedia('(prefers-reduced-motion: reduce)');
+const tint = (v, c) => `color-mix(in oklab, ${c} ${Math.round(6 + 88 * v)}%, var(--color-panel))`;
 
-// Clears the box, reports a failed load in place, and gives the rows, an svg and a tooltip.
-function start(el, height, label) {
-  const s = dash.data('rq5'); if (s.status !== 'loading') el.classList.remove('dash-skeleton'); el.replaceChildren();
-  if (s.status !== 'ok') { if (s.status === 'error') el.textContent = 'Không tải được số liệu của biểu đồ này.'; return null; }
+dash.calc('gain', {inputs: ['rq5'], title: 'Reranker cộng thêm', description: 'nDCG@10 của cấu hình có reranker trừ cấu hình cùng embedding không có reranker, trên Zalo (RQ4) và trên RQ5.', fn: (rq5) => {
+  const at = (c, k) => +rq5.find((r) => r.code === c)[k];
+  return rq5.length ? [['F', 'C'], ['G', 'D'], ['F', 'B']].map(([a, b]) => ({pair: a + ' → ' + b, zalo: +(at(b, 'zalo_ndcg') - at(a, 'zalo_ndcg')).toFixed(3), rq5: +(at(b, 'all_ndcg_off') - at(a, 'all_ndcg_off')).toFixed(3)})) : [];
+}});
+const one = (name, id, get) => dash.draw(name, (el) => { const s = dash.data(id), v = s.status === 'ok' && s.data.length ? get(s.data) : null; el.textContent = v == null ? '—' : v; });
+const at = (c, k) => (d) => f3(+d.find((r) => r.code === c)[k]), ex = (k) => (d) => f3(+d.find((r) => r.id === 'Q044')[k]);
+one('b-off', 'rq5', at('B', 'all_ndcg_off')); one('d-off', 'rq5', at('D', 'all_ndcg_off')); one('d-on', 'rq5', at('D', 'all_ndcg_on')); one('ex-off', 'cau', ex('D_off')); one('ex-on', 'cau', ex('D_on'));
+
+// A chart moves once, when it first comes into view, and again after a control changes it; other redraws are still.
+const played = new WeakSet(), stop = new WeakMap();
+const go = (el) => { played.add(el); el.classList.remove('wait', 'go'); void el.offsetWidth; el.classList.add('go'); clearTimeout(stop.get(el)); stop.set(el, setTimeout(() => el.classList.remove('go'), 9000)); };
+const eye = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && e.target.classList.contains('wait')) { eye.unobserve(e.target); go(e.target); } }), {root: document, threshold: 0.15});
+const move = (el, again) => { if (still.matches) return; if (again && played.has(el)) go(el); else if (!played.has(el)) { el.classList.add('wait'); eye.observe(el); } };
+addEventListener('beforeprint', () => document.querySelectorAll('.rq .wait').forEach((e) => { played.add(e); e.classList.remove('wait'); }));
+let again = false;
+const redraw = (...names) => { again = true; names.forEach((n) => dash.draw(n)); again = false; };
+
+function start(el, id, height, label) {
+  const s = dash.data(id); if (s.status !== 'loading') el.classList.remove('dash-skeleton'); el.replaceChildren();
+  if (s.status !== 'ok' || !s.data.length) { if (s.status === 'error') el.textContent = 'Không tải được số liệu của hình này.'; return null; }
   const w = Math.max(260, el.clientWidth), svg = d3.select(el).append('svg').attr('width', w).attr('height', height).attr('role', 'img').attr('aria-label', label);
+  move(el, again);
+  return {rows: s.data, w, svg, hover: tips(el, w, height)};
+}
+function tips(el, w, height) {
   const tip = d3.select(el).append('div').attr('class', 'tip').style('display', 'none');
-  const hover = (sel, text) => sel.on('pointerenter pointermove', (e, r) => {
+  return (sel, text) => sel.on('pointerenter pointermove', (e, r) => {
     tip.style('display', 'block').text(text(r)); const [x, y] = d3.pointer(e, el), n = tip.node();
     tip.style('left', Math.max(0, Math.min(x + 14, w - n.offsetWidth)) + 'px').style('top', (y + n.offsetHeight + 20 > height ? y - n.offsetHeight - 10 : y + 16) + 'px');
   }).on('pointerleave', () => tip.style('display', 'none'));
-  return {rows: s.data, w, svg, hover};
 }
-const ROW = 52, TOP = 4, H = TOP + 7 * ROW + 28;
-function frame(p, x, ticks, fmt) {
+const apart = (list, gap) => { list.sort((a, b) => a.y - b.y); for (let k = 0; k < 30; k++) list.forEach((a, i) => { const b = list[i + 1]; if (b && b.y - a.y < gap) { const d = (gap - b.y + a.y) / 2; a.y -= d; b.y += d; } }); return list; };
+
+// Files -> passages -> seven configurations, each ending at the height of its score.
+const kinds = (i) => C[(i + 2) % C.length];
+dash.draw('flow-key', (el) => { const s = dash.data('file'); el.replaceChildren(); if (s.status !== 'ok') return;
+  s.data.forEach((r, i) => { const e = document.createElement('span'), b = document.createElement('i'); b.style.background = kinds(i); e.append(b, `${r.n} ${r.kind}`); el.append(e); }); });
+dash.draw('flow', (el) => {
+  const files = dash.data('file'), s = dash.data('rq5'); if (files.status !== 'ok' && s.status === 'ok') return;
+  const W = el.clientWidth, wide = W > 700, H = 400, before = el.__y || {}, p = start(el, 'rq5', H, '100 tài liệu thành các đoạn, qua 7 cấu hình, điểm cuối cao thấp theo nDCG@10'); if (!p) return;
+  const cell = wide ? 19 : 9.5, side = cell * 10, top = (H - side) / 2, nx = wide ? Math.round(p.w * 0.34) : side + 26, nw = wide ? 128 : 62, x1 = nx + nw, x2 = p.w - (wide ? 300 : 88), mid = H / 2;
+  const list = files.data.flatMap((r, i) => Array(+r.n).fill(i)), g = p.svg.append('g');
+  g.selectAll('rect').data(list).join('rect').attr('class', 'a-pop').style('--i', (d, i) => (i % 10 + Math.floor(i / 10)) / 1.5).attr('x', (d, i) => (i % 10) * cell).attr('y', (d, i) => top + Math.floor(i / 10) * cell).attr('width', cell - (wide ? 3 : 2)).attr('height', cell - (wide ? 3 : 2)).attr('rx', wide ? 3 : 1.5).style('fill', kinds);
+  g.append('text').attr('class', 'b').attr('y', top - 12).text('100 tài liệu');
+  const y = d3.scaleLinear([0.42, 0.79], [H - 24, 24]), ends = apart(ORDER.map((c) => ({r: p.rows.find((r) => r.code === c)})).map((d) => ({...d, y: y(score(d.r))})), 32);
+  const inn = [0.15, 0.32, 0.5, 0.68, 0.85].map((f) => `M${side + 2},${top + side * f} C${(side + nx) / 2},${top + side * f} ${(side + nx) / 2},${mid} ${nx},${mid}`);
+  const out = (yy) => `M${x1},${mid} C${(x1 + x2) / 2},${mid} ${(x1 + x2) / 2},${yy} ${x2},${yy}`;
+  const wires = p.svg.append('g').style('fill', 'none');
+  wires.selectAll('.in').data(inn).join('path').attr('class', 'in').attr('d', String).style('stroke', 'var(--cds-chart-grid)').style('stroke-width', 2);
+  const lane = p.svg.append('g').selectAll('g').data(ends).join('g');
+  const path = lane.append('path').style('fill', 'none').style('stroke', (d) => fam(d.r)).style('stroke-width', (d) => (d.r.code === WEB ? 5 : 3)).style('opacity', 0.5);
+  // The timing is set before the element joins the page: a browser keeps the start time it first sees.
+  const dot = (sel, color, r, get) => sel.append('circle').attr('class', 'fly').attr('r', r).style('fill', color).append((d, i) => {
+    const a = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion'), [dur, begin, line] = get(d, i);
+    Object.entries({repeatCount: 'indefinite', dur: dur + 's', begin: begin + 's', path: line}).forEach(([k, v]) => a.setAttribute(k, v)); return a;
+  });
+  inn.forEach((d, i) => dot(p.svg.append('g'), kinds(i), wide ? 4 : 3, () => [1.9 + i * 0.13, -i * 0.7, d]));
+  [0, 1, 2].forEach((k) => dot(lane, (d) => fam(d.r), wide ? 4.5 : 3.5, (d, i) => [2.4 + i * 0.12, -(k * 0.85 + i * 0.37), out(d.y)]));
+  const node = p.svg.append('g').attr('transform', `translate(${nx},${mid - 36})`);
+  node.append('rect').attr('width', nw).attr('height', 72).attr('rx', 12).style('fill', 'var(--color-panel)').style('stroke', 'var(--color-fg)').style('stroke-width', 1.5);
+  node.append('text').attr('class', wide ? 'xl' : 'b').attr('x', nw / 2).attr('y', 34).attr('text-anchor', 'middle').text(d3.format(',')(p.rows[0].chunks).replace(',', '.'));
+  node.append('text').attr('class', 'm').attr('x', nw / 2).attr('y', 54).attr('text-anchor', 'middle').text(wide ? 'đoạn sau OCR, cắt' : 'đoạn');
+  const end = lane.append('g');
+  end.append('circle').attr('r', 14).style('fill', 'var(--color-panel)').style('stroke', (d) => fam(d.r)).style('stroke-width', 2.5);
+  end.append('text').attr('y', 4.5).attr('text-anchor', 'middle').style('font-weight', 600).text((d) => d.r.code);
+  end.append('text').attr('class', 'b').attr('x', 22).attr('y', 5).text((d) => f3(score(d.r)));
+  if (wide) end.append('text').attr('class', 'm').attr('x', 70).attr('y', 4.5).text((d) => models(d.r) + (d.r.code === WEB ? ' · web' : ''));
+  const place = (t) => { const yy = (d) => (before[d.r.code] ?? d.y) * (1 - t) + d.y * t; path.attr('d', (d) => out(yy(d))); end.attr('transform', (d) => `translate(${x2 + 14},${yy(d)})`); };
+  if (again && !still.matches) { const t0 = performance.now(), ease = d3.easeCubicInOut, step = (now) => { const t = Math.min(1, (now - t0) / 900); place(ease(t)); if (t < 1 && el.contains(p.svg.node())) requestAnimationFrame(step); }; place(0); requestAnimationFrame(step); el.classList.remove('go'); } else place(1);
+  el.__y = Object.fromEntries(ends.map((d) => [d.r.code, d.y]));
+  p.hover(end.append('rect').attr('x', -16).attr('y', -16).attr('width', p.w - x2).attr('height', 32).style('fill', 'transparent'), (d) => `${d.r.code}: ${models(d.r)}\nKhông rewrite ${f3(+d.r.all_ndcg_off)}\nCó rewrite ${f3(+d.r.all_ndcg_on)}`);
+});
+
+dash.draw('slope', (el) => {
+  const H = 330, p = start(el, 'rq5', H, 'nDCG@10 khi không có reranker, reranker nhỏ và reranker lớn'); if (!p) return;
+  const by = (c) => p.rows.find((r) => r.code === c), x = d3.scalePoint([0, 1, 2], [62, p.w - 62]), y = d3.scaleLinear([0.42, 0.8], [H - 40, 16]), g = p.svg.append('g');
+  g.selectAll('line').data([0.5, 0.6, 0.7, 0.8]).join('line').attr('x1', 30).attr('x2', p.w).attr('y1', y).attr('y2', y).style('stroke', 'var(--cds-chart-grid)');
+  g.selectAll('text').data([0.5, 0.6, 0.7, 0.8]).join('text').attr('class', 'm').attr('x', 0).attr('y', (d) => y(d) + 4).text(d3.format('.1f'));
+  p.svg.append('g').selectAll('text').data(['Không có', 'Nhỏ', 'Lớn']).join('text').attr('class', 'b').attr('x', (d, i) => x(i)).attr('y', H - 10).attr('text-anchor', 'middle').text(String);
+  [['F', 'C', 'B'], ['G', 'D', 'E']].forEach((codes, k) => {
+    p.svg.append('path').attr('class', 'a-line').attr('pathLength', 1).style('--i', k * 4).attr('d', d3.line((c, i) => x(i), (c) => y(score(by(c))))(codes)).style('fill', 'none').style('stroke', fam(by(codes[0]))).style('stroke-width', 4).style('stroke-linejoin', 'round');
+  });
+  const pts = [['F', 0], ['G', 0], ['C', 1], ['D', 1], ['B', 2], ['E', 2], ['S0', 1]].map(([c, i]) => ({r: by(c), i, dx: c === 'S0' ? Math.min(62, p.w * 0.13) : 0}));
+  const n = p.svg.append('g').selectAll('g').data(pts).join('g').attr('transform', (d) => `translate(${x(d.i) + d.dx},${y(score(d.r))})`), m = n.append('g').attr('class', 'a-pop').style('--i', (d) => 3 + d.i * 7);
+  m.append('circle').attr('r', 14).style('fill', 'var(--color-panel)').style('stroke', (d) => fam(d.r)).style('stroke-width', 2.5); m.append('text').attr('y', 4.5).attr('text-anchor', 'middle').style('font-weight', 600).text((d) => d.r.code);
+  n.append('text').attr('class', 'n').attr('text-anchor', 'middle').attr('y', (d) => (['C', 'B', 'F'].includes(d.r.code) ? -21 : 30)).text((d) => f3(score(d.r)));
+  p.hover(n.append('circle').attr('r', 20).style('fill', 'transparent'), (d) => `${d.r.code}: ${models(d.r)}\nnDCG@10 ${f3(score(d.r))}`);
+});
+dash.draw('gain', (el) => {
+  const p = start(el, 'gain', 280, 'Điểm cộng thêm nhờ reranker, trên Zalo và trên tài liệu doanh nghiệp'); if (!p) return;
+  const x = d3.scaleLinear([0, 0.22], [62, p.w - 58]), row = p.svg.append('g').selectAll('g').data(p.rows).join('g').attr('transform', (r, i) => `translate(0,${i * 92 + 8})`);
+  row.append('text').attr('class', 'b').attr('y', 38).text((r) => r.pair);
+  [['zalo', 'var(--cds-chart-muted)', 0], ['rq5', 'var(--color-fg)', 32]].forEach(([k, c, dy], j) => {
+    row.append('rect').attr('class', 'a-grow').style('--i', (r, i) => i * 4 + j * 5).attr('x', 62).attr('y', dy).attr('height', 26).attr('rx', 4).attr('width', (r) => Math.max(2, x(r[k]) - 62)).style('fill', c);
+    row.append('text').attr('class', 'n').attr('x', (r) => x(r[k]) + 8).attr('y', dy + 18).text((r) => sg(r[k]));
+  });
+});
+
+const ROW = 52, TOP = 4, H7 = TOP + 7 * ROW + 28;
+function frame(p, x, ticks, fmt, n = 7, name) {
   const g = p.svg.append('g');
-  g.selectAll('line').data(ticks).join('line').attr('x1', x).attr('x2', x).attr('y1', TOP).attr('y2', TOP + 7 * ROW).style('stroke', 'var(--cds-chart-grid)');
-  g.selectAll('text').data(ticks).join('text').attr('class', 'm').attr('x', x).attr('y', H - 8).attr('text-anchor', 'middle').text(fmt);
+  g.selectAll('line').data(ticks).join('line').attr('x1', x).attr('x2', x).attr('y1', TOP).attr('y2', TOP + n * ROW).style('stroke', 'var(--cds-chart-grid)');
+  g.selectAll('text').data(ticks).join('text').attr('class', 'm').attr('x', x).attr('y', TOP + n * ROW + 20).attr('text-anchor', 'middle').text(fmt);
   const row = p.svg.append('g').selectAll('g').data(p.rows).join('g').attr('transform', (r, i) => `translate(0,${TOP + i * ROW})`);
-  const t = row.append('text').attr('y', 16); t.append('tspan').attr('class', 'b').style('font-weight', 600).style('font-size', '14px').text((r) => r.code);
-  t.append('tspan').attr('dx', 8).style('fill', 'var(--cds-text-secondary)').text((r) => models(r) + (r.code === WEB ? ' · web đang dùng' : ''));
+  const t = row.append('text').attr('y', 16); t.append('tspan').style('font-weight', 600).style('font-size', '14px').text((r) => r.code);
+  t.append('tspan').attr('class', 'm').attr('dx', 8).text((r) => models(r) + (r.code === WEB ? ' · web đang dùng' : ''));
   return row;
 }
 dash.draw('dumb', (el) => {
-  const p = start(el, H, 'Điểm của 7 cấu hình trước và sau khi bật rewrite'); if (!p) return;
+  const p = start(el, 'rq5', H7, 'Điểm của 7 cấu hình trước và sau khi bật rewrite'); if (!p) return;
   const k = pick.group + '_' + pick.metric, a = (r) => +r[k + '_off'], b = (r) => +r[k + '_on'], x = d3.scaleLinear([0.2, 1], [46, p.w - 46]);
   const row = frame(p, x, [0.2, 0.4, 0.6, 0.8, 1], d3.format('.1f')), y = 34;
-  row.append('line').attr('x1', (r) => x(a(r))).attr('x2', (r) => x(b(r))).attr('y1', y).attr('y2', y).style('stroke', c0).style('stroke-width', 3).style('opacity', 0.35);
+  row.append('line').attr('class', 'a-line').attr('pathLength', 1).style('--i', (r, i) => i * 2).attr('x1', (r) => x(a(r))).attr('x2', (r) => x(b(r)) + 0.01).attr('y1', y).attr('y2', y).style('stroke', c0).style('stroke-width', 4).style('opacity', 0.35);
   row.append('circle').attr('cx', (r) => x(a(r))).attr('cy', y).attr('r', 5).style('fill', 'var(--cds-chart-muted)').style('stroke', 'var(--color-panel)').style('stroke-width', 2);
-  row.append('circle').attr('cx', (r) => x(b(r))).attr('cy', y).attr('r', 6).style('fill', c0).style('stroke', 'var(--color-panel)').style('stroke-width', 2);
-  row.append('text').attr('class', 'm').attr('y', y + 4).attr('x', (r) => x(a(r)) + (b(r) < a(r) ? 10 : -10)).attr('text-anchor', (r) => (b(r) < a(r) ? 'start' : 'end')).text((r) => f3(a(r)));
-  row.append('text').attr('y', y + 4).attr('x', (r) => x(b(r)) + (b(r) < a(r) ? -11 : 11)).attr('text-anchor', (r) => (b(r) < a(r) ? 'end' : 'start')).style('font-weight', 600).text((r) => f3(b(r)));
-  p.hover(row.append('rect').attr('width', p.w).attr('height', ROW).style('fill', 'transparent'), (r) => `${r.code}: ${models(r)}\nTắt ${f3(a(r))}, bật ${f3(b(r))}\nChênh ${sg(+r[k + '_diff'])}`);
+  row.append('circle').attr('class', 'a-pop').style('--i', (r, i) => i * 2 + 7).attr('cx', (r) => x(b(r))).attr('cy', y).attr('r', 7).style('fill', c0).style('stroke', 'var(--color-panel)').style('stroke-width', 2);
+  row.append('text').attr('class', 'm').attr('y', y + 4).attr('x', (r) => x(a(r)) + (b(r) < a(r) ? 11 : -11)).attr('text-anchor', (r) => (b(r) < a(r) ? 'start' : 'end')).text((r) => f3(a(r)));
+  row.append('text').attr('class', 'n').attr('y', y + 4).attr('x', (r) => x(b(r)) + (b(r) < a(r) ? -12 : 12)).attr('text-anchor', (r) => (b(r) < a(r) ? 'end' : 'start')).text((r) => f3(b(r)));
+  p.hover(row.append('rect').attr('width', p.w).attr('height', ROW).style('fill', 'transparent'), (r) => `${r.code}: ${models(r)}\nKhông ${f3(a(r))}, có ${f3(b(r))}\nChênh ${sg(+r[k + '_diff'])}`);
 });
+const sureColor = (yes) => (yes ? c0 : 'var(--cds-text-secondary)');
+function interval(row, x, y, lo, hi, mid) {
+  const sure = (r) => lo(r) > 0 || hi(r) < 0;
+  row.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', y - 11).attr('y2', y + 11).style('stroke', 'var(--cds-chart-reference)').style('stroke-width', 1.5);
+  row.append('line').attr('class', 'a-line').attr('pathLength', 1).style('--i', (r, i) => i * 2).attr('x1', (r) => x(lo(r))).attr('x2', (r) => x(hi(r)) + 0.01).attr('y1', y).attr('y2', y).style('stroke', (r) => sureColor(sure(r))).style('stroke-width', 3).style('stroke-linecap', 'butt');
+  row.append('circle').attr('class', 'a-pop').style('--i', (r, i) => i * 2 + 7).attr('cx', (r) => x(mid(r))).attr('cy', y).attr('r', 6).style('fill', (r) => (sure(r) ? c0 : 'var(--color-panel)')).style('stroke', (r) => sureColor(sure(r))).style('stroke-width', 2);
+  return sure;
+}
 dash.draw('forest', (el) => {
-  const p = start(el, H, 'Chênh lệch khi bật rewrite, kèm khoảng tin cậy 95%'); if (!p) return;
-  const k = pick.group + '_' + pick.metric, v = (r, s) => +r[k + s], x = d3.scaleLinear([-0.2, 0.35], [20, p.w - 62]), sure = (r) => v(r, '_lo') > 0 || v(r, '_hi') < 0;
-  const row = frame(p, x, [-0.2, -0.1, 0, 0.1, 0.2, 0.3], (t) => (t ? sg(t).slice(0, 4) : '0')), y = 34;
-  row.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 23).attr('y2', 45).style('stroke', 'var(--cds-chart-reference)').style('stroke-width', 1.5);
-  row.append('line').attr('x1', (r) => x(v(r, '_lo'))).attr('x2', (r) => x(v(r, '_hi'))).attr('y1', y).attr('y2', y).style('stroke', (r) => (sure(r) ? c0 : 'var(--cds-text-secondary)')).style('stroke-width', 2);
-  row.append('circle').attr('cx', (r) => x(v(r, '_diff'))).attr('cy', y).attr('r', 5.5).style('fill', (r) => (sure(r) ? c0 : 'var(--color-panel)')).style('stroke', (r) => (sure(r) ? c0 : 'var(--cds-text-secondary)')).style('stroke-width', 2);
-  row.append('text').attr('x', p.w).attr('y', y + 4).attr('text-anchor', 'end').style('font-weight', 600).text((r) => sg(v(r, '_diff')));
-  p.hover(row.append('rect').attr('width', p.w).attr('height', ROW).style('fill', 'transparent'), (r) => `${r.code}: ${models(r)}\nChênh ${sg(v(r, '_diff'))}\nCI 95%: ${sg(v(r, '_lo'))} đến ${sg(v(r, '_hi'))}\n${sure(r) ? 'Đủ rõ' : 'Chưa đủ để kết luận'}`);
+  const p = start(el, 'rq5', H7, 'Điểm tăng thêm khi bật rewrite, kèm khoảng tin cậy 95%'); if (!p) return;
+  const k = pick.group + '_' + pick.metric, v = (s) => (r) => +r[k + s], x = d3.scaleLinear([-0.2, 0.35], [20, p.w - 62]);
+  const row = frame(p, x, [-0.2, -0.1, 0, 0.1, 0.2, 0.3], (t) => (t ? sg(t).slice(0, 4) : '0')), sure = interval(row, x, 34, v('_lo'), v('_hi'), v('_diff'));
+  row.append('text').attr('class', 'n').attr('x', p.w).attr('y', 38).attr('text-anchor', 'end').text((r) => sg(v('_diff')(r)));
+  p.hover(row.append('rect').attr('width', p.w).attr('height', ROW).style('fill', 'transparent'), (r) => `${r.code}: ${models(r)}\nChênh ${sg(v('_diff')(r))}\nCI 95%: ${sg(v('_lo')(r))} đến ${sg(v('_hi')(r))}\n${sure(r) ? 'Đủ rõ' : 'Chưa đủ để kết luận'}`);
 });
-dash.draw('missing', (el) => {
-  const s = dash.data('rq5'), gone = s.status === 'ok' ? s.data.filter((r) => r[pick.device + '_on'] == null).map((r) => r.code) : [];
-  el.textContent = gone.length ? `Chưa đo xong trên máy này: ${gone.join(', ')}.` : '';
+dash.draw('pairs', (el) => {
+  const h = 34, s = dash.data('sosanh'), n = s.status === 'ok' ? s.data.length : 10, p = start(el, 'sosanh', n * h + 34, 'Chênh lệch từng cặp cấu hình, kèm khoảng tin cậy 95%'); if (!p) return;
+  const v = (q) => (r) => +r[pick.pm + q], x = d3.scaleLinear([-0.2, 0.45], [72, p.w - 58]), ticks = [-0.2, 0, 0.2, 0.4], g = p.svg.append('g');
+  g.selectAll('line').data(ticks).join('line').attr('x1', x).attr('x2', x).attr('y1', 0).attr('y2', n * h).style('stroke', 'var(--cds-chart-grid)');
+  g.selectAll('text').data(ticks).join('text').attr('class', 'm').attr('x', x).attr('y', n * h + 20).attr('text-anchor', 'middle').text((t) => (t ? sg(t).slice(0, 4) : '0'));
+  const row = p.svg.append('g').selectAll('g').data(p.rows).join('g').attr('transform', (r, i) => `translate(0,${i * h})`);
+  row.append('text').attr('class', 'b').attr('y', h / 2 + 5).text((r) => r.pair);
+  const sure = interval(row, x, h / 2, v('_lo'), v('_hi'), v('_diff'));
+  row.append('text').attr('class', 'n').attr('x', p.w).attr('y', h / 2 + 4).attr('text-anchor', 'end').text((r) => sg(v('_diff')(r)));
+  p.hover(row.append('rect').attr('width', p.w).attr('height', h).style('fill', 'transparent'), (r) => `${r.pair}: ${sg(v('_diff')(r))}\nCI 95%: ${sg(v('_lo')(r))} đến ${sg(v('_hi')(r))}\nTốt hơn ${r[pick.pm + '_better']} câu, kém hơn ${r[pick.pm + '_worse']} câu\n${sure(r) ? 'Đủ rõ' : 'Chưa đủ để kết luận'}`);
+});
+
+dash.draw('race', (el) => {
+  const h = 40, p = start(el, 'rq5', 7 * h + 10, 'Thời gian tìm một câu của 7 cấu hình'); if (!p) return;
+  const t = (r) => +r[`${pick.device}_${pick.rw}`], rows = [...p.rows].sort((a, b) => t(a) - t(b)), max = d3.max(rows, t), x = d3.scaleLinear([0, max], [0, p.w - 118]), time = (r) => Math.max(0.05, 6 * t(r) / max) + 's';
+  const row = p.svg.append('g').selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${i * h + 6})`);
+  row.append('circle').attr('cx', 15).attr('cy', 14).attr('r', 14).style('fill', 'var(--color-panel)').style('stroke', fam).style('stroke-width', 2.5); row.append('text').attr('x', 15).attr('y', 18.5).attr('text-anchor', 'middle').style('font-weight', 600).text((r) => r.code);
+  row.append('rect').attr('x', 40).attr('y', 2).attr('width', p.w - 118).attr('height', 24).attr('rx', 5).style('fill', 'var(--cds-chart-grid)').style('opacity', 0.45);
+  row.append('rect').attr('class', 'a-run').style('--t', time).attr('x', 40).attr('y', 2).attr('width', (r) => Math.max(3, x(t(r)))).attr('height', 24).attr('rx', 5).style('fill', fam);
+  row.append('text').attr('class', 'n a-end').style('--t', time).attr('x', p.w).attr('y', 19).attr('text-anchor', 'end').text((r) => sec(t(r)) + ' giây');
+  p.hover(row.append('rect').attr('width', p.w).attr('height', h).style('fill', 'transparent'), (r) => `${r.code}: ${models(r)}\n${sec(t(r))} giây mỗi câu\nnDCG@10 ${f3(score(r))}`);
 });
 dash.draw('scatter', (el) => {
-  const p = start(el, 400, 'Điểm và thời gian mỗi câu của các cấu hình'); if (!p) return;
-  const k = pick.group + '_' + pick.metric + '_on', t = pick.device + '_on', rows = p.rows.filter((r) => r[t] != null), m = {l: 40, r: 26, t: 14, b: 44};
-  const x = d3.scaleLog([0.01, 100], [m.l, p.w - m.r]), [lo, hi] = d3.extent(p.rows, (r) => +r[k]), y = d3.scaleLinear([Math.max(0, lo - 0.05), Math.min(1, hi + 0.04)], [400 - m.b, m.t]);
-  const xs = [0.01, 0.1, 1, 10, 100], ys = y.ticks(5), g = p.svg.append('g');
+  const H = 380, p = start(el, 'rq5', H, 'Điểm và thời gian mỗi câu của các cấu hình'); if (!p) return;
+  const t = (r) => +r[`${pick.device}_${pick.rw}`], m = {l: 40, r: 20, t: 14, b: 44}, x = d3.scaleLog([0.01, 300], [m.l, p.w - m.r]), y = d3.scaleLinear([0.42, 0.8], [H - m.b, m.t]);
+  const xs = [0.01, 0.1, 1, 10, 100], ys = [0.5, 0.6, 0.7, 0.8], g = p.svg.append('g');
   g.selectAll('.h').data(ys).join('line').attr('x1', m.l).attr('x2', p.w - m.r).attr('y1', y).attr('y2', y).style('stroke', 'var(--cds-chart-grid)');
-  g.selectAll('.v').data(xs).join('line').attr('y1', m.t).attr('y2', 400 - m.b).attr('x1', x).attr('x2', x).style('stroke', 'var(--cds-chart-grid)');
-  g.selectAll('.yt').data(ys).join('text').attr('class', 'm').attr('x', m.l - 8).attr('y', (d) => y(d) + 4).attr('text-anchor', 'end').text(d3.format('.2f'));
-  g.selectAll('.xt').data(xs).join('text').attr('class', 'm').attr('x', x).attr('y', 400 - m.b + 18).attr('text-anchor', 'middle').text(String);
-  g.append('text').attr('class', 'm').attr('x', (m.l + p.w - m.r) / 2).attr('y', 394).attr('text-anchor', 'middle').text('Giây mỗi câu (mỗi vạch gấp 10 lần)');
-  const pt = p.svg.append('g').selectAll('g').data(rows).join('g').attr('transform', (r) => `translate(${x(+r[t])},${y(+r[k])})`);
-  pt.append('circle').attr('r', 7).style('fill', (r) => (r.code === WEB ? c0 : 'var(--color-panel)')).style('stroke', c0).style('stroke-width', 2);
-  // Labels sit right of the dot, or left when the dot is near the right edge; dots at one speed are pushed apart upwards.
-  const wide = p.w > 640, lab = rows.map((r) => ({r, x: x(+r[t]), y: y(+r[k])})).sort((a, b) => b.y - a.y);
-  lab.forEach((a, i) => lab.slice(0, i).forEach((b) => { if (Math.abs(a.x - b.x) < 60 && b.y - a.y < 17) a.y = b.y - 17; }));
-  const tx = p.svg.append('g').selectAll('text').data(lab).join('text').attr('x', (d) => d.x + (d.x > p.w * 0.62 ? -13 : 13)).attr('y', (d) => d.y + 4).attr('text-anchor', (d) => (d.x > p.w * 0.62 ? 'end' : 'start'));
-  tx.append('tspan').style('font-weight', 600).style('font-size', '14px').text((d) => d.r.code);
-  tx.append('tspan').attr('dx', 6).style('fill', 'var(--cds-text-secondary)').text((d) => (wide ? models(d.r) : '') + (d.r.code === WEB ? (wide ? ' · ' : '') + 'web đang dùng' : ''));
-  p.hover(pt.append('circle').attr('r', 18).style('fill', 'transparent'), (r) => `${r.code}: ${models(r)}\nĐiểm ${f3(+r[k])}\n${sec(+r[t])} giây mỗi câu`);
+  g.selectAll('.v').data(xs).join('line').attr('y1', m.t).attr('y2', H - m.b).attr('x1', x).attr('x2', x).style('stroke', 'var(--cds-chart-grid)');
+  g.selectAll('.yt').data(ys).join('text').attr('class', 'm').attr('x', m.l - 8).attr('y', (d) => y(d) + 4).attr('text-anchor', 'end').text(d3.format('.1f'));
+  g.selectAll('.xt').data(xs).join('text').attr('class', 'm').attr('x', x).attr('y', H - m.b + 18).attr('text-anchor', 'middle').text(String);
+  g.append('text').attr('class', 'm').attr('x', (m.l + p.w - m.r) / 2).attr('y', H - 6).attr('text-anchor', 'middle').text('Giây mỗi câu (mỗi vạch gấp 10 lần)');
+  const wide = p.w > 700, lab = apart(p.rows.map((r) => ({r, x: x(t(r)), y: y(score(r))})), 0), pt = p.svg.append('g').selectAll('g').data(lab).join('g').attr('transform', (d) => `translate(${d.x},${d.y})`);
+  const n = pt.append('g').attr('class', 'a-pop').style('--i', (d, i) => i * 2);
+  n.append('circle').attr('r', 13).style('fill', 'var(--color-panel)').style('stroke', (d) => fam(d.r)).style('stroke-width', (d) => (d.r.code === WEB ? 4 : 2.5)); n.append('text').attr('y', 4.5).attr('text-anchor', 'middle').style('font-weight', 600).text((d) => d.r.code);
+  if (wide) pt.append('text').attr('class', 'm').attr('x', (d) => (d.x > p.w * 0.6 ? -20 : 20)).attr('y', 4).attr('text-anchor', (d) => (d.x > p.w * 0.6 ? 'end' : 'start')).text((d) => models(d.r) + (d.r.code === WEB ? ' · web' : ''));
+  p.hover(pt.append('circle').attr('r', 18).style('fill', 'transparent'), (d) => `${d.r.code}: ${models(d.r)}\nĐiểm ${f3(score(d.r))}\n${sec(t(d.r))} giây mỗi câu`);
 });
-dash.draw('rows', (el) => {
-  const s = dash.data('rq5'); el.replaceChildren();
-  if (s.status !== 'ok') { if (s.status === 'error') { const td = el.insertRow().insertCell(); td.colSpan = 12; td.className = 'l'; td.textContent = 'Không tải được bảng số.'; } return; }
-  s.data.forEach((r) => { const tr = el.insertRow(); tr.dataset.key = r.code;
-    [r.code, r.embedding, r.reranker, ...['all_ndcg_off', 'all_ndcg_on', 'all_fe_on', 'all_hit_on', 'all_recall_on'].map((c) => f3(+r[c])), ...['gpu_on', 'home_on', 'vps_on'].map((c) => (r[c] == null ? '—' : sec(+r[c]))), String(r.vram_mb)]
-      .forEach((v, i) => { const td = tr.insertCell(); td.textContent = v; if (i < 3) td.className = 'l'; }); });
+
+const EMB = [['G', 'RQ2 (nhóm)'], ['S0', 'e5-base'], ['F', 'aiteam']];
+['encode_s', 'index_mb', 'embed_gpu', 'embed_home', 'embed_vps'].forEach((k) => dash.draw('emb-' + k, (el) => {
+  const s = dash.data('rq5'); el.replaceChildren(); if (s.status !== 'ok' || !s.data.length) { if (s.status === 'error') el.textContent = 'Không tải được số liệu.'; return; }
+  const rows = EMB.map(([c, n]) => ({n, r: s.data.find((r) => r.code === c)})), max = d3.max(rows, (d) => +d.r[k]);
+  rows.forEach((d, i) => { const e = document.createElement('div'), n = document.createElement('span'), w = document.createElement('div'), b = document.createElement('i'), v = document.createElement('b'); e.className = 'hb'; b.className = 'a-grow';
+    n.textContent = d.n; b.style.width = 100 * d.r[k] / max + '%'; b.style.background = fam(d.r); b.style.setProperty('--i', i * 3); v.textContent = d3.format(+d.r[k] < 100 ? '.1f' : ',.0f')(+d.r[k]); w.append(b); e.append(n, w, v); el.append(e); });
+  move(el, again);
+}));
+
+dash.draw('heat', (el) => {
+  const h = 28, H = 7 * h + 34, p = start(el, 'cau', H, 'nDCG@10 của từng câu hỏi với từng cấu hình'); if (!p) return;
+  const val = (q, c) => +q[c + '_' + pick.rw], mean = (q) => d3.mean(ORDER, (c) => (+q[c + '_off'] + +q[c + '_on']) / 2), left = 34, gap = 12;
+  const cols = ['chuẩn', 'teencode'].flatMap((s, k) => p.rows.filter((q) => q.style === s).sort((a, b) => mean(b) - mean(a)).map((q) => ({q, k}))), cw = (p.w - left - gap) / cols.length;
+  const X = (i) => left + i * cw + cols[i].k * gap, cells = cols.flatMap((c, i) => ORDER.map((code, j) => ({...c, i, j, code})));
+  p.svg.append('g').selectAll('text').data(ORDER).join('text').attr('class', 'b').attr('y', (c, j) => j * h + 24 + h / 2 + 5).text(String);
+  [0, 1].forEach((k) => { const a = cols.findIndex((c) => c.k === k); p.svg.append('text').attr('class', 'm').attr('x', X(a)).attr('y', 12).text(k ? 'Teencode' : 'Viết chuẩn'); });
+  const r = p.svg.append('g').selectAll('rect').data(cells).join('rect').attr('class', 'a-cell').style('--i', (d) => d.i + d.j * 4).attr('x', (d) => X(d.i)).attr('y', (d) => 24 + d.j * h).attr('width', Math.max(1, cw - (cw > 6 ? 1.5 : 0.5))).attr('height', h - 2).attr('rx', cw > 6 ? 2 : 0).style('fill', (d) => tint(val(d.q, d.code), c0));
+  p.hover(r, (d) => `${d.q.id}, ${d.code}: ${f3(val(d.q, d.code))}\n${d.q.question}`);
 });
-const wire = (cls, key, names) => document.querySelectorAll(cls).forEach((s) => s.addEventListener('change', () => { pick[key] = s.value; names.forEach((n) => dash.draw(n)); }));
-wire('.js-metric', 'metric', ['dumb', 'forest', 'scatter']); wire('.js-group', 'group', ['dumb', 'forest', 'scatter']); wire('.js-device', 'device', ['missing', 'scatter']);
+const table = (name, id, cols, paint) => dash.draw(name, (el) => {
+  const s = dash.data(id); el.replaceChildren();
+  if (s.status !== 'ok') { if (s.status === 'error') { const td = el.insertRow().insertCell(); td.colSpan = 11; td.className = 'l'; td.textContent = 'Không tải được bảng số.'; } return; }
+  s.data.forEach((r) => { const tr = el.insertRow(); tr.dataset.key = r[cols[0][0]]; cols.forEach(([k, f]) => { const td = tr.insertCell(); td.textContent = f ? f(+r[k]) : r[k]; if (!f) td.className = 'l'; if (paint && f === f3) { td.style.background = tint(Math.max(0, (r[k] - 0.3) / 0.9), c0); } }); });
+});
+table('groups', 'nhom', [['group'], ['n', String], ...ORDER.map((c) => [c, f3])], true);
+table('rows', 'rq5', [['code'], ['embedding'], ['reranker'], ...['ndcg', 'fe', 'hit', 'recall'].flatMap((m) => [[`all_${m}_off`, f3], [`all_${m}_on`, f3]])]);
+table('hw', 'rq5', [['code'], ...['gpu_off', 'gpu_p95', 'home_off', 'home_p95', 'vps_off', 'vps_p95', 'vps_on'].map((k) => [k, sec]), ['vram_mb', d3.format(',')], ['params_m', d3.format(',.1f')]]);
+
+const wire = (cls, key, names) => document.querySelectorAll(cls).forEach((s) => s.addEventListener('change', () => { pick[key] = s.value; redraw(...names); }));
+wire('.js-metric', 'metric', ['dumb', 'forest']); wire('.js-group', 'group', ['dumb', 'forest']); wire('.js-device', 'device', ['race', 'scatter']); wire('.js-pm', 'pm', ['pairs']);
+document.querySelectorAll('.js-again').forEach((b) => b.addEventListener('click', () => redraw('race')));
+document.querySelectorAll('.js-rw').forEach((b) => b.addEventListener('click', () => { pick.rw = b.dataset.v; document.querySelectorAll('.js-rw').forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.v === pick.rw))); redraw('flow', 'slope', 'race', 'scatter', 'heat'); }));
 </script>

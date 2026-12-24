@@ -1,8 +1,10 @@
 # RQ5: Tài liệu doanh nghiệp qua toàn bộ luồng upload
 
-> **Trạng thái 24/12/2026.** Xong phần 1 (7 cấu hình) và phần 2 (rewrite), gồm cả tốc độ trên VPS. Chưa làm phần 3 (câu trả lời của LLM). Số đầy đủ: [ket-qua.md](ket-qua.md).
+> **Trạng thái 24/12/2026.** Xong phần 1 (7 cấu hình) và phần 2 (rewrite), gồm cả tốc độ trên VPS. Chưa làm phần 3 (câu trả lời của LLM). Số đầy đủ: [ket-qua.md](ket-qua.md). Bản tương tác: [dashboard RQ5](https://claude.ai/artifact/EVK7exB2fxaC859AgcpytS).
 
 ## Kết quả chính
+
+![7 cấu hình trên 100 tài liệu: B 0.736, C 0.698, E 0.664, D 0.621, S0 0.599, F 0.526, G 0.453](hinh/tong-quan.svg)
 
 nDCG@10 trên 85 câu có đáp án. Thời gian là median mỗi câu của bước tìm và rerank, chưa gồm LLM, mạng và database.
 
@@ -16,10 +18,31 @@ nDCG@10 trên 85 câu có đáp án. Thời gian là median mỗi câu của bư
 | F | 0.526 | 0.567 | +0.041 [−0.000; 0.085] | 0.02 | 0.15 | 0.43 |
 | G | 0.453 | 0.520 | +0.067 [0.024; 0.114] | 0.01 | 0.04 | 0.14 |
 
+![Reranker cộng thêm bao nhiêu điểm trên Zalo và trên tài liệu doanh nghiệp; điểm trước và sau khi bật rewrite](hinh/reranker-rewrite.svg)
+
 - **D so với S0** (so sánh chính, không rewrite): +0.023, CI 95% [−0.051; 0.090]. Dự đoán "D hơn S0" chưa được xác nhận.
 - **Theo luật chọn cấu hình ở phần 2 thì ra C:** B cao nhất, nhưng CI của B − C chứa 0 ([−0.012; 0.086]) và C nhanh hơn. Nhóm chưa chốt.
 - **Rewrite** giúp chủ yếu ở câu teencode, sai chính tả, không dấu. Phần này là thăm dò.
 - Các cột thời gian là lượt không rewrite: GPU 100 câu, CPU 10 câu. B và E dùng cùng reranker và gần bằng nhau trên máy nhà. Trên VPS chúng đo ở hai lúc khác nhau, web chạy cùng lúc, nên đừng kết luận E chậm hơn B. Câu đã viết lại: [questions-rewritten.csv](questions-rewritten.csv).
+
+### Tốc độ trên VPS
+
+![Giây mỗi câu trên CPU của VPS: G 0.14, F 0.43, D 11.0, C 12.2, S0 13.3, B 132.2, E 172.7](hinh/toc-do.svg)
+
+### Thời gian mã hóa của model embedding
+
+![So ba model embedding: thời gian mã hóa kho, dung lượng vector, thời gian mã hóa một câu hỏi](hinh/embedding.svg)
+
+Mã hóa là đổi chữ thành vector để tìm. Thời gian một câu ghi median / p95, đơn vị ms.
+
+| Model | Cấu hình | Cả kho 3.147 chunk, GPU | Một câu, GPU nhà | Một câu, CPU nhà | Một câu, CPU VPS | Vector cả kho | Số chiều | VRAM lúc mã hóa kho |
+|---|---|---|---|---|---|---|---|---|
+| e5-small RQ2 (nhóm) | G, D, E | 11.5 s | 10.2 / 15.3 | 31.2 / 68.5 | 126.0 / 138.8 | 2.30 MB | 384 | 311 MB |
+| multilingual-e5-base gốc | S0 | 20.6 s | 11.2 / 19.9 | 83.8 / 110.9 | 292.6 / 412.0 | 4.61 MB | 768 | 705 MB |
+| aiteam | F, C, B | 51.3 s | 18.3 / 28.4 | 136.9 / 186.4 | 426.5 / 480.6 | 6.15 MB | 1024 | 1287 MB |
+
+- Thời gian một câu lấy từ lượt G, S0 và F, không rewrite: GPU 100 câu, CPU 10 câu.
+- **Chưa đo** mã hóa cả kho trên CPU: các lượt CPU dùng lại vector đã mã hóa bằng GPU.
 
 ## Câu hỏi
 
@@ -110,7 +133,7 @@ Phần này được thiết kế sau khi xem điểm phần 1 trên cùng bộ 
 ## Code và kết quả đã lưu
 
 - [`results/`](results/): thời gian và khóa model của từng lượt (`*.meta.json`), điểm phần 1 (`home/scores.json`), điểm phần 2 (`home-rewrite/rewrite-vs-off.json`). `home` là máy nhà, `vps` là VPS; đuôi `-rewrite` là lượt có rewrite.
-- [`run/`](run/): script đã dùng. `real.sh`, `rewrite.sh`, `rewrite-cpu.sh` chạy trên máy nhà; `vps-setup.sh`, `vps-cpu.sh` chạy trên VPS; `compare_rewrite.py` so tắt và bật rewrite; `export*.py` tạo `ket-qua.md`; `dash/` là dashboard; `slides/` là 3 slide RQ5.
+- [`run/`](run/): script đã dùng. `real.sh`, `rewrite.sh`, `rewrite-cpu.sh` chạy trên máy nhà; `vps-setup.sh`, `vps-cpu.sh` chạy trên VPS; `compare_rewrite.py` so tắt và bật rewrite; `export*.py` tạo `ket-qua.md`; `dash/` là dashboard và hình của README (`data.py` gom số, `pictures.py` vẽ `hinh/`); `slides/` là 3 slide RQ5.
 - [`run/data/`](run/data/): code tạo bộ dữ liệu. `up.sh`, `gpu.sh`, `cpu.sh` dựng bản chạy riêng của hệ thống; `drive.py` upload 100 file qua API thật (`full.sh` chạy bằng GPU, `ocr_fix.sh` đọc lại file scan bằng CPU, `finish_fix.sh` gộp); `export_chunks.py` xuất và kiểm chunk; `src.py`, `dump.py`, `q.py` tạo câu hỏi bản đầu (`questions.v1.csv`); `revise.py` sửa theo người duyệt; `qc.py`, `make_evidence.py` tạo `evidence.json`; `review/` là trang duyệt.
 - Đường dẫn trong các file `.sh` là của máy đã chạy, cần sửa trước khi dùng. Các file `.py` chạy từ thư mục làm việc có `run/real`, `run/real-rewrite`.
 - [`chunks-512-256-fixed-ocr.jsonl`](chunks-512-256-fixed-ocr.jsonl): 3.147 chunk mà mọi lượt đã dùng. `results/*/*.jsonl`: thứ hạng từng câu của mỗi lượt.

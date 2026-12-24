@@ -70,9 +70,19 @@ save("toc-do", 432, "Đua tốc độ trên VPS", b, "@media (prefers-reduced-mo
 
 # 4. embedding models
 b = ""
-for i, (k, s) in enumerate((("encode_s", "Cả kho, GPU (giây)"), ("index_mb", "Vector cả kho (MB)"), ("embed_gpu", "Một câu, GPU (ms)"), ("embed_home", "Một câu, CPU nhà (ms)"), ("embed_vps", "Một câu, CPU VPS (ms)"))):
+for i, (k, s) in enumerate((("encode_s", "Cả kho, GPU (giây)"), ("encode_vps_min", "Cả kho, CPU VPS (phút)"), ("index_mb", "Vector cả kho (MB)"), ("embed_gpu", "Một câu, GPU (ms)"), ("embed_home", "Một câu, CPU nhà (ms)"), ("embed_vps", "Một câu, CPU VPS (ms)"))):
     x0, y0 = 32 + i % 3 * 308, 88 + i // 3 * 140; b += text(x0, y0, s, "b"); m = max(R[c][k] for c in "GF")
     for j, (c, n) in enumerate((("G", "RQ2"), ("S0", "e5-base"), ("F", "aiteam"))):
         v = R[c][k]; b += text(x0, y0 + 30 + j * 28, n, "m") + bar(x0 + 62, y0 + 16 + j * 28, v / m * 160, 19, color(R[c]), i * .12 + j * .15) + text(x0 + 70 + v / m * 160, y0 + 31 + j * 28, f"{v:.1f}" if v < 100 else str(int(v + .5)), "b")
 save("embedding", 342, "Mã hóa: model RQ2 nhỏ và nhanh hơn aiteam", b)
+
+# 5. the paid API next to B, C and D
+V = rows("voyage"); b = key(32, 78, [("#B5B2A7", "Không rewrite"), (BLUE, "Có rewrite")]); names = {"ndcg": "nDCG@10 (chính)", "fe": "FE@5", "hit": "hit@1", "recall": "recall@30"}
+for i, (k, s) in enumerate(names.items()):
+    x0, y0 = 32 + i % 2 * 464, 116 + i // 2 * 262; b += text(x0, y0, s, "b")
+    for j, r in enumerate(V):
+        yy = y0 + 16 + j * 44; b += text(x0, yy + 23, r["code"], "b")
+        for n, (w, c) in enumerate((("off", "#B5B2A7"), ("on", BLUE))): v = r[f"all_{k}_{w}"]; b += bar(x0 + 32, yy + n * 18, v * 330, 16, c, i * .1 + j * .12 + n * .2) + text(x0 + 40 + v * 330, yy + n * 18 + 13, f3(v), "b", extra='style="font-size:12px"')
+b += text(32, 640, "V2: voyage-4-large + rerank-3. V1: chỉ voyage-4-large. B: aiteam + aiteamrr. C: aiteam + reranker RQ3. D: web đang dùng.", "m") + text(32, 662, "V1 và V2 đo thêm sau khi đã biết điểm các cấu hình kia, nên chỉ để tham khảo.", "m")
+save("voyage", 682, "Mốc tham khảo: model trả phí của Voyage", b)
 print(*sorted(p.name for p in OUT.iterdir()))

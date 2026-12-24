@@ -1,0 +1,46 @@
+{
+ "key": {
+  "chunks": "4810e97f0ad56f5c294d669288189a5d1a54d55f869187cbb35cc7e67abdf6e5",
+  "documents": "df7299824dd74d86c20adc2177d53e9782cc2fe9a1b195066ccc0aef6d64339f",
+  "questions": "8a51dd96dd8256eda4cc98b7e94f3254e175d71c703374eed36aee1a14a07d70",
+  "config": "V1",
+  "device": "api",
+  "limit": null,
+  "embedding": [
+   "voyage-4-large",
+   null
+  ],
+  "reranker": null
+ },
+ "questions": 100,
+ "index": {
+  "chunks": 3147,
+  "dim": 1024,
+  "encode_s": 151.3,
+  "index_fp16_mb": 6.15,
+  "peak_gpu_mb_encode": null
+ },
+ "params_m": null,
+ "time": {
+  "total": {
+   "median_ms": 362.1,
+   "p95_ms": 745.9
+  },
+  "embed": {
+   "median_ms": 340.8,
+   "p95_ms": 715.8
+  },
+  "search": {
+   "median_ms": 19.8,
+   "p95_ms": 153.0
+  },
+  "rerank": {
+   "median_ms": 0.0,
+   "p95_ms": 0.0
+  }
+ },
+ "pairs_per_question": 0.0,
+ "peak_gpu_mb_query": null,
+ "machine": "Voyage API, 573 calls refused by the rate limit",
+ "torch": "2.14.0+cpu"
+}

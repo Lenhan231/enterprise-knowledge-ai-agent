@@ -2,6 +2,7 @@
 from label_page import merge
 from pool import pool, shared_questions
 from score import bootstrap, clusters, from_evidence, majority, question_metrics
+from voyage import Reranker
 
 m = question_metrics(["a", "x", "b"], {"a", "b"}, [["a"], ["b", "c"]])
 assert m["hit@1"] == m["fe@5"] == m["recall@30"] == 1 and abs(m["ndcg@10"] - 1.5 / (1 + 1 / 1.5849625007)) < 1e-9
@@ -34,4 +35,24 @@ for files in ([label("2"), [], []], [[{"question_id": "q", "passage_id": "?", "l
     except SystemExit:
         continue
     raise AssertionError(files)
+
+
+class FakeVoyage:  # the score of a passage is its length, so splitting a call must not change the order
+    def post(self, path, body):
+        return {"data": [{"index": i, "relevance_score": len(d)} for i, d in enumerate(body["documents"])][::-1]}, 5.0
+
+
+class Passage:
+    def __init__(self, content):
+        self.content = content
+
+    def model_copy(self, update):
+        return self.content, update["retrieval_score"]
+
+
+for size in (2, 1000):
+    reranker = Reranker(FakeVoyage(), "rerank-3", size)
+    ranked, details = reranker.rerank("q", [Passage("x" * n) for n in (2, 5, 1, 4, 3)], 5)
+    assert [score for _, score in ranked] == [5, 4, 3, 2, 1] and all(len(text) == score for text, score in ranked)
+    assert details["reranker_latency_ms"] == (15 if size == 2 else 5) and reranker.count == 5
 print("ok")

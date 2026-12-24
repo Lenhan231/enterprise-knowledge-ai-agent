@@ -84,7 +84,7 @@ def main():
     relevant = majority(rows) if args.labels else from_evidence(evidence)
     labelled = {(r["question_id"], r["passage_id"]) for r in rows}
     per, result = {}, {}
-    for path in sorted(Path(args.runs).glob("*-cuda.jsonl")):
+    for path in sorted([*Path(args.runs).glob("*-cuda.jsonl"), *Path(args.runs).glob("*-api.jsonl")]):
         run = {r["question_id"]: [c for c, _ in r["ranked"]] for r in map(json.loads, open(path, encoding="utf-8"))}
         missing = [(q["question_id"], c) for q in questions for c in run[q["question_id"]][:10] if (q["question_id"], c) not in labelled]
         if args.labels and missing:

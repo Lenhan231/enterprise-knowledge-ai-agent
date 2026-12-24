@@ -6,15 +6,18 @@ HERE = Path(__file__).resolve().parent; P = HERE.parents[1]; sys.path.insert(0, 
 from score import METRICS, bootstrap, clusters, from_evidence, question_metrics
 rd = lambda f: list(csv.DictReader(open(P / f, encoding="utf-8-sig")))
 E = {"B": ("aiteam", "aiteamrr"), "C": ("aiteam", "mMiniLM RQ3"), "E": ("e5-small RQ2", "aiteamrr"), "D": ("e5-small RQ2", "mMiniLM RQ3"), "S0": ("e5-base gốc", "mMiniLM gốc"), "F": ("aiteam", "không có"), "G": ("e5-small RQ2", "không có")}
+V = {"V2": ("voyage-4-large", "rerank-3"), "V1": ("voyage-4-large", "không có")}  # paid API, added after the seven scores were known: exploratory
 ZALO = {"B": .887, "C": .857, "F": .854, "D": .854, "G": .787}  # nDCG@10 on the Zalo test set, RQ4
+ENC = {"aiteam": "aiteam", "e5-small RQ2": "rq2", "e5-base gốc": "e5base"}  # results/vps/encode
 K = {"ndcg@10": "ndcg", "fe@5": "fe", "hit@1": "hit", "recall@30": "recall"}
 Q = [q for q in rd("questions.csv") if q["type"] not in ("none", "forbidden")]; ev = json.load(open(P / "evidence.json")); rel = from_evidence(ev)
 sty = {r["question_id"]: r["style"] for r in rd("question_styles.csv")}; docs = {d["doc_id"]: d for d in rd("documents.csv")}
 scan = {q["question_id"]: any(docs[d]["kind"] != "text" for d in q["doc_ids"].split(";")) for q in Q}
 def load(folder, c):
-    run = {r["question_id"]: r for r in map(json.loads, open(P / f"results/{folder}/{c}-cuda.jsonl", encoding="utf-8"))}
+    run = {r["question_id"]: r for r in map(json.loads, open(P / f"results/{folder}/{c}-{'api' if c in V else 'cuda'}.jsonl", encoding="utf-8"))}
     return {q["question_id"]: question_metrics([x for x, _ in run[q["question_id"]]["ranked"]], rel[q["question_id"]], ev[q["question_id"]]) for q in Q}
 S = {(c, w): load(f, c) for c in E for w, f in (("off", "home"), ("on", "home-rewrite"))}
+S |= {(c, w): load(f, c) for c in V for w, f in (("off", "voyage"), ("on", "voyage-rewrite"))}
 meta = lambda f, c, d: json.load(open(P / f"results/{f}/{c}-{d}.meta.json"))
 W = json.load(open(P / "results/home-rewrite/rewrite-vs-off.json"))
 
@@ -27,19 +30,28 @@ for c, (emb, rr) in E.items():
     for name, off, d in (("gpu", "home", "cuda"), ("home", "home", "cpu"), ("vps", "vps", "cpu")):
         a, b = meta(off, c, d)["time"], meta(off + "-rewrite", c, d)["time"]
         r |= {f"{name}_off": round(a["total"]["median_ms"] / 1000, 4), f"{name}_on": round(b["total"]["median_ms"] / 1000, 4), f"{name}_p95": round(a["total"]["p95_ms"] / 1000, 4), f"embed_{name}": a["embed"]["median_ms"]}
-    m = meta("home", c, "cuda"); r |= {"vram_mb": m["peak_gpu_mb_query"], "params_m": m["params_m"], "encode_s": m["index"]["encode_s"], "index_mb": m["index"]["index_fp16_mb"], "chunks": m["index"]["chunks"]}
+    m = meta("home", c, "cuda"); r |= {"vram_mb": m["peak_gpu_mb_query"], "params_m": m["params_m"], "encode_s": m["index"]["encode_s"], "index_mb": m["index"]["index_fp16_mb"], "chunks": m["index"]["chunks"],
+                                                "encode_vps_min": round(json.load(open(P / f"results/vps/encode/encode-{ENC[emb]}.json"))["encode_s"] / 60, 2)}
     rows.append(r)
 
 each = [{"id": q["question_id"], "question": q["question"], "style": "chuẩn" if sty[q["question_id"]] == "std" else "teencode", "file": "scan" if scan[q["question_id"]] else "chữ",
          **{f"{c}_{w}": round(S[c, w][q["question_id"]]["ndcg@10"], 4) for c in E for w in ("off", "on")}} for q in Q]
 
-pairs, group = [], clusters(Q)
-for pair in ("D S0", "B C", "C D", "E D", "B D", "C F", "B F", "D G", "E G", "F G"):
-    a, b = pair.split(); r = {"pair": f"{a} − {b}"}
+group = clusters(Q)
+def diff(a, b, m):  # a and b are keys of S
+    d = [S[a][q["question_id"]][m] - S[b][q["question_id"]][m] for q in Q]; lo, hi = bootstrap(d, group)
+    return {"diff": round(float(np.mean(d)), 6), "lo": lo, "hi": hi, "better": sum(x > 1e-9 for x in d), "worse": sum(x < -1e-9 for x in d)}
+pairs = [{"pair": p.replace(" ", " − ")} | {f"{k}_{n}": v for m, k in K.items() for n, v in diff((p.split()[0], "off"), (p.split()[1], "off"), m).items()}
+         for p in ("D S0", "B C", "C D", "E D", "B D", "C F", "B F", "D G", "E G", "F G", "V2 V1", "V2 B", "V2 D", "V1 B", "V1 D")]
+prices = json.load(open(P / "results/voyage/tokens.json")); tok = lambda m, k: prices[m][k] / 100 * 1000 / 1e6 * prices["price_usd_per_million_24_dec_2026"][m]  # USD for 1,000 questions
+voyage = []  # the paid API; it runs elsewhere, so its GPU memory and size are unknown
+for c, (emb, rr) in V.items():
+    a, b = meta("voyage", c, "api"), meta("voyage-rewrite", c, "api"); r = {"code": c, "embedding": emb, "reranker": rr}
     for m, k in K.items():
-        d = [S[a, "off"][q["question_id"]][m] - S[b, "off"][q["question_id"]][m] for q in Q]; lo, hi = bootstrap(d, group)
-        r |= {f"{k}_diff": round(float(np.mean(d)), 6), f"{k}_lo": lo, f"{k}_hi": hi, f"{k}_better": sum(x > 1e-9 for x in d), f"{k}_worse": sum(x < -1e-9 for x in d)}
-    pairs.append(r)
+        d = diff((c, "on"), (c, "off"), m); r |= {f"all_{k}_{w}": round(float(np.mean([S[c, w][q["question_id"]][m] for q in Q])), 6) for w in ("off", "on")} | {f"all_{k}_{n}": d[n] for n in ("diff", "lo", "hi")}
+    voyage.append(r | {"vps_off": round(a["time"]["total"]["median_ms"] / 1000, 4), "vps_on": round(b["time"]["total"]["median_ms"] / 1000, 4), "vps_p95": round(a["time"]["total"]["p95_ms"] / 1000, 4), "embed_vps": a["time"]["embed"]["median_ms"],
+                       "encode_vps_min": round(a["index"]["encode_s"] / 60, 2), "index_mb": a["index"]["index_fp16_mb"], "vram_mb": None, "params_m": None, "usd_1000": round(tok("voyage-4-large", "rewritten_questions") + (tok("rerank-3", "typed_100_questions") if c == "V2" else 0), 3)})
+voyage += [{k: r.get(k) for k in voyage[0]} for r in rows if r["code"] in ("B", "C", "D")]
 
 of = lambda f: [q["question_id"] for q in Q if f(q["question_id"])]
 groups = [{"group": n, "n": len(ids), **{c: round(float(np.mean([S[c, "off"][i]["ndcg@10"] for i in ids])), 4) for c in E}}
@@ -51,5 +63,5 @@ files = [{"kind": k, "n": count[k]} for k in ("PDF có chữ", "Scan, ảnh", "W
 
 if __name__ == "__main__":
     assert len(Q) == 85 and sum(count.values()) == 100 and all(abs(np.mean([e[f"{c}_{w}"] for e in each]) - r[f"all_ndcg_{w}"]) < 1e-3 for r in rows for c in [r["code"]] for w in ("off", "on"))
-    for f, x in (("rq5", rows), ("cau", each), ("sosanh", pairs), ("nhom", groups), ("file", files)): json.dump({"rows": x}, open(HERE / f"{f}.json", "w", encoding="utf-8"), ensure_ascii=False)
+    for f, x in (("rq5", rows), ("cau", each), ("sosanh", pairs), ("nhom", groups), ("file", files), ("voyage", voyage)): json.dump({"rows": x}, open(HERE / f"{f}.json", "w", encoding="utf-8"), ensure_ascii=False)
     print(files); print(groups); [print(p["pair"], p["ndcg_diff"], p["ndcg_lo"], p["ndcg_hi"]) for p in pairs]

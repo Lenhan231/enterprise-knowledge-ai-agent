@@ -305,3 +305,144 @@ Chưa gồm mạng, database và LLM. GPU đo 100 câu, CPU nhà và CPU VPS 10 
 - Mỗi câu chỉ viết lại một lần. Lần khác LLM có thể viết hơi khác.
 - 10 câu đo CPU không có câu nào bị tách làm hai.
 - Chỉ dẫn rewrite mới hơn trên `main` (`51c0064a`) không được dùng, vì có thêm `bn` và `r`, hai chữ có trong đề RQ5.
+
+---
+
+# RQ5 phần thêm: model trả phí của Voyage
+
+Đo ngày 24/12/2026, gọi API từ VPS. **V1** = `voyage-4-large` (1024 chiều). **V2** = V1 + `rerank-3`. Cùng 3147 đoạn, 100 câu hỏi, lấy 100 đoạn giữ 30, cùng cách chấm trên 85 câu. **Đo thêm sau khi đã biết điểm 7 cấu hình kia, nên chỉ để tham khảo.**
+
+## Điểm, không rewrite → có rewrite
+
+| Mã | Model tìm | Model xếp hạng lại | nDCG@10 | FE@5 | hit@1 | recall@30 |
+|---|---|---|---|---|---|---|
+| **V2** | voyage-4-large | rerank-3 | 0.843 → 0.880 | 0.894 → 0.953 | 0.741 → 0.800 | 0.974 → 0.971 |
+| **V1** | voyage-4-large | không có | 0.744 → 0.747 | 0.847 → 0.859 | 0.588 → 0.576 | 0.974 → 0.971 |
+| **B** | aiteam | aiteamrr | 0.736 → 0.767 | 0.824 → 0.882 | 0.706 → 0.682 | 0.846 → 0.903 |
+| **C** | aiteam | mMiniLM RQ3 | 0.698 → 0.738 | 0.788 → 0.847 | 0.612 → 0.647 | 0.846 → 0.903 |
+| **D** | e5-small RQ2 | mMiniLM RQ3 | 0.621 → 0.698 | 0.694 → 0.776 | 0.553 → 0.612 | 0.768 → 0.861 |
+
+## Chênh lệch, CI 95%
+
+Bootstrap theo cặp, 10000 lần, gom cụm theo tài liệu.
+
+| So sánh | Rewrite | Chỉ số | Hiệu | CI 95% | CI chứa 0? | Câu tốt hơn / kém hơn |
+|---|---|---|---|---|---|---|
+| V2 − V1 | không | nDCG@10 | +0.098 | [+0.058; +0.139] | không | 38 / 13 |
+| V2 − V1 | không | FE@5 | +0.047 | [−0.013; +0.107] | có | 6 / 2 |
+| V2 − V1 | không | hit@1 | +0.153 | [+0.052; +0.256] | không | 17 / 4 |
+| V2 − V1 | không | recall@30 | +0.000 | [+0.000; +0.000] | có | 0 / 0 |
+| V2 − V1 | có | nDCG@10 | +0.133 | [+0.091; +0.175] | không | 42 / 8 |
+| V2 − V1 | có | FE@5 | +0.094 | [+0.038; +0.150] | không | 8 / 0 |
+| V2 − V1 | có | hit@1 | +0.224 | [+0.118; +0.330] | không | 23 / 4 |
+| V2 − V1 | có | recall@30 | +0.000 | [+0.000; +0.000] | có | 0 / 0 |
+| V2 − B | không | nDCG@10 | +0.107 | [+0.049; +0.167] | không | 35 / 12 |
+| V2 − B | không | FE@5 | +0.071 | [+0.012; +0.136] | không | 7 / 1 |
+| V2 − B | không | hit@1 | +0.035 | [−0.067; +0.146] | có | 11 / 8 |
+| V2 − B | không | recall@30 | +0.128 | [+0.061; +0.199] | không | 17 / 1 |
+| V2 − B | có | nDCG@10 | +0.113 | [+0.053; +0.175] | không | 33 / 12 |
+| V2 − B | có | FE@5 | +0.071 | [+0.000; +0.141] | có | 7 / 1 |
+| V2 − B | có | hit@1 | +0.118 | [+0.000; +0.235] | có | 17 / 7 |
+| V2 − B | có | recall@30 | +0.068 | [+0.024; +0.114] | không | 14 / 2 |
+| V2 − C | không | nDCG@10 | +0.145 | [+0.088; +0.206] | không | 37 / 8 |
+| V2 − C | không | FE@5 | +0.106 | [+0.036; +0.179] | không | 10 / 1 |
+| V2 − C | không | hit@1 | +0.129 | [+0.025; +0.237] | không | 16 / 5 |
+| V2 − C | không | recall@30 | +0.128 | [+0.061; +0.199] | không | 17 / 1 |
+| V2 − C | có | nDCG@10 | +0.142 | [+0.086; +0.202] | không | 35 / 8 |
+| V2 − C | có | FE@5 | +0.106 | [+0.043; +0.180] | không | 10 / 1 |
+| V2 − C | có | hit@1 | +0.153 | [+0.048; +0.261] | không | 19 / 6 |
+| V2 − C | có | recall@30 | +0.068 | [+0.024; +0.114] | không | 14 / 2 |
+| V2 − D | không | nDCG@10 | +0.222 | [+0.149; +0.298] | không | 44 / 5 |
+| V2 − D | không | FE@5 | +0.200 | [+0.115; +0.294] | không | 18 / 1 |
+| V2 − D | không | hit@1 | +0.188 | [+0.086; +0.298] | không | 20 / 4 |
+| V2 − D | không | recall@30 | +0.206 | [+0.127; +0.291] | không | 24 / 1 |
+| V2 − D | có | nDCG@10 | +0.182 | [+0.114; +0.257] | không | 39 / 7 |
+| V2 − D | có | FE@5 | +0.176 | [+0.093; +0.271] | không | 16 / 1 |
+| V2 − D | có | hit@1 | +0.188 | [+0.081; +0.300] | không | 21 / 5 |
+| V2 − D | có | recall@30 | +0.110 | [+0.053; +0.176] | không | 16 / 2 |
+| V1 − B | không | nDCG@10 | +0.009 | [−0.057; +0.076] | có | 27 / 31 |
+| V1 − B | không | FE@5 | +0.024 | [−0.046; +0.100] | có | 6 / 4 |
+| V1 − B | không | hit@1 | −0.118 | [−0.247; +0.021] | có | 10 / 20 |
+| V1 − B | không | recall@30 | +0.128 | [+0.061; +0.199] | không | 17 / 1 |
+| V1 − B | có | nDCG@10 | −0.020 | [−0.087; +0.048] | có | 28 / 32 |
+| V1 − B | có | FE@5 | −0.024 | [−0.096; +0.049] | có | 4 / 6 |
+| V1 − B | có | hit@1 | −0.106 | [−0.244; +0.035] | có | 12 / 21 |
+| V1 − B | có | recall@30 | +0.068 | [+0.024; +0.114] | không | 14 / 2 |
+| V1 − C | không | nDCG@10 | +0.047 | [−0.022; +0.119] | có | 31 / 25 |
+| V1 − C | không | FE@5 | +0.059 | [−0.012; +0.140] | có | 8 / 3 |
+| V1 − C | không | hit@1 | −0.024 | [−0.155; +0.111] | có | 14 / 16 |
+| V1 − C | không | recall@30 | +0.128 | [+0.061; +0.199] | không | 17 / 1 |
+| V1 − C | có | nDCG@10 | +0.009 | [−0.060; +0.081] | có | 28 / 29 |
+| V1 − C | có | FE@5 | +0.012 | [−0.063; +0.091] | có | 6 / 5 |
+| V1 − C | có | hit@1 | −0.071 | [−0.198; +0.062] | có | 13 / 19 |
+| V1 − C | có | recall@30 | +0.068 | [+0.024; +0.114] | không | 14 / 2 |
+| V1 − D | không | nDCG@10 | +0.123 | [+0.049; +0.203] | không | 38 / 19 |
+| V1 − D | không | FE@5 | +0.153 | [+0.059; +0.259] | không | 16 / 3 |
+| V1 − D | không | hit@1 | +0.035 | [−0.081; +0.159] | có | 15 / 12 |
+| V1 − D | không | recall@30 | +0.206 | [+0.127; +0.291] | không | 24 / 1 |
+| V1 − D | có | nDCG@10 | +0.049 | [−0.028; +0.131] | có | 32 / 26 |
+| V1 − D | có | FE@5 | +0.082 | [−0.011; +0.182] | có | 12 / 5 |
+| V1 − D | có | hit@1 | −0.035 | [−0.163; +0.096] | có | 14 / 17 |
+| V1 − D | có | recall@30 | +0.110 | [+0.053; +0.176] | không | 16 / 2 |
+
+**Bật rewrite trừ tắt rewrite:**
+
+| Mã | Chỉ số | Hiệu | CI 95% | CI chứa 0? | Câu tốt hơn / kém hơn |
+|---|---|---|---|---|---|
+| V2 | nDCG@10 | +0.038 | [+0.005; +0.074] | không | 13 / 8 |
+| V2 | FE@5 | +0.059 | [+0.013; +0.110] | không | 5 / 0 |
+| V2 | hit@1 | +0.059 | [+0.000; +0.120] | có | 6 / 1 |
+| V2 | recall@30 | −0.003 | [−0.009; +0.000] | có | 0 / 1 |
+| V1 | nDCG@10 | +0.003 | [−0.032; +0.038] | có | 11 / 12 |
+| V1 | FE@5 | +0.012 | [−0.025; +0.052] | có | 2 / 1 |
+| V1 | hit@1 | −0.012 | [−0.064; +0.037] | có | 2 / 3 |
+| V1 | recall@30 | −0.003 | [−0.009; +0.000] | có | 0 / 1 |
+
+## nDCG@10 theo nhóm câu, không rewrite → có rewrite
+
+| Nhóm | V2 | V1 | B | C | D |
+|---|---|---|---|---|---|
+| Viết chuẩn (50) | 0.865 → 0.873 | 0.754 → 0.763 | 0.789 → 0.812 | 0.739 → 0.756 | 0.671 → 0.704 |
+| Teencode, sai chính tả (35) | 0.811 → 0.891 | 0.731 → 0.724 | 0.660 → 0.703 | 0.638 → 0.713 | 0.550 → 0.690 |
+| File có chữ (60) | 0.865 → 0.892 | 0.778 → 0.782 | 0.750 → 0.787 | 0.732 → 0.770 | 0.616 → 0.690 |
+| Scan, ảnh (25) | 0.790 → 0.853 | 0.663 → 0.664 | 0.701 → 0.720 | 0.616 → 0.661 | 0.635 → 0.717 |
+
+## Thời gian mỗi câu, ms, median / p95
+
+| Mã | Rewrite | Tổng | Mã hóa câu hỏi | Tìm | Xếp hạng lại |
+|---|---|---|---|---|---|
+| V2 | không | 1713 / 2495 | 341 / 716 | 21 / 180 | 1224 / 2135 |
+| V2 | có | 1569 / 3583 | 332 / 1011 | 16 / 172 | 1041 / 2722 |
+| V1 | không | 362 / 746 | 341 / 716 | 20 / 153 | 0 / 0 |
+| V1 | có | 357 / 1037 | 332 / 1011 | 19 / 176 | 0 / 0 |
+
+- Gồm đường mạng từ VPS tới Voyage. Bảy cấu hình kia chạy ngay trên máy, không qua mạng.
+- **Thời gian của V2 không so được:** key không gắn thẻ bị giới hạn, nên mỗi lần xếp hạng lại 30 đoạn phải chia làm hai lệnh 15 đoạn. Lúc chờ giới hạn không tính vào thời gian. Điểm vẫn so được.
+- Mã hóa cả kho: 151.3 giây tính riêng lúc gọi, không tính lúc chờ giới hạn. Vector cả kho 6.15 MB. Không biết VRAM và số tham số.
+
+## Mã hóa cả kho 3147 đoạn
+
+| Model | Cấu hình | GPU nhà (giây) | CPU VPS (phút) | Vector cả kho (MB) |
+|---|---|---|---|---|
+| e5-small RQ2 | G, D, E | 11.5 | 23.8 | 2.30 |
+| e5-base gốc | S0 | 20.6 | 62.4 | 4.61 |
+| aiteam | F, C, B | 51.3 | 163.2 | 6.15 |
+
+CPU VPS: 5 luồng, 16 đoạn mỗi lượt, đo một lần cho mỗi model, web vẫn chạy.
+
+## Token
+
+| Model | Việc | Token | Giá nếu trả tiền |
+|---|---|---|---|
+| voyage-4-large | Cả kho + 100 câu hỏi | 1,690,466 | $0.20 |
+| rerank-3 | 100 câu, không rewrite | 1,660,555 | $0.08 |
+| rerank-3 | 100 câu, có rewrite | 1,832,458 | $0.09 |
+
+Khoảng 16,606 token rerank mỗi câu, tức khoảng $0.83 cho 1000 câu. Lần đo này nằm trong phần miễn phí của Voyage.
+
+## Hạn chế của phần thêm
+
+- Tài liệu và câu hỏi phải gửi cho công ty khác. Kho RQ5 là tài liệu công khai nên đo được; tài liệu nội bộ thì phải cân nhắc.
+- `rerank-3` đọc nguyên đoạn. Các reranker kia chỉ đọc 512 token mỗi lần nên phải chia cửa sổ (MaxP).
+- Tài liệu có sẵn trên mạng, nên model của Voyage có thể đã thấy khi train.
+- Model gọi qua API có thể đổi mà không báo, nên chạy lại chưa chắc ra đúng số này.

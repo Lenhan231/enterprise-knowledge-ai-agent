@@ -48,7 +48,8 @@
 <div class="rq" lang="vi">
   <section id="tong-quan">
     <h1>100 tài liệu doanh nghiệp, 7 cấu hình tìm kiếm</h1>
-    <p class="lead">B cao nhất với nDCG@10 <b data-draw="b-off" data-source="rq5" data-field="all_ndcg_off" data-where="code=B">—</b>. D, bản web đang chạy, đạt <b data-draw="d-off" data-source="rq5" data-field="all_ndcg_off" data-where="code=D">—</b>, và lên <b data-draw="d-on" data-source="rq5" data-field="all_ndcg_on" data-where="code=D">—</b> khi bật rewrite.</p>
+    <p class="lead">Trong 7 cấu hình chạy trên máy của nhóm, B cao nhất với nDCG@10 <b data-draw="b-off" data-source="rq5" data-field="all_ndcg_off" data-where="code=B">—</b>. D, bản web đang chạy, đạt <b data-draw="d-off" data-source="rq5" data-field="all_ndcg_off" data-where="code=D">—</b>, và lên <b data-draw="d-on" data-source="rq5" data-field="all_ndcg_on" data-where="code=D">—</b> khi bật rewrite.</p>
+    <p class="sub" style="margin-top:8px">Đo thêm để tham khảo: model trả phí của Voyage (V2) đạt <b data-draw="v2-off" data-source="voyage" data-field="all_ndcg_off" data-where="code=V2">—</b>. <a href="#voyage">Xem phần Voyage</a></p>
     <div class="bar"><span class="seg" role="group" aria-label="Rewrite"><button type="button" class="js-rw" data-v="off" aria-pressed="true">Không rewrite</button><button type="button" class="js-rw" data-v="on" aria-pressed="false">Có rewrite</button></span><span class="sub">Đổi hình ngay dưới, hình reranker, tốc độ và từng câu.</span></div>
     <div class="card" id="luong" data-embeddable>
       <div class="plot dash-skeleton" style="min-height:400px" data-draw="flow" data-source="file rq5"></div>
@@ -83,6 +84,23 @@
     <p class="sub">Phần này là thăm dò: thiết kế sau khi đã xem điểm lượt đầu, mỗi câu chỉ viết lại một lần.</p>
   </section>
 
+  <section class="card" id="voyage" data-embeddable>
+    <h2>Mốc tham khảo: V2, model trả phí của Voyage, cao hơn cả B</h2>
+    <p class="sub">V1 là voyage-4-large. V2 là V1 thêm rerank-3. Cùng đoạn, câu hỏi và cách chấm. Đo thêm sau khi đã biết điểm 7 cấu hình kia, nên chỉ để tham khảo. Dùng Voyage thì tài liệu và câu hỏi phải gửi cho công ty khác.</p>
+    <div class="bar"><label>Chỉ số <select class="dash-select js-vm" aria-label="Chỉ số của phần Voyage"><option value="ndcg">nDCG@10 (chính)</option><option value="fe">FE@5: top 5 đủ bằng chứng</option><option value="hit">hit@1: đoạn đầu tiên đúng</option><option value="recall">recall@30: tìm được bao nhiêu</option></select></label></div>
+    <p class="key"><span><i class="o" style="background:var(--cds-chart-muted)"></i>Không rewrite</span><span><i class="js-c0 o"></i>Có rewrite</span></p>
+    <div class="plot dash-skeleton" style="min-height:292px" data-draw="voy" data-source="voyage"></div>
+    <h3 style="margin-top:22px">Tốc độ và mã hóa, đo từ VPS</h3>
+    <div class="five">
+      <div><h3>Tìm xong một câu (giây)</h3><div class="plot" data-draw="voy-vps_off" data-source="voyage"></div></div>
+      <div><h3>Mã hóa một câu hỏi (ms)</h3><div class="plot" data-draw="voy-embed_vps" data-source="voyage"></div></div>
+      <div><h3>Mã hóa cả kho (phút)</h3><div class="plot" data-draw="voy-encode_vps_min" data-source="voyage"></div></div>
+    </div>
+    <p class="sub" style="margin-top:12px">V1 và V2 chạy trên máy của Voyage và tính cả đường mạng. B, C, D chạy ngay trên CPU VPS. Số giây của V2 không so được: key miễn phí bị giới hạn nên mỗi câu phải rerank bằng hai lệnh. Lúc chờ giới hạn không tính vào.</p>
+    <div class="scroll"><table data-source="voyage" data-row-key="code"><thead><tr><th class="l" data-field="code">Mã</th><th class="l" data-field="embedding">Embedding</th><th class="l" data-field="reranker">Reranker</th><th data-field="vps_off">Một câu<br>(giây)</th><th data-field="vps_p95">p95</th><th data-field="vps_on">Có rewrite<br>(giây)</th><th data-field="index_mb">Vector cả kho<br>(MB)</th><th data-field="vram_mb">VRAM trên GPU<br>(MB)</th><th data-field="params_m">Tham số<br>(triệu)</th><th data-field="usd_1000">Giá 1.000 câu<br>(USD)</th></tr></thead><tbody data-draw="voy-hw"></tbody></table></div>
+    <p class="sub" style="margin-top:8px">Dấu — ở V1, V2 là không đo được vì model nằm bên Voyage. Dấu — ở cột giá là chạy trên máy của nhóm, không tính tiền theo câu.</p>
+  </section>
+
   <section class="card" id="toc-do" data-embeddable>
     <h2>Đua tốc độ: tìm xong một câu mất bao lâu</h2><p class="sub">Các thanh chạy cùng vận tốc, thanh nào dừng trước là xong trước. Median mỗi câu, chưa gồm LLM, mạng và database.</p>
     <div class="bar"><label>Chạy trên <select class="dash-select js-device" aria-label="Máy"><option value="vps">CPU VPS (AMD EPYC, 10 câu)</option><option value="home">CPU máy nhà (i5-12400F, 10 câu)</option><option value="gpu">GPU máy nhà (RTX 2060, 100 câu)</option></select></label><button type="button" class="again js-again">Chạy lại</button></div>
@@ -96,6 +114,7 @@
     <h2>Embedding: model RQ2 nhỏ và nhanh hơn aiteam</h2><p class="sub">Mã hóa là đổi chữ thành vector để tìm. Cả kho chỉ làm một lần, câu hỏi thì mỗi lần hỏi đều làm.</p>
     <div class="five">
       <div><h3>Mã hóa cả kho, GPU (giây)</h3><div class="plot" data-draw="emb-encode_s" data-source="rq5"></div></div>
+      <div><h3>Mã hóa cả kho, CPU VPS (phút)</h3><div class="plot" data-draw="emb-encode_vps_min" data-source="rq5"></div></div>
       <div><h3>Vector của cả kho (MB)</h3><div class="plot" data-draw="emb-index_mb" data-source="rq5"></div></div>
       <div><h3>Một câu hỏi, GPU (ms)</h3><div class="plot" data-draw="emb-embed_gpu" data-source="rq5"></div></div>
       <div><h3>Một câu hỏi, CPU máy nhà (ms)</h3><div class="plot" data-draw="emb-embed_home" data-source="rq5"></div></div>
@@ -111,9 +130,9 @@
   </section>
 
   <section class="card" id="so-sanh" data-embeddable>
-    <h2>So từng cặp: chênh lệch nào đủ chắc</h2><p class="sub">Không rewrite, 85 câu, bootstrap theo tài liệu. Vạch chạm 0 là chưa đủ để kết luận, không có nghĩa là hai bên bằng nhau.</p>
+    <h2>So từng cặp: chênh lệch nào đủ chắc</h2><p class="sub">Không rewrite, 85 câu, bootstrap theo tài liệu. Vạch chạm 0 là chưa đủ để kết luận, không có nghĩa là hai bên bằng nhau. Các cặp có V1, V2 là phần đo thêm với Voyage.</p>
     <div class="bar"><label>Chỉ số <select class="dash-select js-pm" aria-label="Chỉ số của phần so cặp"><option value="ndcg">nDCG@10 (chính)</option><option value="fe">FE@5</option><option value="hit">hit@1</option><option value="recall">recall@30</option></select></label></div>
-    <div class="plot dash-skeleton" style="min-height:390px" data-draw="pairs" data-source="sosanh"></div>
+    <div class="plot dash-skeleton" style="min-height:544px" data-draw="pairs" data-source="sosanh"></div>
     <p class="sub">D − S0 là so sánh chính. Dự đoán "D hơn S0" ghi trước khi chạy và chưa được xác nhận. Theo luật trong README thì chọn C thay cho B vì nhanh hơn, nhóm chưa chốt.</p>
   </section>
 
@@ -129,10 +148,10 @@
 </div>
 <script>
 const WEB = 'D', ORDER = ['B', 'C', 'E', 'D', 'S0', 'F', 'G'], C = dash.colors, c0 = C[0], c1 = C[1] || C[0], c2 = 'var(--cds-text-secondary)';
-const pick = {rw: 'off', metric: 'ndcg', group: 'all', device: 'vps', pm: 'ndcg'};
+const pick = {rw: 'off', metric: 'ndcg', group: 'all', device: 'vps', pm: 'ndcg', vm: 'ndcg'};
 [['.js-c0', c0], ['.js-c1', c1], ['.js-c2', c2]].forEach(([q, c]) => document.querySelectorAll(q).forEach((e) => { e.style.background = c; }));
 const f3 = d3.format('.3f'), sg = (x) => (x < 0 ? '−' : '+') + f3(Math.abs(x)), sec = (x) => (x < 1 ? d3.format('.2f')(x) : d3.format('.1f')(x));
-const fam = (r) => (r.embedding === 'aiteam' ? c0 : r.embedding.includes('RQ2') ? c1 : c2);
+const fam = (r) => (r.embedding === 'aiteam' ? c0 : r.embedding.includes('RQ2') ? c1 : r.embedding.includes('voyage') ? C[2] || c0 : c2);
 const models = (r) => r.embedding + (r.reranker === 'không có' ? ', không reranker' : ' + ' + r.reranker);
 const score = (r) => +r['all_ndcg_' + pick.rw], still = matchMedia('(prefers-reduced-motion: reduce)');
 const tint = (v, c) => `color-mix(in oklab, ${c} ${Math.round(6 + 88 * v)}%, var(--color-panel))`;
@@ -143,7 +162,7 @@ dash.calc('gain', {inputs: ['rq5'], title: 'Reranker cộng thêm', description:
 }});
 const one = (name, id, get) => dash.draw(name, (el) => { const s = dash.data(id), v = s.status === 'ok' && s.data.length ? get(s.data) : null; el.textContent = v == null ? '—' : v; });
 const at = (c, k) => (d) => f3(+d.find((r) => r.code === c)[k]), ex = (k) => (d) => f3(+d.find((r) => r.id === 'Q044')[k]);
-one('b-off', 'rq5', at('B', 'all_ndcg_off')); one('d-off', 'rq5', at('D', 'all_ndcg_off')); one('d-on', 'rq5', at('D', 'all_ndcg_on')); one('ex-off', 'cau', ex('D_off')); one('ex-on', 'cau', ex('D_on'));
+one('v2-off', 'voyage', at('V2', 'all_ndcg_off')); one('b-off', 'rq5', at('B', 'all_ndcg_off')); one('d-off', 'rq5', at('D', 'all_ndcg_off')); one('d-on', 'rq5', at('D', 'all_ndcg_on')); one('ex-off', 'cau', ex('D_off')); one('ex-on', 'cau', ex('D_on'));
 
 // A chart moves once, when it first comes into view, and again after a control changes it; other redraws are still.
 const played = new WeakSet(), stop = new WeakMap();
@@ -245,10 +264,10 @@ function frame(p, x, ticks, fmt, n = 7, name) {
   t.append('tspan').attr('class', 'm').attr('dx', 8).text((r) => models(r) + (r.code === WEB ? ' · web đang dùng' : ''));
   return row;
 }
-dash.draw('dumb', (el) => {
-  const p = start(el, 'rq5', H7, 'Điểm của 7 cấu hình trước và sau khi bật rewrite'); if (!p) return;
-  const k = pick.group + '_' + pick.metric, a = (r) => +r[k + '_off'], b = (r) => +r[k + '_on'], x = d3.scaleLinear([0.2, 1], [46, p.w - 46]);
-  const row = frame(p, x, [0.2, 0.4, 0.6, 0.8, 1], d3.format('.1f')), y = 34;
+const dumb = (name, id, n, key) => dash.draw(name, (el) => {
+  const p = start(el, id, TOP + n * ROW + 28, `Điểm của ${n} cấu hình trước và sau khi bật rewrite`); if (!p) return;
+  const k = key(), a = (r) => +r[k + '_off'], b = (r) => +r[k + '_on'], x = d3.scaleLinear([0.2, 1], [46, p.w - 46]);
+  const row = frame(p, x, [0.2, 0.4, 0.6, 0.8, 1], d3.format('.1f'), n), y = 34;
   row.append('line').attr('class', 'a-line').attr('pathLength', 1).style('--i', (r, i) => i * 2).attr('x1', (r) => x(a(r))).attr('x2', (r) => x(b(r)) + 0.01).attr('y1', y).attr('y2', y).style('stroke', c0).style('stroke-width', 4).style('opacity', 0.35);
   row.append('circle').attr('cx', (r) => x(a(r))).attr('cy', y).attr('r', 5).style('fill', 'var(--cds-chart-muted)').style('stroke', 'var(--color-panel)').style('stroke-width', 2);
   row.append('circle').attr('class', 'a-pop').style('--i', (r, i) => i * 2 + 7).attr('cx', (r) => x(b(r))).attr('cy', y).attr('r', 7).style('fill', c0).style('stroke', 'var(--color-panel)').style('stroke-width', 2);
@@ -256,6 +275,7 @@ dash.draw('dumb', (el) => {
   row.append('text').attr('class', 'n').attr('y', y + 4).attr('x', (r) => x(b(r)) + (b(r) < a(r) ? -12 : 12)).attr('text-anchor', (r) => (b(r) < a(r) ? 'end' : 'start')).text((r) => f3(b(r)));
   p.hover(row.append('rect').attr('width', p.w).attr('height', ROW).style('fill', 'transparent'), (r) => `${r.code}: ${models(r)}\nKhông ${f3(a(r))}, có ${f3(b(r))}\nChênh ${sg(+r[k + '_diff'])}`);
 });
+dumb('dumb', 'rq5', 7, () => pick.group + '_' + pick.metric); dumb('voy', 'voyage', 5, () => 'all_' + pick.vm);
 const sureColor = (yes) => (yes ? c0 : 'var(--cds-text-secondary)');
 function interval(row, x, y, lo, hi, mid) {
   const sure = (r) => lo(r) > 0 || hi(r) < 0;
@@ -310,13 +330,16 @@ dash.draw('scatter', (el) => {
 });
 
 const EMB = [['G', 'RQ2 (nhóm)'], ['S0', 'e5-base'], ['F', 'aiteam']];
-['encode_s', 'index_mb', 'embed_gpu', 'embed_home', 'embed_vps'].forEach((k) => dash.draw('emb-' + k, (el) => {
-  const s = dash.data('rq5'); el.replaceChildren(); if (s.status !== 'ok' || !s.data.length) { if (s.status === 'error') el.textContent = 'Không tải được số liệu.'; return; }
-  const rows = EMB.map(([c, n]) => ({n, r: s.data.find((r) => r.code === c)})), max = d3.max(rows, (d) => +d.r[k]);
+const VOY = ['V2', 'V1', 'B', 'C', 'D'].map((c) => [c, c]);
+const bars = (name, id, k, list) => dash.draw(name, (el) => {
+  const s = dash.data(id); el.replaceChildren(); if (s.status !== 'ok' || !s.data.length) { if (s.status === 'error') el.textContent = 'Không tải được số liệu.'; return; }
+  const rows = list.map(([c, n]) => ({n, r: s.data.find((r) => r.code === c)})), max = d3.max(rows, (d) => +d.r[k]);
   rows.forEach((d, i) => { const e = document.createElement('div'), n = document.createElement('span'), w = document.createElement('div'), b = document.createElement('i'), v = document.createElement('b'); e.className = 'hb'; b.className = 'a-grow';
-    n.textContent = d.n; b.style.width = 100 * d.r[k] / max + '%'; b.style.background = fam(d.r); b.style.setProperty('--i', i * 3); v.textContent = d3.format(+d.r[k] < 100 ? '.1f' : ',.0f')(+d.r[k]); w.append(b); e.append(n, w, v); el.append(e); });
+    n.textContent = d.n; b.style.width = 100 * d.r[k] / max + '%'; b.style.background = fam(d.r); b.style.setProperty('--i', i * 3); v.textContent = d3.format(+d.r[k] < 1 ? '.2f' : +d.r[k] < 100 ? '.1f' : ',.0f')(+d.r[k]); w.append(b); e.append(n, w, v); el.append(e); });
   move(el, again);
-}));
+});
+['encode_s', 'encode_vps_min', 'index_mb', 'embed_gpu', 'embed_home', 'embed_vps'].forEach((k) => bars('emb-' + k, 'rq5', k, EMB));
+['vps_off', 'embed_vps', 'encode_vps_min'].forEach((k) => bars('voy-' + k, 'voyage', k, VOY));
 
 dash.draw('heat', (el) => {
   const h = 28, H = 7 * h + 34, p = start(el, 'cau', H, 'nDCG@10 của từng câu hỏi với từng cấu hình'); if (!p) return;
@@ -331,14 +354,16 @@ dash.draw('heat', (el) => {
 const table = (name, id, cols, paint) => dash.draw(name, (el) => {
   const s = dash.data(id); el.replaceChildren();
   if (s.status !== 'ok') { if (s.status === 'error') { const td = el.insertRow().insertCell(); td.colSpan = 11; td.className = 'l'; td.textContent = 'Không tải được bảng số.'; } return; }
-  s.data.forEach((r) => { const tr = el.insertRow(); tr.dataset.key = r[cols[0][0]]; cols.forEach(([k, f]) => { const td = tr.insertCell(); td.textContent = f ? f(+r[k]) : r[k]; if (!f) td.className = 'l'; if (paint && f === f3) { td.style.background = tint(Math.max(0, (r[k] - 0.3) / 0.9), c0); } }); });
+  s.data.forEach((r) => { const tr = el.insertRow(); tr.dataset.key = r[cols[0][0]]; cols.forEach(([k, f]) => { const td = tr.insertCell(); td.textContent = r[k] == null ? '—' : f ? f(+r[k]) : r[k]; if (!f) td.className = 'l'; if (paint && f === f3) { td.style.background = tint(Math.max(0, (r[k] - 0.3) / 0.9), c0); } }); });
 });
 table('groups', 'nhom', [['group'], ['n', String], ...ORDER.map((c) => [c, f3])], true);
 table('rows', 'rq5', [['code'], ['embedding'], ['reranker'], ...['ndcg', 'fe', 'hit', 'recall'].flatMap((m) => [[`all_${m}_off`, f3], [`all_${m}_on`, f3]])]);
 table('hw', 'rq5', [['code'], ...['gpu_off', 'gpu_p95', 'home_off', 'home_p95', 'vps_off', 'vps_p95', 'vps_on'].map((k) => [k, sec]), ['vram_mb', d3.format(',')], ['params_m', d3.format(',.1f')]]);
 
+table('voy-hw', 'voyage', [['code'], ['embedding'], ['reranker'], ...['vps_off', 'vps_p95', 'vps_on'].map((k) => [k, sec]), ['index_mb', d3.format('.2f')], ['vram_mb', d3.format(',')], ['params_m', d3.format(',.1f')], ['usd_1000', f3]]);
+
 const wire = (cls, key, names) => document.querySelectorAll(cls).forEach((s) => s.addEventListener('change', () => { pick[key] = s.value; redraw(...names); }));
-wire('.js-metric', 'metric', ['dumb', 'forest']); wire('.js-group', 'group', ['dumb', 'forest']); wire('.js-device', 'device', ['race', 'scatter']); wire('.js-pm', 'pm', ['pairs']);
+wire('.js-metric', 'metric', ['dumb', 'forest']); wire('.js-group', 'group', ['dumb', 'forest']); wire('.js-device', 'device', ['race', 'scatter']); wire('.js-pm', 'pm', ['pairs']); wire('.js-vm', 'vm', ['voy']);
 document.querySelectorAll('.js-again').forEach((b) => b.addEventListener('click', () => redraw('race')));
 document.querySelectorAll('.js-rw').forEach((b) => b.addEventListener('click', () => { pick.rw = b.dataset.v; document.querySelectorAll('.js-rw').forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.v === pick.rw))); redraw('flow', 'slope', 'race', 'scatter', 'heat'); }));
 </script>

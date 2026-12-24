@@ -26,6 +26,7 @@ from time import perf_counter
 
 CONFIGS = {"S0": ("e5base", "mminilm"), "G": ("rq2", None), "D": ("rq2", "rq3"), "E": ("rq2", "aiteamrr"),
            "F": ("aiteam", None), "C": ("aiteam", "rq3"), "B": ("aiteam", "aiteamrr")}
+API = {"V1": ("voyage", None), "V2": ("voyage", "voyagerr")}  # paid models, --device api; see voyage.py
 TOP, POOL, WARM = 30, 100, 3
 sha = lambda path: hashlib.sha256(Path(path).read_bytes()).hexdigest()
 stats = lambda xs: {"median_ms": round(statistics.median(xs), 1), "p95_ms": round(sorted(xs)[int(0.95 * (len(xs) - 1))], 1)}
@@ -35,10 +36,12 @@ def models(args):
     """name -> (path, pinned revision, question prefix, passage prefix)"""
     emb = {"e5base": ("intfloat/multilingual-e5-base", "d128750597153bb5987e10b1c3493a34e5a4502a", "query: ", "passage: "),
            "rq2": (args.rq2, None, "query: ", "passage: "),
-           "aiteam": ("AITeamVN/Vietnamese_Embedding", "dea33aa1ab339f38d66ae0a40e6c40e0a9249568", "", "")}
+           "aiteam": ("AITeamVN/Vietnamese_Embedding", "dea33aa1ab339f38d66ae0a40e6c40e0a9249568", "", ""),
+           "voyage": ("voyage-4-large", None)}
     rerank = {"mminilm": ("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "1427fd652930e4ba29e8149678df786c240d8825"),
               "rq3": (args.rq3, None),
-              "aiteamrr": ("AITeamVN/Vietnamese_Reranker", "f536976248403314225d7fdfdbc87f0e9516a54e")}
+              "aiteamrr": ("AITeamVN/Vietnamese_Reranker", "f536976248403314225d7fdfdbc87f0e9516a54e"),
+              "voyagerr": ("rerank-3", None)}
     return emb, rerank
 
 
@@ -77,9 +80,12 @@ def main():
     for name in ("--src", "--chunks", "--documents", "--questions", "--rq2", "--rq3", "--out"):
         ap.add_argument(name, required=True)
     ap.add_argument("--configs", default=",".join(CONFIGS))
-    ap.add_argument("--device", default="cuda", choices=("cuda", "cpu"))
+    ap.add_argument("--device", default="cuda", choices=("cuda", "cpu", "api"))
+    ap.add_argument("--rerank-size", type=int, default=1000, help="api: passages per rerank call; 15 fits the limit of a key without a payment method")
     ap.add_argument("--limit", type=int)
     args = ap.parse_args()
+    api = args.device == "api"
+    configs = {**CONFIGS, **API}
     # Never reach a real database or service: main's code reads these, and a .env must not fill them in.
     os.environ.update(DATABASE_URL="", RERANKER_URL="", EMBEDDINGS_URL="", EMBEDDING_BACKEND="local", KNOWLEDGE_CONTEXT_RADIUS="0",
                       RERANKER_MODEL="mminilm", HF_HUB_OFFLINE="1", TOKENIZERS_PARALLELISM="false")  # mminilm: 512-token pairs
@@ -129,13 +135,17 @@ def main():
     embedders, rerankers = models(args)
     inputs = {name: sha(getattr(args, name)) for name in ("chunks", "documents", "questions")}
     # Find a missing file or library now, not after an hour: aiteamrr's tokenizer needs the sentencepiece package.
-    wanted = [CONFIGS[c] for c in args.configs.split(",")]
-    for path, revision, *_ in [embedders[e] for e, _ in wanted] + [rerankers[r] for _, r in wanted if r]:
+    wanted = [configs[c] for c in args.configs.split(",")]
+    assert all((c in API) == api for c in args.configs.split(","))
+    if api:
+        import voyage
+        client = voyage.Client(out / "voyage-calls.jsonl")
+    for path, revision, *_ in [embedders[e] for e, _ in wanted] + [rerankers[r] for _, r in wanted if r] if not api else []:
         AutoTokenizer.from_pretrained(path, revision=revision, local_files_only=True)
         AutoConfig.from_pretrained(path, revision=revision, local_files_only=True)
     current, embedder, table, index_info = None, None, None, None
     for config in args.configs.split(","):
-        emb_name, rerank_name = CONFIGS[config]
+        emb_name, rerank_name = configs[config]
         run, meta_path = out / f"{config}-{args.device}.jsonl", out / f"{config}-{args.device}.meta.json"
         key = {**inputs, "config": config, "device": args.device, "limit": args.limit, "embedding": embedders[emb_name][:2],
                "reranker": rerankers.get(rerank_name)}
@@ -147,23 +157,25 @@ def main():
             embedder = table = service = None
             gc.collect()
             torch.cuda.empty_cache()
-            embedder = Embedder(embedders[emb_name], args.device)
+            embedder = voyage.Embedder(client, embedders[emb_name][0]) if api else Embedder(embedders[emb_name], args.device)
             torch.cuda.reset_peak_memory_stats() if args.device == "cuda" else None
             # Vectors come from the GPU pass on both devices, as in the RQ4 timings; the CPU run only times questions.
             cache = out / f"index-{emb_name}-{inputs['chunks'][:12]}.npz"
-            if args.device == "cuda" and not cache.exists():
+            if args.device != "cpu" and not cache.exists():
                 started = perf_counter()
                 vectors = embedder.passages([c["text"] for c in chunks])
-                index_info = {"chunks": len(chunks), "dim": int(vectors.shape[1]), "encode_s": round(perf_counter() - started, 1),
+                index_info = {"chunks": len(chunks), "dim": int(vectors.shape[1]), "encode_s": round(embedder.encode_ms / 1e3 if api else perf_counter() - started, 1),
                               "index_fp16_mb": round(vectors.size * 2 / 2**20, 2),
-                              "peak_gpu_mb_encode": round(torch.cuda.max_memory_allocated() / 2**20)}
+                              "peak_gpu_mb_encode": None if api else round(torch.cuda.max_memory_allocated() / 2**20)}
                 np.savez(cache, vectors=vectors, info=json.dumps(index_info))
             assert cache.exists(), "run the GPU pass first"
             saved = np.load(cache)
             table, index_info, current = Table(saved["vectors"]), json.loads(str(saved["info"])), emb_name
             assert len(table.vectors) == len(chunks)
         cross, pair_counts = None, []
-        if rerank_name:
+        if api and rerank_name:
+            cross = voyage.Reranker(client, rerankers[rerank_name][0], args.rerank_size)
+        elif rerank_name:
             memory_guard()
             path, revision = rerankers[rerank_name]
             cross = CrossEncoder(path, revision=revision, max_length=512, device=args.device, local_files_only=True)
@@ -171,13 +183,13 @@ def main():
             cross.model.half() if args.device == "cuda" else cross.model.float()
             predict = cross.predict
             cross.predict = lambda pairs, **options: (pair_counts.append(len(pairs)), predict(pairs, **options))[1]
-        service = RetrievalService(embedding_service=embedder, repository=table, reranker=main_reranker.BGEReranker(cross) if cross else None)
+        service = RetrievalService(embedding_service=embedder, repository=table, reranker=cross if api or not cross else main_reranker.BGEReranker(cross))
         method = "dense_rerank" if cross else "dense"
         if args.device == "cuda":
             torch.cuda.empty_cache()
             torch.cuda.reset_peak_memory_stats()
         rows = []
-        warm = questions[:WARM]
+        warm = [] if api else questions[:WARM]
         for position, question in enumerate(warm + questions):  # the first few only warm the models up
             pair_counts.clear()
             queries = json.loads(question.get("queries") or "null") or [question["question"]]
@@ -185,7 +197,7 @@ def main():
             for query in queries:
                 started = perf_counter()
                 found = service.retrieve(RetrievalRequest(query=query, top_k=TOP), roles=[question["asker_role"]], method=method)
-                timing["total"] += (perf_counter() - started) * 1e3
+                timing["total"] += (perf_counter() - started) * 1e3 if not api else embedder.last_ms + table.last_ms + (cross.last_ms if cross else 0)
                 timing["embed"] += embedder.last_ms
                 timing["search"] += table.last_ms
                 timing["rerank"] += (found.retrieval_details or {}).get("reranker_latency_ms", 0.0)
@@ -206,16 +218,16 @@ def main():
             rows.append({"question_id": question["question_id"], "queries": queries,
                          "ranked": [[chunk_id[r["document_id"], r["chunk_index"]], r["score"]] for r in ranked],
                          "dense_pool": [[[chunk_id[c.document_id, c.chunk_index], c.retrieval_score] for c in p] for p in pool],
-                         "pairs": sum(pair_counts),
+                         "pairs": sum(len(g) for g in groups) if api and cross else sum(pair_counts),
                          "ms": {k: round(v, 2) for k, v in timing.items()}})
             assert rows[-1]["ranked"] and all(b[1] <= a[1] for a, b in zip(rows[-1]["ranked"], rows[-1]["ranked"][1:]) if len(groups) == 1)
         run.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
-        params = sum(p.numel() for p in embedder.model.parameters()) + (sum(p.numel() for p in cross.model.parameters()) if cross else 0)
-        meta = {"key": key, "questions": len(rows), "index": index_info, "params_m": round(params / 1e6, 1),
+        params = None if api else sum(p.numel() for p in embedder.model.parameters()) + (sum(p.numel() for p in cross.model.parameters()) if cross else 0)
+        meta = {"key": key, "questions": len(rows), "index": index_info, "params_m": params and round(params / 1e6, 1),
                 "time": {part: stats([r["ms"][part] for r in rows]) for part in ("total", "embed", "search", "rerank")},
                 "pairs_per_question": round(statistics.fmean(r["pairs"] for r in rows), 1),
                 "peak_gpu_mb_query": round(torch.cuda.max_memory_allocated() / 2**20) if args.device == "cuda" else None,
-                "machine": torch.cuda.get_device_name() if args.device == "cuda" else f"CPU, {torch.get_num_threads()} threads",
+                "machine": torch.cuda.get_device_name() if args.device == "cuda" else f"Voyage API, {client.limited} calls refused by the rate limit" if api else f"CPU, {torch.get_num_threads()} threads",
                 "torch": torch.__version__}
         meta_path.write_text(json.dumps(meta, indent=1))
         print(config, len(rows), "questions", meta["time"]["total"], "GPU MB", meta["peak_gpu_mb_query"], flush=True)

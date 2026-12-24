@@ -1,6 +1,6 @@
 # RQ5: Tài liệu doanh nghiệp qua toàn bộ luồng upload
 
-> **Trạng thái 24/12/2026.** Xong phần 1 (7 cấu hình) và phần 2 (rewrite), gồm cả tốc độ trên VPS. Chưa làm phần 3 (câu trả lời của LLM). Số đầy đủ: [ket-qua.md](ket-qua.md). Bản tương tác: [dashboard RQ5](https://claude.ai/artifact/EVK7exB2fxaC859AgcpytS).
+> **Trạng thái 24/12/2026.** Xong phần 1 (7 cấu hình) và phần 2 (rewrite), gồm cả tốc độ trên VPS. Đo thêm model trả phí của Voyage để tham khảo. Chưa làm phần 3 (câu trả lời của LLM). Số đầy đủ: [ket-qua.md](ket-qua.md). Bản tương tác: [dashboard RQ5](https://claude.ai/artifact/EVK7exB2fxaC859AgcpytS).
 
 ## Kết quả chính
 
@@ -35,14 +35,33 @@ nDCG@10 trên 85 câu có đáp án. Thời gian là median mỗi câu của bư
 
 Mã hóa là đổi chữ thành vector để tìm. Thời gian một câu ghi median / p95, đơn vị ms.
 
-| Model | Cấu hình | Cả kho 3.147 chunk, GPU | Một câu, GPU nhà | Một câu, CPU nhà | Một câu, CPU VPS | Vector cả kho | Số chiều | VRAM lúc mã hóa kho |
-|---|---|---|---|---|---|---|---|---|
-| e5-small RQ2 (nhóm) | G, D, E | 11.5 s | 10.2 / 15.3 | 31.2 / 68.5 | 126.0 / 138.8 | 2.30 MB | 384 | 311 MB |
-| multilingual-e5-base gốc | S0 | 20.6 s | 11.2 / 19.9 | 83.8 / 110.9 | 292.6 / 412.0 | 4.61 MB | 768 | 705 MB |
-| aiteam | F, C, B | 51.3 s | 18.3 / 28.4 | 136.9 / 186.4 | 426.5 / 480.6 | 6.15 MB | 1024 | 1287 MB |
+| Model | Cấu hình | Cả kho 3.147 chunk, GPU | Cả kho, CPU VPS | Một câu, GPU nhà | Một câu, CPU nhà | Một câu, CPU VPS | Vector cả kho | Số chiều | VRAM lúc mã hóa kho |
+|---|---|---|---|---|---|---|---|---|---|
+| e5-small RQ2 (nhóm) | G, D, E | 11.5 s | 1427.2 s (24 phút) | 10.2 / 15.3 | 31.2 / 68.5 | 126.0 / 138.8 | 2.30 MB | 384 | 311 MB |
+| multilingual-e5-base gốc | S0 | 20.6 s | 3743.2 s (1 giờ 2 phút) | 11.2 / 19.9 | 83.8 / 110.9 | 292.6 / 412.0 | 4.61 MB | 768 | 705 MB |
+| aiteam | F, C, B | 51.3 s | 9794.9 s (2 giờ 43 phút) | 18.3 / 28.4 | 136.9 / 186.4 | 426.5 / 480.6 | 6.15 MB | 1024 | 1287 MB |
 
 - Thời gian một câu lấy từ lượt G, S0 và F, không rewrite: GPU 100 câu, CPU 10 câu.
-- **Chưa đo** mã hóa cả kho trên CPU: các lượt CPU dùng lại vector đã mã hóa bằng GPU.
+- Cả kho trên CPU VPS: đo 24/12/2026 bằng [`run/encode_corpus.py`](run/encode_corpus.py), 5 luồng, 16 chunk mỗi lượt, một lần cho mỗi model, web vẫn chạy. Vector khớp bản GPU (cosine thấp nhất 0.99979). Số gốc: [`results/vps/encode/`](results/vps/encode/).
+- **Chưa đo** mã hóa cả kho trên CPU máy nhà. Các lượt tìm trên CPU dùng lại vector đã mã hóa bằng GPU.
+
+### Mốc tham khảo: model trả phí của Voyage
+
+![nDCG@10, FE@5, hit@1, recall@30 của V2, V1, B, C, D, trước và sau khi bật rewrite](hinh/voyage.svg)
+
+**V1** = `voyage-4-large`. **V2** = V1 + `rerank-3`. Cùng chunk, câu hỏi, pool 100 → 30 và cách chấm như 7 cấu hình, gọi API từ VPS ngày 24/12/2026. **Đo thêm sau khi đã biết điểm 7 cấu hình kia, nên chỉ để tham khảo** và không tham gia luật chọn cấu hình.
+
+| Mã | Không rewrite | Có rewrite | Rewrite thêm, CI 95% | Hơn D, không rewrite | Hơn D, có rewrite |
+|---|---|---|---|---|---|
+| V2 | 0.843 | 0.880 | +0.038 [0.005; 0.074] | +0.222 [0.149; 0.298] | +0.182 [0.114; 0.257] |
+| V1 | 0.744 | 0.747 | +0.003 [−0.032; 0.038] | +0.123 [0.049; 0.203] | +0.049 [−0.028; 0.131] |
+
+- **V2 cao nhất trong 9 cấu hình:** hơn B +0.107 [0.049; 0.167] khi không rewrite, +0.113 [0.053; 0.175] khi có rewrite.
+- **V1 so với B:** chưa kết luận được bên nào hơn, cả khi có và không có rewrite. V1 gom được nhiều đoạn đúng hơn (recall@30 0.974 so với 0.846).
+- **Thời gian mỗi câu từ VPS, gồm đường mạng:** V1 0.36 s. V2 1.7 s nhưng không so được, vì key không gắn thẻ bị giới hạn nên mỗi câu phải xếp hạng lại bằng hai lệnh.
+- **Mã hóa cả kho:** 151 s tính riêng lúc gọi API, không tính lúc chờ giới hạn. Vector 6.15 MB. VRAM và số tham số không đo được, vì model nằm bên Voyage.
+- **Token:** cả kho khoảng 1.69 triệu token, làm một lần. `rerank-3` khoảng 16.600 token mỗi câu, tức khoảng 0.83 USD cho 1.000 câu theo giá ngày 24/12/2026.
+- Dùng Voyage thì tài liệu và câu hỏi phải gửi cho công ty khác. Bảy cấu hình kia chạy trên máy của nhóm. Bảng đầy đủ: [ket-qua.md](ket-qua.md).
 
 ## Câu hỏi
 
@@ -132,10 +151,11 @@ Phần này được thiết kế sau khi xem điểm phần 1 trên cùng bộ 
 
 ## Code và kết quả đã lưu
 
-- [`results/`](results/): thời gian và khóa model của từng lượt (`*.meta.json`), điểm phần 1 (`home/scores.json`), điểm phần 2 (`home-rewrite/rewrite-vs-off.json`). `home` là máy nhà, `vps` là VPS; đuôi `-rewrite` là lượt có rewrite.
-- [`run/`](run/): script đã dùng. `real.sh`, `rewrite.sh`, `rewrite-cpu.sh` chạy trên máy nhà; `vps-setup.sh`, `vps-cpu.sh` chạy trên VPS; `compare_rewrite.py` so tắt và bật rewrite; `export*.py` tạo `ket-qua.md`; `dash/` là dashboard và hình của README (`data.py` gom số, `pictures.py` vẽ `hinh/`); `slides/` là 3 slide RQ5.
+- [`results/`](results/): thời gian và khóa model của từng lượt (`*.meta.json`), điểm phần 1 (`home/scores.json`), điểm phần 2 (`home-rewrite/rewrite-vs-off.json`). `home` là máy nhà, `vps` là VPS; `voyage` là V1 và V2 gọi API từ VPS; đuôi `-rewrite` là lượt có rewrite.
+- [`run/`](run/): script đã dùng. `real.sh`, `rewrite.sh`, `rewrite-cpu.sh` chạy trên máy nhà; `vps-setup.sh`, `vps-cpu.sh`, `vps-voyage.sh` chạy trên VPS; `compare_rewrite.py` so tắt và bật rewrite; `export*.py` tạo `ket-qua.md` (`export_voyage_md.py` viết phần Voyage); `dash/` là dashboard và hình của README (`data.py` gom số, `pictures.py` vẽ `hinh/`); `slides/` là 3 slide RQ5.
 - [`run/data/`](run/data/): code tạo bộ dữ liệu. `up.sh`, `gpu.sh`, `cpu.sh` dựng bản chạy riêng của hệ thống; `drive.py` upload 100 file qua API thật (`full.sh` chạy bằng GPU, `ocr_fix.sh` đọc lại file scan bằng CPU, `finish_fix.sh` gộp); `export_chunks.py` xuất và kiểm chunk; `src.py`, `dump.py`, `q.py` tạo câu hỏi bản đầu (`questions.v1.csv`); `revise.py` sửa theo người duyệt; `qc.py`, `make_evidence.py` tạo `evidence.json`; `review/` là trang duyệt.
 - Đường dẫn trong các file `.sh` là của máy đã chạy, cần sửa trước khi dùng. Các file `.py` chạy từ thư mục làm việc có `run/real`, `run/real-rewrite`.
 - [`chunks-512-256-fixed-ocr.jsonl`](chunks-512-256-fixed-ocr.jsonl): 3.147 chunk mà mọi lượt đã dùng. `results/*/*.jsonl`: thứ hạng từng câu của mỗi lượt.
 - Chấm lại phần 1, không cần GPU: `python score.py --questions questions.csv --evidence evidence.json --runs results/home --documents documents.csv --styles question_styles.csv --out scores.json`.
-- **Không** có trong repo: model.
+- [`voyage.py`](voyage.py): gọi API của Voyage, đọc key từ biến môi trường `VOYAGE_API_KEY`. Chấm V1, V2 như trên với `--runs results/voyage`.
+- **Không** có trong repo: model, key, và file ghi từng lệnh gọi Voyage.

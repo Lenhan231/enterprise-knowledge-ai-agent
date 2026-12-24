@@ -1,0 +1,562 @@
+{
+ "source": "kaggle.com/code/anquocc/s0-benchmark, copied from the run's s0-rq4.json",
+ "gpu": "Tesla T4",
+ "torch": "2.11.0+cu130",
+ "errors": {},
+ "index": {
+  "educoqa": {
+   "S0": {
+    "units": 248,
+    "windows": 274,
+    "dim": 768,
+    "corpus_encode_s": 3,
+    "peak_gpu_mb_encode": 1172,
+    "index_fp16_mb": 0.4
+   },
+   "D": {
+    "units": 248,
+    "windows": 274,
+    "dim": 384,
+    "corpus_encode_s": 0.7,
+    "peak_gpu_mb_encode": 564,
+    "index_fp16_mb": 0.2
+   }
+  },
+  "csconda": {
+   "S0": {
+    "units": 8349,
+    "windows": 8349,
+    "dim": 768,
+    "corpus_encode_s": 24.1,
+    "peak_gpu_mb_encode": 945,
+    "index_fp16_mb": 12.2
+   },
+   "D": {
+    "units": 8349,
+    "windows": 8349,
+    "dim": 384,
+    "corpus_encode_s": 9.1,
+    "peak_gpu_mb_encode": 445,
+    "index_fp16_mb": 6.1
+   }
+  },
+  "alqac2025": {
+   "S0": {
+    "units": 3363,
+    "windows": 4130,
+    "dim": 768,
+    "corpus_encode_s": 17.7,
+    "peak_gpu_mb_encode": 1175,
+    "index_fp16_mb": 6
+   },
+   "D": {
+    "units": 3363,
+    "windows": 4130,
+    "dim": 384,
+    "corpus_encode_s": 7,
+    "peak_gpu_mb_encode": 565,
+    "index_fp16_mb": 3
+   }
+  },
+  "vihealthqa": {
+   "S0": {
+    "units": 9885,
+    "windows": 10145,
+    "dim": 768,
+    "corpus_encode_s": 24.9,
+    "peak_gpu_mb_encode": 1172,
+    "index_fp16_mb": 14.9
+   },
+   "D": {
+    "units": 9885,
+    "windows": 10145,
+    "dim": 384,
+    "corpus_encode_s": 9.3,
+    "peak_gpu_mb_encode": 565,
+    "index_fp16_mb": 7.4
+   }
+  },
+  "legalbench": {
+   "S0": {
+    "units": 17403,
+    "windows": 17403,
+    "dim": 768,
+    "corpus_encode_s": 37.2,
+    "peak_gpu_mb_encode": 821,
+    "index_fp16_mb": 25.5
+   },
+   "D": {
+    "units": 17403,
+    "windows": 17403,
+    "dim": 384,
+    "corpus_encode_s": 13.1,
+    "peak_gpu_mb_encode": 381,
+    "index_fp16_mb": 12.7
+   }
+  },
+  "zalo": {
+   "S0": {
+    "units": 61425,
+    "windows": 87347,
+    "dim": 768,
+    "corpus_encode_s": 472.6,
+    "peak_gpu_mb_encode": 1242,
+    "index_fp16_mb": 127.9
+   },
+   "D": {
+    "units": 61425,
+    "windows": 87347,
+    "dim": 384,
+    "corpus_encode_s": 183.2,
+    "peak_gpu_mb_encode": 600,
+    "index_fp16_mb": 64
+   }
+  }
+ },
+ "quality": {
+  "educoqa": {
+   "S0r": {
+    "ndcg@10": 0.36364171742831963,
+    "full_evidence@5": 0.42829076620825146,
+    "hit@1": 0.22789783889980353,
+    "recall@30": 0.6738703339882122
+   },
+   "S0": {
+    "ndcg@10": 0.3589653215614084,
+    "full_evidence@5": 0.44597249508840864,
+    "hit@1": 0.20039292730844793,
+    "recall@30": 0.6738703339882122
+   },
+   "G": {
+    "ndcg@10": 0.3753560047315054,
+    "full_evidence@5": 0.44793713163064836,
+    "hit@1": 0.22789783889980353,
+    "recall@30": 0.6797642436149313
+   },
+   "D": {
+    "ndcg@10": 0.3968734081932785,
+    "full_evidence@5": 0.48919449901768175,
+    "hit@1": 0.2593320235756385,
+    "recall@30": 0.6797642436149313
+   }
+  },
+  "csconda": {
+   "S0r": {
+    "ndcg@10": 0.22558831905126203,
+    "full_evidence@5": 0.2864637985309549,
+    "hit@1": 0.161594963273872,
+    "recall@30": 0.41605124685148986
+   },
+   "S0": {
+    "ndcg@10": 0.3112669020320523,
+    "full_evidence@5": 0.39244491080797483,
+    "hit@1": 0.2497376705141658,
+    "recall@30": 0.41605124685148986
+   },
+   "G": {
+    "ndcg@10": 0.2188191388738515,
+    "full_evidence@5": 0.27911857292759706,
+    "hit@1": 0.15949632738719832,
+    "recall@30": 0.3897202044410306
+   },
+   "D": {
+    "ndcg@10": 0.29395814589915903,
+    "full_evidence@5": 0.3567681007345226,
+    "hit@1": 0.2402938090241343,
+    "recall@30": 0.3897202044410306
+   }
+  },
+  "alqac2025": {
+   "S0r": {
+    "ndcg@10": 0.8291776421136564,
+    "full_evidence@5": 0.9171817058096415,
+    "hit@1": 0.695920889987639,
+    "recall@30": 0.9800164812525752
+   },
+   "S0": {
+    "ndcg@10": 0.8896572960953949,
+    "full_evidence@5": 0.930778739184178,
+    "hit@1": 0.8207663782447466,
+    "recall@30": 0.9800164812525752
+   },
+   "G": {
+    "ndcg@10": 0.8553155188863103,
+    "full_evidence@5": 0.9110012360939431,
+    "hit@1": 0.7527812113720643,
+    "recall@30": 0.980840543881335
+   },
+   "D": {
+    "ndcg@10": 0.9252026262135773,
+    "full_evidence@5": 0.9542645241038319,
+    "hit@1": 0.8776266996291718,
+    "recall@30": 0.980840543881335
+   }
+  },
+  "vihealthqa": {
+   "S0r": {
+    "ndcg@10": 0.5061020980998358,
+    "full_evidence@5": 0.5653253849975162,
+    "hit@1": 0.3854942871336314,
+    "recall@30": 0.7406855439642325
+   },
+   "S0": {
+    "ndcg@10": 0.49622032626851115,
+    "full_evidence@5": 0.5524093392945852,
+    "hit@1": 0.3849975161450571,
+    "recall@30": 0.7406855439642325
+   },
+   "G": {
+    "ndcg@10": 0.47781862269442354,
+    "full_evidence@5": 0.5434674615002484,
+    "hit@1": 0.35469448584202684,
+    "recall@30": 0.7098857426726279
+   },
+   "D": {
+    "ndcg@10": 0.5068516615424463,
+    "full_evidence@5": 0.5524093392945852,
+    "hit@1": 0.40437158469945356,
+    "recall@30": 0.7098857426726279
+   }
+  },
+  "legalbench": {
+   "S0r": {
+    "ndcg@10": 0.18729652935662044
+   },
+   "S0": {
+    "ndcg@10": 0.15490193918958908
+   },
+   "G": {
+    "ndcg@10": 0.13919959414961386
+   },
+   "D": {
+    "ndcg@10": 0.09727970366045009
+   }
+  },
+  "zalo": {
+   "S0r": {
+    "ndcg@10": 0.6736360436083366,
+    "full_evidence@5": 0.8020304568527918,
+    "hit@1": 0.46954314720812185,
+    "recall@30": 0.9486040609137056
+   },
+   "S0": {
+    "ndcg@10": 0.745358698080032,
+    "full_evidence@5": 0.8578680203045685,
+    "hit@1": 0.5647208121827412,
+    "recall@30": 0.9486040609137056
+   },
+   "G": {
+    "ndcg@10": 0.7866950341135995,
+    "full_evidence@5": 0.8845177664974619,
+    "hit@1": 0.6294416243654822,
+    "recall@30": 0.9790609137055838
+   },
+   "D": {
+    "ndcg@10": 0.8544597955593232,
+    "full_evidence@5": 0.9479695431472082,
+    "hit@1": 0.7195431472081218,
+    "recall@30": 0.9790609137055838
+   }
+  }
+ },
+ "latency": {
+  "educoqa": {
+   "S0r": {
+    "median_ms": 22.9,
+    "p95_ms": 25.6,
+    "mean_ms": 23.9,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "S0": {
+    "median_ms": 171.3,
+    "p95_ms": 186.8,
+    "mean_ms": 169.3,
+    "pairs_per_question": 35.2,
+    "n": 100
+   },
+   "G": {
+    "median_ms": 22.4,
+    "p95_ms": 24.2,
+    "mean_ms": 22.6,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "D": {
+    "median_ms": 171.3,
+    "p95_ms": 193.4,
+    "mean_ms": 171,
+    "pairs_per_question": 35.8,
+    "n": 100
+   }
+  },
+  "csconda": {
+   "S0r": {
+    "median_ms": 23,
+    "p95_ms": 25.3,
+    "mean_ms": 23.2,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "S0": {
+    "median_ms": 96.4,
+    "p95_ms": 114.7,
+    "mean_ms": 98.2,
+    "pairs_per_question": 30,
+    "n": 100
+   },
+   "G": {
+    "median_ms": 22.6,
+    "p95_ms": 26.9,
+    "mean_ms": 23.2,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "D": {
+    "median_ms": 93,
+    "p95_ms": 113.7,
+    "mean_ms": 94.8,
+    "pairs_per_question": 30,
+    "n": 100
+   }
+  },
+  "alqac2025": {
+   "S0r": {
+    "median_ms": 22.5,
+    "p95_ms": 25.6,
+    "mean_ms": 23,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "S0": {
+    "median_ms": 187,
+    "p95_ms": 264.3,
+    "mean_ms": 193.7,
+    "pairs_per_question": 41.2,
+    "n": 100
+   },
+   "G": {
+    "median_ms": 22.1,
+    "p95_ms": 23.9,
+    "mean_ms": 22.7,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "D": {
+    "median_ms": 183.1,
+    "p95_ms": 257.4,
+    "mean_ms": 188.3,
+    "pairs_per_question": 40.5,
+    "n": 100
+   }
+  },
+  "vihealthqa": {
+   "S0r": {
+    "median_ms": 22.2,
+    "p95_ms": 24.6,
+    "mean_ms": 22.5,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "S0": {
+    "median_ms": 128.7,
+    "p95_ms": 173.9,
+    "mean_ms": 126.4,
+    "pairs_per_question": 32.1,
+    "n": 100
+   },
+   "G": {
+    "median_ms": 21.7,
+    "p95_ms": 23.1,
+    "mean_ms": 21.9,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "D": {
+    "median_ms": 136.2,
+    "p95_ms": 175.1,
+    "mean_ms": 133.5,
+    "pairs_per_question": 33.2,
+    "n": 100
+   }
+  },
+  "legalbench": {
+   "S0r": {
+    "median_ms": 22.3,
+    "p95_ms": 23.7,
+    "mean_ms": 22.4,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "S0": {
+    "median_ms": 167.6,
+    "p95_ms": 185.1,
+    "mean_ms": 169.9,
+    "pairs_per_question": 100,
+    "n": 100
+   },
+   "G": {
+    "median_ms": 21.8,
+    "p95_ms": 26,
+    "mean_ms": 22.4,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "D": {
+    "median_ms": 167.3,
+    "p95_ms": 179.6,
+    "mean_ms": 167.7,
+    "pairs_per_question": 100,
+    "n": 100
+   }
+  },
+  "zalo": {
+   "S0r": {
+    "median_ms": 22.5,
+    "p95_ms": 24.1,
+    "mean_ms": 22.7,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "S0": {
+    "median_ms": 300.2,
+    "p95_ms": 1329,
+    "mean_ms": 386.2,
+    "pairs_per_question": 91.8,
+    "n": 100
+   },
+   "G": {
+    "median_ms": 21.9,
+    "p95_ms": 23.4,
+    "mean_ms": 22.1,
+    "pairs_per_question": 0,
+    "n": 100
+   },
+   "D": {
+    "median_ms": 322,
+    "p95_ms": 1337.6,
+    "mean_ms": 430.5,
+    "pairs_per_question": 101.9,
+    "n": 100
+   }
+  }
+ },
+ "d_minus_s0": {
+  "educoqa": {
+   "mean": 0.037908086631869974,
+   "ci95_cluster": [
+    0.011816000271546473,
+    0.06582273236732537
+   ],
+   "clusters": 247,
+   "questions": 509,
+   "better_worse_equal": [
+    110,
+    73,
+    326
+   ]
+  },
+  "csconda": {
+   "mean": -0.017308756132893295,
+   "ci95_cluster": [
+    -0.03612766309939261,
+    0.001647930006666915
+   ],
+   "clusters": 953,
+   "questions": 953,
+   "better_worse_equal": [
+    135,
+    164,
+    654
+   ]
+  },
+  "alqac2025": {
+   "mean": 0.035545330118182485,
+   "ci95_cluster": [
+    0.019460539315163127,
+    0.052761376871697206
+   ],
+   "clusters": 502,
+   "questions": 809,
+   "better_worse_equal": [
+    106,
+    34,
+    669
+   ]
+  },
+  "vihealthqa": {
+   "mean": 0.010631335273935187,
+   "ci95_cluster": [
+    0.0011623316845080947,
+    0.019920507511463438
+   ],
+   "clusters": 2008,
+   "questions": 2013,
+   "better_worse_equal": [
+    339,
+    257,
+    1417
+   ]
+  },
+  "legalbench": {
+   "mean": -0.05762223552913896,
+   "ci95_cluster": [
+    -0.07957003057003473,
+    -0.036088068878669236
+   ],
+   "clusters": 375,
+   "questions": 776,
+   "better_worse_equal": [
+    83,
+    231,
+    462
+   ]
+  },
+  "zalo": {
+   "mean": 0.10910109747929127,
+   "ci95_cluster": [
+    0.08011861352355312,
+    0.14023168871279101
+   ],
+   "clusters": 442,
+   "questions": 788,
+   "better_worse_equal": [
+    239,
+    49,
+    500
+   ]
+  }
+ },
+ "control": {
+  "educoqa": {
+   "D": 0.3968734081932785,
+   "frozen": 0.395,
+   "ok": true
+  },
+  "csconda": {
+   "D": 0.29395814589915903,
+   "frozen": 0.291,
+   "ok": true
+  },
+  "alqac2025": {
+   "D": 0.9252026262135773,
+   "frozen": 0.925,
+   "ok": true
+  },
+  "vihealthqa": {
+   "D": 0.5068516615424463,
+   "frozen": 0.499,
+   "ok": true
+  },
+  "legalbench": {
+   "D": 0.09727970366045009,
+   "frozen": 0.0973,
+   "ok": true
+  },
+  "zalo": {
+   "D": 0.8544597955593232,
+   "frozen": 0.854,
+   "ok": true
+  }
+ }
+}

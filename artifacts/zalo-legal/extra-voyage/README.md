@@ -34,8 +34,10 @@ Script `latency_pipeline.py`, kernel anquocc/full-pipeline-latency-test v3. Kế
 
 `latency_rq4.py` lặp lại phép đo độ trễ trên 6 bộ ngoài Zalo (5 cấu hình, GPU T4). Kết quả: [results/latency-20261221.md](results/latency-20261221.md) (mục "Các bộ RQ4 ngoài Zalo"). Văn bản ngắn hơn nên rerank nhanh hơn Zalo: cấu hình đã chọn mất 0,4–0,9 s. RQ3 nhanh hơn 4–6 lần. Ngoài Zalo, aiteam MaxP + RQ3 đạt ngang cấu hình đã chọn ở 4 trên 6 bộ.
 
-## S0 của RQ5 trên 6 bộ RQ4 (24/12/2026, chưa chạy)
+## S0 của RQ5 trên 6 bộ RQ4 (24/12/2026)
 
 `s0_rq4.py` đo S0 (multilingual-e5-base gốc + mMiniLM gốc, cả hai MaxP) trên Zalo test, ALQAC 2025, CSConDa, EduCoQA, ViHealthQA và LegalBench-RAG mini, chất lượng và phần cứng. Cấu hình D (RQ2 + RQ3, seed 42) chạy lại cùng lượt để kiểm tra khớp số đã đóng băng và để tính D − S0 theo cặp, là so sánh chính của RQ5. Dữ liệu và nhãn lấy từ phần đầu của `hybrid_rrf.py`. Khác RQ5: ở đây văn bản dài được cắt cửa sổ 512 token (stride 256), còn chunk RQ5 đã vừa 512 token.
 
 Chạy: Kaggle, GPU T4, bật Internet, Add Input > Notebook > `anquocc/crossdomain-data-prep` và `ltrngnhn/zalo-rq3-test`, không cần secret. Kết quả: `s0-rq4.json`.
+
+Kết quả: [results/s0-rq4-20261224.md](results/s0-rq4-20261224.md). D hơn S0 rõ trên Zalo (+0,109), hơn ở ALQAC 2025 và EduCoQA, chưa thấy khác biệt ở CSConDa, kém ở LegalBench (−0,058).

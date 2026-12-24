@@ -2357,7 +2357,7 @@ let rerankers = [];
 function showRerankerLimit() {
   const limit = rerankers.find((item) => item.id === $("#reranker-model").value)?.max_passages;
   $("#reranker-limit").hidden = !limit;
-  $("#reranker-limit").textContent = limit ? `Slow without a GPU: about 7 seconds a passage, so it reads only the first ${limit} passages found and at most ${limit} are kept. Expect about 35 seconds more per question.` : "";
+  $("#reranker-limit").textContent = limit ? `Slow without a GPU: 7 to 15 seconds a passage, so it reads only the first ${limit} passages found and at most ${limit} are kept. Expect ${7 * limit} to ${15 * limit} seconds more per question.` : "";
 }
 
 async function refreshReranker() {

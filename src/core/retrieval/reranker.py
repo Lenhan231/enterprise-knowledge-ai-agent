@@ -16,9 +16,9 @@ MODELS = {  # name -> (model id, pinned revision, max pair tokens)
     "aiteamrr": ("AITeamVN/Vietnamese_Reranker", "f536976248403314225d7fdfdbc87f0e9516a54e", 1024),
 }
 FOLDERS = {"lenhanm1/zalo-legal-mminilm-distill": "s42"}
-# shortcut: about 7 s a passage on the 6-vCPU server and an answer must finish in 60 s, so this model reads only the
+# shortcut: 7 to 15 s a passage on the 6-vCPU server (its speed varies) and an answer must finish in 60 s, so this model reads only the
 # first passages found; raise the number when the reranker service runs on a GPU.
-MAX_PASSAGES = {"aiteamrr": 5}
+MAX_PASSAGES = {"aiteamrr": 3}
 # Models an administrator may switch to, with their labels; the reranker service loads the others on first use.
 SWITCHABLE = {"mminilm-zalo": "mMiniLM distilled (RQ3)", "mminilm": "mMiniLM original",
               "aiteamrr": "AITeam reranker"}

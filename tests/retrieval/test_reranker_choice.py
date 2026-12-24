@@ -48,7 +48,7 @@ def test_slow_reranker_reads_only_the_first_passages():
     from core.retrieval.retrieval_service import RetrievalService
     chunks = [RetrievedChunk(document_name=f"{i}.pdf", chunk_index=i, content=f"text {i}", metadata={"document_id": f"d{i}"},
                              retrieval_score=1 - i / 100) for i in range(12)]
-    for name, expected in (("aiteamrr", 5), ("mminilm", 12)):
+    for name, expected in (("aiteamrr", 3), ("mminilm", 12)):
         repository, model, embeddings = MagicMock(), MagicMock(), MagicMock()
         repository.similarity_search.return_value = chunks
         model.rerank.side_effect = lambda query, found, top_k, **options: (found, {})

@@ -21,7 +21,8 @@ nDCG@10 trên 85 câu có đáp án. Thời gian là median mỗi câu của bư
 ![Reranker cộng thêm bao nhiêu điểm trên Zalo và trên tài liệu doanh nghiệp; điểm trước và sau khi bật rewrite](hinh/reranker-rewrite.svg)
 
 - **D so với S0** (so sánh chính, không rewrite): +0.023, CI 95% [−0.051; 0.090]. Dự đoán "D hơn S0" chưa được xác nhận.
-- **Theo luật chọn cấu hình ở phần 2 thì ra C:** B cao nhất, nhưng CI của B − C chứa 0 ([−0.012; 0.086]) và C nhanh hơn. Nhóm chưa chốt.
+- **Theo luật gốc ở phần 2 thì ra C:** B cao nhất, nhưng CI của B − C chứa 0 ([−0.012; 0.086]) và C nhanh hơn.
+- **Theo luật sửa ngày 25/12/2026 thì ra D:** thêm điều kiện tốc độ upload và tốc độ trả lời trên VPS, vì mã hóa file bằng `aiteam` quá chậm. Luật sửa sau khi đã biết điểm, xem [Sửa luật chọn cấu hình](#sửa-luật-chọn-cấu-hình-25122026).
 - **Rewrite** giúp chủ yếu ở câu teencode, sai chính tả, không dấu. Phần này là thăm dò.
 - Các cột thời gian là lượt không rewrite: GPU 100 câu, CPU 10 câu. B và E dùng cùng reranker và gần bằng nhau trên máy nhà. Trên VPS chúng đo ở hai lúc khác nhau, web chạy cùng lúc, nên đừng kết luận E chậm hơn B. Câu đã viết lại: [questions-rewritten.csv](questions-rewritten.csv).
 
@@ -115,6 +116,25 @@ Hiệu hai cấu hình: bootstrap theo cặp, gom cụm theo tài liệu, CI 95%
 5. Cấu hình cho phần 3: nDCG@10 cao nhất ở phần 1; nếu CI 95% của hiệu với một cấu hình nhanh hơn chứa 0 thì chọn cái nhanh hơn, và ghi rõ là chọn vì tốc độ, không phải "tương đương".
 
 Phần này được thiết kế sau khi xem điểm phần 1 trên cùng bộ câu hỏi, nên chỉ mang tính thăm dò.
+
+### Sửa luật chọn cấu hình (25/12/2026)
+
+**Sửa sau khi đã xem điểm và sau khi chạy C trên web.** Luật gốc (mục 5) chỉ xét điểm và thời gian mỗi câu, nên ra C. Khi dùng thật, upload file với embedding `aiteam` quá chậm. Một cấu hình giờ phải đạt cả hai điều kiện dưới đây trên CPU của VPS, rồi mới áp luật gốc cho các cấu hình còn lại:
+
+- **Upload:** ít nhất 90 trên 100 file của bộ này mã hóa xong trong 1 phút. Chưa tính đọc file và OCR.
+- **Trả lời:** tìm và rerank không quá 60 giây mỗi câu (median), vì web phải trả lời xong trong 60 giây.
+
+| Embedding | Cấu hình | Giây mỗi chunk | File điển hình, 13 chunk | File dài nhất, 298 chunk | Số file xong trong 1 phút | Đạt upload |
+|---|---|---|---|---|---|---|
+| e5-small RQ2 (nhóm) | D, E, G | 0.45 | 6 s | 2.3 phút | 97 / 100 | có |
+| multilingual-e5-base gốc | S0 | 1.19 | 15 s | 5.9 phút | 82 / 100 | không |
+| aiteam | B, C, F | 3.11 | 40 s | 15.5 phút | 60 / 100 | không |
+
+E đạt điều kiện upload nhưng mất 172.7 s mỗi câu, nên bị loại ở điều kiện trả lời. Còn lại D (11.0 s) và G (0.14 s). D hơn G 0.168, CI 95% [0.109; 0.226], không chứa 0, nên **chọn D**.
+
+- Thời gian mỗi file là số chunk của file nhân với tốc độ trung bình của lượt mã hóa cả kho ([`results/vps/encode/`](results/vps/encode/)), không đo riêng từng file.
+- Hai mốc này đặt sau khi đã biết điểm và thời gian, và mốc upload quyết định kết quả: nếu chỉ đòi file điển hình xong trong 1 phút thì `aiteam` đạt và luật vẫn ra C. Vì vậy chọn D là quyết định vận hành, không phải kết quả kiểm định. D kém C 0.077 [0.018; 0.143].
+- [ket-qua.md](ket-qua.md) vẫn ghi theo luật gốc.
 
 ## Phần 3: câu trả lời của LLM
 

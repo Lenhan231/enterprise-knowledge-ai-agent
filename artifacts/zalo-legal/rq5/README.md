@@ -111,6 +111,7 @@ Phần này được thiết kế sau khi xem điểm phần 1 trên cùng bộ 
 
 - [`results/`](results/): thời gian và khóa model của từng lượt (`*.meta.json`), điểm phần 1 (`home/scores.json`), điểm phần 2 (`home-rewrite/rewrite-vs-off.json`). `home` là máy nhà, `vps` là VPS; đuôi `-rewrite` là lượt có rewrite.
 - [`run/`](run/): script đã dùng. `real.sh`, `rewrite.sh`, `rewrite-cpu.sh` chạy trên máy nhà; `vps-setup.sh`, `vps-cpu.sh` chạy trên VPS; `compare_rewrite.py` so tắt và bật rewrite; `export*.py` tạo `ket-qua.md`; `dash/` là dashboard; `slides/` là 3 slide RQ5.
+- [`run/data/`](run/data/): code tạo bộ dữ liệu. `up.sh`, `gpu.sh`, `cpu.sh` dựng bản chạy riêng của hệ thống; `drive.py` upload 100 file qua API thật (`full.sh` chạy bằng GPU, `ocr_fix.sh` đọc lại file scan bằng CPU, `finish_fix.sh` gộp); `export_chunks.py` xuất và kiểm chunk; `src.py`, `dump.py`, `q.py` tạo câu hỏi bản đầu (`questions.v1.csv`); `revise.py` sửa theo người duyệt; `qc.py`, `make_evidence.py` tạo `evidence.json`; `review/` là trang duyệt.
 - Đường dẫn trong các file `.sh` là của máy đã chạy, cần sửa trước khi dùng. Các file `.py` chạy từ thư mục làm việc có `run/real`, `run/real-rewrite`.
 - [`chunks-512-256-fixed-ocr.jsonl`](chunks-512-256-fixed-ocr.jsonl): 3.147 chunk mà mọi lượt đã dùng. `results/*/*.jsonl`: thứ hạng từng câu của mỗi lượt.
 - Chấm lại phần 1, không cần GPU: `python score.py --questions questions.csv --evidence evidence.json --runs results/home --documents documents.csv --styles question_styles.csv --out scores.json`.

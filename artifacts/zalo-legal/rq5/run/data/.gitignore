@@ -1,0 +1,4 @@
+# up.sh writes generated secrets here
+env.list
+stub/
+m/

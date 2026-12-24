@@ -1,6 +1,6 @@
 # RQ5: Tài liệu doanh nghiệp qua toàn bộ luồng upload
 
-> **Trạng thái 23/12/2026.** Xong phần 1 (7 cấu hình) và phần 2 (rewrite), trừ tốc độ của B và E trên VPS đang đo. Chưa làm phần 3 (câu trả lời của LLM). Số đầy đủ: [ket-qua.md](ket-qua.md).
+> **Trạng thái 24/12/2026.** Xong phần 1 (7 cấu hình) và phần 2 (rewrite), gồm cả tốc độ trên VPS. Chưa làm phần 3 (câu trả lời của LLM). Số đầy đủ: [ket-qua.md](ket-qua.md).
 
 ## Kết quả chính
 
@@ -8,9 +8,9 @@ nDCG@10 trên 85 câu có đáp án. Thời gian là median mỗi câu của bư
 
 | Mã | Không rewrite | Có rewrite | Hiệu, CI 95% | GPU nhà (s) | CPU nhà (s) | CPU VPS (s) |
 |---|---|---|---|---|---|---|
-| B | 0.736 | 0.767 | +0.032 [−0.011; 0.077] | 0.82 | 50.0 | đang đo |
+| B | 0.736 | 0.767 | +0.032 [−0.011; 0.077] | 0.82 | 50.0 | 132.2 |
 | C | 0.698 | 0.738 | +0.040 [0.003; 0.080] | 0.23 | 5.2 | 12.2 |
-| E | 0.664 | 0.718 | +0.054 [0.005; 0.107] | 0.81 | 51.4 | đang đo |
+| E | 0.664 | 0.718 | +0.054 [0.005; 0.107] | 0.81 | 51.4 | 172.7 |
 | D | 0.621 | 0.698 | +0.077 [0.034; 0.125] | 0.22 | 5.1 | 11.0 |
 | S0 | 0.599 | 0.643 | +0.045 [−0.003; 0.100] | 0.22 | 5.2 | 13.3 |
 | F | 0.526 | 0.567 | +0.041 [−0.000; 0.085] | 0.02 | 0.15 | 0.43 |
@@ -19,7 +19,7 @@ nDCG@10 trên 85 câu có đáp án. Thời gian là median mỗi câu của bư
 - **D so với S0** (so sánh chính, không rewrite): +0.023, CI 95% [−0.051; 0.090]. Dự đoán "D hơn S0" chưa được xác nhận.
 - **Theo luật chọn cấu hình ở phần 2 thì ra C:** B cao nhất, nhưng CI của B − C chứa 0 ([−0.012; 0.086]) và C nhanh hơn. Nhóm chưa chốt.
 - **Rewrite** giúp chủ yếu ở câu teencode, sai chính tả, không dấu. Phần này là thăm dò.
-- Các cột thời gian là lượt không rewrite: GPU 100 câu, CPU 10 câu. Câu đã viết lại: [questions-rewritten.csv](questions-rewritten.csv).
+- Các cột thời gian là lượt không rewrite: GPU 100 câu, CPU 10 câu. B và E dùng cùng reranker và gần bằng nhau trên máy nhà. Trên VPS chúng đo ở hai lúc khác nhau, web chạy cùng lúc, nên đừng kết luận E chậm hơn B. Câu đã viết lại: [questions-rewritten.csv](questions-rewritten.csv).
 
 ## Câu hỏi
 

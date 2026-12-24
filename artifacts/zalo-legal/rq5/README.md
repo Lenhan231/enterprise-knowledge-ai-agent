@@ -112,4 +112,6 @@ Phần này được thiết kế sau khi xem điểm phần 1 trên cùng bộ 
 - [`results/`](results/): thời gian và khóa model của từng lượt (`*.meta.json`), điểm phần 1 (`home/scores.json`), điểm phần 2 (`home-rewrite/rewrite-vs-off.json`). `home` là máy nhà, `vps` là VPS; đuôi `-rewrite` là lượt có rewrite.
 - [`run/`](run/): script đã dùng. `real.sh`, `rewrite.sh`, `rewrite-cpu.sh` chạy trên máy nhà; `vps-setup.sh`, `vps-cpu.sh` chạy trên VPS; `compare_rewrite.py` so tắt và bật rewrite; `export*.py` tạo `ket-qua.md`; `dash/` là dashboard; `slides/` là 3 slide RQ5.
 - Đường dẫn trong các file `.sh` là của máy đã chạy, cần sửa trước khi dùng. Các file `.py` chạy từ thư mục làm việc có `run/real`, `run/real-rewrite`.
-- **Không** có trong repo: file chunk, thứ hạng từng câu (`*.jsonl`) và model. Muốn chấm lại từ đầu thì phải chạy lại `run_retrieval.py`.
+- [`chunks-512-256-fixed-ocr.jsonl`](chunks-512-256-fixed-ocr.jsonl): 3.147 chunk mà mọi lượt đã dùng. `results/*/*.jsonl`: thứ hạng từng câu của mỗi lượt.
+- Chấm lại phần 1, không cần GPU: `python score.py --questions questions.csv --evidence evidence.json --runs results/home --documents documents.csv --styles question_styles.csv --out scores.json`.
+- **Không** có trong repo: model.

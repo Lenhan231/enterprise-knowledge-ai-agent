@@ -1,6 +1,15 @@
 # RQ3: fine-tune reranker trên Zalo Legal
 
+> Trong báo cáo, thư mục này là phần reranker nhỏ của **RQ1** (mục IV.3.3 và VI.3), không phải RQ3 của báo cáo ([bảng đối chiếu](../README.md#đối-chiếu-với-báo-cáo)).
+
 **Trạng thái: đóng băng (2026-12-13).** RQ3 khoá cấu hình (commit 9cdd0a6) trước lượt đánh giá chính trên test; các mục 9.1–9.3 là phân tích bổ sung sau đánh giá (xem phạm vi sử dụng test ở mục 6); không chạy lại, không đổi cấu hình hay siêu tham số. RQ4 (`../rq4/README.md`) dùng nguyên công thức này. Các quyết định cũ đã thay thế: [HISTORY.md](HISTORY.md).
+
+**Từ dùng trong file** (thêm 25/12/2026). Chỉ số và cách kiểm định dùng chung (nDCG@10, FE@5, hit@1, CI95, Holm, TOST) được giải thích ở [README chung](../README.md#từ-và-ký-hiệu-dùng-chung). Riêng ở đây:
+- **Pool:** danh sách 30 điều luật mà embedding `aiteam` tìm được cho mỗi câu; mọi reranker xếp lại đúng danh sách này. "Pool hybrid cũ" là danh sách dùng trong các lần thử đầu, đã thay.
+- **`aiteamrr`:** reranker lớn AITeamVN (568 triệu tham số), cũng là **thầy**. **`mminilm`:** reranker nhỏ mMiniLM (118 triệu tham số). **Trò:** `mminilm` sau khi chưng cất, tức học theo điểm số của thầy; đây là reranker nhỏ của nhóm.
+- **512, 1024, MaxP:** ba cách đọc điều luật. 512 và 1024 là chỉ đọc chừng ấy token đầu, tính cả câu hỏi; MaxP cắt điều dài thành nhiều cửa sổ 512 token rồi lấy điểm cao nhất.
+- **BCE:** cách train thông thường, chấm từng cặp câu hỏi và điều luật theo nhãn đúng/sai (binary cross-entropy). **KD:** chưng cất (knowledge distillation).
+- **LR:** learning rate. **skip:** số điều đứng đầu pool bị bỏ qua khi lấy điều sai để train, vì chúng có thể đúng mà chưa được gán nhãn.
 
 ## 1. Câu hỏi và câu trả lời
 
@@ -11,7 +20,7 @@ Trên cùng top-30 của baseline RQ1 (`aiteam`, dense riêng, 512 token), test 
 | **1. Có nên thêm reranker không?** | Có bằng chứng cho `aiteamrr` 512. Với trò MaxP, chưa đủ bằng chứng. | `aiteamrr` 512 hơn không rerank +0,020, CI95 [+0,007; +0,034], p Holm 0,016. Tốt nhất: `aiteamrr` 1024 (0,884). |
 | **2a. Cấu hình chưng cất đã dò trên dev có hơn BCE mặc định không?** | **Có**, ở cả 3 seed, cả 512 và MaxP. | Trò hơn `mminilm` công khai +0,08 đến +0,11 và hơn `mminilm` BCE mặc định +0,02 đến +0,10 (p Holm < 0,01). |
 | **2b. Model nhỏ có thay được reranker lớn không?** | **Chưa đạt tiêu chí tương đương** (TOST ±0,03). | Trò + MaxP (0,840) kém `aiteamrr` 1024 −0,041 đến −0,048, kém `aiteamrr` MaxP −0,026 đến −0,033; CI90 không nằm trong ±0,03 ở seed nào. |
-| **Đổi lại được gì?** | Trò MaxP nhanh hơn, nhưng thầy 512 đạt nDCG@10 cao hơn. | Khi xếp lại 30 ứng viên trên T4, trò MaxP mất trung bình 225 ms/câu, nhanh gấp **3,2 lần** thầy 512 (710 ms/câu). nDCG@10 của thầy 512 là **0,852**, của trò MaxP là **0,840**. Trò nhanh gấp 5,6 lần thầy MaxP (1.258 ms/câu) và 6,9 lần thầy 1024 (1.555 ms/câu). Bản trò cắt từ vựng có 25,1M tham số so với 568M của thầy và giữ nguyên top-5 của bản trò đầy đủ. |
+| **Đổi lại được gì?** | Trò MaxP nhanh hơn, nhưng thầy 512 đạt nDCG@10 cao hơn. | Khi xếp lại 30 ứng viên trên T4, trò MaxP mất 225 ms/câu (trung vị, lấy trung bình ba seed), nhanh gấp **3,2 lần** thầy 512 (710 ms/câu). nDCG@10 của thầy 512 là **0,852**, của trò MaxP là **0,840**. Trò nhanh gấp 5,6 lần thầy MaxP (1.258 ms/câu) và 6,9 lần thầy 1024 (1.555 ms/câu). Bản trò cắt từ vựng có 25,1M tham số so với 568M của thầy và giữ nguyên top-5 của bản trò đầy đủ. |
 
 *Ghi chú 17/12/2026. Các tỷ lệ tốc độ ở trên chỉ tính bước rerank, theo [bảng đo trên T4](results/test-20261213.md).*
 
@@ -37,18 +46,18 @@ Các trang Kaggle trong bảng, mã nguồn GitHub và revision dữ liệu Hugg
 
 Kernel cũ, **không** dùng làm bằng chứng (pool hybrid hoặc code sigmoid, đã thay): `letrongnhan/zalo-rq3-tune-distill-logit` (huỷ giữa chừng), `letrongnhan/zalo-rq3-dev-aiteam-pool` (huỷ khi còn chờ hàng, không có kết quả; chạy lại ở `ltrngnhn`), `letrongnhan/zalo-rq3-cpu-latency`.
 
-Bảy notebook thăm dò cũ dưới tài khoản `letrongnhan` không mở được công khai khi kiểm tra. Sáu notebook có tiền tố `zalo-rq3-` và hậu tố `reranker-dev`, `reranker-dev-lambda`, `maxlen`, `smoke`, `tune-distill`, `tune-distill-2`. Notebook còn lại là `zalo-token-lengths`. Bảng kết quả đóng băng và quy trình tái chấm dùng hai notebook v1 trong bảng trên.
+Khi kiểm tra ngày 2026-12-13, bảy notebook thăm dò cũ dưới tài khoản `letrongnhan` không mở được công khai. Sáu notebook có tiền tố `zalo-rq3-` và hậu tố `reranker-dev`, `reranker-dev-lambda`, `maxlen`, `smoke`, `tune-distill`, `tune-distill-2`. Notebook còn lại là `zalo-token-lengths`. Đến 19/12/2026 nhóm đã mở công khai sáu notebook `zalo-rq3-` này, link ở [KAGGLE.md](KAGGLE.md); `zalo-token-lengths` chưa có trong danh sách. Bảng kết quả đóng băng và quy trình tái chấm dùng hai notebook v1 trong bảng trên.
 
 ## 3. Thiết lập
 
 - **Dữ liệu:** Zalo Legal ([GreenNode/zalo-ai-legal-text-retrieval-vn](https://huggingface.co/datasets/GreenNode/zalo-ai-legal-text-retrieval-vn/tree/12d76d4d04b94ceada970fcfbe7fec20bfa97389), ghim revision 12d76d4d04b94ceada970fcfbe7fec20bfa97389; 61.425 điều luật). Train/dev tách từ phần train công khai (`../split.py`, dev 240 câu); test gồm 788 câu công khai dùng chung với RQ1.
 - **Pool:** top-100 của `aiteam` (`pools.py --dense aiteam --no-bm25`); reranker xếp lại top-30, hạng 31–100 giữ nguyên (để `score.py` tính đủ recall@100). Recall@30 test trung bình 0,962: trần của mọi reranker. Theo câu: 757/788 có đủ điều đúng trong top-30, 2 có một phần, 29 (3,7%) không có điều đúng nào.
 - **Model:** `aiteamrr` = AITeamVN/Vietnamese_Reranker (568M), reranker công khai mạnh nhất trên pool này ở dev RQ1. `mminilm` = cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 (118M).
-- **Train (`train.py`):** dương = điều luật đúng; âm = lấy mẫu từ top-30, trừ điều đúng, bản trùng nội dung của điều đúng (`../dups.py`) và `--skip-top` hạng đầu; 7 âm mỗi câu, batch 16, tối đa 3 epoch, chọn epoch theo nDCG@10 dev. BCE: chấm từng cặp. Chưng cất dùng cross-entropy với nhãn mềm là softmax các logit của thầy `aiteamrr` công khai trên cùng nhóm. Với thầy cố định, gradient theo tham số trò tương đương khi tối thiểu hóa KL(thầy ‖ trò).
+- **Train (`train.py`):** mẫu dương = điều luật đúng; mẫu âm = điều luật sai, lấy mẫu từ top-30, trừ điều đúng, bản trùng nội dung của điều đúng (`../dups.py`) và `--skip-top` hạng đầu; 7 âm mỗi câu, batch 16, tối đa 3 epoch, chọn epoch theo nDCG@10 dev. BCE: chấm từng cặp. Chưng cất dùng cross-entropy với nhãn mềm là softmax các logit của thầy `aiteamrr` công khai trên cùng nhóm. Với thầy cố định, gradient theo tham số trò tương đương khi tối thiểu hóa KL(thầy ‖ trò).
 - **Chấm (`rerank.py`):** điểm = logit (`activation_fn=Identity`). MaxP: cửa sổ 512 token gối nửa, điểm điều = max các cửa sổ. `--max-len 1024`: đọc dài.
 - **Cắt từ vựng (`trim_vocab.py`):** giữ mảnh token xuất hiện trong kho + câu hỏi train/dev; câu hỏi test không dùng để chọn (chi tiết: mục 7).
 - **Thống kê (`../eval/score.py`):** hiệu nDCG@10 với CI95 bootstrap ghép cặp (2000 lần, seed 42) và p hoán vị đổi dấu (10.000); McNemar chính xác cho hit@1 và FE@5; Holm trên 25 phép so định trước (2 vs 1; 6 vs 5, 7 vs 5, 7 vs 6, 7 vs 2/4, mỗi seed, mỗi chế độ 512/MaxP). Tương đương: TOST Δ = 0,03, đạt khi CI90 nằm trong ±0,03 ở cả 3 seed. Δ chốt 2026-12-12 trước khi mở test (lý do ghi lúc đó: nhỏ hơn nửa mức MaxP và đọc dài mang lại trên dev, +0,06; số này đo trên pool hybrid cũ). Trên pool `aiteam` hiện tại, mức lợi trên dev nhỏ hơn: `aiteamrr` MaxP +0,0375 và 1024 +0,0404 so với `aiteamrr` 512 ([results/dev-grid-20261213.md](results/dev-grid-20261213.md)), nên 0,03 bằng khoảng 3/4 mức lợi chứ không còn dưới một nửa. Δ không đổi sau khi mở test.
-- **Phần cứng:** Kaggle T4, fp16. Đo riêng thời gian rerank 30 ứng viên mỗi câu, bỏ 3 câu khởi động rồi đo 100 câu tiếp theo. Mỗi lần gọi `predict` chấm 30 cặp ở chế độ đọc một đoạn và trung bình 74,73 cặp khi MaxP chia điều luật thành nhiều cửa sổ. Bảng chính báo trung vị. Với mô hình chưng cất MaxP, p95 theo ba seed nằm trong khoảng 649–655 ms/câu. Với `aiteamrr`, p95 là 1.648 ms ở 1024 token và 4.020 ms ở MaxP. Vì vậy, mức nhanh hơn 5,6–7 lần chỉ áp dụng cho trung vị trên mẫu này.
+- **Phần cứng:** Kaggle T4, fp16. Đo riêng thời gian rerank 30 ứng viên mỗi câu, bỏ 3 câu khởi động rồi đo 100 câu tiếp theo. Mỗi lần gọi `predict` chấm 30 cặp ở chế độ đọc một đoạn và trung bình 74,73 cặp khi MaxP chia điều luật thành nhiều cửa sổ. Bảng chính báo trung vị. Với mô hình chưng cất MaxP, p95 theo ba seed nằm trong khoảng 649–655 ms/câu. Với `aiteamrr`, p95 là 1.648 ms ở 1024 token và 4.020 ms ở MaxP. Vì vậy, các mức nhanh hơn ở mục 1 (3,2, 5,6 và 6,9 lần) chỉ áp dụng cho trung vị trên mẫu này.
 
 ## 4. Kết quả test (788 câu)
 
@@ -89,7 +98,11 @@ Bảng dưới báo hiệu nDCG@10 của cấu hình bên trái trừ bên phả
 | Chưng cất MaxP − aiteamrr 1024 | −0,0436 | [−0,0761, −0,0096] | −0,0258 | −0,01450 |
 | Chưng cất MaxP − aiteamrr MaxP | −0,0286 | [−0,0452, −0,0110] | −0,0262 | −0,01578 |
 
-Lưu ý (18/12): `aiteamrr` 512 − `aiteam` là +0,0202 trên 788 câu nhưng khi bỏ 206 câu NĐ 100 còn +0,01478 với CI95 theo cụm [−0,0013; +0,0308] chứa 0 (`../rq1/results/v2-test/cluster-ci.md`); lợi lớn đến từ đọc dài (1024/MaxP, +0,037 đến +0,052). Bảng Holm 25 phép tính theo câu. Lợi thế của cấu hình chưng cất so với BCE mặc định khá ổn định khi bỏ cụm lớn nhất. So với `aiteam` chưa rerank, CI95 chứa 0 nên chưa đủ cơ sở kết luận mô hình nhỏ cải thiện truy hồi. Đây là phân tích thăm dò với CI riêng từng cặp, chưa hiệu chỉnh đa so sánh. Các kết luận Holm và TOST đã chốt dùng đủ 788 câu theo quy trình ban đầu.
+Cách đọc bảng (ghi 18/12, tách dòng 25/12):
+- `aiteamrr` 512 hơn `aiteam` +0,0202 trên 788 câu. Khi bỏ 206 câu NĐ 100, mức hơn còn +0,0148 và CI95 theo cụm [−0,0013; +0,0308] chứa 0 ([cluster-ci.md](../rq1/results/v2-test/cluster-ci.md)). Lợi ích lớn đến từ việc đọc dài: `aiteamrr` 1024 và MaxP hơn `aiteam` 0,037 đến 0,052.
+- Lợi thế của cấu hình chưng cất so với BCE mặc định khá ổn định khi bỏ cụm lớn nhất.
+- So với `aiteam` chưa rerank, CI95 của trò chứa 0, nên chưa đủ cơ sở kết luận mô hình nhỏ cải thiện truy hồi.
+- Đây là phân tích thăm dò: mỗi cặp có CI riêng, chưa hiệu chỉnh cho nhiều phép so. Bảng 25 phép so (hiệu chỉnh Holm) và TOST đã chốt thì tính theo từng câu, trên đủ 788 câu, theo quy trình ban đầu.
 
 Chạy [mã kiểm tra](results/cluster_sensitivity.py) sau khi tải dữ liệu và output ở mục 8 bằng lệnh `$ENV artifacts/zalo-legal/rq3/results/cluster_sensitivity.py /tmp/zalo-test out/`.
 
@@ -107,7 +120,7 @@ Lưới chưng cất (seed 42, dev 240): lr 1e-5 × skip {0, 3}; lr {2e-5, 3e-5}
 - Kernel dev và test chạy ở tài khoản `ltrngnhn` vì `letrongnhan` kẹt hàng đợi T4 hơn 4 giờ. Hai commit dev `12283bf` và test `9cdd0a6` dùng cùng mã Python RQ3.
 
 **Hạn chế:**
-- Một bộ dữ liệu (luật Việt Nam), một baseline; Trung Lâm và embedding RQ2 thuộc RQ4.
+- Một bộ dữ liệu (luật Việt Nam), một baseline. Việc ghép với embedding RQ2 và thử trên các bộ dữ liệu khác thuộc [RQ4](../rq4/README.md) (kế hoạch đầu có bộ Trung Lâm, sau đó RQ4 đã thay bằng các bộ công khai).
 - Trần của top-30: 29/788 câu (3,7%) không có điều đúng nào trong top-30 và 2 câu chỉ có một phần; reranker không cứu được các câu này (recall@30 = 0,962 là trung bình theo câu).
 - **Phạm vi sử dụng test.** RQ1 đã báo điểm trên cùng 788 câu trước khi nhóm chọn nDCG@10 làm chỉ số chính của RQ3. Khi tạo pool, notebook dev cũng đã in Recall@30 = 0,9619 và tỷ lệ đủ bằng chứng ở top-30 = 0,9607 trên test. Đây là số của bộ truy hồi trước rerank. `train.py` tính điểm thầy trên train và chọn epoch trên dev. Nhóm chọn LR và skip theo nDCG@10 dev rồi khoá cấu hình trước lượt đánh giá chính trên test; mục 9.3 chấm thêm reranker lớn sau khi đóng băng. Mục Dự đoán của RQ3 bỏ trống; không bổ sung dự đoán hồi tố. Biên TOST ±0,03 do nhóm tự đặt dựa trên số dev của pool cũ.
 - **Phạm vi so sánh.** BCE dùng mặc định LR 2e-5, skip 0. Chưng cất dùng LR 3e-5, skip 2 sau khi dò 10 ô. Chênh lệch phản ánh cả cấu hình huấn luyện. Thiết kế này chưa tách riêng tác động của hàm loss.
@@ -116,7 +129,7 @@ Lưới chưng cất (seed 42, dev 240): lr 1e-5 × skip {0, 3}; lr {2e-5, 3e-5}
 - **Điểm sau khi gộp trùng.** File xếp hạng lưu logit của 5 vị trí đầu. Với `aiteamrr` 1024, sau khi gộp, 44/788 câu thiếu ít nhất một logit trong top-5 mới, gồm 14 câu thiếu từ hai logit. Hàm tính MRR@5 và nDCG@5 gán giá trị mặc định 0 cho vị trí thiếu, có thể tạo hòa điểm giả. Cột nDCG@10 gộp trùng trong bảng chính dùng trực tiếp thứ tự xếp hạng.
 - **Độ ổn định.** Lưới dùng một seed trên 240 câu dev. Với seed 42, LR 3e-5 và skip 2, nDCG@10 dev ở 512 token đạt 0,7929 trong lần dò và 0,7902 khi huấn luyện lại trong notebook test (cùng epoch 3). Mức lệch 0,0027 lớn hơn khoảng cách 0,0010 giữa hai ô dẫn đầu. Log Kaggle cảnh báo thuật toán attention khi lan truyền ngược có thể cho kết quả khác nhau giữa các lần chạy. PyTorch dùng `warn_only=True`. Chưa xác định nguyên nhân cụ thể của mức lệch này. Ô thắng là lựa chọn theo quy tắc đã chốt, chưa đủ bằng chứng để khẳng định tối ưu ổn định.
 - Độ trễ đo trên một loại GPU (T4) với batch 30 cặp; số CPU chỉ có ở phụ lục sau đóng băng (mục 9).
-- **Giới hạn của nhãn mềm trong thí nghiệm chính.** Thầy chấm cặp câu hỏi và điều luật với giới hạn tổng cộng 512 token (`RERANK_MAX_LENGTH=512`), trong khi trò được chấm bằng MaxP. Với điều luật dài, nhãn có thể bỏ sót phần chứa đáp án. Trong [`train.py`](train.py), đích của loss chưng cất gồm 100% nhãn mềm từ thầy bị cắt ở 512 token với nhiệt độ `T = 1` và 0% nhãn vàng, trong khi cấu hình G của [RQ2](../rq2/README.md) cộng thêm MNRL dùng nhãn vàng. Nếu đáp án nằm sau giới hạn 512 token và thầy chấm điều đúng quá thấp, loss trực tiếp đẩy xác suất của điều đúng xuống khi trò đang gán xác suất cao hơn thầy, đồng thời khuyến khích trò bắt chước thứ hạng sai.
+- **Giới hạn của nhãn mềm trong thí nghiệm chính.** Thầy chấm cặp câu hỏi và điều luật với giới hạn tổng cộng 512 token (`RERANK_MAX_LENGTH=512`), trong khi trò được chấm bằng MaxP. Với điều luật dài, nhãn có thể bỏ sót phần chứa đáp án. Trong [`train.py`](train.py), đích của loss chưng cất gồm 100% nhãn mềm từ thầy bị cắt ở 512 token với nhiệt độ `T = 1` và 0% nhãn vàng, trong khi model nhỏ G (c) của [RQ2](../rq2/README.md) cộng thêm MNRL (multiple negatives ranking loss), một loss dùng nhãn vàng. Nếu đáp án nằm sau giới hạn 512 token và thầy chấm điều đúng quá thấp, loss trực tiếp đẩy xác suất của điều đúng xuống khi trò đang gán xác suất cao hơn thầy, đồng thời khuyến khích trò bắt chước thứ hạng sai.
   - **Ghi chú 17/12/2026.** [Thí nghiệm bổ sung ở mục 9.2](#thay-cách-sinh-nhãn-mềm-của-thầy) đã thử dùng MaxP khi thầy sinh nhãn. So với nhãn 512, nDCG@10 của trò thay đổi −0,0039 trên toàn bộ 240 câu dev và +0,0037 trên 34 câu có điều dài. Cả hai CI95 theo cụm đều chứa 0, nên chưa thấy lợi ích rõ ràng. Kết quả test vẫn dùng nhãn 512.
 - Biên Δ = 0,03 do nhóm tự đặt (có lý do ghi trước, nhưng lý do dựa trên số dev của pool hybrid cũ; xem phần Thống kê), không phải chuẩn chung của ngành.
 
@@ -174,7 +187,7 @@ Pipeline: `pools.py` → `train.py` → `rerank.py` → `eval/score.py` (`--refe
 
 ## 9. Phụ lục sau đóng băng (2026-12-13)
 
-Hai kernel công khai chạy **sau** khi đóng băng, cùng commit `9cdd0a6`. Không đổi bảng chính, không chạm lại câu trả lời mục 1.
+Các lượt chạy dưới đây đều làm **sau** khi đóng băng, từ 13/12 đến 17/12/2026. Mục 9.1, lưới BCE ở mục 9.2 và mục 9.3 dùng đúng commit `9cdd0a6`. Mục 9.1 và 9.2 không chấm điểm trên test; mục 9.3 có chấm thêm các reranker công khai trên test. Không lượt nào đổi bảng chính ở mục 4.
 
 ### 9.1 Độ trễ CPU ([ltrngnhn/zalo-rq3-cpu-latency](https://www.kaggle.com/code/ltrngnhn/zalo-rq3-cpu-latency))
 
@@ -218,7 +231,7 @@ Trên dev ở 512 hai cách **hòa**. Không trái với test: dev chỉ có 14,
 
 #### Chấm lại MaxP trên dev ngày 17/12/2026
 
-Dùng 12 ranking từ ba kernel dev. Đã kiểm tra cả 240 ID và tập 30 ứng viên của từng câu khớp giữa các lượt. KD luôn dùng LR 3e-5, skip 2. Điểm là nDCG@10 trên dev, dùng lại dữ liệu đã chọn cấu hình.
+Dùng 12 bảng xếp hạng từ ba kernel dev. Đã kiểm tra cả 240 ID và tập 30 ứng viên của từng câu khớp giữa các lượt. KD luôn dùng LR 3e-5, skip 2. Điểm là nDCG@10 trên dev, dùng lại dữ liệu đã chọn cấu hình.
 
 | BCE (LR, skip) | Seed | BCE | KD | KD − BCE | CI95 theo cụm |
 |---|---|---:|---:|---:|---|
@@ -275,4 +288,6 @@ Test (788 câu), nDCG@10 / FE@5:
 
 Dev (240 câu) cùng thứ tự: `aiteamrr` 0,8052 / 0,8456 / 0,8427; bge 0,7588 / 0,7939 / 0,8026; gte 0,6870 / 0,7281 / 0,7259; jina 0,7254 / 0,7656 / 0,7717.
 
-Kết luận: `aiteamrr` cao nhất ở mọi cách đọc, trên cả dev và test, CI không chứa 0, nên chọn nó làm thầy có bằng chứng. Hai model đa ngữ còn lại đứng **dưới cả baseline không rerank** ở 512 token. \* `jina` không nạp được trên Kaggle: mã riêng của model (revision 9cfeff2) import một hàm đã bị xoá trong transformers 5.20.2. Chạy riêng trên Colab T4 (2026-12-14, cùng commit 9cdd0a6 và cùng thư viện cho `aiteamrr`, rồi `transformers<5` cho `jina`); `aiteamrr` chạy lại cùng máy ra đúng 0,8522 / 0,8837 / 0,8687 trên test và 0,8052 / 0,8456 / 0,8427 trên dev, nên hiệu so được tính trong cùng máy. Script: [notebook/colab_jina.py](notebook/colab_jina.py) (chạy bằng `colab run --gpu T4`; bản chạy thật thêm checkpoint tải file về giữa chừng vì máy Colab bị thu hồi nhiều lần, phần tính toán giữ nguyên). ms/câu Colab không so trực tiếp với cột Kaggle; trên Colab `aiteamrr` là 648 / 1418 / 1061. Revision `gte`: 9ba3cad.
+Kết luận: `aiteamrr` cao nhất ở mọi cách đọc, trên cả dev và test, CI không chứa 0, nên chọn nó làm thầy có bằng chứng. Theo nDCG@10 trên test, cả ba model còn lại đứng **dưới cả baseline không rerank** (0,8320) ở mọi cách đọc.
+
+\* `jina` không nạp được trên Kaggle: mã riêng của model (revision 9cfeff2) import một hàm đã bị xoá trong transformers 5.20.2. Chạy riêng trên Colab T4 (2026-12-14, cùng commit 9cdd0a6 và cùng thư viện cho `aiteamrr`, rồi `transformers<5` cho `jina`); `aiteamrr` chạy lại cùng máy ra đúng 0,8522 / 0,8837 / 0,8687 trên test và 0,8052 / 0,8456 / 0,8427 trên dev, nên hiệu so được tính trong cùng máy. Script: [notebook/colab_jina.py](notebook/colab_jina.py) (chạy bằng `colab run --gpu T4`; bản chạy thật thêm checkpoint tải file về giữa chừng vì máy Colab bị thu hồi nhiều lần, phần tính toán giữ nguyên). ms/câu Colab không so trực tiếp với cột Kaggle; trên Colab `aiteamrr` là 648 / 1418 / 1061. Revision `gte`: 9ba3cad.

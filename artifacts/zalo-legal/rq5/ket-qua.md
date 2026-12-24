@@ -6,7 +6,8 @@ Chạy ngày 23/12/2026. 100 tài liệu, 3147 đoạn (512 token, gối 256), 1
 
 - **B cao nhất** (nDCG@10 0.736), **C đứng thứ hai** (0.698).
 - **D hơn S0 0.023**, nhưng CI 95% là −0.051 đến 0.090, có chứa 0. Dự đoán "D hơn S0" **chưa được xác nhận**.
-- **Theo luật trong README thì chọn C:** hiệu B − C có CI chứa 0 và C nhanh hơn B khoảng 3.5 lần trên GPU, gần 10 lần trên CPU. Chọn vì tốc độ, không có nghĩa C ngang B. Nhóm chưa chốt.
+- **Luật gốc chọn C** (luật ghi trước khi chạy): hiệu B − C có CI chứa 0 và C nhanh hơn B khoảng 3.5 lần trên GPU, gần 10 lần trên CPU. Chọn vì tốc độ, không có nghĩa C ngang B.
+- **Luật sửa ngày 25/12/2026 chọn D, và đây là cấu hình chọn cho server.** Sau khi đã biết điểm, nhóm thêm hai điều kiện đo trên CPU của VPS: ít nhất 90 trên 100 file mã hóa xong trong 1 phút, và tìm + xếp hạng lại không quá 60 giây mỗi câu. Chỉ D và G đạt cả hai, và D hơn G 0.168 (CI 95% từ 0.109 đến 0.226). D kém C 0.077 (0.018 đến 0.143). Lý do và giới hạn: [README](README.md#sửa-luật-chọn-cấu-hình-25122026).
 
 ## Bảng chính
 
@@ -20,6 +21,7 @@ Chạy ngày 23/12/2026. 100 tài liệu, 3147 đoạn (512 token, gối 256), 1
 | **F** | aiteam | không có | 0.526 | 0.612 | 0.412 | **0.846** | 0.02 | 0.15 | 1092 |
 | **G** | e5-small RQ2 (nhóm) | không có | 0.453 | 0.576 | 0.318 | 0.768 | 0.01 | 0.04 | 234 |
 
+- `aiteam` và `aiteamrr` là model tìm và model xếp hạng lại công khai của AITeamVN. "(nhóm)" là model nhỏ do nhóm fine-tune trên Zalo Legal.
 - Chất lượng tính trên 85 câu có đáp án. Số in đậm là cao nhất cột.
 - GPU: RTX 2060, 100 câu. CPU: i5-12400F, 4 luồng, 10 câu. Thời gian là median, chưa gồm mạng, database và LLM.
 - **nDCG@10** (chính): đoạn có bằng chứng nằm càng cao trong top 10 thì điểm càng cao. **FE@5**: top 5 có đủ mọi bằng chứng không. **hit@1**: đoạn đầu tiên có bằng chứng không. **recall@30**: tỷ lệ đoạn bằng chứng nằm trong top 30.

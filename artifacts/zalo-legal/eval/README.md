@@ -1,6 +1,6 @@
-# Code chấm chung cho RQ2 và RQ3
+# Code chấm chung cho RQ2, RQ3 và RQ4
 
-Chấm một file xếp hạng bằng đúng các chỉ số của RQ1 (hàm chấm import thẳng từ [`../rq1/run.py`](../rq1/run.py)), nên số của RQ2/RQ3 so thẳng được với bảng RQ1.
+Chấm một file xếp hạng bằng đúng các chỉ số của RQ1 (hàm chấm import thẳng từ [`../rq1/run.py`](../rq1/run.py)), nên số trên Zalo của RQ2, RQ3 và RQ4 so thẳng được với bảng RQ1. RQ5 có code chấm riêng ([`../rq5/score.py`](../rq5/score.py)) vì chấm theo trích đoạn bằng chứng.
 
 ## 1. Dữ liệu
 
@@ -36,7 +36,7 @@ python artifacts/zalo-legal/eval/score.py --dataset-root /tmp/zalo-dev --run my_
     [--reference baseline_run.jsonl] [--out result.json]
 ```
 
-Ra: full_evidence@5 (số câu và tỉ lệ), hit@1, recall@5, MRR@5/@10, nDCG@5/@10, recall@30/@100, CI 95% bootstrap (2.000 mẫu, seed 42, như RQ1). Có `--reference` thì thêm McNemar chính xác trên full_evidence@5.
+Ra: full_evidence@5 (số câu và tỉ lệ), hit@1, recall@5, MRR@5/@10, nDCG@5/@10, recall@30/@100, CI 95% bootstrap (2.000 mẫu, seed 42, như RQ1). Có `--reference` thì thêm phần so với file đó: McNemar chính xác trên full_evidence@5 và hit@1; hiệu nDCG@10 kèm CI 95%, CI 90% (bootstrap ghép cặp) và p hoán vị đổi dấu (10.000 lần).
 
 Mục `pytrec_eval` trong kết quả tính lại các chỉ số chuẩn bằng [pytrec_eval](https://github.com/terrierteam/pytrec_eval) (thư viện BEIR và MTEB dùng): nDCG@10 (chỉ số chính của VN-MTEB), MAP@10, Recall@10, P@10, MRR@10, Acc@1/3/5/10 (`success_k`). Dùng để đặt cạnh số công bố và để kiểm code của mình: trên dữ liệu thử, nDCG@10, MRR@10 và Acc@1 của hai cách khớp nhau đến 6 chữ số.
 

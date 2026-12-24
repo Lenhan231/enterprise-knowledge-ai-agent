@@ -1,6 +1,17 @@
 # RQ1 · Phương pháp truy hồi công khai trên Zalo Legal
 
+> Trong báo cáo, thư mục này là phần **chọn baseline** (mục IV.3.1 và VI.1), làm nền cho ba câu hỏi nghiên cứu. Nó không phải RQ1 của báo cáo ([bảng đối chiếu](../README.md#đối-chiếu-với-báo-cáo)).
+
 **Câu hỏi.** Với một GPU T4, các phương pháp truy hồi công khai đánh đổi chất lượng và chi phí ra sao trên văn bản luật tiếng Việt, và mỗi phương pháp hỏng ở loại câu nào?
+
+**Trả lời ngắn** (thêm 25/12/2026, số lấy từ các bảng bên dưới). Baseline được chọn là `aiteam`, tức embedding AITeamVN đứng riêng: 211/240 câu dev và 715/788 câu test có đủ điều đúng trong top 5. BM25 đạt 596/788. Gộp BM25 vào `aiteam` mà không xếp lại thì điểm giảm (685/788). Thêm reranker AITeamVN thì thứ tự trong top 10 tốt hơn, đổi lại mất thêm khoảng nửa giây mỗi câu trên T4. Nhóm lỗi lớn nhất là điều luật dài dạng liệt kê: hai người đọc xếp 15 và 21 trong 50 câu trượt vào nhóm này.
+
+**Từ dùng trong file** (thêm 25/12/2026). Chỉ số và cách kiểm định dùng chung (nDCG@10, hit@1, recall@30, CI95, Holm) được giải thích ở [README chung](../README.md#từ-và-ký-hiệu-dùng-chung). Riêng ở đây:
+- **full_evidence@5 (viết tắt FE@5):** số câu, hoặc tỉ lệ câu, có đủ mọi điều đúng trong top 5. "Điều đúng" là điều luật mà bộ dữ liệu gán nhãn là trả lời câu hỏi.
+- **RRF:** cách gộp hai bảng xếp hạng (ở đây là BM25 và dense): mỗi bảng cộng cho điều luật 1/(60 + hạng).
+- **McNemar:** kiểm định so hai hệ thống trên cùng các câu, chỉ dựa vào những câu mà một bên đạt còn bên kia trượt.
+- **RQ1 cũ, RQ1 Trung Lâm:** thí nghiệm trước đó ở [`../../trunglam/rq1/`](../../trunglam/rq1/README.md). **Pipeline cũ:** cấu hình đứng đầu ở đó, `hyb_minilm+mminilm`.
+- **NĐ 100:** Nghị định 100/2019/NĐ-CP về xử phạt vi phạm giao thông, chiếm 206/788 câu test.
 
 Thiết kế và dự đoán dưới đây được ghi ngày 2026-12-11, **trước khi chạy**. Đổi gì sau khi đã thấy kết quả phải ghi lại ở mục "Thay đổi sau khi chạy".
 
@@ -193,11 +204,11 @@ Ba cột cuối chấm lại sau khi gộp điều luật trùng chữ (`eval/sc
 | 51 | `minilm` |  | 153/788 | 0,168–0,220 | 0,166 | 0,112 | 0,261 |  | 155 | 0,167 | 0,115 |
 
 Những điểm chính:
-- `aiteam` (baseline chọn trên dev) đạt 715/788 trên test. Ba cấu hình có reranker `aiteamrr` đứng trên nó: `hyb_aiteam+aiteamrr` 731 (30 câu hơn, 14 câu kém, McNemar p = 0,023 chưa hiệu chỉnh), `aiteam+aiteamrr` 726 (26 và 15, p = 0,12). Trên test, rerank `aiteam` bằng `aiteamrr` tăng nDCG@10 thêm 0,020 (CI95 bootstrap ghép cặp 0,007–0,033) và hit@1 (71 câu hơn, 41 câu kém, p = 0,006). Tức là trên test reranker có giúp, rõ nhất ở thứ tự trong top 5; trên 240 câu dev thì không thấy ở full_evidence@5.
+- `aiteam` (baseline chọn trên dev) đạt 715/788 trên test. Không tính bkai, có năm cấu hình đứng trên nó, cả năm đều dùng reranker `aiteamrr` (717 đến 731 câu). Hai cấu hình trong số đó lấy ứng viên từ chính `aiteam`: `hyb_aiteam+aiteamrr` 731 (30 câu hơn, 14 câu kém, McNemar p = 0,023 chưa hiệu chỉnh) và `aiteam+aiteamrr` 726 (26 và 15, p = 0,12). Trên test, rerank `aiteam` bằng `aiteamrr` tăng nDCG@10 thêm 0,020 (CI95 bootstrap ghép cặp 0,007–0,033) và hit@1 (71 câu hơn, 41 câu kém, p = 0,006). Tức là trên test reranker có giúp, rõ nhất ở thứ tự trong top 5; trên 240 câu dev thì không thấy ở full_evidence@5.
 - `aiteam` đứng riêng hơn hybrid của nó (`hyb_aiteam` 685; 57 câu hơn, 27 câu kém, p = 0,001). Gộp BM25 bằng RRF làm hại dense mạnh.
 - `aiteam` hơn pipeline cũ `hyb_minilm+mminilm` (631/788): 104 câu hơn, 20 câu kém, p ≈ 7·10⁻¹⁵; nDCG@10 hơn 0,139.
 - `bge-reranker-v2-m3` vẫn làm `hyb_aiteam` tệ đi (685 → 671) cả khi dùng logit, nên không phải do hoà điểm. Mức này giống bản 1 (671).
-- Mã hoá kho (61.425 điều, T4, FP16): `minilm` 132 s, `bkai` 200–225 s, `e5base` 266 s, `bgem3` và `aiteam` khoảng 758 s. Rerank 30 ứng viên mỗi câu: `aiteamrr` và `bgererank` khoảng 430–530 ms, `mminilm` khoảng 100–135 ms.
+- Mã hoá kho (61.425 điều, T4, FP16): `minilm` 132 s, `bkai` 200–225 s, `e5base` 266 s, `bgem3` và `aiteam` khoảng 758 s. Rerank 30 ứng viên mỗi câu: `aiteamrr` và `bgererank` khoảng 430–530 ms, `mminilm` khoảng 100–135 ms. Riêng ứng viên lấy từ `minilm` thì hai reranker lớn chỉ mất 230–358 ms.
 
 ## Chạy
 
@@ -272,11 +283,15 @@ Nghị định 100/2019/NĐ-CP chiếm 26,1% test (206/788) nhưng chỉ 8,5% tr
 | `hyb_minilm+mminilm` (pipeline cũ) | 631 (0,801) | 485 (0,833) | 0,693 | 0,748 |
 | `bm25` | 596 (0,756) | 432 (0,742) | 0,636 | 0,651 |
 
-Kết luận RQ1 không đổi: ba cấu hình đầu (không tính bkai) vẫn cách nhau 3 câu; `aiteam` vẫn hơn hybrid của nó (khoảng cách còn rộng hơn: 542 so với 500) và hơn pipeline cũ. `aiteam` tăng từ 0,907 lên 0,931 khi bỏ nhóm này, khớp với phân tích lỗi: điều dài của Nghị định 100/2019 là chỗ model đọc 512 token thiệt nhất.
+Kết luận RQ1 không đổi: khi bỏ NĐ 100, ba cấu hình đầu (không tính bkai) chỉ cách nhau 3 câu (545, 545 và 542); `aiteam` vẫn hơn hybrid của nó (khoảng cách còn rộng hơn: 542 so với 500) và hơn pipeline cũ. `aiteam` tăng từ 0,907 lên 0,931 khi bỏ nhóm này, khớp với phân tích lỗi: điều dài của Nghị định 100/2019 là chỗ model đọc 512 token thiệt nhất.
 
 ## Đọc tay các câu trượt (câu con 1c)
 
-Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), xuất bằng [`failures.py`](failures.py): [`results/v2-test/failures-aiteam.md`](results/v2-test/failures-aiteam.md). Bản đọc đầu là của Claude (2026-12-13); **ngày 17/12 Nhân và Huy đọc độc lập cả 50 câu** (bảng ngay dưới). Ghi chú cũ, trước khi có người đọc: phiếu đọc mù cho thành viên (không kèm nhãn AI, có script Cohen's κ) ở [results/v2-test/human-read/](results/v2-test/human-read/); bảng dưới chỉ được thay khi có số của người. Thiết kế ở câu con 1c ghi "người đọc tay 50 câu". Ghi chú 18/12: đến 16/12 chưa ai đọc lại, nhưng ngày 17/12 hai người đã đọc xong (xem dưới); bảng ngay dưới vẫn là phân loại của AI, 12 câu hai người lệch nhau đã có nhóm thống nhất do Claude đề xuất, chủ đề tài chốt 18/12.
+Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), xuất bằng [`failures.py`](failures.py): [`results/v2-test/failures-aiteam.md`](results/v2-test/failures-aiteam.md). Thiết kế ở câu con 1c yêu cầu người đọc tay 50 câu. Việc này diễn ra theo ba bước:
+
+1. **13/12:** Claude đọc và phân loại trước (bảng thứ hai bên dưới, giữ để đối chiếu). Đến 16/12 vẫn chưa có người nào đọc lại.
+2. **17/12:** Nhân và Huy đọc độc lập cả 50 câu trên phiếu không kèm nhãn của AI ([results/v2-test/human-read/](results/v2-test/human-read/)). Bảng ngay dưới là kết quả của hai người.
+3. **18/12:** 12 câu hai người xếp lệch nhau được thống nhất: Claude đề xuất nhóm, chủ đề tài chốt.
 
 **Hai người đọc (17/12/2026).** Nhân (người đọc 1) và Huy (người đọc 2) đọc độc lập cả 50 câu trên [bản toàn văn](results/v2-test/human-read/failures-aiteam-fulltext.md); kết quả ở [phiếu đọc](results/v2-test/human-read/phieu-doc.csv). **Đồng ý 38/50 câu (76%), Cohen's κ = 0,698** (`kappa.py`). Không ai đánh dấu "nhãn gốc sai". Cột `nhom_thong_nhat` (18/12): 12 câu lệch do Claude đề xuất, chủ đề tài chốt 18/12; phân bố sau thống nhất A 16, K 8, D 7, B 6, C 9, M 3, E 1 (xem [README phiếu](results/v2-test/human-read/README.md)). Bảng này thay bảng của Claude khi đưa vào luận văn.
 
@@ -293,7 +308,7 @@ Mẫu 50 trong 73 câu `aiteam` trượt full_evidence@5 trên test (seed 42), x
 
 - **Nhóm A lớn nhất với cả hai người: 15 đến 21 câu trên 50.** Cả 21 câu từng được xếp A đều có điều đúng dài hơn 510 token; 15 câu cả hai cùng xếp A thì 12 câu thuộc Nghị định 100/2019. Người đọc không ghi vị trí đoạn trả lời, nên "đáp án nằm sau token 512" vẫn là suy luận, chưa đo từng câu.
 - **Nhãn đáng ngờ: 7 câu cả hai cùng xếp C** (stt 8, 11, 24, 28, 30, 35, 48), Huy thêm 2 câu (21, 40).
-- **Chỗ lệch chủ yếu quanh nhóm B:** 7/12 câu lệch (sửa 18/12 từ 9/12; ba cặp B–A, ba cặp B–D, một cặp B–K) có một người chọn B (Nhân B, Huy A ở 3 câu; Huy D ở 3 câu; Huy K ở 1 câu). Ranh giới "đúng văn bản, sai điều" với "điều dài" và "cần suy luận" là chỗ phiếu mô tả chưa đủ rõ.
+- **Chỗ lệch chủ yếu quanh nhóm B:** trong 12 câu lệch, 7 câu có một người chọn B. Cả 7 câu đều do Nhân chọn B, còn Huy chọn A ở 3 câu, D ở 3 câu và K ở 1 câu. (Bản trước ngày 18/12 đếm nhầm thành 9 câu.) Ranh giới "đúng văn bản, sai điều" với "điều dài" và "cần suy luận" là chỗ phiếu mô tả chưa đủ rõ.
 - So với phân loại của Claude (bảng dưới, 13/12, trên bản cắt 700 ký tự): Claude xếp 25 câu vào A, nhiều hơn cả hai người; C, M, E gần như trùng số; hai người dùng nhóm K thay cho G. Phân loại từng câu của Claude không được lưu, nên chỉ so được số đếm.
 
 Phân loại của Claude (13/12, giữ để đối chiếu):
@@ -310,6 +325,6 @@ Phân loại của Claude (13/12, giữ để đối chiếu):
 
 Nhận xét:
 - **Theo hai người đọc (17/12, κ = 0,698): nhóm A lớn nhất nhưng là 15–21/50, không phải 25/50**; 7 câu nhãn đáng ngờ cả hai cùng xếp. Các nhận xét dưới đây là của bản đọc bằng Claude.
-- Nhóm A lớn nhất (25/50) và gắn với giới hạn 512 token: phần nói đúng hành vi thường nằm sau token 512 nên bị cắt. _Ghi chú 17/12 (sau audit ngoài): đây là phân loại của Claude trên bản cắt 700 ký tự (45/53 điều đúng bị cắt, ở 42/50 câu), chưa có bằng chứng vị trí token. Đã đếm: 29/50 câu có điều đúng dài hơn 510 token ([gold-token-length.md](results/v2-test/human-read/gold-token-length.md), kernel [anquocc/rq1-fulltext-review](https://www.kaggle.com/code/anquocc/rq1-fulltext-review)); điều bị cắt chưa có nghĩa đoạn trả lời nằm sau token 512. Con số 25/50 chờ người đọc xác nhận trên [bản toàn văn](results/v2-test/human-read/failures-aiteam-fulltext.md)._ Riêng Nghị định 100/2019 chiếm 19/50 câu; tập test có nhiều câu sinh từ từng điểm của cùng một điều dài.
+- Nhóm A lớn nhất (25/50) và gắn với giới hạn 512 token: phần nói đúng hành vi thường nằm sau token 512 nên bị cắt. _Ghi chú 17/12 (sau audit ngoài): đây là phân loại của Claude trên bản cắt 700 ký tự (45/53 điều đúng bị cắt, ở 42/50 câu), chưa có bằng chứng vị trí token. Đã đếm: 29/50 câu có điều đúng dài hơn 510 token ([gold-token-length.md](results/v2-test/human-read/gold-token-length.md), kernel [anquocc/rq1-fulltext-review](https://www.kaggle.com/code/anquocc/rq1-fulltext-review)); điều bị cắt chưa có nghĩa đoạn trả lời nằm sau token 512. Sau đó hai người đọc trên [bản toàn văn](results/v2-test/human-read/failures-aiteam-fulltext.md) chỉ xếp 15 và 21 câu vào nhóm A; vị trí của đoạn trả lời trong từng câu vẫn chưa được ghi lại._ Riêng Nghị định 100/2019 chiếm 19/50 câu; tập test có nhiều câu sinh từ từng điểm của cùng một điều dài.
 - 29/50 câu có mọi điều đúng nằm trong top 30, nên một reranker đọc được nội dung có thể cứu; khớp với việc rerank bằng `aiteamrr` tăng điểm trên test.
 - Nhóm C (7/50) và E (1/50) cho thấy 8/50 câu trượt có thể không phải lỗi của model mà do nhãn chỉ có một điều đúng hoặc do bản trùng.

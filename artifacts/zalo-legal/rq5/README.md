@@ -1,14 +1,20 @@
 # RQ5: Tài liệu doanh nghiệp qua toàn bộ luồng upload
 
-> **Trạng thái 24/12/2026.** Xong phần 1 (7 cấu hình) và phần 2 (rewrite), gồm cả tốc độ trên VPS. Đo thêm model trả phí của Voyage để tham khảo. Chưa làm phần 3 (câu trả lời của LLM). Số đầy đủ: [ket-qua.md](ket-qua.md). Bản tương tác: [dashboard RQ5](https://claude.ai/artifact/EVK7exB2fxaC859AgcpytS).
+> **Trạng thái 25/12/2026.** Xong phần 1 (7 cấu hình) và phần 2 (rewrite), gồm cả tốc độ trên VPS. Đo thêm model trả phí của Voyage để tham khảo. Cấu hình chọn cho server là **D**, theo [luật sửa ngày 25/12/2026](#sửa-luật-chọn-cấu-hình-25122026). Chưa làm phần 3 (câu trả lời của LLM). Số đầy đủ: [ket-qua.md](ket-qua.md). Bản tương tác: [dashboard RQ5](https://claude.ai/artifact/EVK7exB2fxaC859AgcpytS).
+>
+> Trong báo cáo, thư mục này là **RQ3** (xem [bảng đối chiếu](../README.md#đối-chiếu-với-báo-cáo)).
 
 ## Kết quả chính
 
 ![7 cấu hình trên 100 tài liệu: B 0.736, C 0.698, E 0.664, D 0.621, S0 0.599, F 0.526, G 0.453](hinh/tong-quan.svg)
 
-nDCG@10 trên 85 câu có đáp án. Thời gian là median mỗi câu của bước tìm và rerank, chưa gồm LLM, mạng và database.
+Điểm là nDCG@10 trên 85 câu có đáp án: từ 0 đến 1, đoạn đúng đứng càng cao thì điểm càng cao. Thời gian là median mỗi câu của bước tìm và rerank, chưa gồm LLM, mạng và database.
 
-| Mã | Không rewrite | Có rewrite | Hiệu, CI 95% | GPU nhà (s) | CPU nhà (s) | CPU VPS (s) |
+- Mỗi file được cắt thành nhiều đoạn (**chunk**). **Embedding** tìm các đoạn gần câu hỏi. **Reranker** đọc lại 30 đoạn đầu và xếp hạng lại (rerank). **Rewrite** là cho LLM viết lại câu hỏi trước khi tìm.
+- **B** = `aiteam` + `aiteamrr`. **C** = `aiteam` + reranker nhỏ của nhóm. **D** = embedding nhỏ + reranker nhỏ, đều của nhóm. **E** = embedding nhỏ của nhóm + `aiteamrr`. **F** = chỉ `aiteam`. **G** = chỉ embedding nhỏ của nhóm. **S0** = hai model gốc, chưa fine-tune. `aiteam` và `aiteamrr` là embedding và reranker công khai của AITeamVN.
+- **CI 95%** là khoảng tin cậy. Nếu nó chứa 0 thì chưa đủ để kết luận hai bên khác nhau.
+
+| Mã | Không rewrite | Có rewrite | Rewrite thêm, CI 95% | GPU nhà (s) | CPU nhà (s) | CPU VPS (s) |
 |---|---|---|---|---|---|---|
 | B | 0.736 | 0.767 | +0.032 [−0.011; 0.077] | 0.82 | 50.0 | 132.2 |
 | C | 0.698 | 0.738 | +0.040 [0.003; 0.080] | 0.23 | 5.2 | 12.2 |
@@ -21,8 +27,8 @@ nDCG@10 trên 85 câu có đáp án. Thời gian là median mỗi câu của bư
 ![Reranker cộng thêm bao nhiêu điểm trên Zalo và trên tài liệu doanh nghiệp; điểm trước và sau khi bật rewrite](hinh/reranker-rewrite.svg)
 
 - **D so với S0** (so sánh chính, không rewrite): +0.023, CI 95% [−0.051; 0.090]. Dự đoán "D hơn S0" chưa được xác nhận.
-- **Theo luật gốc ở phần 2 thì ra C:** B cao nhất, nhưng CI của B − C chứa 0 ([−0.012; 0.086]) và C nhanh hơn.
-- **Theo luật sửa ngày 25/12/2026 thì ra D:** thêm điều kiện tốc độ upload và tốc độ trả lời trên VPS, vì mã hóa file bằng `aiteam` quá chậm. Luật sửa sau khi đã biết điểm, xem [Sửa luật chọn cấu hình](#sửa-luật-chọn-cấu-hình-25122026).
+- **Luật gốc chọn C:** B cao nhất, nhưng CI của B − C chứa 0 ([−0.012; 0.086]) và C nhanh hơn.
+- **Luật sửa ngày 25/12/2026 chọn D:** thêm điều kiện về tốc độ upload và tốc độ trả lời trên VPS, vì mã hóa file bằng `aiteam` quá chậm. Luật được sửa sau khi đã biết điểm, xem [Sửa luật chọn cấu hình](#sửa-luật-chọn-cấu-hình-25122026).
 - **Rewrite** giúp chủ yếu ở câu teencode, sai chính tả, không dấu. Phần này là thăm dò.
 - Các cột thời gian là lượt không rewrite: GPU 100 câu, CPU 10 câu. B và E dùng cùng reranker và gần bằng nhau trên máy nhà. Trên VPS chúng đo ở hai lúc khác nhau, web chạy cùng lúc, nên đừng kết luận E chậm hơn B. Câu đã viết lại: [questions-rewritten.csv](questions-rewritten.csv).
 
@@ -50,7 +56,7 @@ Mã hóa là đổi chữ thành vector để tìm. Thời gian một câu ghi m
 
 ![nDCG@10, FE@5, hit@1, recall@30 của V2, V1, B, C, D, trước và sau khi bật rewrite](hinh/voyage.svg)
 
-**V1** = `voyage-4-large`. **V2** = V1 + `rerank-3`. Cùng chunk, câu hỏi, pool 100 → 30 và cách chấm như 7 cấu hình, gọi API từ VPS ngày 24/12/2026. **Đo thêm sau khi đã biết điểm 7 cấu hình kia, nên chỉ để tham khảo** và không tham gia luật chọn cấu hình.
+**V1** = `voyage-4-large`. **V2** = V1 + `rerank-3`. Cùng chunk, cùng câu hỏi, cùng cách lấy 100 chunk gần nhất rồi giữ 30, và cùng cách chấm như 7 cấu hình, gọi API từ VPS ngày 24/12/2026. **Đo thêm sau khi đã biết điểm 7 cấu hình kia, nên chỉ để tham khảo** và không tham gia luật chọn cấu hình.
 
 | Mã | Không rewrite | Có rewrite | Rewrite thêm, CI 95% | Hơn D, không rewrite | Hơn D, có rewrite |
 |---|---|---|---|---|---|
@@ -59,7 +65,7 @@ Mã hóa là đổi chữ thành vector để tìm. Thời gian một câu ghi m
 
 - **V2 cao nhất trong 9 cấu hình:** hơn B +0.107 [0.049; 0.167] khi không rewrite, +0.113 [0.053; 0.175] khi có rewrite.
 - **V1 so với B:** chưa kết luận được bên nào hơn, cả khi có và không có rewrite. V1 gom được nhiều đoạn đúng hơn (recall@30 0.974 so với 0.846).
-- **Thời gian mỗi câu từ VPS, gồm đường mạng:** V1 0.36 s. V2 1.7 s nhưng không so được, vì key không gắn thẻ bị giới hạn nên mỗi câu phải xếp hạng lại bằng hai lệnh.
+- **Thời gian mỗi câu từ VPS, gồm đường mạng:** V1 0.36 s. V2 1.7 s, nhưng số này không so được: tài khoản API chưa gắn thẻ thanh toán bị giới hạn tốc độ, nên mỗi câu phải chia bước xếp hạng lại thành hai lệnh.
 - **Mã hóa cả kho:** 151 s tính riêng lúc gọi API, không tính lúc chờ giới hạn. Vector 6.15 MB. VRAM và số tham số không đo được, vì model nằm bên Voyage.
 - **Token:** cả kho khoảng 1.69 triệu token, làm một lần. `rerank-3` khoảng 16.600 token mỗi câu, tức khoảng 0.83 USD cho 1.000 câu theo giá ngày 24/12/2026.
 - Dùng Voyage thì tài liệu và câu hỏi phải gửi cho công ty khác. Bảy cấu hình kia chạy trên máy của nhóm. Bảng đầy đủ: [ket-qua.md](ket-qua.md).
@@ -92,7 +98,7 @@ Mọi cấu hình dùng cùng 3.147 chunk do luồng upload thật tạo ra (512
 
 B đến G giữ mã của bảng độ trễ RQ4. RQ2 và RQ3 dùng seed 42, là bản đã khai báo trên hệ thống.
 
-[`run_retrieval.py`](run_retrieval.py) gọi thẳng `RetrievalService` của `main` (commit `bd9dde3f`): chuẩn hóa số tiền, lấy 100 chunk gần nhất, giữ 30, rerank MaxP. Chỉ bảng vector được thay bằng bản trong bộ nhớ với cùng luật phân quyền. Vì vậy thời gian đo **không gồm** mạng, database và LLM. Phần này không gọi API nào.
+[`run_retrieval.py`](run_retrieval.py) gọi thẳng `RetrievalService` của `main` (commit `bd9dde3f`): chuẩn hóa số tiền, lấy 100 chunk gần nhất, giữ 30, rồi rerank kiểu MaxP: chunk cộng câu hỏi dài hơn 512 token thì chia thành nhiều cửa sổ và lấy điểm cao nhất. Chỉ bảng vector được thay bằng bản trong bộ nhớ với cùng luật phân quyền. Vì vậy thời gian đo **không gồm** mạng, database và LLM. Phần này không gọi API nào.
 
 **Chất lượng** (85 câu có đáp án):
 
@@ -101,7 +107,7 @@ B đến G giữ mã của bảng độ trễ RQ4. RQ2 và RQ3 dùng seed 42, l�
 - **hit@1:** đoạn đứng đầu có chứa bằng chứng không.
 - **recall@30:** số phụ. Tỷ lệ chunk bằng chứng nằm trong top 30.
 
-Hiệu hai cấu hình: bootstrap theo cặp, gom cụm theo tài liệu, CI 95%. Tách thêm PDF có chữ với scan/ảnh.
+Hiệu hai cấu hình: tính trên từng câu rồi lấy mẫu lại 10.000 lần (bootstrap theo cặp) để có CI 95%. Các câu hỏi về cùng tài liệu được lấy cùng nhau (gom cụm theo tài liệu). Báo riêng file có chữ và file scan/ảnh.
 
 **Phần cứng:** tổng thời gian mỗi câu (median, p95); mã hóa câu hỏi; tìm; rerank; số cặp rerank mỗi câu; VRAM đỉnh (không gồm chỉ mục); dung lượng chỉ mục; thời gian mã hóa kho; số tham số. Đo trên GPU (100 câu, FP16) và CPU 4 luồng (10 câu, FP32), từng câu một. Đo thêm trên CPU của VPS (10 câu, 5 luồng như production, web vẫn chạy). Máy chạy là RTX 2060, nên không ghép chung bảng với số T4 của RQ4.
 
@@ -113,13 +119,13 @@ Hiệu hai cấu hình: bootstrap theo cặp, gom cụm theo tài liệu, CI 95%
 2. Mỗi câu được LLM viết lại một lần và lưu lại ([`rewrite.py`](rewrite.py)). Cả 7 cấu hình dùng chung các câu này.
 3. So bật với tắt trên từng cấu hình: bốn chỉ số như phần 1, cùng chunk bằng chứng, bootstrap như trên. Báo riêng nhóm teencode/sai chính tả/không dấu và nhóm viết chuẩn. Có 7 phép so, nên một CI lẻ không chứa 0 chưa đủ để kết luận.
 4. Báo thời gian LLM thêm vào, và số câu bị tách làm hai (tìm hai lần).
-5. Cấu hình cho phần 3: nDCG@10 cao nhất ở phần 1; nếu CI 95% của hiệu với một cấu hình nhanh hơn chứa 0 thì chọn cái nhanh hơn, và ghi rõ là chọn vì tốc độ, không phải "tương đương".
+5. **Luật gốc để chọn cấu hình** cho phần 3 (ghi ngày 23/12/2026, trước khi chạy, commit `88505109`): nDCG@10 cao nhất ở phần 1; nếu CI 95% của hiệu với một cấu hình nhanh hơn chứa 0 thì chọn cái nhanh hơn, và ghi rõ là chọn vì tốc độ, không phải "tương đương".
 
 Phần này được thiết kế sau khi xem điểm phần 1 trên cùng bộ câu hỏi, nên chỉ mang tính thăm dò.
 
 ### Sửa luật chọn cấu hình (25/12/2026)
 
-**Sửa sau khi đã xem điểm và sau khi chạy C trên web.** Luật gốc (mục 5) chỉ xét điểm và thời gian mỗi câu, nên ra C. Khi dùng thật, upload file với embedding `aiteam` quá chậm. Một cấu hình giờ phải đạt cả hai điều kiện dưới đây trên CPU của VPS, rồi mới áp luật gốc cho các cấu hình còn lại:
+**Sửa sau khi đã xem điểm và sau khi chạy C trên web.** Luật gốc (mục 5) chỉ xét điểm và thời gian mỗi câu, nên ra C. Khi dùng thật, upload file với embedding `aiteam` quá chậm. Vì vậy nhóm thêm hai điều kiện, đều đo trên CPU của VPS. Cấu hình không đạt đủ cả hai thì bị loại; các cấu hình còn lại được chọn theo luật gốc:
 
 - **Upload:** ít nhất 90 trên 100 file của bộ này mã hóa xong trong 1 phút. Chưa tính đọc file và OCR.
 - **Trả lời:** tìm và rerank không quá 60 giây mỗi câu (median), vì web phải trả lời xong trong 60 giây.
@@ -130,11 +136,16 @@ Phần này được thiết kế sau khi xem điểm phần 1 trên cùng bộ 
 | multilingual-e5-base gốc | S0 | 1.19 | 15 s | 5.9 phút | 82 / 100 | không |
 | aiteam | B, C, F | 3.11 | 40 s | 15.5 phút | 60 / 100 | không |
 
-E đạt điều kiện upload nhưng mất 172.7 s mỗi câu, nên bị loại ở điều kiện trả lời. Còn lại D (11.0 s) và G (0.14 s). D hơn G 0.168, CI 95% [0.109; 0.226], không chứa 0, nên **chọn D**.
+- **Bị loại vì upload:** B, C, F và S0.
+- **Bị loại vì trả lời chậm:** E (172.7 s mỗi câu). B cũng không đạt điều kiện này (132.2 s).
+- **Còn lại:** D (11.0 s) và G (0.14 s). D hơn G 0.168, CI 95% [0.109; 0.226], không chứa 0, nên **chọn D**.
 
-- Thời gian mỗi file là số chunk của file nhân với tốc độ trung bình của lượt mã hóa cả kho ([`results/vps/encode/`](results/vps/encode/)), không đo riêng từng file.
-- Hai mốc này đặt sau khi đã biết điểm và thời gian, và mốc upload quyết định kết quả: nếu chỉ đòi file điển hình xong trong 1 phút thì `aiteam` đạt và luật vẫn ra C. Vì vậy chọn D là quyết định vận hành, không phải kết quả kiểm định. D kém C 0.077 [0.018; 0.143].
-- [ket-qua.md](ket-qua.md) vẫn ghi theo luật gốc.
+Cần biết khi đọc kết quả này:
+
+- File điển hình là file có số chunk ở giữa (median) trong 100 file. Thời gian mỗi file là số chunk của file nhân với tốc độ trung bình của lượt mã hóa cả kho ([`results/vps/encode/`](results/vps/encode/)), không đo riêng từng file.
+- Hai mốc này đặt sau khi đã biết điểm và thời gian, và mốc upload quyết định kết quả: nếu chỉ đòi file điển hình xong trong 1 phút thì `aiteam` đạt và luật vẫn ra C. Vì vậy chọn D là quyết định vận hành, không phải kết quả kiểm định.
+- Chọn D thì mất điểm: D kém C 0.077 [0.018; 0.143] và kém E 0.043 [0.003; 0.083].
+- [ket-qua.md](ket-qua.md) ghi cả hai luật. Script [`run/export_md.py`](run/export_md.py) vẫn in câu kết luận cũ, chỉ theo luật gốc, nên chạy lại script thì phải sửa lại câu đó.
 
 ## Phần 3: câu trả lời của LLM
 
@@ -153,7 +164,7 @@ E đạt điều kiện upload nhưng mất 172.7 s mỗi câu, nên bị loại
 
 - 100 câu chỉ thấy được chênh lệch lớn. Không kết luận "tương đương" từ việc không thấy khác biệt.
 - Chunk khác cũng chứa đáp án nhưng không phải bằng chứng đã chọn vẫn bị tính là 0. Điểm có thể thấp hơn thực tế, và mức thiệt của mỗi cấu hình có thể khác nhau.
-- Không có kappa cho độ liên quan của từng đoạn.
+- Không đo mức đồng ý giữa người chấm (kappa) về việc từng đoạn có liên quan hay không.
 - 5 câu phân quyền chỉ để phát hiện lỗi, không chứng minh an toàn.
 - Tài liệu lấy từ cơ quan nhà nước, Odoo và Wikimedia, không phải của doanh nghiệp tư nhân. PPTX, XLSX, CSV và phần lớn bản scan được dựng lại từ trang web.
 - S0 dùng e5-base, D dùng e5-small, nên hai bên khác cả cỡ model chứ không chỉ khác fine-tune.
@@ -168,6 +179,8 @@ E đạt điều kiện upload nhưng mất 172.7 s mỗi câu, nên bị loại
 - [ ] Cách chốt một cấu hình cho phần 2 và 3
 - [x] Chấm bằng bằng chứng đã duyệt, không chấm tay (23/12/2026, trước khi tính điểm)
 - [x] Dự đoán (23/12/2026, ghi trước khi chạy và trước khi có nhãn): **D hơn S0** ở nDCG@10
+
+Ghi chú 25/12/2026: ba ô đầu chưa từng được đánh dấu. Nội dung của chúng đã có trong bản thiết kế commit trước khi chạy (`88505109`, 23/12/2026). Sau khi biết điểm, nhóm đổi hai chỗ: phần 2 chạy cả 7 cấu hình (23/12), và luật chọn cấu hình có thêm hai điều kiện (25/12).
 
 ## Code và kết quả đã lưu
 

@@ -55,6 +55,8 @@ File ở [`files/`](files/), danh mục ở [documents.csv](documents.csv), gi�
 
 ## 4. Khóa rồi mới chạy
 
+> **Ghi chú 25/12/2026.** Phần 1 không chấm tay, nên không có `labels.csv`: máy chấm bằng [evidence.json](evidence.json). CI 95% lấy mẫu lại theo nhóm câu hỏi cùng tài liệu, không theo từng câu. Câu cuối của mục này về recall chỉ đúng khi chấm tay.
+
 Commit `questions.csv` và `labels.csv` trước khi xem điểm. SHA-256 của tài liệu đã có trong `documents.csv`. Sau đó chỉ sửa lỗi nhãn rõ ràng và ghi lại lý do.
 
 Báo cáo: recall@30, nDCG@10 kèm khoảng tin cậy 95% (bootstrap theo câu hỏi); độ đúng của câu trả lời và trích dẫn; tỷ lệ từ chối đúng ở `none`; số lần lộ thông tin ở `forbidden`. Tách riêng nhóm PDF có chữ và nhóm scan.

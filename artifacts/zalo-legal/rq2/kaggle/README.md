@@ -1,6 +1,12 @@
 # Kaggle (T4) cho RQ2
 
-**Grid 2026-12-12 (AITeamVN, xem `../README.md` mục "Thay đổi sau khi chạy"):** một kernel mỗi ô, `grid.sh <lr> <skip-top> <seed> <thư mục tạm> push` (slug `zalo-rq2-aiteam-lr<lr>-skip<k>-s<seed>`, dấu chấm đổi thành gạch). Kaggle cấp 2×T4 → batch toàn cục 64. Mỗi ô ~4–9 giờ (dừng sớm), nên một ô một kernel cho dưới 11 giờ. Model khác: `MODEL=bgem3 grid.sh ...`. **2026-12-12:** trước khi push kernel tiếp theo (các ô grid còn lại, seed 43/44, bge-m3) phải đưa code mới lên dataset (`make_code_dataset.sh ... version`): kernel đọc bản mới nhất của dataset lúc push. Kernel đang chạy không bị ảnh hưởng: `run_kernel.py` chép code sang `/tmp/src` ngay khi bắt đầu, trước smoke. **2026-12-13:** seed 43/44 chạy hai seed một kernel bằng `pair.sh <lr> <skip-top> <seedA> <seedB> <thư mục tạm> push` (slug `zalo-rq2-<model>-lr<lr>-skip<k>-s<A>s<B>`), xem `../README.md` mục 6. Phần dưới là lượt đầu (2026-12-11).
+**Dò lưới siêu tham số (grid), 2026-12-12** (AITeamVN, xem [`../README.md`](../README.md) mục "Thay đổi sau khi chạy"): một kernel cho mỗi ô, tức mỗi tổ hợp learning rate, skip-top và seed. Lệnh: `grid.sh <lr> <skip-top> <seed> <thư mục tạm> push` (slug `zalo-rq2-aiteam-lr<lr>-skip<k>-s<seed>`, dấu chấm đổi thành gạch). Kaggle cấp 2×T4 → batch toàn cục 64. Mỗi ô ~4–9 giờ (dừng sớm), nên một ô một kernel cho dưới 11 giờ. Model khác: `MODEL=bgem3 grid.sh ...`.
+
+**Đưa code mới lên trước khi chạy tiếp (2026-12-12).** Trước khi push kernel tiếp theo (các ô grid còn lại, seed 43/44, bge-m3) phải đưa code mới lên dataset (`make_code_dataset.sh ... version`): kernel đọc bản mới nhất của dataset lúc push. Kernel đang chạy không bị ảnh hưởng: `run_kernel.py` chép code sang `/tmp/src` ngay khi bắt đầu, trước bước chạy thử (smoke).
+
+**Seed 43 và 44 (2026-12-13)** chạy chung một kernel, mỗi seed một GPU, bằng `pair.sh <lr> <skip-top> <seedA> <seedB> <thư mục tạm> push` (slug `zalo-rq2-<model>-lr<lr>-skip<k>-s<A>s<B>`), xem [`../README.md`](../README.md) mục 6 của phần "Thay đổi sau khi chạy".
+
+## Lượt đầu (2026-12-11)
 
 Hai kernel riêng tư, GPU T4, có Internet (tải model từ Hugging Face, đã ghim revision). Mỗi kernel chạy `--smoke` trước (vài phút, bắt lỗi thư viện), rồi chạy thật. Chỉ train + dev; không tải test.
 
@@ -9,7 +15,7 @@ Hai kernel riêng tư, GPU T4, có Internet (tải model từ Hugging Face, đã
 | `nguynhonggiahuy/zalo-rq2-a-bgem3` | `bgem3` | ~2–3 giờ |
 | `nguynhonggiahuy/zalo-rq2-b-aiteam-e5` | `aiteam`, `e5base` | ~3–4 giờ |
 
-Ước tính: điều luật dài trung vị 216 token, trung bình 261 (cắt ở 512); 19% dài hơn 512. Một lần mã hoá kho bằng model lớn trên T4 FP16 khoảng 15 phút; mỗi model cần 4 lần (model nền dùng chung cho đào negative và dev, 3 checkpoint). BM25 của 2.153 câu train ~0,5 giây/câu (CPU, chạy một lần mỗi kernel). Xa giới hạn 12 giờ.
+Ước tính trước khi chạy (số đo sau này: trung vị 223 token, 17,6% điều dài hơn 510 token, xem thí nghiệm F trong [`../README.md`](../README.md)): điều luật dài trung vị 216 token, trung bình 261 (cắt ở 512); 19% dài hơn 512. Một lần mã hoá kho bằng model lớn trên T4 FP16 khoảng 15 phút; mỗi model cần 4 lần (model nền dùng chung cho đào negative và dev, 3 checkpoint). BM25 của 2.153 câu train ~0,5 giây/câu (CPU, chạy một lần mỗi kernel). Xa giới hạn 12 giờ.
 
 ```bash
 export $(grep -E '^KAGGLE_API_TOKEN=' .env | xargs)

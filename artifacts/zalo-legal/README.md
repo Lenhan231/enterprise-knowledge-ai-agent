@@ -1,6 +1,14 @@
 # Zalo Legal: truy hồi nhỏ, fine-tune embedding và reranker
 
-> **ĐÓNG BĂNG 17/12/2026 (FREEZE).** Mọi thí nghiệm RQ1–RQ4 đã dừng. Số trong báo cáo lấy từ thư mục này ở trạng thái commit freeze cuối 18/12/2026 (commit chứa dòng này; hash xem `git log -- artifacts/zalo-legal/README.md`); mốc đóng băng gốc là `3628773`. Sau mốc đó chỉ có ba nhóm thay đổi, không đổi số chính của RQ1, RQ3, RQ4: (1) 17/12, người đọc thứ hai (Huy) hoàn tất phiếu đọc tay 50 câu trượt của RQ1, đồng ý 38/50, κ = 0,698; (2) 18/12, thống nhất 12 câu lệch của phiếu đọc tay; (3) RQ2 chấm lại G + BM25 hybrid với đủ top-100 điểm dense (w = 0,3 chọn trên dev), thêm báo cáo test đã khoá ([rq2/README.md](rq2/README.md)). Không chạy thêm, không sửa kết quả; chỉ được thêm ghi chú hoặc sửa lỗi chữ, và phải ghi ngày. Không còn việc mở: 12 câu hai người đọc lệch nhau đã có nhóm thống nhất (cột `nhom_thong_nhat` của [phiếu](rq1/results/v2-test/human-read/)): Claude đề xuất, chủ đề tài chốt ngày 18/12/2026. Các mục "nếu mở lại" trong [tasks/README.md](tasks/README.md) chỉ ghi là hạn chế.
+> **ĐÓNG BĂNG 17/12/2026 (FREEZE).** Mọi thí nghiệm RQ1–RQ4 đã dừng. Số của RQ1–RQ4 trong báo cáo lấy từ thư mục này ở trạng thái commit freeze cuối 18/12/2026 (`9bf7148b`); mốc đóng băng gốc là `3628773`. Sau mốc gốc chỉ có ba nhóm thay đổi, không đổi số chính của RQ1, RQ3, RQ4:
+>
+> 1. 17/12: người đọc thứ hai (Huy) hoàn tất phiếu đọc tay 50 câu trượt của RQ1, đồng ý 38/50, κ = 0,698.
+> 2. 18/12: thống nhất 12 câu hai người đọc lệch nhau. Claude đề xuất, chủ đề tài chốt (cột `nhom_thong_nhat` của [phiếu](rq1/results/v2-test/human-read/)).
+> 3. RQ2 chấm lại G + BM25 hybrid với đủ top-100 điểm dense (w = 0,3 chọn trên dev), thêm báo cáo test đã khoá ([rq2/README.md](rq2/README.md)).
+>
+> Không chạy thêm, không sửa kết quả; chỉ được thêm ghi chú hoặc sửa lỗi chữ, và phải ghi ngày. Không còn việc mở. Các mục "nếu mở lại" trong [tasks/README.md](tasks/README.md) chỉ ghi là hạn chế.
+>
+> _Ghi chú 25/12/2026:_ hai thư mục được thêm sau mốc đóng băng, để riêng và không đổi số RQ1–RQ4: [`extra-voyage/`](extra-voyage/README.md) (thí nghiệm bổ sung, 19–24/12) và [`rq5/`](rq5/README.md) (tài liệu doanh nghiệp, từ 22/12). Đoạn này được tách dòng cho dễ đọc và ghi rõ hash của commit freeze cuối; nội dung giữ nguyên.
 
 Ba câu đầu dùng dữ liệu công khai Zalo Legal. RQ4 kết hợp hai thành phần đã fine-tune, đánh giá trên Zalo Legal, rồi kiểm tra cấu hình đã chốt đó trên 7 bộ dữ liệu công khai khác nguồn: văn bản luật ALQAC và ba miền ngoài luật (chăm sóc khách hàng, giáo dục, y tế). Không train thêm trên các bộ này.
 
@@ -10,7 +18,50 @@ Ba câu đầu dùng dữ liệu công khai Zalo Legal. RQ4 kết hợp hai thà
 | RQ2 | Fine-tune embedding trên tập train Zalo có hơn dense và hybrid công khai tốt nhất của RQ1 không? | [`rq2/`](rq2/README.md) (đóng băng 17/12; G + BM25 hybrid chấm lại sau mốc đóng băng) |
 | RQ3 | Thêm reranker có cải thiện truy hồi trên cùng pool `aiteam` không? Reranker nhỏ sau chưng cất gần tới mức nào so với reranker lớn về chất lượng và độ trễ? | [`rq3/`](rq3/README.md) (đóng băng 2026-12-13; chấm lại MaxP trên dev ngày 17/12) |
 | RQ4 | Embedding RQ2 và reranker RQ3 có cộng dồn không, và pipeline nhỏ sau chưng cất có giữ được chất lượng khi chuyển sang văn bản luật khác nguồn (ALQAC) và các miền ngoài luật không? | [`rq4/`](rq4/README.md) (đã chạy 15–16/12, audit và đóng băng 16/12; ngoài Zalo: 7 bộ công khai, 3 seed) |
-| RQ5 | Khi tài liệu doanh nghiệp nhiều định dạng đi qua luồng upload thật, thứ hạng các cấu hình ở RQ1–RQ4 có còn giữ không, và hệ thống trả lời đúng, có nguồn, đúng quyền tới mức nào? | [`rq5/`](rq5/README.md) (bản nháp, thêm 22/12/2026 sau mốc đóng băng; không dùng dữ liệu Zalo, không đổi số RQ1–RQ4; chưa có kết quả) |
+| RQ5 | Khi tài liệu doanh nghiệp nhiều định dạng đi qua luồng upload thật, thứ hạng các cấu hình ở RQ1–RQ4 có còn giữ không, và hệ thống trả lời đúng, có nguồn, đúng quyền tới mức nào? | [`rq5/`](rq5/README.md) (thêm 22/12/2026 sau mốc đóng băng; không dùng dữ liệu Zalo, không đổi số RQ1–RQ4; đã có kết quả tìm kiếm của 7 cấu hình và bước viết lại câu hỏi, chưa chấm câu trả lời của LLM; cập nhật 25/12) |
+
+Thư mục khác: [`eval/`](eval/README.md) là code chấm chung, [`extra-voyage/`](extra-voyage/README.md) là thí nghiệm bổ sung sau đóng băng (so với Voyage, độ trễ, BM25), [`tasks/`](tasks/README.md) là danh sách việc rà soát 17/12.
+
+## Đối chiếu với báo cáo
+
+_Thêm 25/12/2026._ Báo cáo gộp năm câu hỏi của repo thành phần chọn baseline và ba câu hỏi. Repo giữ số cũ, nên cùng một số có thể chỉ hai việc khác nhau.
+
+| Thư mục trong repo | Trong báo cáo |
+|---|---|
+| `rq1` | Phần chọn baseline, không đánh số |
+| `rq2` | RQ1, phần embedding nhỏ |
+| `rq3` | RQ1, phần reranker nhỏ |
+| `rq4` | RQ1, phần ghép hai model nhỏ; và RQ2, các bộ dữ liệu khác |
+| `rq5` | RQ3, tài liệu doanh nghiệp và cấu hình cho server |
+| `extra-voyage` | Số đo bổ sung cho RQ2 và RQ3 |
+
+## Từ và ký hiệu dùng chung
+
+_Thêm 25/12/2026._
+
+- **Embedding (dense):** đổi câu hỏi và văn bản thành vector, rồi tìm văn bản gần câu hỏi nhất. **BM25:** tìm theo từ trùng nhau. **Hybrid** (tên bắt đầu bằng `hyb_`): gộp hai cách trên. **Reranker:** đọc lại các văn bản đầu bảng (thường là 30) và xếp hạng lại.
+- **`aiteam`**, **`aiteamrr`:** embedding và reranker công khai của AITeamVN, 568 triệu tham số mỗi model.
+- **"RQ2" và "RQ3" trong tên cấu hình** là hai model nhỏ của nhóm: embedding e5-small train ở RQ2 và reranker mMiniLM train ở RQ3. "RQ2 + RQ3" là dùng cả hai.
+- **Chưng cất:** model nhỏ ("trò") học theo điểm của model lớn ("thầy").
+- **512:** chỉ đọc 512 token đầu của văn bản. **MaxP:** cắt văn bản dài thành nhiều cửa sổ 512 token gối nhau, lấy điểm của cửa sổ cao nhất.
+- **nDCG@10** (từ 0 đến 1): điều đúng đứng càng cao trong top 10 thì điểm càng cao. **FE@5** (full_evidence@5): số câu, hoặc tỷ lệ câu, có đủ mọi điều đúng trong top 5. **hit@1:** kết quả đứng đầu có đúng không. **recall@30:** tỷ lệ điều đúng nằm trong top 30.
+- **CI95:** khoảng tin cậy 95%. Khoảng của một hiệu số chứa 0 nghĩa là chưa đủ để kết luận hai bên khác nhau, không có nghĩa là hai bên bằng nhau. **CI theo cụm:** các câu hỏi chung điều luật được tính thành một nhóm. **Holm:** cách chỉnh p khi so nhiều cặp cùng lúc. **TOST ±0,03:** phép thử "tương đương", chỉ đạt khi cả khoảng tin cậy 90% nằm trong ±0,03.
+- **seed 42, 43, 44** (viết tắt s42, s43, s44): ba lần train cùng cấu hình. **κ (kappa):** mức đồng ý giữa hai người đọc, đã trừ phần trùng ngẫu nhiên.
+
+Các mã cấu hình dùng ở `extra-voyage` và `rq5`:
+
+| Mã | Embedding | Reranker |
+|---|---|---|
+| A | `aiteam`, 512 token đầu | `aiteamrr`, 512 token đầu |
+| B | `aiteam` | `aiteamrr` |
+| C | `aiteam` | RQ3 |
+| D | RQ2 | RQ3 |
+| E | RQ2 | `aiteamrr` |
+| F | `aiteam` | không |
+| G | RQ2 | không |
+| S0 | multilingual-e5-base gốc | mMiniLM gốc |
+
+Trừ A, văn bản dài được đọc bằng MaxP. Ở `rq2/`, các chữ C, F, G là tên thí nghiệm, không phải mã trong bảng này. Embedding "RQ2" ở đây là model của thí nghiệm G (c).
 
 Thư mục `../trunglam/` giữ nguyên, phần RQ1 ở đó đã đóng băng. Code ở đây chỉ import lại các hàm của `../trunglam/rq1/` (BM25, RRF, rerank, chấm điểm), không sửa chúng.
 

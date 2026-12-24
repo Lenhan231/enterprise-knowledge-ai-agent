@@ -106,3 +106,10 @@ Phần này được thiết kế sau khi xem điểm phần 1 trên cùng bộ 
 - [ ] Cách chốt một cấu hình cho phần 2 và 3
 - [x] Chấm bằng bằng chứng đã duyệt, không chấm tay (23/12/2026, trước khi tính điểm)
 - [x] Dự đoán (23/12/2026, ghi trước khi chạy và trước khi có nhãn): **D hơn S0** ở nDCG@10
+
+## Code và kết quả đã lưu
+
+- [`results/`](results/): thời gian và khóa model của từng lượt (`*.meta.json`), điểm phần 1 (`home/scores.json`), điểm phần 2 (`home-rewrite/rewrite-vs-off.json`). `home` là máy nhà, `vps` là VPS; đuôi `-rewrite` là lượt có rewrite.
+- [`run/`](run/): script đã dùng. `real.sh`, `rewrite.sh`, `rewrite-cpu.sh` chạy trên máy nhà; `vps-setup.sh`, `vps-cpu.sh` chạy trên VPS; `compare_rewrite.py` so tắt và bật rewrite; `export*.py` tạo `ket-qua.md`; `dash/` là dashboard; `slides/` là 3 slide RQ5.
+- Đường dẫn trong các file `.sh` là của máy đã chạy, cần sửa trước khi dùng. Các file `.py` chạy từ thư mục làm việc có `run/real`, `run/real-rewrite`.
+- **Không** có trong repo: file chunk, thứ hạng từng câu (`*.jsonl`) và model. Muốn chấm lại từ đầu thì phải chạy lại `run_retrieval.py`.

@@ -1,0 +1,49 @@
+{
+ "key": {
+  "chunks": "4810e97f0ad56f5c294d669288189a5d1a54d55f869187cbb35cc7e67abdf6e5",
+  "documents": "df7299824dd74d86c20adc2177d53e9782cc2fe9a1b195066ccc0aef6d64339f",
+  "questions": "8a51dd96dd8256eda4cc98b7e94f3254e175d71c703374eed36aee1a14a07d70",
+  "config": "S0",
+  "device": "cuda",
+  "limit": null,
+  "embedding": [
+   "intfloat/multilingual-e5-base",
+   "d128750597153bb5987e10b1c3493a34e5a4502a"
+  ],
+  "reranker": [
+   "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+   "1427fd652930e4ba29e8149678df786c240d8825"
+  ]
+ },
+ "questions": 100,
+ "index": {
+  "chunks": 3147,
+  "dim": 768,
+  "encode_s": 20.6,
+  "index_fp16_mb": 4.61,
+  "peak_gpu_mb_encode": 705
+ },
+ "params_m": 395.7,
+ "time": {
+  "total": {
+   "median_ms": 215.1,
+   "p95_ms": 257.6
+  },
+  "embed": {
+   "median_ms": 11.2,
+   "p95_ms": 19.9
+  },
+  "search": {
+   "median_ms": 1.8,
+   "p95_ms": 4.8
+  },
+  "rerank": {
+   "median_ms": 200.7,
+   "p95_ms": 238.6
+  }
+ },
+ "pairs_per_question": 60.0,
+ "peak_gpu_mb_query": 799,
+ "machine": "NVIDIA GeForce RTX 2060",
+ "torch": "2.14.0+cu130"
+}

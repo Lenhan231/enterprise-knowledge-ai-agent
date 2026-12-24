@@ -1,0 +1,49 @@
+{
+ "key": {
+  "chunks": "4810e97f0ad56f5c294d669288189a5d1a54d55f869187cbb35cc7e67abdf6e5",
+  "documents": "df7299824dd74d86c20adc2177d53e9782cc2fe9a1b195066ccc0aef6d64339f",
+  "questions": "5cc7e157683a5db3c3abcd078af00efb78f6a489a9e794cb45cc077106f88bf2",
+  "config": "D",
+  "device": "cpu",
+  "limit": 10,
+  "embedding": [
+   "~/capstone-work/rq5/run/m/zalo-legal-e5small/s42",
+   null
+  ],
+  "reranker": [
+   "~/capstone-work/rq5/run/m/kaggle-rq3/notebooks/ltrngnhn/zalo-rq3-test/output/versions/1/7_distill-seed42/best",
+   null
+  ]
+ },
+ "questions": 10,
+ "index": {
+  "chunks": 3147,
+  "dim": 384,
+  "encode_s": 12.5,
+  "index_fp16_mb": 2.3,
+  "peak_gpu_mb_encode": 311
+ },
+ "params_m": 235.3,
+ "time": {
+  "total": {
+   "median_ms": 5050.4,
+   "p95_ms": 5231.7
+  },
+  "embed": {
+   "median_ms": 34.1,
+   "p95_ms": 97.7
+  },
+  "search": {
+   "median_ms": 5.4,
+   "p95_ms": 12.1
+  },
+  "rerank": {
+   "median_ms": 5017.5,
+   "p95_ms": 5127.8
+  }
+ },
+ "pairs_per_question": 60.0,
+ "peak_gpu_mb_query": null,
+ "machine": "CPU, 4 threads",
+ "torch": "2.14.0+cu130"
+}

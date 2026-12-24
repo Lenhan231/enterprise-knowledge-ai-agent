@@ -13,7 +13,7 @@ from huggingface_hub import InferenceClient
 
 load_dotenv()
 
-from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL, E5_STYLE_MODELS, REVISIONS
+from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL, DIMENSIONS, E5_STYLE_MODELS, REVISIONS
 
 EMBEDDING_MAX_SEQUENCE_LENGTH = int(os.getenv("EMBEDDING_MAX_SEQUENCE_LENGTH", "512"))
 EMBEDDING_BACKEND = os.getenv("EMBEDDING_BACKEND", "local").strip().lower()
@@ -47,8 +47,9 @@ class RemoteEmbeddings(Embeddings):
     def embed_documents(self, texts):
         from core.services.client import post
         vectors = []
-        for start in range(0, len(texts), 32):
-            batch = texts[start:start + 32]
+        # The largest model takes about 2.6 s a passage on the server, and a question waits for the batch before it.
+        for start in range(0, len(texts), 8):
+            batch = texts[start:start + 8]
             result = post(os.environ["EMBEDDINGS_URL"], "/embed", {"texts": batch, "model_name": self.model_name})["vectors"]
             if len(result) != len(batch):
                 raise ValueError("Embedding service returned the wrong vector count")
@@ -68,7 +69,7 @@ def _load_backend(model_name: str, backend_name: str = EMBEDDING_BACKEND) -> Emb
 
         token = os.getenv("HUGGINGFACE_API_KEY")
         options = {"model_kwargs": {"token": token}} if token else {}
-        if model_name in E5_STYLE_MODELS:
+        if model_name in DIMENSIONS:
             if model_name in REVISIONS:
                 options.setdefault("model_kwargs", {})["revision"] = REVISIONS[model_name]
             options["encode_kwargs"] = {"normalize_embeddings": True}
@@ -105,7 +106,8 @@ class EmbeddingService(Embeddings):
         backend_name: str = EMBEDDING_BACKEND,
     ) -> None:
         self.model_name = model_name
-        self.max_sequence_length = EMBEDDING_MAX_SEQUENCE_LENGTH - (4 if model_name in E5_STYLE_MODELS else 0)
+        # The chunker gives these 4 tokens back when it works out the window, so every model here reserves them.
+        self.max_sequence_length = EMBEDDING_MAX_SEQUENCE_LENGTH - (4 if model_name in DIMENSIONS else 0)
         self.backend_name = backend_name
         self._backend = backend if backend is not None else _shared_backend(model_name, backend_name)
 
@@ -118,13 +120,13 @@ class EmbeddingService(Embeddings):
         return self._normalize([self._backend.embed_query(text)])[0]
 
     def _normalize(self, vectors):
-        if self.model_name not in E5_STYLE_MODELS:
+        if self.model_name not in DIMENSIONS:
             return vectors
         import numpy as np
         if not vectors:
             return []
         values = np.asarray(vectors, dtype=np.float32)
-        dimension = E5_STYLE_MODELS[self.model_name]
+        dimension = DIMENSIONS[self.model_name]
         if values.ndim != 2 or values.shape[1] != dimension or not np.isfinite(values).all():
             raise ValueError(f"{self.model_name} requires finite {dimension}-dimensional vectors")
         norms = np.linalg.norm(values, axis=1, keepdims=True)

@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 from core.database import search_settings
 from core.database.connection_limit import close_database_connection, connect_database
 from core.embeddings.embedding_service import EmbeddingService
+from core.embeddings.settings import DIMENSIONS
 
 _log = logging.getLogger(__name__)
 BATCH = 4
@@ -89,6 +90,13 @@ def _embed(service, texts: list[str]) -> list[list[float]]:
 def _switch(connection, model: str) -> None:
     items = list(_vectors.items())
     with connection.transaction(), connection.cursor() as cursor:
+        stored = cursor.execute("""SELECT atttypmod FROM pg_attribute WHERE attname = 'embedding'
+                                   AND attrelid = 'public.document_chunks'::regclass""").fetchone()[0]
+        size = DIMENSIONS.get(model, stored)
+        resize = size != stored
+        if resize:  # the index needs a fixed size, and the column has to hold both sizes during the update
+            cursor.execute("DROP INDEX IF EXISTS public.document_chunks_embedding_hnsw_idx")
+            cursor.execute("ALTER TABLE public.document_chunks ALTER COLUMN embedding TYPE vector")
         for start_at in range(0, len(items), 200):
             batch = items[start_at:start_at + 200]
             cursor.execute(
@@ -102,6 +110,10 @@ def _switch(connection, model: str) -> None:
                           WHERE metadata->>'embedding_model' IS DISTINCT FROM %s""", (model,))
         if left := cursor.fetchone()[0]:
             raise RuntimeError(f"{left} passages were indexed by another server during the switch")
+        if resize:
+            cursor.execute(f"ALTER TABLE public.document_chunks ALTER COLUMN embedding TYPE vector({size})")
+            cursor.execute("""CREATE INDEX document_chunks_embedding_hnsw_idx
+                              ON public.document_chunks USING hnsw (embedding vector_cosine_ops)""")
         search_settings.save_embedding_model(cursor, model, datetime.now(timezone.utc).isoformat())
     search_settings.forget()
 
@@ -201,16 +213,18 @@ def page(offset: int, limit: int) -> dict:
                FROM public.document_chunks""").fetchone()
         rows = connection.execute(
             """SELECT c.id, c.metadata->>'document_id', coalesce(d.title, c.document_name), c.chunk_index,
-                      left(c.content, 240), (c.embedding::real[])[1:16], c.status IS DISTINCT FROM 'disabled'
+                      left(c.content, 240), (c.embedding::real[])[1:16], c.status IS DISTINCT FROM 'disabled',
+                      vector_dims(c.embedding)
                FROM public.document_chunks c LEFT JOIN public.documents d ON d.document_id = c.metadata->>'document_id'
                ORDER BY c.metadata->>'document_id', c.chunk_index LIMIT %s OFFSET %s""", (limit, offset)).fetchall()
     finally:
         close_database_connection(connection)
     chunks = []
-    for chunk_id, document_id, title, index, text, vector, enabled in rows:
+    for chunk_id, document_id, title, index, text, vector, enabled, _ in rows:
         new = _vectors.get(chunk_id)
         chunks.append({"document_id": document_id, "title": title, "chunk_index": index, "text": text,
                        "enabled": enabled, "is_new": new is not None,
                        "vector": [round(float(x), 3) for x in (vector if new is None else new[:16])]})
     return {"total": total, "documents": documents, "offset": offset, "chunks": chunks,
+            "dimensions": rows[0][-1] if rows else 0,
             "supabase_url": _supabase_table(table_id)}

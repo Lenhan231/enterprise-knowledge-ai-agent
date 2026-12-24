@@ -8,17 +8,21 @@ from fastapi.testclient import TestClient
 from core.agents.knowledge.rag_service import RAGService
 from core.database import search_settings
 from core.embeddings import reembedding
-from core.embeddings.settings import E5_MODEL, E5_SMALL_LEGAL_MODEL, E5_SMALL_MODEL, embedding_models
+from core.embeddings.settings import AITEAM_MODEL, DIMENSIONS, E5_MODEL, E5_SMALL_LEGAL_MODEL, E5_SMALL_MODEL, embedding_models
 from core.retrieval import retrieval_log
 
 
 class FakeDatabase:
     """Two passages, and a third that is indexed while the first pass runs."""
 
-    def __init__(self, left=0):
-        self.reads, self.left, self.updates = 0, left, []
+    def __init__(self, left=0, size=1):
+        self.reads, self.left, self.updates, self.size, self.schema = 0, left, [], size, []
 
     def execute(self, sql, parameters=()):
+        if "atttypmod" in sql:
+            return SimpleNamespace(fetchone=lambda: (self.size,))
+        if sql.startswith(("DROP", "ALTER", "CREATE")):
+            self.schema.append((len(self.updates), " ".join(sql.split())))
         if "SELECT id, content" in sql:
             self.reads += 1
             rows = [(1, "a"), (2, "b"), (3, "c")][:1 + self.reads]
@@ -43,6 +47,7 @@ def run(database, embed):
          patch.object(reembedding, "close_database_connection"), \
          patch.object(reembedding, "EmbeddingService", return_value=service), \
          patch.object(reembedding.time, "sleep"), \
+         patch.dict(DIMENSIONS, {"new": 1}), \
          patch.object(search_settings, "save_embedding_model") as save:
         reembedding._state.update(running=True, done=0, total=0, model="new", error="", chunks=None)
         reembedding._run("new")
@@ -59,6 +64,20 @@ def test_every_passage_is_switched_together_with_the_model():
                                     "chunks": None}
 
 
+def test_a_model_of_another_size_resizes_the_column_around_the_update():
+    database = FakeDatabase()
+    run(database, lambda texts: [[1.0] for _ in texts])
+    assert not database.schema  # the same size: nothing to change
+    database = FakeDatabase(size=384)
+    save = run(database, lambda texts: [[1.0] for _ in texts])
+    assert [(after, sql.split(" ON ")[0]) for after, sql in database.schema] == [
+        (0, "DROP INDEX IF EXISTS public.document_chunks_embedding_hnsw_idx"),
+        (0, "ALTER TABLE public.document_chunks ALTER COLUMN embedding TYPE vector"),
+        (1, "ALTER TABLE public.document_chunks ALTER COLUMN embedding TYPE vector(1)"),
+        (1, "CREATE INDEX document_chunks_embedding_hnsw_idx")]
+    save.assert_called_once()
+
+
 def test_a_failure_leaves_the_old_vectors_and_model():
     database = FakeDatabase()
     save = run(database, MagicMock(side_effect=RuntimeError("service down")))
@@ -68,9 +87,9 @@ def test_a_failure_leaves_the_old_vectors_and_model():
     assert not save.called and reembedding.status()["error"]
 
 
-def test_only_models_with_the_stored_vector_size_are_offered():
+def test_only_known_models_are_offered():
     with patch("core.embeddings.settings.DEFAULT_EMBEDDING_MODEL", E5_SMALL_LEGAL_MODEL):
-        assert set(embedding_models()) == {E5_SMALL_LEGAL_MODEL, E5_SMALL_MODEL}
+        assert set(embedding_models()) == {E5_SMALL_LEGAL_MODEL, E5_SMALL_MODEL, AITEAM_MODEL}
         with patch.object(search_settings, "_saved", return_value={"embedding_model": E5_SMALL_MODEL}):
             assert search_settings.embedding_model() == E5_SMALL_MODEL
     with patch("core.embeddings.settings.DEFAULT_EMBEDDING_MODEL", E5_MODEL), \

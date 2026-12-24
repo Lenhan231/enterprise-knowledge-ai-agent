@@ -1860,6 +1860,7 @@ function renderAgentMonitoring(data) {
 const RETRIEVAL_MODEL_NAMES = {
   "zalo-legal-e5small/s42": "e5-small distill (nhóm, RQ2)",
   "intfloat/multilingual-e5-small": "e5-small gốc",
+  "AITeamVN/Vietnamese_Embedding": "AITeam Vietnamese",
   "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1": "mMiniLM gốc",
   "zalo-legal-mminilm/s42": "mMiniLM distill (nhóm, RQ3)",
 };
@@ -1993,7 +1994,7 @@ function showPipeline() {
   const jobShare = () => `${Math.floor(100 * job.done / (job.total || 1))}%`;
   const reranking = rerank_top !== 0;
   const { job, total, model, models } = vectorData || {};
-  const modelName = models?.find((item) => item.id === model)?.label.replace("distilled (RQ2)", "RQ2") || "";
+  const modelName = models?.find((item) => item.id === model)?.label.replace("distilled (RQ2)", "RQ2").replace(" Vietnamese", "") || "";
   const instruction = $("#answer-instruction-text").defaultValue;
   const ready = knowledgeDocuments.filter(knowledgeDocumentIsRetrievable).length;
   const removed = knowledgeDocuments.filter((doc) => !doc.knowledge_base_active).length;
@@ -2527,7 +2528,7 @@ function showVectorStore() {
     <b>${formatNumber(chunk.chunk_index)}</b>
     <div><p title="${escapeHtml(chunk.title)}">${escapeHtml(chunk.text)}</p><code class="${chunk.is_new || (vectorChanged && !job.running) ? "is-new" : ""}">[${chunk.vector.map(number).join(", ")}, …]</code></div>
     <input type="checkbox" role="switch" class="chunk-switch" aria-label="Use chunk ${chunk.chunk_index} of ${escapeHtml(chunk.title)}" data-document="${escapeHtml(chunk.document_id)}" data-index="${chunk.chunk_index}"${chunk.enabled ? " checked" : ""}></li>`).join("");
-  $("#vector-range").textContent = total ? `Page ${formatNumber(offset / 4 + 1)} of ${formatNumber(Math.ceil(total / 4))}. Each vector has 384 numbers.` : "No chunks yet. Upload a document first.";
+  $("#vector-range").textContent = total ? `Page ${formatNumber(offset / 4 + 1)} of ${formatNumber(Math.ceil(total / 4))}. Each vector has ${formatNumber(vectorData.dimensions || 384)} numbers.` : "No chunks yet. Upload a document first.";
   $("#vector-previous").disabled = !offset;
   $("#vector-next").disabled = offset + chunks.length >= total;
 }

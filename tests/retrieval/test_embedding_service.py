@@ -93,6 +93,21 @@ def test_zalo_e5_small_uses_e5_prefixes_and_384_dimensions():
     assert np.allclose(query[:2], [0.6, 0.8]) and seen[-1] == "query: q"
 
 
+def test_aiteam_takes_no_prefix_and_gives_1024_dimensions():
+    from unittest.mock import MagicMock
+    from core.embeddings.embedding_service import EmbeddingService
+    from core.embeddings.settings import AITEAM_MODEL
+
+    backend = MagicMock()
+    backend.embed_documents.return_value = [[1.0] * 1024]
+    backend.embed_query.return_value = [1.0] * 1024
+    service = EmbeddingService(AITEAM_MODEL, backend=backend)
+    assert service.max_sequence_length == 508
+    assert len(service.embed_documents(["a"])[0]) == 1024 and len(service.embed_query("q")) == 1024
+    backend.embed_documents.assert_called_once_with(["a"])
+    backend.embed_query.assert_called_once_with("q")
+
+
 def test_article_windows_follow_rq2_size_stride_and_flush_end():
     from core.tokenization.embedding_chunker import rq2_windows
 

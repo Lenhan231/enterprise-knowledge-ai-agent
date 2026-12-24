@@ -254,9 +254,9 @@ class InternalRuntimeTest(unittest.TestCase):
 
     def test_remote_embedding_batches_and_checks_cardinality(self):
         from core.embeddings.embedding_service import RemoteEmbeddings
-        with patch.dict(os.environ, {"EMBEDDINGS_URL": "http://embeddings:8000"}), patch("core.services.client.post", side_effect=[{"vectors": [[1.0]] * 32}, {"vectors": [[2.0]]}]) as call:
-            result = RemoteEmbeddings("test").embed_documents(["a"] * 33)
-        self.assertEqual(len(result), 33)
+        with patch.dict(os.environ, {"EMBEDDINGS_URL": "http://embeddings:8000"}), patch("core.services.client.post", side_effect=[{"vectors": [[1.0]] * 8}, {"vectors": [[2.0]]}]) as call:
+            result = RemoteEmbeddings("test").embed_documents(["a"] * 9)
+        self.assertEqual(len(result), 9)
         self.assertEqual(call.call_count, 2)
         with patch.dict(os.environ, {"EMBEDDINGS_URL": "http://embeddings:8000"}), patch("core.services.client.post", return_value={"vectors": []}):
             with self.assertRaisesRegex(ValueError, "vector count"):

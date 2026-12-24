@@ -1105,31 +1105,29 @@
 .configuration-page>header h2{margin:0}
 .configuration-page>header p{margin:4px 0 0;color:var(--muted)}
 :root .configuration-page{max-width:1240px}
-.pipeline{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:96px clamp(24px,2.1vw,32px);padding:44px 16px 16px}
+.pipeline{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:88px clamp(24px,2.1vw,32px);padding:44px 16px 16px}
 .pipeline.has-detour{padding-bottom:46px}
 /* The two jobs of the pipeline, drawn as panels behind their nodes. */
 .pipeline{--zone:light-dark(#3b5fc4,#9ab2ff)}
 .pipeline :is(.pipeline-lane,[data-node=docs],[data-node=ocr],[data-node=chunk],[data-node=store],[data-to=ocr],[data-to=chunk],[data-to=store]){--zone:light-dark(#14786a,#62cdb8)}
 .pipeline .is-answer{--zone:light-dark(#3b5fc4,#9ab2ff)}
 .pipeline :is(.pipeline-lane.is-keys,[data-node=keys],[data-node=rules],[data-from=rules],[data-from=keys]){--zone:light-dark(#8d5a0c,#e6b566)}
-.pipeline-lane{position:relative;margin:-44px -16px -16px;margin-right:-12px;border:1px solid color-mix(in srgb,var(--zone) 20%,var(--line));border-radius:18px;background:linear-gradient(color-mix(in srgb,var(--zone) 11%,var(--bg)),color-mix(in srgb,var(--zone) 4%,var(--bg)))}
+.pipeline-lane{position:relative;margin:-44px -16px -16px;margin-right:-12px;border:1px solid var(--line);border-radius:18px;background:color-mix(in srgb,var(--ink) 2.5%,var(--bg))}
 .pipeline-lane.is-keys{margin-left:-12px;margin-right:-16px}
 .pipeline-lane.is-answer{margin-right:-16px}
 .has-detour .pipeline-lane.is-answer{margin-bottom:-46px}
 .pipeline-lane span{position:absolute;top:13px;left:16px;color:var(--zone);font-size:13px;font-weight:600}
 .pipeline-node{z-index:1}.pipeline-wires{z-index:2}
 .pipeline-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.pipeline-wires g{--wire:color-mix(in srgb,var(--zone) 55%,var(--bg))}
+.pipeline-wires g{--wire:color-mix(in srgb,var(--ink) 30%,var(--bg))}
 .pipeline-wires path{fill:none;stroke:var(--wire);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pipeline-wires .head{fill:var(--wire)}
-.pipeline-wires circle{fill:var(--bg);stroke:var(--wire);stroke-width:2}
 .pipeline-wires .is-unused{opacity:.45}
 .pipeline-wires .is-unused .wire{stroke-dasharray:2 5}
-.pipeline-wires .pulse{stroke:light-dark(var(--zone),color-mix(in srgb,var(--zone) 55%,#fff));stroke-width:3.5;stroke-dasharray:34 166;stroke-dashoffset:35;animation:pipeline-dot 6s linear calc(var(--turn-at)*.5s) infinite}
-.pipeline-wires .is-unused .pulse{display:none}
-@keyframes pipeline-dot{0%{stroke-dashoffset:35}12%,to{stroke-dashoffset:-101}}
+.has-detour .is-unused{display:none}
+.pipeline-wires .pulse{display:none}
 @keyframes pipeline-dots{to{stroke-dashoffset:-50}}
-:root .pipeline-node{position:relative;display:grid;grid-template:auto auto 1fr/30px minmax(0,1fr);gap:0 9px;align-items:center;min-width:0;min-height:164px;padding:13px 12px;border:1px solid light-dark(#dcdfe5,#36363b);border-radius:12px;background:light-dark(#fff,#26262a);box-shadow:0 1px 2px #0002,0 6px 14px -10px #0005;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+:root .pipeline-node{position:relative;display:grid;grid-template:auto 1fr/30px minmax(0,1fr);gap:0 9px;align-items:center;min-width:0;min-height:104px;padding:13px 12px;border:1px solid light-dark(#dcdfe5,#36363b);border-radius:12px;background:light-dark(#fff,#26262a);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 :root button.pipeline-node:hover{border-color:var(--muted);transform:translateY(-2px);box-shadow:0 2px 4px #0002,0 14px 22px -12px #0007}
 :root .pipeline-node:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 :root .pipeline-node.is-fixed{border-style:dashed;cursor:default}
@@ -1138,32 +1136,6 @@
 .pipeline-node b{color:var(--muted);font-size:13px;line-height:1.25;font-weight:500}
 .pipeline-node span{grid-column:1/-1;align-self:start;margin-top:10px;color:var(--muted);font-size:13px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-line}
 .pipeline-node span::first-line{color:var(--ink);font-size:clamp(14px,1.1vw,16px);font-weight:600;letter-spacing:-.01em}
-:root .pipeline-node .node-art{grid-column:1/-1;align-self:end;width:100%;height:38px;margin:12px 0 0;padding:0;border-radius:0;background:none;fill:var(--zone);stroke:none;opacity:.75}
-/* Each drawing moves once when the light on the wires reaches its node, and keeps moving while the node works. */
-.pipeline{--beat:6s}
-[data-node=docs]{--at:.1s}[data-node=ocr]{--at:.6s}[data-node=chunk]{--at:1.1s}[data-node=store]{--at:1.6s}[data-node=ask]{--at:.1s}[data-node=rewrite]{--at:1.1s}[data-node=find]{--at:2.1s}[data-node=rank]{--at:2.600s}[data-node=rules],[data-node=keys]{--at:2.100s}[data-node=model]{--at:3.100s}[data-node=done]{--at:3.600s}
-.node-art>*,.node-keys i{--i:0;transform-box:fill-box;animation:var(--move,none) var(--beat) ease-in-out calc(var(--at) + var(--i)*.07s) infinite}
-.node-art>:nth-child(3n+2),.node-keys :nth-child(2){--i:1}.node-art>:nth-child(3n),.node-keys :nth-child(3){--i:2}.node-keys :nth-child(4){--i:3}.node-keys :nth-child(n+5){--i:4}
-[data-node=docs] .node-art>*,.node-keys i{--move:art-lift}
-[data-node=store] .node-art>*{--move:art-pop;transform-origin:center}
-[data-node=ocr] .node-art>:last-child{--move:art-scan}
-:is([data-node=chunk],[data-node=find],[data-node=rules],[data-node=done]) .node-art>rect,[data-node=rewrite] .node-art>:nth-child(n+4),[data-node=ask] .node-art>rect{--move:art-write;transform-origin:left}
-[data-node=store] .node-art>:nth-child(4n){--i:3}[data-node=store] .node-art>:nth-child(5n){--i:5}[data-node=store] .node-art>:nth-child(7n){--i:7}
-[data-node=rank] .node-art>.ln{--move:art-flow;stroke-dasharray:100}
-[data-node=model] .node-art>*{--move:art-wave;transform-origin:center}
-.pipeline.is-running .pipeline-node:not(.is-now) :is(.node-art>*,.node-keys i),.pipeline-node.is-off .node-art>*{animation:none}
-.pipeline-node.is-now{--beat:1.500s;--at:0s}
-.pipeline-node.is-now .node-art>*{animation-name:var(--move,none)}
-.is-now[data-node=ocr] .node-art>:last-child,.is-now[data-node=model] .node-art>*{animation-direction:alternate}
-@keyframes art-pop{5%{transform:scale(.15)}20%{transform:scale(1.150)}27%{transform:none}}
-@keyframes art-lift{9%{transform:translateY(-4px)}24%{transform:none}}
-@keyframes art-scan{8%{transform:translateY(-12px)}24%{transform:translateY(13px)}34%{transform:none}}
-@keyframes art-write{0%{transform:none}5%{transform:scaleX(.08)}26%{transform:none}}
-@keyframes art-flow{0%{stroke-dashoffset:0}3%{stroke-dashoffset:100}24%,to{stroke-dashoffset:0}}
-@keyframes art-wave{6%{transform:scaleY(.35)}13%{transform:scaleY(1.400)}20%{transform:scaleY(.55)}28%{transform:none}}
-.node-art .ln{fill:none;stroke:var(--zone);stroke-width:2;opacity:.6}
-.node-keys{grid-column:1/-1;align-self:end;display:flex;gap:6px}
-.node-keys i{flex:1;height:8px;border-radius:4px;background:var(--zone);opacity:.7}
 :root .pipeline-node.is-done{border-color:var(--ok)}
 :root .pipeline-node.is-done span::first-line{color:var(--ok-ink)}
 .config-dialog{width:min(860px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 48px);margin:auto;padding:24px;overflow:auto;border:1px solid var(--line-strong);border-radius:20px;background:var(--surface);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.5)}
@@ -1267,7 +1239,7 @@
 :root .pipeline-node.is-ran{border-style:solid}
 .pipeline-node.is-ran::after{content:"✓";position:absolute;top:-9px;right:-7px;width:20px;border-radius:50%;background:var(--ok-ink);color:var(--bg);font-size:12px;font-weight:700;line-height:20px;text-align:center;animation:tickIn .25s var(--ease) both}
 .pipeline-node.is-ran svg{background:color-mix(in srgb,var(--ok) 20%,transparent);stroke:var(--ok-ink)}
-.pipeline.is-running .pipeline-wires g:not(.is-past,.is-live){opacity:.45}.pipeline.is-running .pipeline-wires g:not(.is-live) .pulse{display:none}
+.pipeline.is-running .pipeline-wires g:not(.is-past,.is-live){opacity:.45}
 .pipeline-wires .is-past{--wire:var(--ok)}
 .pipeline-wires .is-live{--wire:var(--accent)}.pipeline-wires .is-live .wire{stroke-width:7;opacity:.3}.pipeline-wires .is-live .pulse{display:inline;stroke:var(--accent);stroke-width:3.5;stroke-dasharray:24 26;animation:pipeline-dots .7s linear infinite}
 .try-rewrite{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:center;margin-top:18px}
@@ -1307,12 +1279,12 @@
 .why-count.is-none{border-color:var(--warn-ink)}.why-count.is-none i{color:var(--warn-ink)}
 @media (max-width:600px){.why-facts li{grid-template-columns:minmax(0,1fr);gap:2px}}
 @media (max-width:600px){.try-rewrite{grid-template-columns:minmax(0,1fr)}.try-rewrite>i{display:none}.try-question>div:first-of-type{flex-wrap:wrap}:root .try-question input{flex-basis:100%}}
-@media (prefers-reduced-motion:reduce){.node-art>*,.node-keys i{animation:none!important}.pipeline-wires .pulse,.config-dialog[open],.is-running .vector-tick,.pipeline-node.is-ran::after,.try-answer,.try-times i{animation:none!important}.pipeline-wires .pulse{display:none!important}}
+@media (prefers-reduced-motion:reduce){.pipeline-wires .pulse,.config-dialog[open],.is-running .vector-tick,.pipeline-node.is-ran::after,.try-answer,.try-times i{animation:none!important}.pipeline-wires .pulse{display:none!important}}
 @media (max-width:1300px){
   .pipeline{grid-template-columns:minmax(0,1fr);gap:28px;padding:0}
   :root .pipeline-node{grid-area:auto!important;grid-template:auto/44px minmax(0,1fr) minmax(0,auto);justify-content:stretch;align-items:center;min-height:0;padding:12px 14px;text-align:left}
   .pipeline-node svg{margin:0}
-  .pipeline-lane,:root .pipeline-node .node-art,.node-keys{display:none}
+  .pipeline-lane{display:none}
   .pipeline-node span{grid-column:auto;align-self:center;margin:0;white-space:pre}
   .pipeline-node span::first-line{font-size:13px;letter-spacing:0}
   .pipeline-node span{text-align:right}

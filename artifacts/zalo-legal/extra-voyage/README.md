@@ -57,3 +57,9 @@ Script `latency_pipeline.py`, kernel anquocc/full-pipeline-latency-test v3. Kế
 Chạy: Kaggle, GPU T4, bật Internet, Add Input > Notebook > `anquocc/crossdomain-data-prep` và `ltrngnhn/zalo-rq3-test`, không cần secret. Kết quả: `s0-rq4.json`.
 
 Kết quả: [results/s0-rq4-20261224.md](results/s0-rq4-20261224.md). D hơn S0 rõ trên Zalo (+0,109), hơn ở ALQAC 2025 (+0,036) và EduCoQA (+0,038), hơn rất ít ở ViHealthQA (+0,011), chưa thấy khác biệt ở CSConDa, kém ở LegalBench (−0,058).
+
+## Ô còn thiếu của bảng 2×2 cùng MaxP: RQ2 + `aiteamrr` MaxP (25/12/2026)
+
+`rq2_aiteamrr_maxp.py` rerank top 30 đã đóng băng của RQ2 (MaxP, 3 seed) bằng `aiteamrr` MaxP trên Zalo test, dùng đúng `../rq3/rerank.py --maxp` của ô 0,887. Trước đó cấu hình E chỉ có điểm khi `aiteamrr` đọc 512 token (0,864). Script chấm lại bốn cấu hình đã lưu và dừng nếu không ra số đóng băng, rồi tính chênh lệch và tương tác với CI95 theo cụm.
+
+Chạy: Kaggle, GPU T4 x2, bật Internet, Add Input > Notebook > `anquocc/zalo-rq2rq3-test` và `anquocc/rq4-fix`, không cần secret. Kết quả: `rq2-aiteamrr-maxp.json` (chưa chạy).

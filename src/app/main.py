@@ -1,5 +1,6 @@
 from pathlib import Path
 from contextlib import asynccontextmanager
+import asyncio
 import hashlib
 import base64
 import json
@@ -701,6 +702,13 @@ def _finish_document_upload(
     }
 
 
+# The Vercel proxy cuts a request off after 120 seconds; a file still being read by then is answered with 202 and the
+# page follows the job. Faster files keep their direct answer, with the reason when one cannot be read.
+UPLOAD_WAIT_SECONDS = 60
+_upload_jobs: set[asyncio.Task] = set()  # asyncio keeps only weak references to running tasks
+_UNREADABLE_STAGES = {"parse_document", "save_parser_output", "chunk_document", "prepare_passages"}
+
+
 @app.post("/api/documents/parser-handoff")
 @app.post("/api/documents/quick-pdf")
 @app.post("/api/documents/upload")
@@ -873,6 +881,33 @@ async def upload_document(
                         "page_count": page_count, "pages_processed": 0,
                     })
 
+            elif background_tasks is not None:
+                stage = "parse_document"
+                PdfJobRepository(repository.conn).enqueue(
+                    document_id, filename, source_hash, parser_config, metadata, parser_handoff, 1, 1,
+                )
+                repository.close()
+                repository = None  # the job keeps the status from here on
+                # In a thread, so other people can keep asking questions while this file is read.
+                job = asyncio.create_task(asyncio.to_thread(
+                    process_pdf_job, document_id, 1, _stored_pdf, _finish_pdf_upload))
+                _upload_jobs.add(job)
+                job.add_done_callback(_upload_jobs.discard)
+                await asyncio.wait({job}, timeout=UPLOAD_WAIT_SECONDS)
+                if not job.done():
+                    return JSONResponse(status_code=202, content={
+                        "document_id": document_id, "processing_status": "processing",
+                        "page_count": 1, "pages_processed": 0,
+                    })
+                outcome = job.result()
+                if isinstance(outcome, dict):
+                    return outcome
+                stage = getattr(outcome, "upload_stage", stage)
+                if isinstance(outcome, ValueError) and stage in _UNREADABLE_STAGES:
+                    with pdf_jobs() as jobs:
+                        jobs.discard(document_id)
+                raise outcome or RuntimeError("The upload job did not start")
+
             stage = "mark_processing"
             repository.update_processing_status(document_id, "processing")
             processing_url = document_processing_url(fast_pdf)
@@ -890,7 +925,7 @@ async def upload_document(
                 parser_handoff, parser_config, parsed, set_stage,
             )
         except ValueError as error:
-            if stage in {"parse_document", "save_parser_output", "chunk_document", "prepare_passages"}:
+            if stage in _UNREADABLE_STAGES:
                 raise HTTPException(422, str(error)) from error
             raise
         stage = "mark_parsed" if parser_handoff else "mark_ready"
@@ -990,7 +1025,8 @@ def _finish_pdf_upload(job, parsed, connection):
             job["document_metadata"]["allowed_roles"], job["storage_path"], job["source_sha256"],
             job["parser_handoff"], job["parser_config"], parsed, set_stage, connection,
         )
-    except Exception:
+    except Exception as error:
+        error.upload_stage = stage
         logger.error("PDF finalization failed for %s at %s", job["document_id"], stage)
         raise
 

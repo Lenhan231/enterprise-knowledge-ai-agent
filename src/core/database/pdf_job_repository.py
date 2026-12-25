@@ -1,4 +1,4 @@
-"""Store PDF upload jobs and commit one checkpoint per completed page range."""
+"""Store upload jobs (PDFs by page, other files as one step) and commit one checkpoint per completed page range."""
 
 from contextlib import contextmanager
 
@@ -144,6 +144,12 @@ class PdfJobRepository:
             cursor.execute("UPDATE public.document_pdf_jobs SET failed_page = %s WHERE document_id = %s",
                            (first_page, document_id))
             self.set_status(document_id, "failed")
+
+    def discard(self, document_id):
+        """Drop a job that cannot succeed on a retry, such as an image without text."""
+        with self.connection.transaction(), self.connection.cursor() as cursor:
+            cursor.execute("DELETE FROM public.document_pdf_checkpoints WHERE document_id = %s", (document_id,))
+            cursor.execute("DELETE FROM public.document_pdf_jobs WHERE document_id = %s", (document_id,))
 
     def complete(self, document_id, result):
         with self.connection.transaction(), self.connection.cursor() as cursor:

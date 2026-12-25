@@ -4411,6 +4411,9 @@ $("#upload-title").addEventListener("input", (event) => {
 });
 
 function pdfJobProgress(job) {
+  if (job.page_count === 1) {
+    return job.processing_status === "failed" ? "Processing failed" : job.pages_processed ? "Finalizing" : "Reading the file";
+  }
   const progress = `${formatNumber(job.pages_processed)} of ${formatNumber(job.page_count)} pages saved`;
   if (job.processing_status === "failed") {
     return job.pages_processed === job.page_count
@@ -4518,8 +4521,8 @@ $("#pdf-job-list").addEventListener("click", async (event) => {
     const result = await waitForPdfJob(job);
     if (generation !== sessionGeneration) return;
     status.textContent = result.processing_status === "failed"
-      ? `PDF ${result.document_id} · ${pdfJobProgress(result)}`
-      : `PDF ${result.document_id} · ${result.searchable ? "Indexed for document Q&A" : "Parser output saved"}`;
+      ? `Document ${result.document_id} · ${pdfJobProgress(result)}`
+      : `Document ${result.document_id} · ${result.searchable ? "Indexed for document Q&A" : "Parser output saved"}`;
     await refreshPdfJobs();
     if (result.processing_status !== "failed" && (hasPermission(currentUser, "manage_knowledge") || hasPermission(currentUser, "list_processing_documents"))) {
       void refreshKnowledgeDocuments().catch(() => {});
@@ -4605,13 +4608,13 @@ $("#upload-form").addEventListener("submit", async (event) => {
     if (result.processing_status === "processing") {
       void refreshPdfJobs();
       result = await waitForPdfJob(result, (job) => {
-        status.textContent = `PDF ${job.document_id} · ${pdfJobProgress(job)}. You can return to Upload to check progress.`;
+        status.textContent = `Document ${job.document_id} · ${pdfJobProgress(job)}. You can return to Upload to check progress.`;
         if (quickPdf && job.preview_chunks?.length) {
           renderQuickPdfChunks(job.preview_chunks);
         }
       }, quickPdf);
       if (result.processing_status === "failed") {
-        throw new Error(`PDF ${result.document_id} · ${pdfJobProgress(result)}. Use Retry processing to continue from the saved pages.`);
+        throw new Error(`Document ${result.document_id} · ${pdfJobProgress(result)}. Use Retry processing to continue from the saved pages.`);
       }
     }
     const referenceStatus = quickPdf

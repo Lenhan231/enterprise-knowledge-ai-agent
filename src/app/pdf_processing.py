@@ -78,6 +78,16 @@ def _parse_range(source, job, first_page, last_page, url, native=False):
     return result
 
 
+def _parse_file(job, content, url):
+    """Word, PowerPoint, Excel, text and image files are parsed whole, as a job with one step."""
+    return post(url, "/parse", {
+        "filename": job["filename"],
+        "content": base64.b64encode(content).decode("ascii"),
+        "metadata": job["document_metadata"],
+        "config": job["parser_config"],
+    }, timeout=int(os.getenv("DOCUMENT_PROCESSING_TIMEOUT_SECONDS", "600")))
+
+
 def _shift_page(item, offset):
     if isinstance(item.get("page_number"), int):
         item["page_number"] += offset
@@ -157,7 +167,9 @@ def _warm_safely(warm, job, partial):
 
 def process_pdf_job(document_id, attempt, read_source, finish_upload, warm=None):
     """Parse a PDF in page batches. `warm(job, partial_parsed)`, when given, runs in a background thread after
-    each non-final batch so chunking and embedding of finished articles overlap the next batch's OCR."""
+    each non-final batch so chunking and embedding of finished articles overlap the next batch's OCR.
+
+    Returns the finished document, or the error that stopped it, for an upload request still waiting for it."""
     warmer = ThreadPoolExecutor(max_workers=1) if warm else None
     try:
         with pdf_jobs() as jobs:
@@ -169,6 +181,7 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload, warm=None)
             batch_started = None
             try:
                 page_count, batch_size = job["page_count"], job["batch_size"]
+                is_pdf = job["filename"].lower().endswith(".pdf")
                 fast_pdf = job["parser_config"].get("parser_engine") == "fast_pdf"
                 if not fast_pdf:
                     batch_size = min(batch_size, PDF_BATCH_SIZE)
@@ -179,7 +192,11 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload, warm=None)
                         raise RuntimeError("DOCUMENT_PROCESSING_URL is required")
                     content = read_source(job["storage_path"])
                     if hashlib.sha256(content).hexdigest() != job["source_sha256"]:
-                        raise ValueError("The stored PDF differs from the original upload")
+                        raise RuntimeError("The stored file differs from the original upload")
+                if not is_pdf:
+                    if not job["pages_processed"]:
+                        jobs.save_checkpoint(document_id, 1, 1, _parse_file(job, content, url))
+                elif job["pages_processed"] < page_count:
                     with fitz.open(stream=content, filetype="pdf") as source:
                         native = set() if fast_pdf else native_text_pages(source)
                         logger.info("PDF_ROUTING %s", json.dumps({"document_id": document_id, "text_layer_pages": len(native),
@@ -220,10 +237,12 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload, warm=None)
                 last_page = None
                 if warmer is not None:
                     warmer.shutdown(wait=True)  # finished warm-ups must land before finalization reads the cache
-                parsed = merge_checkpoints(jobs.checkpoints(document_id), page_count)
+                checkpoints = jobs.checkpoints(document_id)
+                parsed = merge_checkpoints(checkpoints, page_count) if is_pdf else checkpoints[0]["output"]
                 result = finish_upload(job, parsed, jobs.connection)
                 jobs.complete(document_id, result)
-            except Exception:
+                return result
+            except Exception as error:
                 logger.exception("PDF_JOB_FAILED %s", json.dumps({
                     "document_id": document_id,
                     "attempt": attempt,
@@ -233,5 +252,7 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload, warm=None)
                     if batch_started is not None else None,
                 }, separators=(",", ":")))
                 jobs.fail(document_id, first_page)
-    except Exception:
+                return error
+    except Exception as error:
         logger.exception("Could not start or update PDF processing job %s", document_id)
+        return error

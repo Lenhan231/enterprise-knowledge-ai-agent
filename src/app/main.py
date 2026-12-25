@@ -1278,7 +1278,7 @@ async def upload_invoice(
     }, separators=(",", ":")))
 
     invoice_id = f"INV-{uuid.uuid4().hex}"
-    storage_path = f"invoices/{invoice_id}/{filename}"
+    storage_path = f"invoices/{invoice_id}/{_storage_filename(filename)}"
     stage_started = time.perf_counter()
     source_sha256 = hashlib.sha256(content).hexdigest()
     logger.info("INVOICE_UPLOAD_COMPONENT %s", json.dumps({

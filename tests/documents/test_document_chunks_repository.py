@@ -263,6 +263,51 @@ class SearchConnectionPoolTest(unittest.TestCase):
             repository.close()
             self.assertEqual({c.args[0] for c in close.call_args_list}, {first, second, third, main})
 
+    def test_searches_recover_after_the_database_drops_every_connection(self):
+        from unittest.mock import patch
+        import psycopg
+        import core.database.document_chunks_repository as module
+
+        opened = []
+
+        def connect(_url):
+            conn = MagicMock(closed=False, broken=False)
+            conn.info.transaction_status = None
+            conn.cursor.return_value.__enter__.return_value.fetchall.return_value = []
+            opened.append(conn)
+            return conn
+
+        def drop(conn):
+            """The server hangs up: psycopg notices, and marks the connection closed, on the next query."""
+            def fail(*_args):
+                conn.closed = conn.broken = True
+                raise psycopg.OperationalError("server closed the connection unexpectedly")
+            conn.cursor.return_value.__enter__.return_value.execute.side_effect = fail
+
+        anchor = RetrievedChunk(document_name="a.pdf", chunk_index=0, content="x",
+                                metadata={"document_id": "DOC"}, retrieval_score=1.0)
+        with patch.dict("os.environ", {"DATABASE_URL": "postgresql://test"}), \
+                patch.object(module, "connect_database", side_effect=connect), \
+                patch.object(module, "register_vector"), \
+                patch.object(module, "close_database_connection") as close:
+            repository = DocumentChunkRepository()
+            repository.expand_parent_contexts([anchor], roles=["employee"])
+            for conn in opened:
+                drop(conn)
+            with self.assertRaises(psycopg.OperationalError):
+                repository.expand_parent_contexts([anchor], roles=["employee"])
+            self.assertEqual(repository.expand_parent_contexts([anchor], roles=["employee"]), {})
+
+            # The connection shared when both extras are busy is reopened too.
+            old = repository.conn
+            old.closed = True
+            extras = [repository._borrow_search_connection() for _ in range(2)]
+            shared = repository._borrow_search_connection()
+            self.assertFalse(shared.closed)
+            self.assertIs(shared, repository.conn)
+            self.assertNotIn(shared, extras)
+            close.assert_any_call(old)  # frees its slot in the connection limit
+
 
 if __name__ == "__main__":
     unittest.main()

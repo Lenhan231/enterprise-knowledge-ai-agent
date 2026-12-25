@@ -35,16 +35,19 @@ class DocumentChunkRepository:
         if DATABASE_URL is None:
             raise ValueError("DATABASE_URL is not set")
         self.DATABASE_URL = DATABASE_URL
-        self.conn = connect_database(self.DATABASE_URL)
-        try:
-            register_vector(self.conn)
-        except BaseException:
-            close_database_connection(self.conn)
-            raise
+        self.conn = self._connect()
         self._idle_search = queue.SimpleQueue()
         self._search_connections = []
         self._search_lock = threading.Lock()
-        
+
+    def _connect(self):
+        connection = connect_database(self.DATABASE_URL)
+        try:
+            register_vector(connection)
+        except BaseException:
+            close_database_connection(connection)
+            raise
+        return connection
 
     def insert_chunk(
         self,
@@ -157,15 +160,13 @@ class DocumentChunkRepository:
             pass
         with self._search_lock:
             if len(self._search_connections) >= EXTRA_SEARCH_CONNECTIONS:
+                if self.conn.closed:  # this object lives as long as the process, so reopen a dropped connection
+                    close_database_connection(self.conn)
+                    self.conn = self._connect()
                 return self.conn  # psycopg serializes queries that share a connection
             self._search_connections.append(None)  # reserve the slot while connecting
         try:
-            connection = connect_database(self.DATABASE_URL)
-            try:
-                register_vector(connection)
-            except BaseException:
-                close_database_connection(connection)
-                raise
+            connection = self._connect()
         except BaseException:
             with self._search_lock:
                 self._search_connections.remove(None)
@@ -260,10 +261,13 @@ class DocumentChunkRepository:
               AND c.status IS DISTINCT FROM 'disabled'{filter_sql}
             ORDER BY a.document_id, a.chunk_index, c.chunk_index
         """
-        with self.conn.cursor() as cursor:
-            cursor.execute(query, parameters)
-            rows = cursor.fetchall()
-        self._end_read(self.conn)
+        connection = self._borrow_search_connection()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(query, parameters)
+                rows = cursor.fetchall()
+        finally:
+            self._return_search_connection(connection)
 
         grouped: dict[tuple[str, int], list[tuple[int, str]]] = {}
         for document_id, anchor_index, chunk_index, content in rows:

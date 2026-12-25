@@ -1,3 +1,22 @@
+# RQ5: bảng chung 9 cấu hình
+
+| Mã | Model tìm | Model xếp hạng lại | nDCG@10, không → có rewrite | FE@5, không → có rewrite | hit@1, không → có rewrite | recall@30, không → có rewrite | GPU nhà (giây) | CPU nhà (giây) | VPS (giây) | VRAM (MB) | Mã hóa kho từ VPS (phút) | Vector (MB) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **V2** | voyage-4-large | rerank-3 | 0.843 → 0.880 | 0.894 → 0.953 | 0.741 → 0.800 | 0.974 → 0.971 | – | – | 1.71 | – | 2.5 | 6.15 |
+| **V1** | voyage-4-large | không có | 0.744 → 0.747 | 0.847 → 0.859 | 0.588 → 0.576 | 0.974 → 0.971 | – | – | 0.36 | – | 2.5 | 6.15 |
+| **B** | aiteam | aiteamrr | 0.736 → 0.767 | 0.824 → 0.882 | 0.706 → 0.682 | 0.846 → 0.903 | 0.82 | 50.00 | 132.19 | 2219 | 163.2 | 6.15 |
+| **C** | aiteam | mMiniLM RQ3 | 0.698 → 0.738 | 0.788 → 0.847 | 0.612 → 0.647 | 0.846 → 0.903 | 0.23 | 5.16 | 12.15 | 1336 | 163.2 | 6.15 |
+| **E** | e5-small RQ2 | aiteamrr | 0.664 → 0.718 | 0.729 → 0.800 | 0.612 → 0.635 | 0.768 → 0.861 | 0.81 | 51.36 | 172.71 | 1362 | 23.8 | 2.30 |
+| **D** | e5-small RQ2 | mMiniLM RQ3 | 0.621 → 0.698 | 0.694 → 0.776 | 0.553 → 0.612 | 0.768 → 0.861 | 0.22 | 5.06 | 10.97 | 480 | 23.8 | 2.30 |
+| **S0** | e5-base gốc | mMiniLM gốc | 0.599 → 0.643 | 0.671 → 0.741 | 0.494 → 0.529 | 0.763 → 0.814 | 0.22 | 5.16 | 13.33 | 799 | 62.4 | 4.61 |
+| **F** | aiteam | không có | 0.526 → 0.567 | 0.612 → 0.682 | 0.412 → 0.447 | 0.846 → 0.877 | 0.02 | 0.15 | 0.43 | 1092 | 163.2 | 6.15 |
+| **G** | e5-small RQ2 | không có | 0.453 → 0.520 | 0.576 → 0.624 | 0.318 → 0.388 | 0.768 → 0.857 | 0.01 | 0.04 | 0.14 | 234 | 23.8 | 2.30 |
+
+- **V1, V2 là model trả phí của Voyage, đo thêm sau khi đã biết điểm 7 cấu hình kia, nên chỉ để tham khảo** và không tham gia luật chọn cấu hình. Số giây của chúng có tính đường mạng; số giây của V2 không so được. Chi tiết ở phần cuối.
+- Dấu – là không đo được, vì model nằm trên máy của Voyage.
+
+---
+
 # RQ5 phần 1: kết quả 7 cấu hình tìm kiếm
 
 Chạy ngày 23/12/2026. 100 tài liệu, 3147 đoạn (512 token, gối 256), 100 câu hỏi, seed 42, code `main` ở commit `bd9dde3f`.

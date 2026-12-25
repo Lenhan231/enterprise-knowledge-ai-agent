@@ -6,16 +6,18 @@
 
 ## Kết quả chính
 
-![7 cấu hình trên 100 tài liệu: B 0.736, C 0.698, E 0.664, D 0.621, S0 0.599, F 0.526, G 0.453](hinh/tong-quan.svg)
+![9 cấu hình trên 100 tài liệu: V2 0.843, V1 0.744, B 0.736, C 0.698, E 0.664, D 0.621, S0 0.599, F 0.526, G 0.453](hinh/tong-quan.svg)
 
-Điểm là nDCG@10 trên 85 câu có đáp án: từ 0 đến 1, đoạn đúng đứng càng cao thì điểm càng cao. Thời gian là median mỗi câu của bước tìm và rerank, chưa gồm LLM, mạng và database.
+Điểm là nDCG@10 trên 85 câu có đáp án: từ 0 đến 1, đoạn đúng đứng càng cao thì điểm càng cao. Thời gian là median mỗi câu của bước tìm và rerank, chưa gồm LLM, mạng và database (V1, V2 có tính mạng).
 
 - Mỗi file được cắt thành nhiều đoạn (**chunk**). **Embedding** tìm các đoạn gần câu hỏi. **Reranker** đọc lại 30 đoạn đầu và xếp hạng lại (rerank). **Rewrite** là cho LLM viết lại câu hỏi trước khi tìm.
-- **B** = `aiteam` + `aiteamrr`. **C** = `aiteam` + reranker nhỏ của nhóm. **D** = embedding nhỏ + reranker nhỏ, đều của nhóm. **E** = embedding nhỏ của nhóm + `aiteamrr`. **F** = chỉ `aiteam`. **G** = chỉ embedding nhỏ của nhóm. **S0** = hai model gốc, chưa fine-tune. `aiteam` và `aiteamrr` là embedding và reranker công khai của AITeamVN.
+- **B** = `aiteam` + `aiteamrr`. **C** = `aiteam` + reranker nhỏ của nhóm. **D** = embedding nhỏ + reranker nhỏ, đều của nhóm. **E** = embedding nhỏ của nhóm + `aiteamrr`. **F** = chỉ `aiteam`. **G** = chỉ embedding nhỏ của nhóm. **S0** = hai model gốc, chưa fine-tune. **V1**, **V2** = model trả phí của Voyage, đo thêm sau khi đã biết điểm 7 cấu hình kia nên chỉ để tham khảo, xem [ghi chú](#ghi-chú-về-v1-v2-model-trả-phí-của-voyage). `aiteam` và `aiteamrr` là embedding và reranker công khai của AITeamVN.
 - **CI 95%** là khoảng tin cậy. Nếu nó chứa 0 thì chưa đủ để kết luận hai bên khác nhau.
 
 | Mã | Không rewrite | Có rewrite | Rewrite thêm, CI 95% | GPU nhà (s) | CPU nhà (s) | CPU VPS (s) |
 |---|---|---|---|---|---|---|
+| V2 | 0.843 | 0.880 | +0.038 [0.005; 0.074] | – | – | 1.7 (API) |
+| V1 | 0.744 | 0.747 | +0.003 [−0.032; 0.038] | – | – | 0.36 (API) |
 | B | 0.736 | 0.767 | +0.032 [−0.011; 0.077] | 0.82 | 50.0 | 132.2 |
 | C | 0.698 | 0.738 | +0.040 [0.003; 0.080] | 0.23 | 5.2 | 12.2 |
 | E | 0.664 | 0.718 | +0.054 [0.005; 0.107] | 0.81 | 51.4 | 172.7 |
@@ -27,14 +29,14 @@
 ![Reranker cộng thêm bao nhiêu điểm trên Zalo và trên tài liệu doanh nghiệp; điểm trước và sau khi bật rewrite](hinh/reranker-rewrite.svg)
 
 - **D so với S0** (so sánh chính, không rewrite): +0.023, CI 95% [−0.051; 0.090]. Dự đoán "D hơn S0" chưa được xác nhận.
-- **Luật gốc chọn C:** B cao nhất, nhưng CI của B − C chứa 0 ([−0.012; 0.086]) và C nhanh hơn.
+- **Luật gốc chọn C:** trong 7 cấu hình chạy trên máy của nhóm, B cao nhất, nhưng CI của B − C chứa 0 ([−0.012; 0.086]) và C nhanh hơn.
 - **Luật sửa ngày 25/12/2026 chọn D:** thêm điều kiện về tốc độ upload và tốc độ trả lời trên VPS, vì mã hóa file bằng `aiteam` quá chậm. Luật được sửa sau khi đã biết điểm, xem [Sửa luật chọn cấu hình](#sửa-luật-chọn-cấu-hình-25122026).
 - **Rewrite** giúp chủ yếu ở câu teencode, sai chính tả, không dấu. Phần này là thăm dò.
-- Các cột thời gian là lượt không rewrite: GPU 100 câu, CPU 10 câu. B và E dùng cùng reranker và gần bằng nhau trên máy nhà. Trên VPS chúng đo ở hai lúc khác nhau, web chạy cùng lúc, nên đừng kết luận E chậm hơn B. Câu đã viết lại: [questions-rewritten.csv](questions-rewritten.csv).
+- Các cột thời gian là lượt không rewrite: GPU 100 câu, CPU 10 câu, V1 và V2 gọi API từ VPS 100 câu. B và E dùng cùng reranker và gần bằng nhau trên máy nhà. Trên VPS chúng đo ở hai lúc khác nhau, web chạy cùng lúc, nên đừng kết luận E chậm hơn B. Câu đã viết lại: [questions-rewritten.csv](questions-rewritten.csv).
 
 ### Tốc độ trên VPS
 
-![Giây mỗi câu trên CPU của VPS: G 0.14, F 0.43, D 11.0, C 12.2, S0 13.3, B 132.2, E 172.7](hinh/toc-do.svg)
+![Giây mỗi câu trên VPS: G 0.14, V1 0.36, F 0.43, V2 1.7, D 11.0, C 12.2, S0 13.3, B 132.2, E 172.7](hinh/toc-do.svg)
 
 #### Nhiều người hỏi cùng lúc và RAM (đo 25/12/2026)
 
@@ -66,7 +68,7 @@
 
 ### Thời gian mã hóa của model embedding
 
-![So ba model embedding: thời gian mã hóa kho, dung lượng vector, thời gian mã hóa một câu hỏi](hinh/embedding.svg)
+![So ba model embedding và Voyage: thời gian mã hóa kho, dung lượng vector, thời gian mã hóa một câu hỏi](hinh/embedding.svg)
 
 Mã hóa là đổi chữ thành vector để tìm. Thời gian một câu ghi median / p95, đơn vị ms.
 
@@ -75,24 +77,19 @@ Mã hóa là đổi chữ thành vector để tìm. Thời gian một câu ghi m
 | e5-small RQ2 (nhóm) | G, D, E | 11.5 s | 1427.2 s (24 phút) | 10.2 / 15.3 | 31.2 / 68.5 | 126.0 / 138.8 | 2.30 MB | 384 | 311 MB |
 | multilingual-e5-base gốc | S0 | 20.6 s | 3743.2 s (1 giờ 2 phút) | 11.2 / 19.9 | 83.8 / 110.9 | 292.6 / 412.0 | 4.61 MB | 768 | 705 MB |
 | aiteam | F, C, B | 51.3 s | 9794.9 s (2 giờ 43 phút) | 18.3 / 28.4 | 136.9 / 186.4 | 426.5 / 480.6 | 6.15 MB | 1024 | 1287 MB |
+| voyage-4-large (API) | V1, V2 | – | 151.3 s, chỉ tính lúc gọi | – | – | 340.8 / 715.8, có mạng | 6.15 MB | 1024 | – |
 
 - Thời gian một câu lấy từ lượt G, S0 và F, không rewrite: GPU 100 câu, CPU 10 câu.
 - Cả kho trên CPU VPS: đo 24/12/2026 bằng [`run/encode_corpus.py`](run/encode_corpus.py), 5 luồng, 16 chunk mỗi lượt, một lần cho mỗi model, web vẫn chạy. Vector khớp bản GPU (cosine thấp nhất 0.99979). Số gốc: [`results/vps/encode/`](results/vps/encode/).
 - **Chưa đo** mã hóa cả kho trên CPU máy nhà. Các lượt tìm trên CPU dùng lại vector đã mã hóa bằng GPU.
 
-### Mốc tham khảo: model trả phí của Voyage
-
-![nDCG@10, FE@5, hit@1, recall@30 của V2, V1, B, C, D, trước và sau khi bật rewrite](hinh/voyage.svg)
+### Ghi chú về V1, V2: model trả phí của Voyage
 
 **V1** = `voyage-4-large`. **V2** = V1 + `rerank-3`. Cùng chunk, cùng câu hỏi, cùng cách lấy 100 chunk gần nhất rồi giữ 30, và cùng cách chấm như 7 cấu hình, gọi API từ VPS ngày 24/12/2026. **Đo thêm sau khi đã biết điểm 7 cấu hình kia, nên chỉ để tham khảo** và không tham gia luật chọn cấu hình.
 
-| Mã | Không rewrite | Có rewrite | Rewrite thêm, CI 95% | Hơn D, không rewrite | Hơn D, có rewrite |
-|---|---|---|---|---|---|
-| V2 | 0.843 | 0.880 | +0.038 [0.005; 0.074] | +0.222 [0.149; 0.298] | +0.182 [0.114; 0.257] |
-| V1 | 0.744 | 0.747 | +0.003 [−0.032; 0.038] | +0.123 [0.049; 0.203] | +0.049 [−0.028; 0.131] |
-
-- **V2 cao nhất trong 9 cấu hình:** hơn B +0.107 [0.049; 0.167] khi không rewrite, +0.113 [0.053; 0.175] khi có rewrite.
+- **V2 cao nhất trong 9 cấu hình:** hơn B +0.107 [0.049; 0.167] khi không rewrite, +0.113 [0.053; 0.175] khi có rewrite. Hơn D +0.222 [0.149; 0.298] và +0.182 [0.114; 0.257].
 - **V1 so với B:** chưa kết luận được bên nào hơn, cả khi có và không có rewrite. V1 gom được nhiều đoạn đúng hơn (recall@30 0.974 so với 0.846).
+- **V1 so với D:** hơn +0.123 [0.049; 0.203] khi không rewrite. Khi có rewrite thì +0.049 [−0.028; 0.131], chưa đủ để kết luận.
 - **Thời gian mỗi câu từ VPS, gồm đường mạng:** V1 0.36 s. V2 1.7 s, nhưng số này không so được: tài khoản API chưa gắn thẻ thanh toán bị giới hạn tốc độ, nên mỗi câu phải chia bước xếp hạng lại thành hai lệnh.
 - **Mã hóa cả kho:** 151 s tính riêng lúc gọi API, không tính lúc chờ giới hạn. Vector 6.15 MB. VRAM và số tham số không đo được, vì model nằm bên Voyage.
 - **Token:** cả kho khoảng 1.69 triệu token, làm một lần. `rerank-3` khoảng 16.600 token mỗi câu, tức khoảng 0.83 USD cho 1.000 câu theo giá ngày 24/12/2026.

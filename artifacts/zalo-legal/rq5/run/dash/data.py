@@ -21,6 +21,10 @@ S |= {(c, w): load(f, c) for c in V for w, f in (("off", "voyage"), ("on", "voya
 meta = lambda f, c, d: json.load(open(P / f"results/{f}/{c}-{d}.meta.json"))
 W = json.load(open(P / "results/home-rewrite/rewrite-vs-off.json"))
 
+def diff(a, b, m, qs=Q):  # a and b are keys of S
+    d = [S[a][q["question_id"]][m] - S[b][q["question_id"]][m] for q in qs]; lo, hi = bootstrap(d, clusters(qs))
+    return {"diff": round(float(np.mean(d)), 6), "lo": lo, "hi": hi, "better": sum(x > 1e-9 for x in d), "worse": sum(x < -1e-9 for x in d)}
+
 rows = []
 for c, (emb, rr) in E.items():
     r = {"code": c, "embedding": emb, "reranker": rr, "zalo_ndcg": ZALO.get(c)}
@@ -34,27 +38,27 @@ for c, (emb, rr) in E.items():
                                                 "encode_vps_min": round(json.load(open(P / f"results/vps/encode/encode-{ENC[emb]}.json"))["encode_s"] / 60, 2)}
     rows.append(r)
 
-each = [{"id": q["question_id"], "question": q["question"], "style": "chuẩn" if sty[q["question_id"]] == "std" else "teencode", "file": "scan" if scan[q["question_id"]] else "chữ",
-         **{f"{c}_{w}": round(S[c, w][q["question_id"]]["ndcg@10"], 4) for c in E for w in ("off", "on")}} for q in Q]
-
-group = clusters(Q)
-def diff(a, b, m):  # a and b are keys of S
-    d = [S[a][q["question_id"]][m] - S[b][q["question_id"]][m] for q in Q]; lo, hi = bootstrap(d, group)
-    return {"diff": round(float(np.mean(d)), 6), "lo": lo, "hi": hi, "better": sum(x > 1e-9 for x in d), "worse": sum(x < -1e-9 for x in d)}
-pairs = [{"pair": p.replace(" ", " − ")} | {f"{k}_{n}": v for m, k in K.items() for n, v in diff((p.split()[0], "off"), (p.split()[1], "off"), m).items()}
-         for p in ("D S0", "B C", "C D", "E D", "B D", "C F", "B F", "D G", "E G", "F G", "V2 V1", "V2 B", "V2 D", "V1 B", "V1 D")]
-prices = json.load(open(P / "results/voyage/tokens.json")); tok = lambda m, k: prices[m][k] / 100 * 1000 / 1e6 * prices["price_usd_per_million_24_dec_2026"][m]  # USD for 1,000 questions
-voyage = []  # the paid API; it runs elsewhere, so its GPU memory and size are unknown
+# The paid API runs elsewhere: no GPU or home CPU time, memory or size. Those cells stay empty.
+prices, api = json.load(open(P / "results/voyage/tokens.json")), []
+usd = lambda m, k: prices[m][k] / 100 * 1000 / 1e6 * prices["price_usd_per_million_24_dec_2026"][m]  # for 1,000 questions
 for c, (emb, rr) in V.items():
     a, b = meta("voyage", c, "api"), meta("voyage-rewrite", c, "api"); r = {"code": c, "embedding": emb, "reranker": rr}
-    for m, k in K.items():
-        d = diff((c, "on"), (c, "off"), m); r |= {f"all_{k}_{w}": round(float(np.mean([S[c, w][q["question_id"]][m] for q in Q])), 6) for w in ("off", "on")} | {f"all_{k}_{n}": d[n] for n in ("diff", "lo", "hi")}
-    voyage.append(r | {"vps_off": round(a["time"]["total"]["median_ms"] / 1000, 4), "vps_on": round(b["time"]["total"]["median_ms"] / 1000, 4), "vps_p95": round(a["time"]["total"]["p95_ms"] / 1000, 4), "embed_vps": a["time"]["embed"]["median_ms"],
-                       "encode_vps_min": round(a["index"]["encode_s"] / 60, 2), "index_mb": a["index"]["index_fp16_mb"], "vram_mb": None, "params_m": None, "usd_1000": round(tok("voyage-4-large", "rewritten_questions") + (tok("rerank-3", "typed_100_questions") if c == "V2" else 0), 3)})
-voyage += [{k: r.get(k) for k in voyage[0]} for r in rows if r["code"] in ("B", "C", "D")]
+    for g, qs in (("all", Q), ("chat", [q for q in Q if sty[q["question_id"]] != "std"]), ("standard", [q for q in Q if sty[q["question_id"]] == "std"])):
+        for m, k in K.items():
+            d = diff((c, "on"), (c, "off"), m, qs)
+            r |= {f"{g}_{k}_{w}": round(float(np.mean([S[c, w][q["question_id"]][m] for q in qs])), 6) for w in ("off", "on")} | {f"{g}_{k}_{n}": d[n] for n in ("diff", "lo", "hi")}
+    api.append(r | {"vps_off": round(a["time"]["total"]["median_ms"] / 1000, 4), "vps_on": round(b["time"]["total"]["median_ms"] / 1000, 4), "vps_p95": round(a["time"]["total"]["p95_ms"] / 1000, 4), "embed_vps": a["time"]["embed"]["median_ms"],
+                    "index_mb": a["index"]["index_fp16_mb"], "chunks": a["index"]["chunks"], "encode_vps_min": round(a["index"]["encode_s"] / 60, 2),
+                    "usd_1000": round(usd("voyage-4-large", "rewritten_questions") + (usd("rerank-3", "typed_100_questions") if c == "V2" else 0), 3)})
+rows = [{k: r.get(k) for k in (*rows[0], "usd_1000")} for r in api + rows]
 
+each = [{"id": q["question_id"], "question": q["question"], "style": "chuẩn" if sty[q["question_id"]] == "std" else "teencode", "file": "scan" if scan[q["question_id"]] else "chữ",
+         **{f"{c}_{w}": round(S[c, w][q["question_id"]]["ndcg@10"], 4) for c in (*V, *E) for w in ("off", "on")}} for q in Q]
+
+pairs = [{"pair": p.replace(" ", " − ")} | {f"{k}_{n}": v for m, k in K.items() for n, v in diff((p.split()[0], "off"), (p.split()[1], "off"), m).items()}
+         for p in ("D S0", "B C", "C D", "E D", "B D", "C F", "B F", "D G", "E G", "F G", "V2 V1", "V2 B", "V2 D", "V1 B", "V1 D")]
 of = lambda f: [q["question_id"] for q in Q if f(q["question_id"])]
-groups = [{"group": n, "n": len(ids), **{c: round(float(np.mean([S[c, "off"][i]["ndcg@10"] for i in ids])), 4) for c in E}}
+groups = [{"group": n, "n": len(ids), **{c: round(float(np.mean([S[c, "off"][i]["ndcg@10"] for i in ids])), 4) for c in (*V, *E)}}
           for n, ids in (("Viết chuẩn", of(lambda i: sty[i] == "std")), ("Teencode, sai chính tả", of(lambda i: sty[i] != "std")), ("File có chữ", of(lambda i: not scan[i])), ("Scan, ảnh", of(lambda i: scan[i])))]
 
 name = lambda d: "Scan, ảnh" if d["kind"] != "text" else {"pdf": "PDF có chữ", "docx": "Word", "doc": "Word", "pptx": "PowerPoint", "xlsx": "Excel, CSV", "csv": "Excel, CSV"}.get(d["format"], "TXT, Markdown")
@@ -63,5 +67,5 @@ files = [{"kind": k, "n": count[k]} for k in ("PDF có chữ", "Scan, ảnh", "W
 
 if __name__ == "__main__":
     assert len(Q) == 85 and sum(count.values()) == 100 and all(abs(np.mean([e[f"{c}_{w}"] for e in each]) - r[f"all_ndcg_{w}"]) < 1e-3 for r in rows for c in [r["code"]] for w in ("off", "on"))
-    for f, x in (("rq5", rows), ("cau", each), ("sosanh", pairs), ("nhom", groups), ("file", files), ("voyage", voyage)): json.dump({"rows": x}, open(HERE / f"{f}.json", "w", encoding="utf-8"), ensure_ascii=False)
+    for f, x in (("rq5", rows), ("cau", each), ("sosanh", pairs), ("nhom", groups), ("file", files)): json.dump({"rows": x}, open(HERE / f"{f}.json", "w", encoding="utf-8"), ensure_ascii=False)
     print(files); print(groups); [print(p["pair"], p["ndcg_diff"], p["ndcg_lo"], p["ndcg_hi"]) for p in pairs]

@@ -1,4 +1,4 @@
-"""ket-qua.md, last part: the paid API (V1, V2) next to B, C and D. Replaces that part in place. Run from any folder."""
+"""ket-qua.md: the table of all nine configurations on top, and the paid API (V1, V2) as the last part. Replaces both in place."""
 import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "dash"))
@@ -26,5 +26,9 @@ f"- Mã hóa cả kho: {meta('voyage', 'V1', 'api')['index']['encode_s']} giây 
 "CPU VPS: 5 luồng, 16 đoạn mỗi lượt, đo một lần cho mỗi model, web vẫn chạy.\n", "## Token\n", table(["Model", "Việc", "Token", "Giá nếu trả tiền"], [["voyage-4-large", "Cả kho + 100 câu hỏi", f"{e['corpus_and_100_questions']:,}", f"${e['corpus_and_100_questions'] / 1e6 * price['voyage-4-large']:.2f}"], ["rerank-3", "100 câu, không rewrite", f"{r['typed_100_questions']:,}", f"${r['typed_100_questions'] / 1e6 * price['rerank-3']:.2f}"], ["rerank-3", "100 câu, có rewrite", f"{r['rewritten_100_questions']:,}", f"${r['rewritten_100_questions'] / 1e6 * price['rerank-3']:.2f}"]]),
 f"Khoảng {per:,.0f} token rerank mỗi câu, tức khoảng ${per * 1000 / 1e6 * price['rerank-3']:.2f} cho 1000 câu. Lần đo này nằm trong phần miễn phí của Voyage.\n",
 "## Hạn chế của phần thêm\n", "- Tài liệu và câu hỏi phải gửi cho công ty khác. Kho RQ5 là tài liệu công khai nên đo được; tài liệu nội bộ thì phải cân nhắc.", "- `rerank-3` đọc nguyên đoạn. Các reranker kia chỉ đọc 512 token mỗi lần nên phải chia cửa sổ (MaxP).", "- Tài liệu có sẵn trên mạng, nên model của Voyage có thể đã thấy khi train.", "- Model gọi qua API có thể đổi mà không báo, nên chạy lại chưa chắc ra đúng số này.\n"]
-old = open(P / "ket-qua.md", encoding="utf-8").read().split(MARK)[0]
-open(P / "ket-qua.md", "w", encoding="utf-8").write(old.rstrip("\n") + "\n" + "\n".join(o))
+cell = lambda x, d: "–" if x is None else f"{x:.{d}f}"
+top = ["# RQ5: bảng chung 9 cấu hình\n", table(["Mã", "Model tìm", "Model xếp hạng lại"] + [f"{n}, không → có rewrite" for n in NAMES.values()] + ["GPU nhà (giây)", "CPU nhà (giây)", "VPS (giây)", "VRAM (MB)", "Mã hóa kho từ VPS (phút)", "Vector (MB)"],
+    [[f"**{x['code']}**", x["embedding"], x["reranker"]] + [f"{f(x[f'all_{k}_off'])} → {f(x[f'all_{k}_on'])}" for k in K.values()] + [cell(x["gpu_off"], 2), cell(x["home_off"], 2), cell(x["vps_off"], 2), cell(x["vram_mb"], 0), cell(x["encode_vps_min"], 1), cell(x["index_mb"], 2)] for x in rows]),
+"- **V1, V2 là model trả phí của Voyage, đo thêm sau khi đã biết điểm 7 cấu hình kia, nên chỉ để tham khảo** và không tham gia luật chọn cấu hình. Số giây của chúng có tính đường mạng; số giây của V2 không so được. Chi tiết ở phần cuối.", "- Dấu – là không đo được, vì model nằm trên máy của Voyage.\n", "---\n\n"]
+old = open(P / "ket-qua.md", encoding="utf-8").read().split(MARK)[0]; old = old[old.index("# RQ5 phần 1"):]
+open(P / "ket-qua.md", "w", encoding="utf-8").write("\n".join(top) + old.rstrip("\n") + "\n" + "\n".join(o))

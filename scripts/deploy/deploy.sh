@@ -45,6 +45,15 @@ else
   git log --oneline "$before..$target" | head -30
 fi
 
+# The checkout moves before the services do, so after a deployment that stopped halfway it is ahead of what runs.
+# Compare with the last deployment that finished instead, or the services it missed would keep their old version.
+deployed_file="${XDG_STATE_HOME:-$HOME/.local/state}/enterprise-knowledge-ai-agent/deployed-commit"
+if [ -s "$deployed_file" ] && deployed=$(cat "$deployed_file") && [ "$deployed" != "$before" ] \
+  && git merge-base --is-ancestor "$deployed" "$before" 2>/dev/null; then
+  say "The last deployment did not finish; comparing with $deployed"
+  before=$deployed
+fi
+
 # Snapshot SQLite while the old container is still running; its writable layer will be replaced.
 legacy_backup=
 legacy_container=$(docker compose ps -aq backend-api)
@@ -237,5 +246,7 @@ done
 auth=$(curl -s -o /dev/null -w '%{http_code}' "${HEALTH_URL%/health}/api/auth/me" || true)
 [ "$auth" = 401 ] || { echo "Expected 401 from /api/auth/me, got $auth" >&2; exit 5; }
 
+mkdir -p "$(dirname "$deployed_file")"
+echo "$target" > "$deployed_file"
 say "Deployed $(git log --oneline -1)"
 docker compose ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'

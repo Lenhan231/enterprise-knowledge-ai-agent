@@ -16,7 +16,9 @@ name, args = Path(sys.argv[0]).name, sys.argv[1:]
 changed = os.environ["CHANGED"].split()
 if name == "git":
     if args[:1] == ["rev-parse"]: print("new" if changed and args[-1] == "origin/main" else "old")
-    elif args[:2] == ["diff", "--name-only"]: print("\n".join(changed))
+    elif args[:2] == ["diff", "--name-only"]:
+        print("\n".join(changed))
+        Path(os.environ["CALLS"] + ".diff").write_text(" ".join(args[2:]))
     elif args[:1] == ["log"]: print("a release")
 elif name == "curl": print("401" if args[-1].endswith("/api/auth/me") else "200")
 elif args[:2] in (["compose", "build"], ["compose", "up"]):
@@ -65,6 +67,19 @@ def test_a_backend_change_touches_only_the_backend(tmp_path):
 def test_the_old_backend_stays_when_another_service_does_not_start(tmp_path):
     code, calls = _deploy(tmp_path, "uv.lock", WAIT_FAILS="1")
     assert code != 0 and not any("backend-api" in call for call in calls if call[0] == "up")
+
+
+def test_services_missed_by_an_unfinished_deployment_are_compared_with_the_last_finished_one(tmp_path):
+    marker = Path("state/enterprise-knowledge-ai-agent/deployed-commit")
+    failed, finished, after = (tmp_path / name for name in ("failed", "finished", "after"))
+    for path in (failed, finished, after):
+        path.mkdir()
+    assert _deploy(failed, "uv.lock", WAIT_FAILS="1")[0] != 0 and not (failed / marker).exists()
+    assert _deploy(finished, "uv.lock")[0] == 0 and (finished / marker).read_text() == "new\n"
+    (after / marker).parent.mkdir(parents=True)
+    (after / marker).write_text("older\n")
+    assert _deploy(after, "src/app/main.py")[0] == 0
+    assert (after / "calls.diff").read_text() == "older new"
 
 
 def test_a_rerun_on_the_same_commit_finishes_every_service_without_building(tmp_path):

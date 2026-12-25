@@ -199,6 +199,8 @@ async def agent_chat(
     except Exception as error:
         error_type = type(error).__name__
         logger.exception("Agent request failed")
+        if error_type == "RateLimitError":  # every model key is at its limit
+            raise HTTPException(503, "Hệ thống đang đông, bạn thử lại sau khoảng một phút nhé.") from error
         raise HTTPException(503, "The agent service is unavailable") from error
     finally:
         handler_ms = (perf_counter() - started) * 1000

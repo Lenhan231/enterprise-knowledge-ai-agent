@@ -18,6 +18,7 @@ load_dotenv()
 
 # Per-call timeout; eval raises it for slower self-hosted serving (quality runs, not latency runs).
 CALL_TIMEOUT = float(os.getenv('LLM_CALL_TIMEOUT', '60'))
+MAX_KEY_WAIT = 30  # seconds to wait for a key when all are rate-limited; a per-minute limit frees up within this
 
 class GroqProvider(LLMInterface):
     """OpenAI-compatible Groq provider with benchmark-safe model overrides."""
@@ -79,47 +80,36 @@ class GroqProvider(LLMInterface):
                      if (index := (self._active + offset) % len(self._clients)) in self._usable]
         response = None
         last_rate_error = self._last_rate_error
-        last_rate_index = None
-        rate_limited_this_call = False
         rejected = None
-        for index in order:
-            remaining(CALL_TIMEOUT)
-            with self._lock:
-                cooling = self._cooldowns[index] > time.monotonic()
-            if cooling:
-                continue
-            try:
-                response = self._create(index, prompt, max_output_tokens, **({'response_schema': response_schema} if response_schema else {}))
+        give_up = started + remaining(CALL_TIMEOUT)
+        while response is None:
+            for index in order:
+                remaining(CALL_TIMEOUT)
                 with self._lock:
-                    self._active = index
-                break
-            except AuthenticationError as error:  # one revoked key must not stop the others
-                rejected = error
-            except RateLimitError as error:
+                    cooling = self._cooldowns[index] > time.monotonic()
+                if cooling:
+                    continue
                 try:
-                    cooldown = max(1, float(error.response.headers.get('retry-after', 60)))
-                except (ValueError, TypeError):
-                    cooldown = 60
-                with self._lock:
-                    self._cooldowns[index] = time.monotonic() + min(cooldown, 3600)
-                    self._last_rate_error = error
-                last_rate_error = error
-                last_rate_index = index
-                rate_limited_this_call = True
-        if response is None and rate_limited_this_call and last_rate_error is not None:
-            message = str(last_rate_error).casefold()
-            if 'tokens per minute' in message:
-                retry_after = last_rate_error.response.headers.get('retry-after')
-                try:
-                    delay = float(retry_after)
-                except (TypeError, ValueError):
-                    match = re.search(r'try again in ([\d.]+)s', message)
-                    delay = float(match.group(1)) if match else None
-                if delay is not None and 0 <= delay <= 10 and remaining(CALL_TIMEOUT) > delay + 1:
-                    time.sleep(delay + 1)
-                    response = self._create(last_rate_index, prompt, max_output_tokens, **({'response_schema': response_schema} if response_schema else {}))
+                    response = self._create(index, prompt, max_output_tokens, **({'response_schema': response_schema} if response_schema else {}))
                     with self._lock:
-                        self._active = last_rate_index
+                        self._active = index
+                    break
+                except AuthenticationError as error:  # one revoked key must not stop the others
+                    rejected = error
+                    order = [other for other in order if other != index]
+                except RateLimitError as error:
+                    with self._lock:
+                        self._cooldowns[index] = time.monotonic() + self._retry_after(error)
+                        self._last_rate_error = error
+                    last_rate_error = error
+            if response is None:
+                with self._lock:
+                    wait = min((self._cooldowns[index] for index in order), default=float('inf')) - time.monotonic()
+                wait = max(0, wait) + 0.5
+                # Leave a few seconds for the answer itself.
+                if wait > MAX_KEY_WAIT or time.monotonic() + wait + 5 > give_up:
+                    break
+                time.sleep(wait)
         if response is None:
             raise last_rate_error or rejected or RuntimeError('No Groq key is currently available')
 
@@ -138,6 +128,16 @@ class GroqProvider(LLMInterface):
                 f"incomplete={getattr(response, 'incomplete_details', None)})"
             )
         return answer
+
+    @staticmethod
+    def _retry_after(error) -> float:
+        """Seconds until Groq accepts this key again: from the header, else from the message, else a minute."""
+        match = re.search(r'try again in ([\d.]+)s', str(error))
+        try:
+            seconds = float(error.response.headers.get('retry-after') or (match[1] if match else 60))
+        except (ValueError, TypeError):
+            seconds = 60
+        return min(max(1, seconds), 3600)
 
     def _create(self, index, prompt, max_output_tokens, *, response_schema=None):
         for attempt in range(2):

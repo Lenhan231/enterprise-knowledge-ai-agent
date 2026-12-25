@@ -73,6 +73,41 @@ class GroqKeyFailoverTest(unittest.TestCase):
             finally:
                 provider.close()
 
+    def _generate_with_clock(self, clients, seconds=60):
+        from core.agents.runtime import deadline
+        now = [100.0]
+        with patch("core.llm.groq_provider.OpenAI", side_effect=clients), \
+             patch("time.monotonic", side_effect=lambda: now[0]), \
+             patch("core.llm.groq_provider.time.sleep", side_effect=lambda s: now.__setitem__(0, now[0] + s)) as sleep:
+            provider = GroqProvider(api_keys=[f"fake-{i}" for i in range(len(clients))])
+            token = deadline.set(now[0] + seconds)
+            try:
+                return provider.generate("q"), sleep
+            finally:
+                deadline.reset(token)
+                provider.close()
+
+    def test_waits_for_the_key_that_frees_first_when_all_are_limited(self):
+        first, second = client(), client()
+        first.responses.create.side_effect = limited("28")
+        second.responses.create.side_effect = [limited("20"), SimpleNamespace(output_text="Recovered", usage=None)]
+        answer, sleep = self._generate_with_clock([first, second])
+        self.assertEqual(answer, "Recovered")
+        sleep.assert_called_once_with(20.5)
+        first.responses.create.assert_called_once()
+
+    def test_does_not_wait_past_the_question_deadline_or_forever(self):
+        only = client()
+        only.responses.create.side_effect = limited("20")
+        with self.assertRaises(RateLimitError):  # the search planner has 15 seconds
+            self._generate_with_clock([only], seconds=15)
+        only.responses.create.assert_called_once()
+        always = client()
+        always.responses.create.side_effect = limited("20")
+        with self.assertRaises(RateLimitError):
+            self._generate_with_clock([always], seconds=60)
+        self.assertEqual(always.responses.create.call_count, 3)
+
     def test_empty_key_two_and_duplicate_keys_do_not_create_another_client(self):
         for keys in (["fake-one", ""], ["fake-one", "fake-one"]):
             with self.subTest(keys=keys), patch("core.llm.groq_provider.OpenAI", return_value=client()) as factory:

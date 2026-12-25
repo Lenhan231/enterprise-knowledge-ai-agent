@@ -52,7 +52,7 @@ are already rendered at OCR scale, so narrow text regions should not be
 expanded until their short edge reaches 736 pixels. The CUDA route keeps its
 existing detector configuration.
 
-CPU OCR pipelines default to 2 threads. `docling_num_threads` controls the OCR
+OCR and Docling default to 4 CPU threads. `docling_num_threads` controls the OCR
 and Docling CPU budget. `docling_layout_num_threads` overrides only
 PP-DocLayoutV3; invoice uploads set it from
 `DOCUMENT_PROCESSING_INVOICE_LAYOUT_THREADS` (default 2), leaving VietOCR and

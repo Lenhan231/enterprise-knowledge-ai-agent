@@ -61,6 +61,10 @@ def _summarize_docling_timings(timings: dict[str, Any]) -> dict[str, dict[str, A
     return summary
 
 
+# Table recognition takes most of the time of a PDF that already has text.
+DEFAULT_THREADS = 4
+
+
 class DoclingProcessor:
     """Route native document conversion and scanned embedded images."""
 
@@ -413,14 +417,14 @@ class DoclingProcessor:
             layout_threads
             if layout_threads is not None
             else self.config.get("docling_layout_num_threads", self.config.get(
-                "docling_num_threads", 2 if device == AcceleratorDevice.CPU else 4,
+                "docling_num_threads", DEFAULT_THREADS,
             ))
         )
         return PdfPipelineOptions(
             accelerator_options=AcceleratorOptions(
                 device=device,
                 num_threads=int(self.config.get(
-                    "docling_num_threads", 2 if device == AcceleratorDevice.CPU else 4,
+                    "docling_num_threads", DEFAULT_THREADS,
                 )),
             ),
             do_ocr=do_ocr,

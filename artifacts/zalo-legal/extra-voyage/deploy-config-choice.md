@@ -63,7 +63,7 @@ VRAM của ③ ⑤ cao vì toàn bộ chỉ mục nằm trên GPU khi tìm; vớ
 
 Giới hạn của lựa chọn này (phải ghi trong report):
 - Tổ hợp ① được chọn **sau khi đã xem test** Zalo; từng thành phần có bằng chứng dev nhưng tổ hợp chỉ đo trên test, nên không trình bày như kết quả khoá trước.
-- Ô RQ2 + aiteamrr MaxP chưa có số chất lượng, nên chưa so được ở cùng ngân sách đọc.
+- Ô RQ2 + aiteamrr MaxP chưa có số chất lượng, nên chưa so được ở cùng ngân sách đọc. _Ghi chú 25/12: đã đo trên Zalo, nDCG@10 0,885, chưa thấy khác B ([kết quả](results/rq2-aiteamrr-maxp-20261225.md))._
 - p95 đo trên 100 câu dev (CPU 10 câu); test có nhiều câu ND100 dài hơn nên p95 thật có thể cao hơn.
 
 ## 5. Khuyến nghị theo kịch bản

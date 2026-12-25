@@ -11,6 +11,7 @@ Không sửa số RQ1–RQ4 đã đóng băng. Trong báo cáo, các số này n
 | 21–23/12 | Độ trễ toàn pipeline; bổ sung: cấu hình A, API Voyage, `aiteam` đọc 1.024 và 2.048 token, BM25 | [latency-20261221.md](results/latency-20261221.md) |
 | 21/12 | So sánh để chọn cấu hình khi có GPU | [deploy-config-choice.md](deploy-config-choice.md) |
 | 24/12 | S0 của RQ5 trên 6 bộ | [s0-rq4-20261224.md](results/s0-rq4-20261224.md) |
+| 25/12 | RQ2 + `aiteamrr` MaxP trên Zalo test (cấu hình E) | [rq2-aiteamrr-maxp-20261225.md](results/rq2-aiteamrr-maxp-20261225.md) |
 
 ## So với Voyage trên Zalo test (19/12)
 
@@ -62,4 +63,4 @@ Kết quả: [results/s0-rq4-20261224.md](results/s0-rq4-20261224.md). D hơn S0
 
 `rq2_aiteamrr_maxp.py` rerank top 30 đã đóng băng của RQ2 (MaxP, 3 seed) bằng `aiteamrr` MaxP trên Zalo test, dùng đúng `../rq3/rerank.py --maxp` của ô 0,887. Trước đó cấu hình E chỉ có điểm khi `aiteamrr` đọc 512 token (0,864). Script chấm lại bốn cấu hình đã lưu và dừng nếu không ra số đóng băng, rồi tính chênh lệch và tương tác với CI95 theo cụm.
 
-Chạy: Kaggle, GPU T4 x2, bật Internet, Add Input > Notebook > `anquocc/zalo-rq2rq3-test` và `anquocc/rq4-fix`, không cần secret. Kết quả: `rq2-aiteamrr-maxp.json` (chưa chạy).
+Chạy: Kaggle, GPU T4 x2, bật Internet, Add Input > Notebook > `anquocc/zalo-rq2rq3-test` và `anquocc/rq4-fix`, không cần secret. Kết quả: [results/rq2-aiteamrr-maxp-20261225.md](results/rq2-aiteamrr-maxp-20261225.md). nDCG@10 là 0,885, chưa thấy khác B (0,887; chênh −0,003, CI95 theo cụm [−0,009; +0,002]).

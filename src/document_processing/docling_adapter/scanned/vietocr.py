@@ -99,6 +99,18 @@ def _shared(factory, key, build):
     return _SHARED[(factory, key)]
 
 
+def _load_config(name):
+    """Read the bundled default; VietOCR's own loader downloads it from vocr.vn, and startup fails when that is down."""
+    from vietocr.tool.config import Cfg
+    if name != "vgg_seq2seq":
+        return Cfg.load_config_from_name(name)
+    import yaml
+    config_dir = Path(__file__).with_name("vietocr_config")
+    config = Cfg.load_config_from_file(config_dir / "base.yml")
+    config.update(yaml.safe_load((config_dir / "vgg-seq2seq.yml").read_text(encoding="utf-8")))
+    return config
+
+
 class VietOcrModel(BaseOcrModel):
     """Keep Docling's page regions and geometry while replacing text recognition."""
 
@@ -120,8 +132,6 @@ class VietOcrModel(BaseOcrModel):
         self.recognition_batch_size = options.recognition_batch_size
         import torch
         _set_torch_cpu_threads(torch, accelerator_options)
-        import yaml
-        from vietocr.tool.config import Cfg
         from vietocr.tool.predictor import Predictor
 
         fine_tuned_weights = os.environ.get("DOCUMENT_PROCESSING_VIETOCR_WEIGHTS")
@@ -139,7 +149,7 @@ class VietOcrModel(BaseOcrModel):
                     "Configured fine-tuned VietOCR weights do not exist: "
                     f"{weights_path}"
                 )
-            config = Cfg.load_config_from_name(config_name)
+            config = _load_config(config_name)
             config["weights"] = str(weights_path)
         elif model_repo:
             from huggingface_hub import hf_hub_download
@@ -149,13 +159,10 @@ class VietOcrModel(BaseOcrModel):
                 filename=model_filename,
                 revision=model_revision,
             )
-            config = Cfg.load_config_from_name(config_name)
+            config = _load_config(config_name)
             config["weights"] = weights_path
         else:
-            config_dir = Path(__file__).with_name("vietocr_config")
-            config = Cfg.load_config_from_file(config_dir / "base.yml")
-            with (config_dir / "vgg-seq2seq.yml").open(encoding="utf-8") as config_file:
-                config.update(yaml.safe_load(config_file))
+            config = _load_config("vgg_seq2seq")
         config["device"] = "cuda:0" if torch.cuda.is_available() else "cpu"
         config["cnn"]["pretrained"] = False
         config["dataset"]["image_max_width"] = 512

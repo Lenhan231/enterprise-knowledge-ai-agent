@@ -53,6 +53,7 @@ class AgentOrchestrator:
         self.request_timeout = min(120, request_timeout)
         self.conversations = ConversationStore()
         self.report_conversations = ConversationStore()
+        self.document_conversations = ConversationStore()  # apart: SQL turns carry state a document turn lacks
         self.last_destination = 'unrouted'  # Compatibility only; results carry request-local routing.
         self.workflow = AgentWorkflow(
             self.route_selector,
@@ -230,6 +231,20 @@ class AgentOrchestrator:
                     result.metadata['clarification_question'] = request.question[:2000]
                 append_debug_turn(history, request, result)
                 result = without_pending_metadata(result)
+        elif mode == 'knowledge':
+            async with self.document_conversations.session(request) as history:
+                if history:  # the last turns are enough to resolve "it" or "what about SMS?"
+                    request = request.model_copy(update={
+                        'metadata': {**request.metadata, '_conversation_context': history[-2:]}})
+                with measure('agent_workflow'):
+                    result = agent.run(request)
+                    if inspect.isawaitable(result):
+                        result = await result
+                result = AgentResult.model_validate(result)
+                turn = {'question': request.question[:300]}
+                if not result.metadata.get('insufficient_context'):
+                    turn['answer'] = result.answer[:300]
+                history.append(turn)
         else:
             with measure('agent_workflow'):
                 result = agent.run(request)

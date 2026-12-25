@@ -13,6 +13,7 @@ Không sửa số RQ1–RQ4 đã đóng băng. Trong báo cáo, các số này n
 | 24/12 | S0 của RQ5 trên 6 bộ | [s0-rq4-20261224.md](results/s0-rq4-20261224.md) |
 | 25/12 | RQ2 + `aiteamrr` MaxP trên Zalo test (cấu hình E) | [rq2-aiteamrr-maxp-20261225.md](results/rq2-aiteamrr-maxp-20261225.md) |
 | 25/12 | Kiểm định cặp còn thiếu của RQ2 trong report, từ thứ hạng đã lưu | [rq2-paired-saved-20261225.md](results/rq2-paired-saved-20261225.md) |
+| 25/12 | Mọi ô và kiểm định còn thiếu của RQ2 trong report (E, BM25, S0, E5-small gốc, aiteam đọc dài ngoài Zalo) | [rq2-missing-20261225.md](results/rq2-missing-20261225.md) |
 
 ## So với Voyage trên Zalo test (19/12)
 
@@ -70,4 +71,4 @@ Chạy: Kaggle, GPU T4 x2, bật Internet, Add Input > Notebook > `anquocc/zalo-
 
 `rq2_missing.py` đo mọi ô và phép so sánh chưa có ở phần ngoài Zalo: E trên 6 bộ và LegalBench, BM25 (K, L) và S0 trên ViRE, S0 trên ALQAC 2023 và 2024, `aiteam` đọc 1.024 và 2.048 token ngoài Zalo, E5-small gốc trên mọi bộ với nhãn nhiều gold, kiểm định cặp theo cụm, và ms mỗi câu của A, E ngoài Zalo. Script chấm lại số cũ trước, dòng `CONTROL` phải khớp report.
 
-Chạy: Kaggle, GPU T4 x2, bật Internet, không cần secret; danh sách Add Input nằm ở đầu script. Phần không cần GPU đã tính xong: [results/rq2-paired-saved-20261225.md](results/rq2-paired-saved-20261225.md).
+Chạy: Kaggle, GPU T4 x2, bật Internet, không cần secret; danh sách Add Input nằm ở đầu script. Đã chạy 25/12 (kernel `anquocc/rq2-rerun`): [results/rq2-missing-20261225.md](results/rq2-missing-20261225.md). Phần không cần GPU: [results/rq2-paired-saved-20261225.md](results/rq2-paired-saved-20261225.md).

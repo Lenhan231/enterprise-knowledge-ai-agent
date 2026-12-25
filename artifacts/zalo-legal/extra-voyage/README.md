@@ -12,6 +12,7 @@ Không sửa số RQ1–RQ4 đã đóng băng. Trong báo cáo, các số này n
 | 21/12 | So sánh để chọn cấu hình khi có GPU | [deploy-config-choice.md](deploy-config-choice.md) |
 | 24/12 | S0 của RQ5 trên 6 bộ | [s0-rq4-20261224.md](results/s0-rq4-20261224.md) |
 | 25/12 | RQ2 + `aiteamrr` MaxP trên Zalo test (cấu hình E) | [rq2-aiteamrr-maxp-20261225.md](results/rq2-aiteamrr-maxp-20261225.md) |
+| 25/12 | Kiểm định cặp còn thiếu của RQ2 trong report, từ thứ hạng đã lưu | [rq2-paired-saved-20261225.md](results/rq2-paired-saved-20261225.md) |
 
 ## So với Voyage trên Zalo test (19/12)
 
@@ -64,3 +65,9 @@ Kết quả: [results/s0-rq4-20261224.md](results/s0-rq4-20261224.md). D hơn S0
 `rq2_aiteamrr_maxp.py` rerank top 30 đã đóng băng của RQ2 (MaxP, 3 seed) bằng `aiteamrr` MaxP trên Zalo test, dùng đúng `../rq3/rerank.py --maxp` của ô 0,887. Trước đó cấu hình E chỉ có điểm khi `aiteamrr` đọc 512 token (0,864). Script chấm lại bốn cấu hình đã lưu và dừng nếu không ra số đóng băng, rồi tính chênh lệch và tương tác với CI95 theo cụm.
 
 Chạy: Kaggle, GPU T4 x2, bật Internet, Add Input > Notebook > `anquocc/zalo-rq2rq3-test` và `anquocc/rq4-fix`, không cần secret. Kết quả: [results/rq2-aiteamrr-maxp-20261225.md](results/rq2-aiteamrr-maxp-20261225.md). nDCG@10 là 0,885, chưa thấy khác B (0,887; chênh −0,003, CI95 theo cụm [−0,009; +0,002]).
+
+## Các ô còn thiếu của RQ2 trong report
+
+`rq2_missing.py` đo mọi ô và phép so sánh chưa có ở phần ngoài Zalo: E trên 6 bộ và LegalBench, BM25 (K, L) và S0 trên ViRE, S0 trên ALQAC 2023 và 2024, `aiteam` đọc 1.024 và 2.048 token ngoài Zalo, E5-small gốc trên mọi bộ với nhãn nhiều gold, kiểm định cặp theo cụm, và ms mỗi câu của A, E ngoài Zalo. Script chấm lại số cũ trước, dòng `CONTROL` phải khớp report.
+
+Chạy: Kaggle, GPU T4 x2, bật Internet, không cần secret; danh sách Add Input nằm ở đầu script. Phần không cần GPU đã tính xong: [results/rq2-paired-saved-20261225.md](results/rq2-paired-saved-20261225.md).

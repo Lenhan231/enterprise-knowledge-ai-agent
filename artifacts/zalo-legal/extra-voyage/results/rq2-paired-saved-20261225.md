@@ -61,7 +61,7 @@ Voyage trên Zalo cũng chờ lần chạy đó. D là RQ2+RQ3, S0 là e5-base +
 
 Table 6.30 dùng D seed 42. Với D trung bình 3 seed (chấm từ các lần chạy đã đóng băng):
 
-- CSConDa: D − S0 là −0,021 [−0,038; −0,003], CI không chứa 0. Report ghi −0,017 [−0,036; +0,002], chưa thấy khác biệt.
+- CSConDa: D − S0 là −0,020 [−0,038; −0,003], CI không chứa 0. Report ghi −0,017 [−0,036; +0,002], chưa thấy khác biệt.
 - ViHealthQA: D − S0 là +0,003 [−0,006; +0,012], CI chứa 0. Report ghi +0,011 [+0,001; +0,020].
 
 Zalo và EduCoQA giữ nguyên kết luận (D cao hơn S0). S0 vẫn chỉ có một lần chạy.

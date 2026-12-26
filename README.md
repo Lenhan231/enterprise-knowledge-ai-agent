@@ -1,61 +1,76 @@
 # Enterprise Knowledge AI Agent
 
-A capstone prototype for Vietnamese enterprise document Q&A, business analytics and evidence-grounded decision support. It combines document processing, retrieval-augmented generation (RAG), read-only SQL and role-based access control.
+Ask questions about company documents in Vietnamese and get answers that cite their sources. The system reads PDFs, scans and Office files, searches only the documents your role may read, and shows the passage behind each answer. It also answers questions about business data, builds dashboards and reports, and extracts invoices for review.
 
 **FPT University · Capstone FA26AI48 · Fall 2026**
 
-## Features
+![A Vietnamese question answered from a PDF, with the cited page in the Sources panel](docs/images/cited-answer.png)
 
-- **Document AI:** layout detection, Vietnamese OCR, table extraction and structured document ingestion.
-- **Invoice extraction:** LLM-based extraction of headers and line items into reviewable JSON; approved records are stored separately from the knowledge index.
-- **Knowledge Agent:** multilingual hybrid retrieval, reranking, source citations and claim verification.
-- **SQL Agent:** read-only analytics with metric definitions, query validation and permission checks.
-- **Auto mode:** bounded orchestration of Knowledge and SQL agents for mixed questions.
-- **Dashboard & Report:** SQL-backed KPIs, charts and evidence-grounded business reports.
+## What it does
 
-## Architecture
+- **Answers with sources.** Every citation names the document, page and passage it came from.
+- **Respects roles.** Documents a role may not read are filtered out before the search, so they never reach the language model.
+- **Reads real files.** PDF, Word, Excel, PowerPoint, text and images, with layout detection, table extraction and Vietnamese OCR for scans.
+- **Lets administrators tune the search.** The Configuration page shows the whole pipeline: OCR, chunking, embedding model, reranker, question rewriting, answer model and instruction. A test question shows what each step did.
+- **Records what happened.** Agent Monitoring keeps each search, its token use and the ratings users gave.
+- **Works with business data.** A read-only SQL agent, saved dashboards and reports with evidence.
+- **Extracts invoices.** Headers and line items become a draft that a person must review.
+
+## How it works
 
 ```mermaid
-flowchart TD
-    U[Web application] --> API[FastAPI / Auth / RBAC]
-    API --> P[Document processing]
-    P --> C[Chunking and embeddings]
-    C --> K[(Knowledge index)]
-    P --> I[Invoice extraction and human review]
-    I --> D[(Commerce database)]
-    API --> R[Agent router]
-    R --> A[Knowledge Agent]
-    R --> S[SQL Agent]
-    K --> A
-    D --> S
-    A --> O[Cited answers / Reports]
-    S --> O
-    S --> H[Dashboards]
+flowchart LR
+    U[Web workspace] --> API[Backend API<br/>sign-in, roles, agents]
+    API --> P[Document processing<br/>layout, tables, OCR]
+    P --> E[Embedding service]
+    E --> DB[(PostgreSQL + pgvector<br/>on Supabase)]
+    API --> R[Retrieval service<br/>filters by role]
+    DB --> R
+    R -->|30 passages| K[Reranker service]
+    K -->|best 5| API
+    API --> L[Language model<br/>through Groq]
+    L --> U
 ```
 
-**Stack:** Python, FastAPI, Docling, PP-DocLayoutV3, RapidOCR, VietOCR, TableFormer, multilingual E5, MiniLM, PostgreSQL/pgvector, Supabase, Docker Compose and external LLM APIs.
+1. An uploaded file is parsed and cut into passages of at most 512 tokens that overlap by 256.
+2. The embedding model turns each passage into a vector and stores it.
+3. For a question, the system finds the 30 closest passages the user may read, and the reranker keeps the best 5.
+4. The language model answers from those passages and cites them.
 
-## Evaluation
+**Built with** Python 3.11, FastAPI, Docling, PP-DocLayoutV3, VietOCR, Sentence Transformers, PostgreSQL with pgvector, Supabase and Docker Compose. The web page is hosted on Vercel.
 
-Selected results from the final capstone evaluation:
+## Research: can small models do the search?
 
-| Component | Result | Evaluation scope |
+Our server has no GPU, so we trained two small models from the larger AITeamVN models (distillation) and compared the pairs. The score is nDCG@10, from 0 to 1, higher is better.
+
+| Embedding + reranker | Zalo Legal, 788 questions | 100 office documents, 85 questions | Time per question on our server | Encoding all 100 documents | Model size |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| AITeamVN + AITeamVN | **0.887** | **0.736** | 132 s | 163 min | 4.5 GB |
+| **Our two small models** | 0.854 | 0.621 | **11 s** | **24 min** | **0.9 GB** |
+| Public E5-base + mMiniLM | 0.745 | 0.599 | 13.3 s | 62 min | 1.6 GB |
+
+- On Vietnamese law, our small pair scores about 0.03 lower than the large pair, at a fifth of the size.
+- On office documents the gap is wider. Our pair is also too close to the untuned public pair to claim an improvement there.
+- Time per question covers search and reranking only, not the answer model. In the web application our pair took 25 to 39 s.
+
+Models: [small embedding](https://huggingface.co/EroEroz/zalo-legal-e5small-distill) · [small reranker](https://huggingface.co/lenhanm1/zalo-legal-mminilm-distill). Code, data and all results: [artifacts/zalo-legal](https://github.com/Lenhan231/enterprise-knowledge-ai-agent/tree/dataset/trunglam-eval/artifacts/zalo-legal) on the `dataset/trunglam-eval` branch (in Vietnamese).
+
+## Results of the other parts
+
+| Part | Result | Tested on |
 | --- | --- | --- |
-| Layout detection | 67.1% macro F1 | 51 development pages, IoU ≥ 0.50 |
-| VietOCR | CER 5.59% → 1.56%; WER 10.12% → 4.36% | 1,299 held-out printed lines |
-| Invoice extraction | 50% invoice exact; 91.1% item-row exact | 50 synthetic invoices, fixed OCR, Gemini 3.1 Flash-Lite |
-| Retrieval | nDCG@10: 0.77 MiniLM / 0.84 BGE | 53 answerable test questions |
-| Knowledge Agent | 52/60 correct (87%); 55/60 with BGE | Locked test set |
-| SQL Agent | 10/30 answerable questions correct | 40-case benchmark |
-| Dashboard / Report | 17/20 / 38/40 passed | Fixed-input replay |
+| [Vietnamese OCR](artifacts/vietocr-finetuning/) | Character errors 5.59% → 1.56%, word errors 10.12% → 4.36% after training | 1,299 printed lines |
+| [Layout detection](artifacts/layout-detection/) | 67.1% macro F1 | 51 development pages |
+| [Invoice extraction](artifacts/invoice-experiment-download-2026-11-12/) | 91.1% of item rows and 50% of whole invoices exactly right, with Gemini 3.1 Flash-Lite | 50 synthetic invoices |
+| [Answers from documents](artifacts/evaluation/vietstyle-v3/) | 52 of 60 correct (version of 21 November 2026) | Synthetic company policy |
+| [SQL agent](artifacts/sql-agent-bussiness/) | 10 of 30 answerable questions correct | 40-case benchmark |
+| [Dashboards and reports](artifacts/evaluation/final_evaluation/) | 17 of 20 and 38 of 40 checks passed | Replay with fixed inputs |
 
-Results are component-level benchmarks, not guarantees for the current deployment. Business data and the evaluated policy corpus are synthetic. Full-page parser validation, broader access-control tests and end-to-end Auto evaluation remain open.
-
-Evaluation scripts and retained results: [evaluation/](evaluation/) · [artifacts/](artifacts/).
+Each part was tested on its own. The answers of the current version have not been graded yet, and the business data is synthetic.
 
 ## Quick start
 
-Requirements: Docker Compose v2, a development Supabase project and configured LLM provider credentials.
+You need Docker with Compose v2, a Supabase project and a Groq API key.
 
 ```bash
 git clone https://github.com/Lenhan231/enterprise-knowledge-ai-agent.git
@@ -63,28 +78,53 @@ cd enterprise-knowledge-ai-agent
 cp .env.example .env
 ```
 
-Configure `.env` using the [deployment guide](docs/deployment-guide.md), including the database connection, server-only credentials, demo accounts, auth secret and internal service token. Apply the Supabase migrations to your development database before starting the services.
+Fill in `.env`:
+
+| Setting | What it is |
+| --- | --- |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DATABASE_URL` | Your Supabase project |
+| `GROQ_API_KEY` | Key for the language models |
+| `AUTH_SECRET_KEY`, `INTERNAL_SERVICE_TOKEN` | Two different random secrets of at least 32 characters |
+| `DEMO_..._PASSWORD` | A password for each demo account |
+
+Create the tables, then start the services:
 
 ```bash
-docker compose config --quiet
+export DATABASE_URL="<the same value as in .env>"
+npx supabase db push --db-url "$DATABASE_URL"
 docker compose up -d --build --wait --wait-timeout 1800
 curl -fsS http://127.0.0.1:8000/health
 ```
 
-The Compose stack runs the backend on port 8000; Supabase and the hosted frontend are external. For local Python development, database migration commands and troubleshooting, see the [deployment guide](docs/deployment-guide.md). Never commit `.env`.
+The first start is slow because the models are downloaded. By default the search uses the public E5-base and mMiniLM models. To use our two small models instead, add these lines to `.env` before the first upload:
+
+```bash
+EMBEDDING_MODEL=/models/zalo-legal-e5small/s42
+RERANKER_MODEL=mminilm-zalo
+```
+
+The [deployment guide](docs/deployment-guide.md) covers running without Docker, the web page on Vercel and troubleshooting. Never commit `.env`.
 
 ## Repository
 
-| Path | Purpose |
+| Path | What is inside |
 | --- | --- |
-| [src/app/](src/app/) | API, authentication and web interface |
+| [src/app/](src/app/) | API, sign-in and the web workspace |
+| [src/core/](src/core/) | Chunking, embeddings, search, reranking and agents |
 | [src/document_processing/](src/document_processing/) | Parsing, OCR and invoice extraction |
-| [src/core/](src/core/) | Chunking, retrieval, agents and database access |
 | [supabase/](supabase/) | Database migrations |
-| [evaluation/](evaluation/) · [artifacts/](artifacts/) | Benchmark scripts and evidence |
-| [tools/](tools/) · [tests/](tests/) | CLI workflows and automated tests |
-| [docs/](docs/) | Technical and deployment documentation |
+| [docker/](docker/) | One Dockerfile per service |
+| [evaluation/](evaluation/) · [artifacts/](artifacts/) | Benchmark scripts and their results |
+| [tests/](tests/) · [tools/](tools/) · [scripts/](scripts/) | Tests, command-line tools and operations |
 
-## Documentation
+More to read: [user guide](docs/user-guide.md) · [deployment](docs/deployment-guide.md) · [document processing](src/document_processing/docs/document-processing.md) · [invoices](src/document_processing/docs/invoice-pipeline.md) · [search and roles](docs/technical/retrieval-rbac.md) · [agents](docs/technical/agent-orchestration-implementation.md)
 
-[Deployment guide](docs/deployment-guide.md) · [User guide](docs/user-guide.md) · [Document processing](src/document_processing/docs/document-processing.md) · [Invoice pipeline](src/document_processing/docs/invoice-pipeline.md) · [Retrieval & RBAC](docs/technical/retrieval-rbac.md) · [Agent orchestration](docs/technical/agent-orchestration-implementation.md)
+## Team
+
+| Member | Work |
+| --- | --- |
+| **Lê Trọng Nhân**, team leader | Project integration, document parsing and OCR, small reranker |
+| **Nguyễn Hoàng Gia Huy** | Chunking, embeddings, search and Knowledge Agent, small embedding, tests on office documents |
+| **Nông Quốc An** | Web interface and deployment, public baselines, tests on other data |
+
+Supervisors: Nguyễn Xuân Huy and Nguyễn Trọng Tài.

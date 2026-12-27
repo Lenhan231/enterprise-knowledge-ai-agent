@@ -5,7 +5,7 @@ import os
 import re
 import sys
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -21,6 +21,12 @@ from core.agents.sql.metric_ontology import get_metric_definition, resolve_metri
 from core.agents.sql.agent import SQLAnalyticsAgent, _completed_months_revenue_plan
 from core.agents.sql.assistant_endpoint import run_sql_assistant
 from core.models.agents import AgentRequest, VerifiedIdentity
+
+def _last_month() -> tuple[date, date]:
+    """The half-open range the agent must read for 'tháng trước' on the day the test runs."""
+    end = date.today().replace(day=1)
+    return (end - timedelta(days=1)).replace(day=1), end
+
 
 PRODUCT_GROWTH_SQL = """WITH filtered_items AS (
   SELECT oi.product_id, o.order_date, oi.quantity, oi.unit_price, oi.discount_amount
@@ -596,6 +602,7 @@ class SQLAgentFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('Interpret the question BEFORE generating SQL', provider.prompts[-1])
 
     async def test_custom_metric_runs_unverified_with_a_sql_safe_supporting_filter(self):
+        start, end = _last_month()
         sql = (
             "SELECT p.product_id, p.product_name, SUM(oi.quantity) AS total_quantity_sold "
             "FROM commerce.orders AS o JOIN commerce.order_items AS oi ON oi.order_id=o.order_id "
@@ -604,7 +611,7 @@ class SQLAgentFlowTest(unittest.IsolatedAsyncioTestCase):
             "AND EXISTS (SELECT 1 FROM commerce.inventory AS i WHERE i.product_id=p.product_id) "
             "GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT 1"
         )
-        provider = FakeProvider([json.dumps({'sql': sql, 'parameters': ['2026-10-01', '2026-11-01']})])
+        provider = FakeProvider([json.dumps({'sql': sql, 'parameters': [start.isoformat(), end.isoformat()]})])
         repository = FakeRepository()
         agent = SQLAnalyticsAgent(repository, llm=provider, inventory_only=False)
         selected = {'commerce.order_items', 'commerce.orders', 'commerce.products'}
@@ -621,7 +628,7 @@ class SQLAgentFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(provider.response_index, 1)
         self.assertNotIn('commerce.inventory:', provider.prompts[-1])
         repository.execute_approved_query.assert_awaited_once_with(
-            sql, date(2026, 10, 1), date(2026, 11, 1))
+            sql, start, end)
 
     async def test_unapproved_metric_dimension_executes_as_unverified_after_sql_safety_passes(self):
         sql = (
@@ -650,6 +657,7 @@ class SQLAgentFlowTest(unittest.IsolatedAsyncioTestCase):
         repository.execute_approved_query.assert_awaited_once_with(sql)
 
     async def test_auto_executes_unverified_metric_after_knowledge_miss(self):
+        start, end = _last_month()
         sql = (
             "SELECT p.product_id, p.product_name, SUM(oi.quantity) AS total_quantity_sold "
             "FROM commerce.orders AS o JOIN commerce.order_items AS oi ON oi.order_id=o.order_id "
@@ -660,7 +668,7 @@ class SQLAgentFlowTest(unittest.IsolatedAsyncioTestCase):
         )
         question = 'sản phẩm bán chạy nhất tháng trước'
         provider = FakeProvider([json.dumps({
-            'sql': sql, 'parameters': ['2026-10-01', '2026-11-01'],
+            'sql': sql, 'parameters': [start.isoformat(), end.isoformat()],
         })])
         repository = FakeRepository()
         metric_retriever = AsyncMock(return_value=[])

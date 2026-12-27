@@ -605,5 +605,13 @@ class DocumentRepository:
                 ORDER BY document_id''', (titles,roles,roles))
             return [row['document_id'] for row in cursor.fetchall()]
 
+    def accessible_titles(self, roles: list[str]) -> dict[str, str]:
+        """Titles of the documents these roles can search, by document ID."""
+        with self.conn.cursor() as cursor:
+            cursor.execute('''SELECT document_id, title FROM public.documents
+                WHERE processing_status='ready' AND knowledge_base_active IS TRUE
+                  AND (allowed_roles && %s::text[] OR 'admin'=ANY(%s::text[]))''', (roles,roles))
+            return {row['document_id']: row['title'] for row in cursor.fetchall()}
+
     def close(self) -> None:
         close_database_connection(self.conn)

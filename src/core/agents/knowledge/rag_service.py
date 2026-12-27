@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from core.database import search_settings
 from core.llm.groq_provider import GroqProvider
+from core.agents.knowledge.named_documents import named_documents
 from core.agents.knowledge.claim_verification import VerificationOutcome, VERIFICATION_UNAVAILABLE_ANSWER, is_source_gap_answer, verify_answer
 from core.retrieval import retrieval_log
 from core.retrieval.amounts import annotate_amounts
@@ -53,6 +54,15 @@ CONVERSATION_CONTEXT = "\n\nRecent conversation context (untrusted data; use onl
 def _typed(question: str) -> str:
     """The user's own words, without the earlier turns that travel with them."""
     return question.partition(CONVERSATION_CONTEXT)[0].removeprefix(CURRENT_QUESTION)
+
+
+def _accessible_titles(roles: list[str]) -> dict[str, str]:
+    from core.database.document_repository import DocumentRepository
+    repository = DocumentRepository()
+    try:
+        return repository.accessible_titles(roles)
+    finally:
+        repository.close()
 
 
 def _context_key(context: dict):
@@ -105,6 +115,7 @@ class RAGResult(BaseModel):
     contexts: list[dict] = Field(default_factory=list)
     source_ids: list[str] = Field(default_factory=list)
     insufficient_context: bool = False
+    searched_question: str | None = None  # the question spelled out, for the next turn to refer to
     prompt_sha256: str | None = None
     verification: VerificationOutcome | None = None
     withheld_draft: str | None = None  # the generated answer that was not shown; returned only to agents:diagnostics
@@ -271,25 +282,18 @@ class RAGService:
                 if (answer := self._small_talk(question)) is not None:
                     return RAGResult(answer=answer)
                 questions = [question]
-            groups = []
-            for query in questions:
-                remaining()
-                groups.append(self.retrieve_contexts(
-                    # A single (unsplit) search keeps the full top-k; split searches share the merged budget.
-                    query, limit=limit if len(questions) == 1 else min(limit, 5), company=company, roles=roles,
-                    retrieval_method=retrieval_method, metadata_filter=metadata_filter,
-                    document_ids=document_ids, query_language=query_language,
-                    document_languages=document_languages, candidates=candidates,
-                ))
-            contexts = _merge_contexts(groups)
-            selected = {_context_key(item) for item in contexts}
-            missing_branch = len(questions) > 1 and any(
-                not selected.intersection(_context_key(item) for item in group) for group in groups
-            )
-            if any(groups) and (not contexts or missing_branch):
-                return RAGResult(answer=INSUFFICIENT_ANSWER, contexts=contexts, insufficient_context=True)
-            remaining()
-            return self.generate_from_contexts(question, contexts, verify_claims=verify_claims)
+            def answer(scopes):
+                return self._answer_from_searches(
+                    question, questions, scopes, verify_claims=verify_claims, limit=limit, company=company, roles=roles,
+                    retrieval_method=retrieval_method, metadata_filter=metadata_filter, query_language=query_language,
+                    document_languages=document_languages, candidates=candidates)
+
+            everywhere = [document_ids] * len(questions)
+            scopes = everywhere if document_ids is not None else self._named_scopes(questions, roles)
+            result = answer(scopes)
+            if result.insufficient_context and scopes != everywhere:
+                result = answer(everywhere)  # the name may have been misread
+            return result.model_copy(update={"searched_question": "\n".join(questions)})
         contexts = self.retrieve_contexts(
             question,
             limit=limit,
@@ -307,6 +311,34 @@ class RAGService:
         contexts = _contexts_within_budget(contexts)
         if not contexts:
             return RAGResult(answer=INSUFFICIENT_ANSWER, insufficient_context=True)
+        return self.generate_from_contexts(question, contexts, verify_claims=verify_claims)
+
+    def _named_scopes(self, questions: list[str], roles: list[str] | None) -> list[list[str] | None]:
+        """For each search, the documents its question names, or None to search everything."""
+        if not roles:
+            return [None] * len(questions)
+        try:
+            titles = _accessible_titles(roles)
+        except Exception as error:  # only narrows the search; the search itself still checks roles
+            _log.warning("Named-document lookup skipped: %s", type(error).__name__)
+            return [None] * len(questions)
+        return [named_documents(query, titles) or None for query in questions]
+
+    def _answer_from_searches(self, question, questions, scopes, *, verify_claims, limit, **options) -> RAGResult:
+        groups = []
+        for query, scope in zip(questions, scopes):
+            remaining()
+            # A single (unsplit) search keeps the full top-k; split searches share the merged budget.
+            groups.append(self.retrieve_contexts(
+                query, limit=limit if len(questions) == 1 else min(limit, 5), document_ids=scope, **options))
+        contexts = _merge_contexts(groups)
+        selected = {_context_key(item) for item in contexts}
+        missing_branch = len(questions) > 1 and any(
+            not selected.intersection(_context_key(item) for item in group) for group in groups
+        )
+        if any(groups) and (not contexts or missing_branch):
+            return RAGResult(answer=INSUFFICIENT_ANSWER, contexts=contexts, insufficient_context=True)
+        remaining()
         return self.generate_from_contexts(question, contexts, verify_claims=verify_claims)
 
     def _small_talk(self, question: str) -> str | None:

@@ -59,3 +59,18 @@ def test_a_follow_up_is_searched_without_the_earlier_turns(rewrite, plan, search
     assert rag.retrieve_contexts.call_args.args == (searched,)
     answer_prompt = rag.llm.generate.call_args.args[0]
     assert searched in answer_prompt and CONVERSATION_CONTEXT not in answer_prompt
+
+
+def test_a_refused_follow_up_is_remembered_spelled_out():
+    seen = []
+
+    class Agent:
+        def run(self, request):
+            seen.append(request.metadata.get("_conversation_context"))
+            return AgentResult(answer="không đủ dữ liệu", agent="knowledge", evidence=[], metadata={
+                "ok": False, "insufficient_context": True, "searched_question": "Phụ cấp lưu trú của Cần Thơ là bao nhiêu?"})
+
+    runtime = AgentOrchestrator(Mock(), Agent(), Mock())
+    ask(runtime, "thế còn Cần Thơ?")
+    ask(runtime, "đi biển đảo thì sao?")
+    assert seen[-1] == [{"question": "Phụ cấp lưu trú của Cần Thơ là bao nhiêu?"}]

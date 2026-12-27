@@ -241,7 +241,8 @@ class AgentOrchestrator:
                     if inspect.isawaitable(result):
                         result = await result
                 result = AgentResult.model_validate(result)
-                turn = {'question': request.question[:300]}
+                # Spelled out, so the next turn knows the subject even when this one was refused.
+                turn = {'question': str(result.metadata.get('searched_question') or request.question)[:300]}
                 if not result.metadata.get('insufficient_context'):
                     turn['answer'] = result.answer[:300]
                 history.append(turn)

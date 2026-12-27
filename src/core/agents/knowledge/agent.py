@@ -138,6 +138,8 @@ class KnowledgeAgent(BaseAgent):
         ]
 
         metadata = {"ok": not result.insufficient_context, "insufficient_context": result.insufficient_context}
+        if searched := getattr(result, "searched_question", None):
+            metadata["searched_question"] = searched
         if trace:
             metadata["trace"] = retrieval_log.traces()
             metadata["model_step"] = retrieval_log.model_step()

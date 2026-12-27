@@ -84,9 +84,11 @@ class KnowledgeAgent(BaseAgent):
         question = request.question
         conversation_context = request.metadata.get('_conversation_context')
         if isinstance(conversation_context, list) and conversation_context:
+            # Labelled: from a plain list the model often took the document of the older turn.
+            turns = dict(zip(("latest_turn", "older_turn"), reversed(conversation_context)))
             question = (
                 CURRENT_QUESTION + request.question + CONVERSATION_CONTEXT
-                + json.dumps(conversation_context, ensure_ascii=False, default=str)
+                + json.dumps(turns, ensure_ascii=False, default=str)
             )
         # System-wide search depth set by an administrator; a question cannot override it.
         saved, standard = await run_sync(search_settings.load, _timeout=10), search_settings.defaults()

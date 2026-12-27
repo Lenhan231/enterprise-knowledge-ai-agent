@@ -6,7 +6,8 @@ from unittest.mock import Mock, patch
 import pytest
 
 from core.agents.decision_support.orchestrator import AgentOrchestrator
-from core.agents.knowledge.rag_service import CONVERSATION_CONTEXT, CURRENT_QUESTION, RAGService
+from core.agents.knowledge.agent import KnowledgeAgent
+from core.agents.knowledge.rag_service import CONVERSATION_CONTEXT, CURRENT_QUESTION, RAGResult, RAGService
 from core.models.agents import AgentRequest, AgentResult, VerifiedIdentity
 
 FOLLOW_UP = CURRENT_QUESTION + "còn sms thì sao" + CONVERSATION_CONTEXT + '[{"question": "Frontdesk có báo qua email không?"}]'
@@ -74,3 +75,15 @@ def test_a_refused_follow_up_is_remembered_spelled_out():
     ask(runtime, "thế còn Cần Thơ?")
     ask(runtime, "đi biển đảo thì sao?")
     assert seen[-1] == [{"question": "Phụ cấp lưu trú của Cần Thơ là bao nhiêu?"}]
+
+
+def test_the_latest_turn_is_labelled():
+    rag = Mock()
+    rag.generate_answer.return_value = RAGResult(answer="x")
+    with patch("core.database.search_settings._saved", return_value={}):
+        asyncio.run(KnowledgeAgent(rag).run(AgentRequest(
+            question="đi biển đảo thì sao?",
+            identity=VerifiedIdentity(subject="a", permissions={"documents:read"}, document_roles={"employee"}),
+            metadata={"_conversation_context": [{"question": "Ninh Bình?"}, {"question": "Cần Thơ?"}]})))
+    assert rag.generate_answer.call_args.args[0].endswith(
+        '{"latest_turn": {"question": "Cần Thơ?"}, "older_turn": {"question": "Ninh Bình?"}}')

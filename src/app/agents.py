@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import threading
 from pathlib import Path
 from time import perf_counter
@@ -220,6 +221,30 @@ async def agent_chat(
                 result.metadata["latency"] = timing
             logger.warning("agent_latency %s", json.dumps({"agent": agent_name, "status": status, **timing}))
             remote_session_context.reset(remote_context_token)
+
+
+MAX_QUESTION_PICTURE_BYTES = 4 * 1024 * 1024  # the page sends a smaller copy than the one that was picked
+
+
+@router.post("/picture-question")
+async def picture_question(picture: UploadFile = File(...),
+                           user: dict = Depends(require_permission("ask_documents"))):
+    """Read the words in a picture into the question box. Nothing is asked and the picture is not kept."""
+    if os.getenv("DOCUMENT_VISION_CAPTIONS", "true").strip().lower() != "true":
+        raise HTTPException(403, "Quản trị viên đã tắt việc đọc ảnh.")
+    content = await picture.read(MAX_QUESTION_PICTURE_BYTES + 1)
+    if len(content) > MAX_QUESTION_PICTURE_BYTES:
+        raise HTTPException(413, "Ảnh lớn hơn 4 MB.")
+    from app.picture_text import question_text
+    try:
+        return {"text": await asyncio.to_thread(question_text, content)}
+    except ValueError as error:
+        raise HTTPException(422, "Không mở được ảnh này. Hãy dùng ảnh PNG, JPG hoặc WebP.") from error
+    except Exception as error:
+        logger.exception("Could not read a question picture")
+        busy = type(error).__name__ == "RateLimitError"
+        raise HTTPException(503, "Hệ thống đang đông, bạn thử lại sau khoảng một phút nhé." if busy
+                            else "Chưa đọc được ảnh, bạn thử lại nhé.") from error
 
 
 class AnswerFeedbackRequest(BaseModel):

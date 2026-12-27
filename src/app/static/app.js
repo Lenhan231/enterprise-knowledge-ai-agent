@@ -4875,7 +4875,7 @@ $("#sidebar-toggle").addEventListener("click", () => {
   ready();
 })();
 
-// Prompt Input with Actions: Clear, a length counter that shows near the limit,
+// Prompt Input with Actions: a picture whose words go into the box, Clear, a length counter that shows near the limit,
 // "/" to focus the box, and Esc to leave it. Nothing here sends anything by itself.
 (() => {
   const form = document.getElementById("general-chat-form");
@@ -4885,7 +4885,8 @@ $("#sidebar-toggle").addEventListener("click", () => {
   const icon = (d) => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const bar = document.createElement("div");
   bar.className = "composer-actions";
-  bar.innerHTML = `<button type="button" class="composer-action composer-clear" aria-label="Clear message" hidden>${icon('<path d="M18 6 6 18M6 6l12 12"/>')}<span>Clear</span></button>
+  bar.innerHTML = `<button type="button" class="composer-action composer-picture" title="Read a picture into the question. It is sent to Groq.">${icon('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5.5-5.5 3.5 3.5 3-3 5 5"/>')}<span>Picture</span></button><input type="file" accept="image/*" aria-label="Picture to read" hidden>
+    <button type="button" class="composer-action composer-clear" aria-label="Clear message" hidden>${icon('<path d="M18 6 6 18M6 6l12 12"/>')}<span>Clear</span></button>
     <span class="composer-count" aria-live="off" hidden></span>`;
   pillWrap.before(bar);
   const clear = bar.querySelector(".composer-clear");
@@ -4896,6 +4897,50 @@ $("#sidebar-toggle").addEventListener("click", () => {
     count.hidden = length < limit * 0.8;
     count.textContent = `${length}/${limit}`;
   };
+  const picture = bar.querySelector(".composer-picture");
+  const pictureFile = bar.querySelector('input[type="file"]');
+  const readPicture = async (file) => {
+    if (!file || picture.disabled) return;
+    const label = picture.querySelector("span");
+    const generation = sessionGeneration;
+    const tell = (message, kind) => { toast(message, kind); $("#answer-announcer").textContent = message; };
+    picture.disabled = true;
+    label.textContent = "Reading…";
+    try {
+      // A smaller copy: large uploads stall on the Vercel proxy, and the model reads no finer detail anyway.
+      const image = await createImageBitmap(file).catch(() => { throw new Error("Không mở được ảnh này. Hãy dùng ảnh PNG, JPG hoặc WebP."); });
+      const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const body = new FormData();
+      body.append("picture", await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85)), "picture.jpg");
+      const { text } = await api("/api/agents/picture-question", { method: "POST", body, signal: AbortSignal.timeout(90_000) });
+      if (sessionGeneration !== generation) return;
+      const full = [input.value.trim(), text].filter(Boolean).join("\n");
+      input.value = full.slice(0, input.maxLength);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+      tell(full.length > input.maxLength ? "Ảnh có nhiều chữ nên đã bị cắt bớt. Hãy kiểm tra lại rồi gửi." : "Đã đọc ảnh. Hãy kiểm tra lại rồi gửi.");
+    } catch (error) {
+      tell(error.name === "TimeoutError" ? "Đọc ảnh quá lâu, bạn thử lại nhé." : error.message, "error");
+    } finally {
+      picture.disabled = false;
+      label.textContent = "Picture";
+    }
+  };
+  picture.addEventListener("click", () => pictureFile.click());
+  pictureFile.addEventListener("change", () => { void readPicture(pictureFile.files[0]); pictureFile.value = ""; });
+  input.addEventListener("paste", (event) => {
+    const file = [...event.clipboardData.files].find((item) => item.type.startsWith("image/"));
+    if (!file || event.clipboardData.getData("text/plain")) return; // copied from Word: text comes with a picture of it
+    event.preventDefault();
+    void readPicture(file);
+  });
   clear.addEventListener("click", () => { input.value = ""; input.dispatchEvent(new Event("input", { bubbles: true })); input.focus(); });
   input.addEventListener("input", update);
   form.addEventListener("submit", () => setTimeout(update));

@@ -37,7 +37,7 @@ class RetrievalAccessTest(unittest.TestCase):
             );
             CREATE TABLE document_chunks (
                 id bigserial PRIMARY KEY, document_name text, chunk_index integer,
-                content text, metadata jsonb
+                content text, metadata jsonb, status text
             )
         """)
         cls.repository = DocumentChunkRepository.__new__(DocumentChunkRepository)

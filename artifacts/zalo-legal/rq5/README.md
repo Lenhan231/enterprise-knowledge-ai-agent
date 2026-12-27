@@ -52,7 +52,7 @@
 | C | 10 | 22.1 / 26.8 | chưa đo | chưa đo | chưa đo |
 
 - **5 người cùng lúc thì phải xếp hàng.** Ở cả hai lượt, câu xong cuối luôn quá 60 giây, là giới hạn web chờ một câu.
-- **Rerank ít đoạn hơn thì nhanh hơn** với D: ở cả hai lượt, 10 đoạn mất chưa tới một nửa thời gian của 30 đoạn. Phép đo này không chấm chất lượng, nên chưa biết điểm giảm bao nhiêu.
+- **Rerank ít đoạn hơn thì nhanh hơn** với D: ở cả hai lượt, 10 đoạn mất chưa tới một nửa thời gian của 30 đoạn. Phép đo này không chấm chất lượng. Điểm giảm bao nhiêu được tính riêng từ thứ hạng đã lưu ([`fewer_candidates.py`](fewer_candidates.py), nDCG@10, 85 câu): so với 30 đoạn, D giảm 0.008 khi còn 20 đoạn (khoảng 95% chứa 0) và 0.072 khi còn 10 đoạn; C giảm 0.023 và 0.054.
 - **Đừng so C với D từ bảng này.** Hai lượt cùng script lệch nhau tới 5 lần (C, 20 đoạn: 12.2 và 64.2 giây), và C có ô 10 đoạn chậm hơn 20 đoạn. Lúc đo không có ai hỏi trên web; chưa rõ nguyên nhân.
 - **Đừng so với cột "CPU VPS" ở trên** (D 11.0 s, C 12.2 s): cột đó dùng 10 câu hỏi khác và chạy model trực tiếp, không qua dịch vụ của web.
 - Chỉ có 3 câu hỏi. Lượt 1 bắt đầu ngay sau khi khởi động lại hai dịch vụ.
@@ -215,5 +215,6 @@ Ghi chú 25/12/2026: ba ô đầu chưa từng được đánh dấu. Nội dung
 - Đường dẫn trong các file `.sh` là của máy đã chạy, cần sửa trước khi dùng. Các file `.py` chạy từ thư mục làm việc có `run/real`, `run/real-rewrite`.
 - [`chunks-512-256-fixed-ocr.jsonl`](chunks-512-256-fixed-ocr.jsonl): 3.147 chunk mà mọi lượt đã dùng. `results/*/*.jsonl`: thứ hạng từng câu của mỗi lượt.
 - Chấm lại phần 1, không cần GPU: `python score.py --questions questions.csv --evidence evidence.json --runs results/home --documents documents.csv --styles question_styles.csv --out scores.json`.
+- Tính lại điểm khi reranker đọc 20 hoặc 10 đoạn, không cần GPU: `python fewer_candidates.py` (kết quả: [`results/home/fewer-candidates.json`](results/home/fewer-candidates.json)).
 - [`voyage.py`](voyage.py): gọi API của Voyage, đọc key từ biến môi trường `VOYAGE_API_KEY`. Chấm V1, V2 như trên với `--runs results/voyage`.
 - **Không** có trong repo: model, key, và file ghi từng lệnh gọi Voyage.

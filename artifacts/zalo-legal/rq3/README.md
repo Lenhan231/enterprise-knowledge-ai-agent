@@ -1,6 +1,6 @@
 # RQ3: fine-tune reranker trên Zalo Legal
 
-> Trong báo cáo, thư mục này là phần reranker nhỏ của **RQ1** (mục IV.3.3 và VI.3), không phải RQ3 của báo cáo ([bảng đối chiếu](../README.md#đối-chiếu-với-báo-cáo)).
+> Trong báo cáo, thư mục này là phần reranker nhỏ, **RQ1b** (mục IV.6 và VI.3), không phải RQ3 của báo cáo ([bảng đối chiếu](../README.md#đối-chiếu-với-báo-cáo)).
 
 **Trạng thái: đóng băng (2026-12-13).** RQ3 khoá cấu hình (commit 9cdd0a6) trước lượt đánh giá chính trên test; các mục 9.1–9.3 là phân tích bổ sung sau đánh giá (xem phạm vi sử dụng test ở mục 6); không chạy lại, không đổi cấu hình hay siêu tham số. RQ4 (`../rq4/README.md`) dùng nguyên công thức này. Các quyết định cũ đã thay thế: [HISTORY.md](HISTORY.md).
 

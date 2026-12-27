@@ -1,6 +1,6 @@
 # RQ1 · Phương pháp truy hồi công khai trên Zalo Legal
 
-> Trong báo cáo, thư mục này là phần **chọn baseline** (mục IV.3.1 và VI.1), làm nền cho ba câu hỏi nghiên cứu. Nó không phải RQ1 của báo cáo ([bảng đối chiếu](../README.md#đối-chiếu-với-báo-cáo)).
+> Trong báo cáo, thư mục này là phần **chọn baseline** (mục IV.4 và VI.1), làm nền cho ba câu hỏi nghiên cứu. Nó không phải RQ1 của báo cáo ([bảng đối chiếu](../README.md#đối-chiếu-với-báo-cáo)).
 
 **Câu hỏi.** Với một GPU T4, các phương pháp truy hồi công khai đánh đổi chất lượng và chi phí ra sao trên văn bản luật tiếng Việt, và mỗi phương pháp hỏng ở loại câu nào?
 

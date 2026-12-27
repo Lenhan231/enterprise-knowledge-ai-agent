@@ -1,6 +1,6 @@
 # RQ2 · Fine-tune embedding trên Zalo Legal
 
-> Trong báo cáo, thư mục này là phần embedding nhỏ (encoder) của **RQ1** (mục IV.3.2 và VI.2), không phải RQ2 của báo cáo ([bảng đối chiếu](../README.md#đối-chiếu-với-báo-cáo)).
+> Trong báo cáo, thư mục này là phần embedding nhỏ, **RQ1a** (mục IV.5 và VI.2), không phải RQ2 của báo cáo ([bảng đối chiếu](../README.md#đối-chiếu-với-báo-cáo)).
 
 **Câu hỏi.** Fine-tune một embedding model trên tập train Zalo có hơn dense và hybrid công khai tốt nhất của RQ1 không?
 

@@ -81,10 +81,12 @@ Bảy bộ công khai thay cho bộ web công ty luật (xem [Thay đổi sau kh
 | ALQAC 2023 | Pháp luật | 305 | 2.249 điều | [nguyenlab/ALQAC](https://huggingface.co/datasets/nguyenlab/ALQAC), gated trên HF; chỉ dùng nội bộ |
 | ALQAC 2024 | Pháp luật | 402 | 2.249 điều | như trên |
 | ALQAC 2025 | Pháp luật | 809 | 3.363 điều | như trên |
-| ALQAC ViRE (đối chiếu) | Pháp luật | 530 | 304 điều | [ViRE](https://github.com/longstnguyen/ViRE), CC BY-NC |
-| CSConDa | Chăm sóc khách hàng | 1.000 (mẫu seed 42 từ 8.349) | 8.349 đoạn | ViRE, CC BY-NC |
-| EduCoQA | Giáo dục | 511 | 248 đoạn | ViRE, CC BY-NC |
+| ALQAC ViRE (đối chiếu) | Pháp luật | 529 (530 trước khi gộp) | 304 điều | [ViRE](https://github.com/longstnguyen/ViRE), CC BY-NC |
+| CSConDa | Chăm sóc khách hàng | 953 (mẫu 1.000 từ 8.349, seed 42, trước khi gộp) | 8.349 đoạn | ViRE, CC BY-NC |
+| EduCoQA | Giáo dục | 509 (511 trước khi gộp) | 248 đoạn | ViRE, CC BY-NC |
 | ViHealthQA | Y tế | 2.013 (test) | 9.885 câu trả lời chuyên gia | [tarudesu/ViHealthQA](https://huggingface.co/datasets/tarudesu/ViHealthQA); chưa kiểm giấy phép |
+
+Cột "Câu hỏi" là số câu được chấm, khớp cột Questions ở Bảng 6.3 của báo cáo. Ở ba bộ của ViRE, các câu trùng nhau được gộp làm một và mọi đoạn đúng của chúng đều được tính (xem [Sửa sau audit ngoài](#sửa-sau-audit-ngoài-rq4-fix-1712)).
 
 Cách dựng: kernel [anquocc/crossdomain-data-prep](https://www.kaggle.com/code/anquocc/crossdomain-data-prep) (v12). ALQAC: kho là `law.json` của từng năm, mỗi Điều một đơn vị; câu hỏi là train + public test GOLD + private test GOLD (2025 không có public test), bỏ câu trùng chữ trong cùng năm. File ALQAC gốc tải từ HF rồi đưa lên Kaggle dataset private [anquocc/alqac-hf](https://www.kaggle.com/datasets/anquocc/alqac-hf), vì Kaggle không chuyển được token HF vào kernel chạy qua API. Kiểm rò rỉ với Zalo train: 1 câu ALQAC 2025 gần trùng một câu Zalo train (Jaccard ≥ 0,8). Số "0 điều đúng trùng văn bản" ghi trước đây là sai: prep.py băm "tiêu đề + nội dung" của Zalo nhưng chỉ băm nội dung của ALQAC, nên không bao giờ khớp. Kiểm lại ngày 16/12 (kernel [anquocc/rq4-fix](https://www.kaggle.com/code/anquocc/rq4-fix), so tập từ sau khi bỏ "Điều N.", Jaccard ≥ 0,8; ở ngưỡng 0,95 ra cùng số): câu có điều đúng trùng một điều đúng của Zalo train là 26/305 (ALQAC 2023), 31/402 (2024), 33/809 (2025), 19/530 (ViRE), tức 4–9%. Các câu này không bị bỏ; kết quả ALQAC vì vậy hơi lạc quan cho model đã fine-tune trên Zalo.
 
@@ -120,7 +122,7 @@ Kernel: [anquocc/crossdomain-eval-2x2](https://www.kaggle.com/code/anquocc/cross
 
 Recall@30 của `aiteam` là 0,47–0,73 ở CSConDa, EduCoQA, ViHealthQA và 0,98–1,00 ở ALQAC. RQ2 có recall@30 cao hơn `aiteam` ở ViRE và EduCoQA, thấp hơn ở 5 bộ còn lại. CI95 của Δ RQ2 − aiteam không chứa 0 ở 6/7 bộ; ViRE là bộ duy nhất không có ý nghĩa (−0,003). Chi tiết CI và p trong log của kernel.
 
-Hai dòng CSConDa và EduCoQA ở bảng trên dùng qrels một gold mỗi dòng; số sau khi gộp câu hỏi trùng (multi-gold) ở mục [Sửa sau audit ngoài](#sửa-sau-audit-ngoài-rq4-fix-1712). Hướng kết luận không đổi.
+Ba dòng ALQAC ViRE, CSConDa và EduCoQA ở bảng trên chấm trước khi gộp câu trùng, mỗi câu một gold; số sau khi gộp câu hỏi trùng (multi-gold) ở mục [Sửa sau audit ngoài](#sửa-sau-audit-ngoài-rq4-fix-1712). Hướng kết luận không đổi.
 
 **Zalo test (788 câu)**
 

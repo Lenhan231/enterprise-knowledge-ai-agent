@@ -87,9 +87,10 @@ def _merge_contexts(groups: list[list[dict]]) -> list[dict]:
             if len(merged) == 10:
                 return merged
     return merged
+# Only S numbers are ours: a document's own reference marks ([M5], [Z2]) may be quoted in an answer.
 CITATION_PATTERN = re.compile(
-    r"\[\s*(?:(?:source|nguồn)\s*:\s*)?([A-Z]\d+)\s*\]"
-    r"|【\s*(?:(?:source|nguồn)\s*:\s*)?([A-Z]\d+)\s*】",
+    r"\[\s*(?:(?:source|nguồn)\s*:\s*)?(S\d+)\s*\]"
+    r"|【\s*(?:(?:source|nguồn)\s*:\s*)?(S\d+)\s*】",
     re.IGNORECASE,
 )
 

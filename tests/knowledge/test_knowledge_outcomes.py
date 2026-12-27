@@ -53,7 +53,12 @@ class KnowledgeOutcomeTest(unittest.IsolatedAsyncioTestCase):
         result = self.rag.generate_from_contexts("policy?", self.contexts)
         self.assertFalse(result.insufficient_context)
         self.assertEqual(result.source_ids, ["S1"])
-        for answer, reason in (("Unsupported answer", "uncited_answer"), ("Unknown source [S99]", "unknown_citation")):
+        # A reference mark copied from the document is not a source: ignored beside a real one, never enough alone.
+        self.rag.llm.generate.return_value = "E5-small [M5] [S1]"
+        result = self.rag.generate_from_contexts("policy?", self.contexts)
+        self.assertEqual((result.answer, result.source_ids), ("E5-small [M5] [S1]", ["S1"]))
+        for answer, reason in (("Unsupported answer", "uncited_answer"), ("E5-small [M5]", "uncited_answer"),
+                               ("Unknown source [S99]", "unknown_citation")):
             with self.subTest(answer=answer):
                 self.rag.llm.generate.return_value = answer
                 withheld = self.rag.generate_from_contexts("policy?", self.contexts)

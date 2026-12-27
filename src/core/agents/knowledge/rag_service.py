@@ -87,6 +87,7 @@ def _merge_contexts(groups: list[list[dict]]) -> list[dict]:
             if len(merged) == 10:
                 return merged
     return merged
+REFUSAL_PATTERN = re.compile(r"không (?:có )?đủ (?:dữ liệu|thông tin)", re.IGNORECASE)
 # Only S numbers are ours: a document's own reference marks ([M5], [Z2]) may be quoted in an answer.
 CITATION_PATTERN = re.compile(
     r"\[\s*(?:(?:source|nguồn)\s*:\s*)?(S\d+)\s*\]"
@@ -433,7 +434,10 @@ class RAGService:
             answer = re.sub(r"[ \t]*\[S0\]", "", _normalize_source_citations(answer)).strip()
             source_ids = [source for source in source_ids if source != "S0"]
             if not source_ids:
-                return RAGResult(answer=answer, prompt_sha256=prompt_sha256)
+                # An instruction may word its own refusal and mark it [S0]; it is still "nothing found", not small talk.
+                refused = REFUSAL_PATTERN.search(answer) is not None
+                return RAGResult(answer=answer, contexts=contexts if refused else [], insufficient_context=refused,
+                                 prompt_sha256=prompt_sha256)
         unknown_source_ids = set(source_ids) - {context["source_id"] for context in contexts}
         if not source_ids or unknown_source_ids:
             # Still fail closed, but with the verifier's user-facing message instead of a 503.

@@ -1287,8 +1287,26 @@ function renderDashboardVisualization(visualization) {
 // The verified seal: a stamped ring with a check that draws itself in.
 const SEAL_MARK = '<span class="answer-seal" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="seal-outer" cx="50" cy="50" r="46"/><circle class="seal-inner" cx="50" cy="50" r="38"/><path class="seal-check" d="M35 51 l10 10 l20 -22"/></svg></span>';
 
+// LaTeX in an answer, drawn as MathML so no extra fonts or styles are needed. A single "$" also marks money, so
+// inline math has to touch both signs and hold a character prices do not.
+const ANSWER_MATH = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\((.+?)\\\)|\$(?=[^$\n]*[\\_^{}()=])([^\s$](?:[^$\n]*[^\s$])?)\$(?!\d)/g;
+
 function renderAnswerBody(answer) {
-  const lines = String(answer || "").split(/\r?\n/);
+  const formulas = [];
+  // Taken out before the text is split into lines, cells and bold, and put back at the end.
+  const text = String(answer || "").replace(ANSWER_MATH, (source, block, bracket, paren, inlineMath) => {
+    if (!window.katex) return source; // the library did not load: show the formula as written
+    const tex = block ?? bracket ?? paren ?? inlineMath;
+    try {
+      formulas.push(window.katex.renderToString(tex.trim(), {
+        output: "mathml", displayMode: (block ?? bracket) !== undefined,
+      }));
+    } catch {
+      return source;
+    }
+    return `\uE000${formulas.length - 1}\uE001`;
+  });
+  const lines = text.split(/\r?\n/);
   const blocks = [];
   let paragraph = [];
   const inline = (value) => escapeHtml(value)
@@ -1323,7 +1341,7 @@ function renderAnswerBody(answer) {
     index += 1;
   }
   flushParagraph();
-  return blocks.join("");
+  return blocks.join("").replace(/\uE000(\d+)\uE001/g, (mark, number) => formulas[number] ?? "");
 }
 
 // How an answer measured up: verified (the seal), withheld by the claim check, not covered, or partial.

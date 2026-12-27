@@ -52,10 +52,12 @@ def rewriting():
 @pytest.mark.parametrize("answers, scopes", [
     (["Có [S1]."], [["ct"]]),
     ([INSUFFICIENT_ANSWER, "Có [S1]."], [["ct"], None]),  # nothing there: search everything, as before
+    (["Tôi không đủ dữ liệu để trả lời [S0].", "Có [S1]."], [["ct"], None]),  # a refusal worded by the administrator
 ])
 def test_the_named_document_is_searched_first(answers, scopes):
     rag = service(*answers)
-    with patch("core.agents.knowledge.rag_service._accessible_titles", return_value=TITLES) as titles:
+    with patch("core.agents.knowledge.rag_service._accessible_titles", return_value=TITLES) as titles, \
+         patch("core.database.search_settings.instruction", return_value="Từ chối thì ghi [S0]."):
         result = rag.generate_answer("còn cần thơ?", decompose=True, roles=["employee"])
     titles.assert_called_once_with(["employee"])
     assert [call.kwargs["document_ids"] for call in rag.retrieve_contexts.call_args_list] == scopes

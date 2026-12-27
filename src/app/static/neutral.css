@@ -49,7 +49,6 @@
 :root .general-chat .chat-turn .answer-text{color:var(--ink);font:400 17px/1.7 var(--font)}
 :root .general-chat .chat-turn .citation>p{font:400 14px/1.6 var(--font)}
 :root .general-chat-welcome h3{font:700 36px/1.15 var(--font);letter-spacing:-.035em}
-:root .chat-library-q{font:400 15.5px/1.4 var(--font)}
 
 /* citations: small round pills after 21st.dev AI Response */
 :root .cite-ref,:root .general-chat .chat-turn .answer-text .cite-ref{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;margin:0 0 0 2px;padding:0 4px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:var(--muted);font:500 10px/1 var(--font);vertical-align:super;text-decoration:none}
@@ -186,17 +185,8 @@
 :root .login-landing-link{display:inline-block;margin-top:14px;font-size:14px;text-decoration:none}
 :root .login-landing-link:hover{text-decoration:underline}
 
-/* ---------- chat welcome: suggestion cards instead of a ruled list ---------- */
+/* ---------- chat welcome ---------- */
 :root .general-chat-welcome h3{font:700 40px/1.1 var(--font);letter-spacing:-.04em}
-:root .chat-library-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:8px 0 0;padding:0;border:0;list-style:none}
-:root .chat-library-list li{position:relative;display:block;margin:0;padding:0;border:0}
-/* An odd card left alone on the last row (e.g. the Sales card hidden for roles without analytics) sits centred at one column's width; 532px = two 260px columns + gap, below it the grid has one column and the card spans it */
-:root .chat-library-list li:nth-child(odd):is(:last-child,:has(+ li[hidden]:last-child)){grid-column:1/-1;justify-self:center;width:clamp(calc(50% - 6px),(532px - 100%)*999,100%)}
-:root .chat-library-list li>.chat-library-area{position:absolute;top:16px;left:18px;z-index:1;pointer-events:none;color:var(--muted);font:500 12px/1 var(--font)}
-:root .chat-library-list li>button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;height:100%;min-height:118px;padding:40px 18px 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);text-align:left;cursor:pointer}
-:root .chat-library-list li>button:hover{border-color:var(--line-strong);background:var(--surface-2)}
-:root .chat-library-q{color:var(--ink)}
-:root .chat-library-en{color:var(--muted);font-size:13px}
 
 /* ---------- tool pages: stat cards, tables and panels in the same language ---------- */
 :root .monitoring-section .monitoring-summary{gap:12px;overflow:visible;border:0;border-radius:0;background:transparent}
@@ -497,10 +487,7 @@ html #home-overview-preview { height: 1000px; }
   :root .general-chat-welcome h3{font-size:30px;margin:4px 0 2px}
   :root .general-chat-welcome>p{display:none}
   :root .general-chat .chat-library{margin-top:14px}
-  :root .chat-library-en{display:none}
-  :root .chat-library-list li>button{min-height:0;padding:34px 16px 14px}
 }
-@media(max-height:620px){:root .chat-library-list{grid-template-columns:1fr}:root .chat-library-list li:nth-child(odd):is(:last-child,:has(+ li[hidden]:last-child)){width:100%}}
 
 /* Compact passages: one line each until opened */
 :root .citation .citation-title{cursor:pointer}

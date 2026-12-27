@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=switch-20261227b">
-  <link rel="stylesheet" href="/static/redesign.css?v=switch-20261227b">
-  <link rel="stylesheet" href="/static/neutral.css?v=rq2link-20261220">
+  <link rel="stylesheet" href="/static/redesign.css?v=noexamples-20261227">
+  <link rel="stylesheet" href="/static/neutral.css?v=noexamples-20261227">
   <script>
     (function() {
       const saved = localStorage.getItem("app_theme");
@@ -207,13 +207,7 @@
             <h3>Start a conversation</h3>
             <p>Ask in Vietnamese or English. Answers use only the documents and data your role can access, and every claim is checked before you see it.</p>
             <div class="chat-library">
-              <p id="chat-library-head" class="chat-library-head">Try one of these</p>
-              <ul id="general-chat-prompts" class="chat-library-list" aria-labelledby="chat-library-head">
-                <li><span class="chat-library-area">Purchasing</span><button type="button" data-general-chat-prompt="Khoản mua 80tr cần ai duyệt?"><span class="chat-library-q" lang="vi">Khoản mua 80tr cần ai duyệt?</span><span class="chat-library-en">Who approves an 80-million-VND purchase</span></button></li>
-                <li><span class="chat-library-area">Business travel</span><button type="button" data-general-chat-prompt="Đi công tác được thanh toán khách sạn tối đa bao nhiêu một đêm?"><span class="chat-library-q" lang="vi">Đi công tác được thanh toán khách sạn tối đa bao nhiêu một đêm?</span><span class="chat-library-en">Hotel limit per night on a business trip</span></button></li>
-                <li><span class="chat-library-area">Inventory</span><button type="button" data-general-chat-prompt="Tìm hướng dẫn chuyển hàng khi nơi gửi dư hàng và nơi nhận thiếu hàng."><span class="chat-library-q" lang="vi">Tìm hướng dẫn chuyển hàng khi nơi gửi dư hàng và nơi nhận thiếu hàng.</span><span class="chat-library-en">Moving stock from a store with too much to one with too little</span></button></li>
-                <li id="chat-prompt-sales"><span class="chat-library-area">Sales data</span><button type="button" data-general-chat-prompt="Khách hàng nào có nhiều đơn hàng nhất?"><span class="chat-library-q" lang="vi">Khách hàng nào có nhiều đơn hàng nhất?</span><span class="chat-library-en">Customers with the most orders · synthetic data</span></button></li>
-              </ul>
+              <p id="chat-library-head" class="chat-library-head"></p>
             </div>
           </div>
           <div id="general-chat-transcript" class="general-chat-transcript" hidden></div>
@@ -844,7 +838,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=switch-20261227b" defer></script>
+  <script src="/static/app.js?v=noexamples-20261227" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

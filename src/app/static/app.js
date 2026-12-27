@@ -167,7 +167,7 @@ function renderCorpus(data) {
   const inFlight = data.documents.filter((doc) => !["ready", "parsed"].includes(doc.processing_status)).length;
   $("#processing-count").textContent = formatNumber(inFlight);
   $("#connection-status").textContent = "Agent workspace";
-  if (data.document_count) $("#chat-library-head").innerHTML = `<strong>${formatNumber(data.document_count)} documents</strong>${hasPermission(currentUser, "view_analytics") ? " and the sales data" : ""} are ready to ask. Try one of these:`;
+  if (data.document_count) $("#chat-library-head").innerHTML = `<strong>${formatNumber(data.document_count)} documents</strong>${hasPermission(currentUser, "view_analytics") ? " and the sales data" : ""} are ready to ask.`;
   document.querySelector(".status-dot").classList.add("connected");
 }
 
@@ -3494,7 +3494,6 @@ async function loadWorkspace(user) {
   $("#logout-button").hidden = false;
   const canUseAnalytics = hasPermission(user, "view_analytics");
   $("#reports-workspace").hidden = !canUseAnalytics;
-  $("#chat-prompt-sales").hidden = true;  // the SQL agent is hidden from the chat controls
   ["#analytics-agent-card", "#inventory-agent-card", "#report-agent-card", "#report-agent-form-section"].forEach((selector) => {
     $(selector).hidden = !canUseAnalytics;
   });
@@ -4284,13 +4283,6 @@ function resizeGeneralChatComposer() {
 }
 
 $("#general-chat-question").addEventListener("input", resizeGeneralChatComposer);
-$("#general-chat-prompts").addEventListener("click", (event) => {
-  const prompt = event.target.closest("[data-general-chat-prompt]");
-  if (!prompt) return;
-  $("#general-chat-question").value = prompt.dataset.generalChatPrompt;
-  resizeGeneralChatComposer();
-  $("#general-chat-form").requestSubmit();
-});
 
 $("#general-chat-question").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {

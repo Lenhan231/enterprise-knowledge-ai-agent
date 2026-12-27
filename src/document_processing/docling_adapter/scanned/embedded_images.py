@@ -5,9 +5,14 @@ from __future__ import annotations
 import hashlib
 import logging
 import tempfile
+import time
 from typing import Any
 
 _log = logging.getLogger(__name__)
+
+# The caller gives up on the whole file after 600 s, and 8 pictures were measured at 180-270 s on the server CPU.
+# shortcut: later pictures stay unread, upgrade to one job step per picture batch if their text is needed.
+PICTURE_OCR_SECONDS = 200
 
 
 def process_embedded_images(
@@ -65,7 +70,16 @@ def process_embedded_images(
             input_format.PDF: pdf_format_option(pipeline_options=image_options),
         }
     )
+    deadline = time.monotonic() + PICTURE_OCR_SECONDS
     for batch_start in range(0, len(unique_items), 8):
+        if time.monotonic() >= deadline:
+            _log.warning(
+                "Picture OCR time is up in %s: %s of %s pictures were not read",
+                source_format, len(unique_items) - batch_start, len(unique_items),
+            )
+            for _image_key, image in unique_items[batch_start:]:
+                image.close()
+            break
         batch = unique_items[batch_start:batch_start + 8]
         try:
             images = [entry[1] for entry in batch]

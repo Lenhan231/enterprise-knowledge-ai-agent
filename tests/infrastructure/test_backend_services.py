@@ -44,7 +44,7 @@ with patch("core.services.client.post", return_value={"elements": [], "tables": 
             sys.modules, {"document_processing.docling_adapter.processor": SimpleNamespace(DoclingProcessor=constructor)},
         ):
             result = DocumentProcessor().process("a.txt", b"hello", {})
-        constructor.assert_called_once_with({"parser_engine": "docling"})
+        constructor.assert_called_once_with({"parser_engine": "docling", "docling_layout_model_name": "PP-DocLayout-M"})
         self.assertEqual(constructor.return_value.process.call_args.args[0], b"hello")
         self.assertEqual(result["metadata"]["filename"], "a.txt")
 

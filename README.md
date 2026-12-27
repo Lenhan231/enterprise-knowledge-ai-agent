@@ -46,9 +46,10 @@ Our server has no GPU, so we trained two small models from the larger AITeamVN m
 | Embedding + reranker | Zalo Legal, 788 questions | 100 office documents, 85 questions | Time per question on our server | Encoding all 100 documents | Model size |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | AITeamVN + AITeamVN | **0.887** | **0.736** | 132 s | 163 min | 4.5 GB |
-| **Our two small models** | 0.854 | 0.621 | **11 s** | **24 min** | **0.9 GB** |
-| Public E5-base + mMiniLM | 0.745 | 0.599 | 13.3 s | 62 min | 1.6 GB |
+| **Our two small models**, fine-tuned from E5-small and mMiniLM | 0.854 | 0.621 | **11 s** | **24 min** | **0.9 GB** |
+| Public E5-base + mMiniLM, not fine-tuned | 0.745 | 0.599 | 13.3 s | 62 min | 1.6 GB |
 
+- We fine-tuned the embedding from [E5-small](https://huggingface.co/intfloat/multilingual-e5-small) and the reranker from [mMiniLM](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1), 118M parameters each. Fine-tuning does not change a model's size: the last row is larger because it uses E5-base (278M). On Zalo Legal, each tested on its own, the embedding rose from 0.701 to 0.788 and the reranker from 0.753 to 0.840.
 - On Vietnamese law, our small pair scores about 0.03 lower than the large pair, at a fifth of the size.
 - On office documents the gap is wider. Our pair is also too close to the untuned public pair to claim an improvement there.
 - Time per question covers search and reranking only, not the answer model. In the web application our pair took 25 to 39 s.

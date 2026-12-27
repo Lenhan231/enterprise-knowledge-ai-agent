@@ -6,10 +6,13 @@ import json
 import logging
 import os
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 
 import fitz
 
+from app.picture_text import add_picture_text
 from core.database.pdf_job_repository import pdf_jobs
 from core.services.client import post
 
@@ -80,12 +83,22 @@ def _parse_range(source, job, first_page, last_page, url, native=False):
 
 def _parse_file(job, content, url):
     """Word, PowerPoint, Excel, text and image files are parsed whole, as a job with one step."""
-    return post(url, "/parse", {
-        "filename": job["filename"],
-        "content": base64.b64encode(content).decode("ascii"),
-        "metadata": job["document_metadata"],
-        "config": job["parser_config"],
-    }, timeout=int(os.getenv("DOCUMENT_PROCESSING_TIMEOUT_SECONDS", "600")))
+    def parse(filename, body, config):
+        return post(url, "/parse", {
+            "filename": filename,
+            "content": base64.b64encode(body).decode("ascii"),
+            "metadata": job["document_metadata"],
+            "config": config,
+        }, timeout=int(os.getenv("DOCUMENT_PROCESSING_TIMEOUT_SECONDS", "600")))
+
+    # Pictures can be taken out of the zipped Office formats only; the parser reads those of older files itself.
+    describe = bool(job["parser_config"].get("vision_captioning")) and zipfile.is_zipfile(BytesIO(content))
+    config = {**job["parser_config"], "vision_captioning": describe}
+    parsed = parse(job["filename"], content, config)
+    if describe:
+        add_picture_text(parsed, content, lambda png: "\n".join(
+            str(element.get("text") or "") for element in parse("picture.png", png, config)["elements"]))
+    return parsed
 
 
 def _shift_page(item, offset):

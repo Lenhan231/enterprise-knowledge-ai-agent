@@ -1,5 +1,6 @@
 from pathlib import Path
 from contextlib import asynccontextmanager
+from functools import lru_cache
 import asyncio
 import hashlib
 import base64
@@ -37,6 +38,7 @@ from app.reports import router as reports_router
 from core.agents.knowledge.explanation import ExplainRequest
 from core.database import search_settings
 from app.retrieval import router as retrieval_router
+from app.picture_text import picture_png, pictures_in
 from app.pdf_processing import (
     FAST_PDF_BATCH_SIZE, PDF_BATCH_SIZE,
     document_processing_url, pdf_page_count, process_pdf_job,
@@ -425,14 +427,59 @@ def admin_knowledge_document_chunks(
     document_id: str,
     user: dict = Depends(require_permission("manage_knowledge")),
 ):
+    from core.database.document_processing_output_repository import DocumentProcessingOutputRepository
+
     repository = DocumentRepository()
     try:
-        return {"document_id": document_id, "chunks": repository.list_indexed_chunks(document_id)}
+        chunks = repository.list_indexed_chunks(document_id)
+        outputs = DocumentProcessingOutputRepository()
+        try:
+            output = outputs.get_document_output(document_id, company=CORPUS_COMPANY)
+        finally:
+            outputs.close()
+        elements = [element for element in (output or {}).get("elements", [])
+                    if (element.get("metadata") or {}).get("picture")]
+        for chunk in chunks:
+            chunk["pictures"] = pictures_in(chunk["content"], elements)
+        return {"document_id": document_id, "chunks": chunks}
     except Exception as error:
         logger.exception("Could not load indexed chunks for %s", document_id)
         raise HTTPException(503, "Indexed chunks could not be loaded") from error
     finally:
         repository.close()
+
+
+@lru_cache(maxsize=2)  # the pictures of one passage come from the same file; a stored upload never changes
+def _stored_upload(storage_path: str) -> bytes:
+    storage, bucket = _storage_client()
+    return storage.storage.from_(bucket).download(storage_path)
+
+
+@app.get("/api/admin/knowledge-documents/{document_id}/picture")
+def admin_knowledge_document_picture(
+    document_id: str, name: str,
+    user: dict = Depends(require_permission("manage_knowledge")),
+):
+    """One picture of an uploaded Office file, for the passage that was written from it."""
+    repository = DocumentRepository()
+    try:
+        source = repository.uploaded_source(
+            document_id, company=CORPUS_COMPANY, role=user["role"], username=user["sub"])
+    finally:
+        repository.close()
+    if source is None:
+        raise HTTPException(404, "Uploaded source not found in the active company corpus")
+    try:
+        content = _stored_upload(source["storage_path"])
+    except Exception as error:
+        logger.exception("Could not open uploaded source %s", document_id)
+        raise HTTPException(502, "The stored source file could not be opened") from error
+    try:
+        png = picture_png(content, name)
+    except ValueError as error:
+        raise HTTPException(404, str(error)) from error
+    return Response(png, media_type="image/png",
+                    headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @app.put("/api/admin/knowledge-documents/{document_id}/chunks/{chunk_index}")
@@ -859,7 +906,7 @@ async def upload_document(
                 "paddle_formula_recognition": os.getenv(
                     "DOCUMENT_PADDLE_FORMULA_RECOGNITION", "false",
                 ).strip().lower() == "true",
-                "vision_captioning": os.getenv("DOCUMENT_VISION_CAPTIONS", "false").strip().lower() == "true",
+                "vision_captioning": os.getenv("DOCUMENT_VISION_CAPTIONS", "true").strip().lower() == "true",
                 "ocr_language": ocr_language,
                 # Saved with the job, so a resumed PDF keeps the engine it started with.
                 **({"docling_ocr_engine": engine} if (engine := search_settings.ocr_engine()) else {}),

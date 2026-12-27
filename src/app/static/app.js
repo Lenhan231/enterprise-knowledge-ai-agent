@@ -225,8 +225,13 @@ function renderKnowledgeProcessingReview(doc) {
     const title = chunk.article_title || chunk.section_title || "";
     const where = chunk.page_number != null ? ` · page ${escapeHtml(chunk.page_number)}` : "";
     const parent = "";
+    const pictures = chunk.pictures || [];
     return `<div class="knowledge-chunk${chunk.enabled === false ? " is-off" : ""}"><details class="knowledge-output-element">
-      <summary>#${formatNumber(chunk.chunk_index)}${parent}${where} · ${formatNumber(chunk.token_count ?? "?")} tokens · ${formatNumber(String(chunk.content).length)} chars${title ? ` · ${escapeHtml(String(title).slice(-70))}` : ""}</summary>
+      <summary>#${formatNumber(chunk.chunk_index)}${parent}${where} · ${formatNumber(chunk.token_count ?? "?")} tokens · ${formatNumber(String(chunk.content).length)} chars${pictures.length ? ` · ${pictures.length} picture${pictures.length > 1 ? "s" : ""}` : ""}${title ? ` · ${escapeHtml(String(title).slice(-70))}` : ""}</summary>
+      ${pictures.map((name) => {
+        const path = `/admin/knowledge-documents/${encodeURIComponent(doc.document_id)}/picture?name=${encodeURIComponent(name)}`;
+        return `<a class="chunk-picture" href="/api${escapeHtml(path)}" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="${apiBase}${escapeHtml(path)}" alt="Picture this chunk was read from"></a>`;
+      }).join("")}
       <pre>${escapeHtml(chunk.content)}</pre>
     </details><input type="checkbox" role="switch" class="chunk-switch" data-chunk-switch="${escapeHtml(chunk.chunk_index)}"${chunk.enabled === false ? "" : " checked"} aria-label="Use chunk #${escapeHtml(chunk.chunk_index)} in searches" title="Use this chunk in searches"></div>`;
   }).join("");

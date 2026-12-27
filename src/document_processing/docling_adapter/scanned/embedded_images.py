@@ -6,13 +6,36 @@ import hashlib
 import logging
 import tempfile
 import time
+import zipfile
+from io import BytesIO
 from typing import Any
+
+from PIL import Image
 
 _log = logging.getLogger(__name__)
 
 # The caller gives up on the whole file after 600 s, and 8 pictures were measured at 180-270 s on the server CPU.
 # shortcut: later pictures stay unread, upgrade to one job step per picture batch if their text is needed.
 PICTURE_OCR_SECONDS = 200
+
+
+def _pixels_key(image: Any) -> bytes:
+    return hashlib.sha256(f"{image.size}".encode() + image.tobytes()).digest()
+
+
+def _picture_names(source_bytes: bytes) -> dict[bytes, str]:
+    """Where each picture is inside the Office file, found by its pixels: Docling does not keep the name."""
+    names = {}
+    with zipfile.ZipFile(BytesIO(source_bytes)) as archive:
+        for name in archive.namelist():
+            if "/media/" not in name:
+                continue
+            try:
+                with Image.open(BytesIO(archive.read(name))) as image:
+                    names.setdefault(_pixels_key(image.convert("RGB")), name)
+            except (OSError, Image.DecompressionBombError):
+                continue  # a video, or a format Docling cannot show either
+    return names
 
 
 def process_embedded_images(
@@ -29,6 +52,7 @@ def process_embedded_images(
     table_item_type: type,
     ocr_enabled: bool,
     docling_version: str | None,
+    source_bytes: bytes | None = None,
 ) -> dict[int, dict[str, Any]]:
     """Extract selected document pictures and send only those through OCR."""
     if not ocr_enabled or source_format not in formats_to_scan:
@@ -46,9 +70,7 @@ def process_embedded_images(
         if image is None:
             continue
         normalized_image = image.convert("RGB")
-        image_key = hashlib.sha256(
-            f"{normalized_image.size}".encode() + normalized_image.tobytes()
-        ).digest()
+        image_key = _pixels_key(normalized_image)
         if image_key in unique_images:
             normalized_image.close()
         else:
@@ -56,11 +78,17 @@ def process_embedded_images(
         picture_items.append((item, image_index, image_key))
         image_index += 1
 
-    unique_items = list(unique_images.items())
-    if not unique_items:
-        return {}
-
     image_outputs: dict[bytes, dict[str, Any]] = {}
+    if processor_config.get("vision_captioning") and source_bytes:
+        # The caller puts these into words: leave an empty element that says which picture stands here.
+        for image_key, name in _picture_names(source_bytes).items():
+            if image_key in unique_images:
+                image = unique_images.pop(image_key)
+                image_outputs[image_key] = {"image_size": list(image.size), "output": {"tables": [], "elements": [
+                    {"element_type": "figure", "text": "", "metadata": {"element_type": "figure", "picture": name}}]}}
+                image.close()
+
+    unique_items = list(unique_images.items())
     image_options = pipeline_options.model_copy(update={
         "do_ocr": True,
         "generate_page_images": False,

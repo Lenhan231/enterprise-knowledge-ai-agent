@@ -284,6 +284,7 @@ class DoclingProcessor:
                 table_item_type=TableItem,
                 ocr_enabled=scan_embedded_images,
                 docling_version=docling_version,
+                source_bytes=payload,
             )
         with _timed_component("chart_recognition", **log_context):
             chart_recognition_results = recognize_chart_regions(

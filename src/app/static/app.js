@@ -177,7 +177,7 @@ function renderParsedChunkInspector(documents) {
   const selectedDocument = select.value;
   section.hidden = documents.length === 0;
   select.innerHTML = documents.map((doc) =>
-    `<option value="${escapeHtml(doc.document_id)}">${escapeHtml(doc.title)} · ${escapeHtml(doc.processing_status || "unknown")}${doc.knowledge_base_active ? "" : " · removed from Q&A"}</option>`
+    `<option value="${escapeHtml(doc.document_id)}">${escapeHtml(doc.title)} · ${escapeHtml(doc.processing_status || "unknown")}${doc.knowledge_base_active ? "" : " · off"}</option>`
   ).join("");
   if (documents.some((doc) => doc.document_id === selectedDocument)) {
     select.value = selectedDocument;
@@ -272,14 +272,14 @@ function renderKnowledgeDocuments() {
   const retrievableCount = knowledgeDocuments.filter(knowledgeDocumentIsRetrievable).length;
   const removedCount = knowledgeDocuments.filter((doc) => !doc.knowledge_base_active).length;
   const attentionCount = knowledgeDocuments.filter((doc) => doc.knowledge_base_active && !knowledgeDocumentIsRetrievable(doc)).length;
-  $("#knowledge-documents-status").textContent = `Showing ${formatNumber(matches.length)} of ${formatNumber(knowledgeDocuments.length)} sources · ${formatNumber(retrievableCount)} retrievable · ${formatNumber(removedCount)} removed · ${formatNumber(attentionCount)} need attention`;
+  $("#knowledge-documents-status").textContent = `Showing ${formatNumber(matches.length)} of ${formatNumber(knowledgeDocuments.length)} sources · ${formatNumber(retrievableCount)} retrievable · ${formatNumber(removedCount)} off · ${formatNumber(attentionCount)} need attention`;
   $("#knowledge-documents-list").innerHTML = matches.map((doc) => {
     const domainLabel = (key) => $(`#knowledge-domain-filter option[value="${CSS.escape(key)}"]`)?.textContent || displayName({}, key);
     const domains = (doc.knowledge_domains || []).map(domainLabel).join(", ");
     const retrievable = knowledgeDocumentIsRetrievable(doc);
     const state = retrievable ? ["ok", "Available to AI"] : doc.knowledge_base_active
       ? doc.processing_status === "failed" ? ["warn", "Processing failed"] : doc.processing_status === "ready" ? ["warn", "No passages yet"] : ["warn is-live", "Still processing"]
-      : ["off", "Removed from AI retrieval"];
+      : ["off", "Off: not used in answers"];
     const href = validSourceUrl(doc.source_url);
     const sourceKind = doc.synthetic_company_policy
       ? "Synthetic demo policy · fictional Commerce Demo only"
@@ -310,12 +310,12 @@ function renderKnowledgeDocuments() {
         </form>
       </div>
       <div class="knowledge-document-actions">
+        <label class="document-switch"><span>Use in answers</span><input type="checkbox" role="switch" class="chunk-switch" data-document-switch="${escapeHtml(doc.document_id)}"${doc.knowledge_base_active ? " checked" : ""} aria-label="Use ${escapeHtml(doc.title)} in answers"></label>
         ${doc.has_processing_output ? `<button class="secondary-button" type="button" data-review-elements="${escapeHtml(doc.document_id)}" aria-expanded="${reviewOpen ? "true" : "false"}">${reviewOpen ? "Hide chunk review" : "Review chunks"}</button>` : ""}
         ${doc.has_pending_pdf_job ? '<button class="secondary-button" type="button" data-open-pdf-jobs>View PDF progress</button>' : ""}
         ${canRetryEmbedding ? `<button class="secondary-button" type="button" data-retry-embedding="${escapeHtml(doc.document_id)}">Retry embedding</button>` : ""}
         ${needsReuploadForProcessing ? `<small class="knowledge-retry-note" role="note">No saved parser passages. Re-upload to process this file.</small>` : ""}
         ${doc.knowledge_base_active === false && ["user_upload", "parser_preview"].includes(doc.source_type) ? `<button class="danger-button" type="button" data-knowledge-delete="${escapeHtml(doc.document_id)}" data-title="${escapeHtml(doc.title)}">Delete permanently</button>` : ""}
-        <button class="${doc.knowledge_base_active ? "danger-button" : "secondary-button"}" type="button" data-knowledge-toggle="${escapeHtml(doc.document_id)}" data-active="${doc.knowledge_base_active ? "true" : "false"}">${doc.knowledge_base_active ? "Remove" : "Restore"}</button>
       </div>
     </article>${reviewOpen ? renderKnowledgeProcessingReview(doc) : ""}</div>`;
   }).join("") || '<p class="loading-card">No matching files.</p>';
@@ -2007,7 +2007,7 @@ function showPipeline() {
   const removed = knowledgeDocuments.filter((doc) => !doc.knowledge_base_active).length;
   const notReady = knowledgeDocuments.length - ready - removed;
   const values = {
-    docs: `${formatNumber(ready)} ${ready === 1 ? "file" : "files"} ready${notReady ? `\n${formatNumber(notReady)} not ready` : removed ? `\n${formatNumber(removed)} removed` : ""}`,
+    docs: `${formatNumber(ready)} ${ready === 1 ? "file" : "files"} ready${notReady ? `\n${formatNumber(notReady)} not ready` : removed ? `\n${formatNumber(removed)} off` : ""}`,
     ask: "from the chat",
     done: "with sources",
     ocr: $("#ocr-engine").selectedOptions[0]?.textContent,
@@ -3681,24 +3681,6 @@ $("#knowledge-documents-list").addEventListener("click", async (event) => {
     }
     return;
   }
-  const button = event.target.closest("[data-knowledge-toggle]");
-  if (!button) return;
-  const active = button.dataset.active === "true";
-  const documentId = button.dataset.knowledgeToggle;
-  const confirmed = await confirmDialog(active
-    ? { title: "Remove this source from AI retrieval?", message: "Answers will stop using it. The original file and its parser output are kept, so you can restore it later.", confirmLabel: "Remove from AI retrieval", danger: true }
-    : { title: "Restore this source to AI retrieval?", message: "Answers can use it again for the roles allowed to read it.", confirmLabel: "Restore" });
-  if (!confirmed) return;
-  button.disabled = true;
-  try {
-    await api(`/api/admin/knowledge-documents/${encodeURIComponent(documentId)}`, {
-      method: "PATCH", body: JSON.stringify({active: !active}),
-    });
-    await refreshKnowledgeDocuments();
-  } catch (error) {
-    $("#knowledge-documents-status").textContent = error.message;
-    button.disabled = false;
-  }
 });
 
 $("#knowledge-documents-list").addEventListener("change", async (event) => {
@@ -3720,6 +3702,25 @@ $("#knowledge-documents-list").addEventListener("change", async (event) => {
     }
     $("#knowledge-documents-status").textContent = message;
     $(`.knowledge-access-form[data-document-id="${CSS.escape(documentId)}"] input[value="${CSS.escape(value)}"]`)?.focus();
+    return;
+  }
+  const documentSwitch = event.target.closest("[data-document-switch]");
+  if (documentSwitch) {
+    const documentId = documentSwitch.dataset.documentSwitch;
+    documentSwitch.disabled = true;
+    let message = "";
+    try {
+      await api(`/api/admin/knowledge-documents/${encodeURIComponent(documentId)}`, {
+        method: "PATCH", body: JSON.stringify({active: documentSwitch.checked}),
+      });
+      // Not reloaded: the server lists files that are off last, and the row would jump away from the pointer.
+      knowledgeDocuments.find((doc) => doc.document_id === documentId).knowledge_base_active = documentSwitch.checked;
+    } catch (error) {
+      message = error.message;
+    }
+    renderKnowledgeDocuments(); // after an error the switch goes back to what is saved
+    if (message) $("#knowledge-documents-status").textContent = message;
+    $(`[data-document-switch="${CSS.escape(documentId)}"]`)?.focus();
     return;
   }
   const box = event.target.closest("[data-chunk-switch]");

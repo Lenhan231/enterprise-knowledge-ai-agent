@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=redesign-20261115a">
-  <link rel="stylesheet" href="/static/redesign.css?v=pictures-20261227a">
+  <link rel="stylesheet" href="/static/styles.css?v=switch-20261227b">
+  <link rel="stylesheet" href="/static/redesign.css?v=switch-20261227b">
   <link rel="stylesheet" href="/static/neutral.css?v=rq2link-20261220">
   <script>
     (function() {
@@ -521,7 +521,7 @@
             <footer><button type="button" id="try-settings" class="secondary-button">Change settings</button></footer>
           </div>
           <div id="knowledge-files" class="search-settings" hidden>
-            <header><h3>Documents</h3><p>Administrator only. Files the assistant can answer from, and who can read each one. Removing a file keeps the original, so it can be restored.</p></header>
+            <header><h3>Documents</h3><p>Administrator only. Files the assistant can answer from, and who can read each one. A file that is switched off is kept, so it can be switched on again.</p></header>
             <div class="knowledge-filters tool-toolbar">
               <label class="knowledge-search-label" for="knowledge-documents-search">Find
                 <input id="knowledge-documents-search" class="knowledge-search" type="search" autocomplete="off" placeholder="Title, publisher, domain or ID">
@@ -539,7 +539,7 @@
                 <select id="knowledge-state-filter">
                   <option value="all">All states</option>
                   <option value="available">Available to AI</option>
-                  <option value="removed">Removed from AI retrieval</option>
+                  <option value="removed">Off</option>
                   <option value="attention">Needs attention</option>
                 </select>
               </label>
@@ -844,7 +844,7 @@
   <script src="/static/sales-report.js?v=20261222-merge" defer></script>
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
-  <script src="/static/app.js?v=pictures-20261227a" defer></script>
+  <script src="/static/app.js?v=switch-20261227b" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

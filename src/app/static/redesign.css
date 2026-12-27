@@ -819,11 +819,6 @@
 :root .invoice-review-section .invoice-review-source-wrap{height:auto;min-height:0;margin:0;background:#fff}
 :root .access-table tbody th,:root .access-table thead th:first-child{position:sticky;left:0;z-index:1;background:var(--surface)}
 :root .access-table thead th:first-child{background:var(--surface-2)}
-:root .knowledge-document-actions>[data-knowledge-toggle][data-active]{border-color:var(--line);border-radius:var(--radius-control);background:var(--surface)}
-:root .knowledge-document-actions>[data-knowledge-toggle][data-active="true"]{color:var(--danger-ink)}
-:root .knowledge-document-actions>[data-knowledge-toggle][data-active="true"]:hover{border-color:var(--danger-line);background:var(--danger-soft)}
-:root .knowledge-document-actions>[data-knowledge-toggle][data-active="false"]{color:var(--ink-2)}
-:root .knowledge-document-actions>[data-knowledge-toggle][data-active="false"]:hover{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-ink)}
 
 /* knowledge rows: one fixed action column, equal-width buttons, safe action on top */
 :root .knowledge-documents-list .knowledge-document-row{grid-template-columns:minmax(0,1fr) 170px}
@@ -1080,6 +1075,8 @@
 .knowledge-chunk{display:flex;align-items:flex-start;gap:12px;border-top:1px solid var(--line)}
 .knowledge-chunk .knowledge-output-element{flex:1;min-width:0;border-top:0}
 .knowledge-chunk.is-off .knowledge-output-element{opacity:.45}
+.document-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--ink-2);font-size:13px;cursor:pointer}
+.document-switch .chunk-switch{margin:0}
 .chunk-picture{display:block;margin:8px 0}
 .chunk-picture img{display:block;max-width:100%;max-height:360px;min-height:24px;border:1px solid var(--line);border-radius:7px;background:#fff}
 .chunk-switch{appearance:none;flex:none;position:relative;width:34px;height:20px;margin:7px 4px 0 0;padding:0;border:0;border-radius:10px;background:var(--line);cursor:pointer;transition:background .15s}

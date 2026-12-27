@@ -61,7 +61,6 @@
 .knowledge-access-editor{margin-top:5px;color:var(--muted);font-size:10px}.knowledge-access-editor summary{width:max-content;max-width:100%;cursor:pointer;color:var(--accent-ink)}.knowledge-access-form{display:grid;gap:8px;margin-top:8px}.knowledge-access-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.knowledge-access-options label{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:10px}.knowledge-access-options input{accent-color:var(--accent)}.knowledge-access-form button{width:max-content}.knowledge-access-form [data-access-status]{min-height:14px}
 .knowledge-document-actions{display:grid;flex:none;gap:6px;width:min(230px,35%)}
 .knowledge-document-actions>button{min-height:36px;padding:7px 10px;font:600 10px "Be Vietnam Pro",sans-serif;cursor:pointer}
-.knowledge-document-actions>[data-knowledge-toggle]{border:1px solid var(--danger);border-radius:7px;background:var(--surface);color:var(--danger-ink)}
 .knowledge-document-actions>[data-knowledge-delete]{border:1px solid var(--danger);border-radius:7px;background:var(--surface-2);color:var(--danger-ink)}
 .knowledge-document-actions>button:disabled{opacity:.55;cursor:wait}
 .knowledge-output-review{border-top:1px solid var(--line);padding:12px;background:var(--surface,var(--surface-2))}
@@ -79,7 +78,6 @@
 .knowledge-output-table-scroll{overflow:auto;margin-top:7px}.knowledge-output-table table{width:100%;border-collapse:collapse;font-size:10px}.knowledge-output-table th,.knowledge-output-table td{padding:5px 7px;border:1px solid var(--line);text-align:left;vertical-align:top}.knowledge-output-table th{background:var(--surface,var(--surface-2));white-space:nowrap}
 @media(max-width:640px){.knowledge-document-row{align-items:flex-start;flex-direction:column}.knowledge-document-actions{width:100%}}
 @media(max-width:760px){.knowledge-output-columns{grid-template-columns:1fr}.knowledge-output-source{height:55vh;min-height:300px}.knowledge-output-evidence{max-height:55vh}}
-[data-theme="dark"] .knowledge-document-actions>[data-knowledge-toggle]{background:var(--surface-2);color:var(--danger-ink);border-color:var(--danger)}
 [data-theme="dark"] .knowledge-document-actions>[data-knowledge-delete]{background:var(--surface-2);color:var(--danger-ink);border-color:var(--danger)}
 [data-theme="dark"] .knowledge-document-row>button{background:var(--surface-2);color:var(--danger-ink);border-color:var(--danger)}
 @media(max-width:900px){.monitoring-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}

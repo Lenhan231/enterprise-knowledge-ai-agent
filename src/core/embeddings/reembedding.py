@@ -13,7 +13,7 @@ from psycopg.types.json import Jsonb
 
 from core.database import search_settings
 from core.database.connection_limit import close_database_connection, connect_database
-from core.embeddings.embedding_service import EmbeddingService
+from core.embeddings.embedding_service import EmbeddingService, titled
 from core.embeddings.settings import DIMENSIONS
 
 _log = logging.getLogger(__name__)
@@ -66,13 +66,15 @@ def _run(model: str, chunks: tuple[int, int] | None = None) -> None:
 
 
 def _embed_missing(connection, service) -> None:
-    rows = connection.execute("""SELECT id, content FROM public.document_chunks
-                                 ORDER BY metadata->>'document_id', chunk_index""").fetchall()
+    rows = connection.execute("""SELECT c.id, c.content, d.title FROM public.document_chunks c
+                                 LEFT JOIN public.documents d ON d.document_id = c.metadata->>'document_id'
+                                 ORDER BY c.metadata->>'document_id', c.chunk_index""").fetchall()
     _state["total"] = len(rows)
     missing = [row for row in rows if row[0] not in _vectors]
     for start_at in range(0, len(missing), BATCH):
         batch = missing[start_at:start_at + BATCH]
-        for vector, (chunk_id, _) in zip(_embed(service, [content for _, content in batch]), batch, strict=True):
+        for vector, (chunk_id, _, _) in zip(
+                _embed(service, [titled(title, content) for _, content, title in batch]), batch, strict=True):
             _vectors[chunk_id] = np.asarray(vector, dtype=np.float32)
         _state["done"] = len(rows) - len(missing) + start_at + len(batch)
 
@@ -118,14 +120,16 @@ def _switch(connection, model: str) -> None:
     search_settings.forget()
 
 
-def _saved_texts(connection) -> list[tuple[str, str, list[dict]]]:
-    """Every indexed document: its id, file name and the text kept from parsing (empty when none was kept)."""
-    documents = connection.execute("""SELECT metadata->>'document_id', max(document_name) FROM public.document_chunks
+def _saved_texts(connection) -> list[tuple[str, str, str | None, list[dict]]]:
+    """Every indexed document: its id, file name, title and the text kept from parsing (empty when none was kept)."""
+    documents = connection.execute("""SELECT c.metadata->>'document_id', max(c.document_name), max(d.title)
+                                      FROM public.document_chunks c
+                                      LEFT JOIN public.documents d ON d.document_id = c.metadata->>'document_id'
                                       GROUP BY 1 ORDER BY 1""").fetchall()
-    return [(document_id, name, [{"text": text, "metadata": metadata} for text, metadata in connection.execute(
+    return [(document_id, name, title, [{"text": text, "metadata": metadata} for text, metadata in connection.execute(
         """SELECT content, metadata FROM public.document_parser_chunks
            WHERE document_id = %s ORDER BY chunk_index""", (document_id,)).fetchall()])
-            for document_id, name in documents]
+            for document_id, name, title in documents]
 
 
 def chunk_lengths() -> dict:
@@ -136,7 +140,7 @@ def chunk_lengths() -> dict:
     service = EmbeddingService(search_settings.embedding_model())
     connection = connect_database(autocommit=True)
     try:
-        texts = [blocks for _, _, blocks in _saved_texts(connection)]
+        texts = [blocks for _, _, _, blocks in _saved_texts(connection)]
     finally:
         close_database_connection(connection)
     counter = TokenCounter(service.model_name)
@@ -154,13 +158,15 @@ def _rechunk(connection, service, size: int, overlap: int) -> None:
 
     def cut_and_embed():
         documents = []
-        for document_id, name, blocks in _saved_texts(connection):
+        for document_id, name, title, blocks in _saved_texts(connection):
             chunks = build_embedding_chunks(blocks, counter, service.max_sequence_length, service.model_name,
                                             chunk_size=size, chunk_overlap=overlap, fill=True)
             if not chunks:
                 raise RuntimeError(f"No saved text for {document_id}")
+            for chunk in chunks:
+                chunk["embedded"] = titled(title, chunk["text"])
             documents.append((document_id, name, chunks))
-        texts = [chunk["text"] for _, _, chunks in documents for chunk in chunks]
+        texts = [chunk["embedded"] for _, _, chunks in documents for chunk in chunks]
         missing = [text for text in dict.fromkeys(texts) if text not in vectors]
         _state.update(total=len(texts), done=len(texts) - len(missing))
         for start_at in range(0, len(missing), BATCH):
@@ -189,7 +195,7 @@ def _replace_chunks(connection, documents, vectors, size: int, overlap: int) -> 
                    VALUES (%s, %s, %s, %s, %s::vector)""",
                 [(name, index, chunk["text"],
                   Jsonb({**chunk["metadata"], "document_id": document_id, "allowed_roles": roles[document_id]}),
-                  "[" + ",".join(map(str, vectors[chunk["text"]])) + "]") for index, chunk in enumerate(chunks)])
+                  "[" + ",".join(map(str, vectors[chunk["embedded"]])) + "]") for index, chunk in enumerate(chunks)])
         cursor.execute("SELECT count(*) FROM public.document_chunks WHERE (metadata->>'document_id' = ANY(%s)) IS NOT TRUE",
                        (list(roles),))
         if left := cursor.fetchone()[0]:

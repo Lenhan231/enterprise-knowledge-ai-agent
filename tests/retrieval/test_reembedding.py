@@ -23,9 +23,9 @@ class FakeDatabase:
             return SimpleNamespace(fetchone=lambda: (self.size,))
         if sql.startswith(("DROP", "ALTER", "CREATE")):
             self.schema.append((len(self.updates), " ".join(sql.split())))
-        if "SELECT id, content" in sql:
+        if "SELECT c.id, c.content" in sql:
             self.reads += 1
-            rows = [(1, "a"), (2, "b"), (3, "c")][:1 + self.reads]
+            rows = [(1, "a", None), (2, "b", None), (3, "c", "[TEST] Quy chế")][:1 + self.reads]
             return SimpleNamespace(fetchall=lambda: rows)
         if sql.startswith("UPDATE"):
             self.updates.append(parameters)
@@ -55,8 +55,9 @@ def run(database, embed):
 
 
 def test_every_passage_is_switched_together_with_the_model():
-    database = FakeDatabase()
-    save = run(database, lambda texts: [[float(ord(text))] for text in texts])
+    database, seen = FakeDatabase(), []
+    save = run(database, lambda texts: seen.extend(texts) or [[float(ord(text[-1]))] for text in texts])
+    assert seen == ["a", "b", "Quy chế | c"]  # the document's name goes in front, without its tag
     assert [parameters[1] for parameters in database.updates] == [[1, 2, 3]]  # passage 3 came during the run
     assert database.updates[0][2] == ["[97.0]", "[98.0]", "[99.0]"]
     save.assert_called_once()

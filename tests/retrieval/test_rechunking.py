@@ -39,7 +39,7 @@ class Database:
 
     def execute(self, sql, parameters=()):
         if "GROUP BY 1" in sql:
-            self.rows = [("D", "file.pdf"), ("GONE", "gone.pdf")]
+            self.rows = [("D", "file.pdf", "Quy chế"), ("GONE", "gone.pdf", None)]
         elif "document_parser_chunks" in sql:
             self.rows = [(block["text"], block["metadata"]) for block in self.blocks]
         elif "FOR UPDATE" in sql:
@@ -85,7 +85,7 @@ def test_saved_text_is_cut_again_with_current_readers_and_the_setting_changes_wi
     assert reembedding.status()["error"] == "" and not reembedding.status()["running"]
     assert [row[1] for row in database.inserted] == list(range(len(database.inserted)))
     name, _, text, metadata, vector = database.inserted[0]
-    assert name == "file.pdf" and len(text.split()) == 256 and vector == f"[{float(len(text))}]"
+    assert name == "file.pdf" and len(text.split()) == 256 and vector == f"[{float(len('Quy chế | ' + text))}]"
     assert metadata.obj["allowed_roles"] == ["admin", "employee"] and metadata.obj["document_id"] == "D"
     assert database.deleted == [["D"]]
     assert save.call_args.args[1:3] == (256, 128)

@@ -706,7 +706,7 @@ def _finish_document_upload(
     finally:
         parsed_repository.close()
 
-    from core.embeddings.embedding_service import EmbeddingService
+    from core.embeddings.embedding_service import EmbeddingService, titled
     from core.database.document_chunks_repository import DocumentChunkRepository
     on_stage("create_embeddings")
     from core.embeddings.reembedding import index_lock
@@ -728,7 +728,7 @@ def _finish_document_upload(
         cache = _EMBED_CACHE.pop((document_id, embedding_service.model_name), {})
         missing = [text for text in dict.fromkeys(texts) if text not in cache]
         if missing:
-            cache.update(zip(missing, embedding_service.embed_documents(missing), strict=True))
+            cache.update(zip(missing, embedding_service.embed_documents([titled(title, text) for text in missing]), strict=True))
         vectors = [cache[text] for text in texts]
         on_stage("index_document")
         chunk_repository = DocumentChunkRepository(**database)
@@ -1040,7 +1040,7 @@ def _warm_embeddings(job, parsed):
     The last article is still open (it may continue on the next page, or a table may be appended), so it is left
     for finalization; identical text is looked up in the cache there, anything different is simply re-embedded."""
     from core.chunking.processor import ChunkingProcessor
-    from core.embeddings.embedding_service import EmbeddingService
+    from core.embeddings.embedding_service import EmbeddingService, titled
     from core.tokenization.embedding_chunker import build_embedding_chunks
     from core.tokenization.token_counter import TokenCounter
 
@@ -1055,7 +1055,7 @@ def _warm_embeddings(job, parsed):
     cache = _EMBED_CACHE.setdefault((job["document_id"], service.model_name), {})
     todo = [text for text in dict.fromkeys(stable) if text not in cache]
     if todo:
-        cache.update(zip(todo, service.embed_documents(todo), strict=True))
+        cache.update(zip(todo, service.embed_documents([titled(job["title"], text) for text in todo]), strict=True))
     logger.info("PDF_WARMED %s", json.dumps({"document_id": job["document_id"], "cached": len(cache)}))
 
 
@@ -1705,7 +1705,7 @@ def retry_document_embedding(
             raise HTTPException(409, "Assign at least one reader role before retrying embedding")
 
         document_repository.update_processing_status(document_id, "processing")
-        from core.embeddings.embedding_service import EmbeddingService
+        from core.embeddings.embedding_service import EmbeddingService, titled
         from core.tokenization.token_counter import TokenCounter
         from core.tokenization.embedding_chunker import build_embedding_chunks
         from core.database.document_chunks_repository import DocumentChunkRepository
@@ -1730,7 +1730,8 @@ def retry_document_embedding(
             if not bounded_chunks:
                 raise ValueError("Saved parser output contains no embeddable text")
 
-            vectors = embedding_service.embed_documents([chunk["text"] for chunk in bounded_chunks])
+            vectors = embedding_service.embed_documents(
+                [titled(document.get("title"), chunk["text"]) for chunk in bounded_chunks])
             if len(vectors) != len(bounded_chunks):
                 raise ValueError("Embedding provider returned a different number of vectors than passages")
             chunk_repository = DocumentChunkRepository()

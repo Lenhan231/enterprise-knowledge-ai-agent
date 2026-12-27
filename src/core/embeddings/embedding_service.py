@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from functools import lru_cache
 from threading import Lock
 
@@ -18,6 +19,14 @@ from core.embeddings.settings import DEFAULT_EMBEDDING_MODEL, DIMENSIONS, E5_STY
 EMBEDDING_MAX_SEQUENCE_LENGTH = int(os.getenv("EMBEDDING_MAX_SEQUENCE_LENGTH", "512"))
 EMBEDDING_BACKEND = os.getenv("EMBEDDING_BACKEND", "local").strip().lower()
 _BACKEND_LOAD_LOCK = Lock()
+
+
+def titled(title: str | None, text: str) -> str:
+    """What is embedded for a passage: its document's name, then its text. Only the text is stored and shown.
+
+    A leading tag such as "[TEST]" is a label, not part of the name."""
+    name = re.sub(r"^\[[^\]]*\]\s*", "", title or "").strip()
+    return f"{name} | {text}" if name else text
 
 
 class HuggingFaceInferenceEmbeddings(Embeddings):

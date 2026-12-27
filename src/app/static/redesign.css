@@ -163,8 +163,6 @@
 :root .monitoring-agent i b{border-radius:999px;background:linear-gradient(90deg,var(--accent-line),var(--accent))}
 :root .monitoring-agent strong{font-weight:600}
 :root .monitoring-agent span{color:var(--muted);font-size:13px}
-:root .quick-chip{min-height:34px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:500 13px/1 var(--font)}
-:root .quick-chip:hover{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-ink)}
 :root #question,:root #report-agent-question{min-height:96px;padding:14px 16px;font-size:15px;line-height:1.55}
 
 /* ---------- tables ---------- */
@@ -382,7 +380,6 @@
 :root #new-conversation{min-height:36px;border-color:transparent;background:transparent;color:var(--muted);font-size:13.5px}
 :root #new-conversation:hover{border-color:var(--line);background:var(--surface-2);color:var(--ink)}
 :root #ask-button{min-height:40px;padding:0 20px}
-:root .quick-prompts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
 :root #answer-panel:not([hidden]){margin-top:30px}
 :root .report-fold{margin:28px 0 0;border:1px solid var(--line);border-radius:var(--radius-card);background:var(--surface)}
 :root .report-fold:has(> #report-agent-form-section[hidden]){display:none}
@@ -473,7 +470,6 @@
 :root .knowledge-output-metadata,
 :root .knowledge-output-table table,
 :root .chart-note,
-:root .quick-prompt-label,
 :root .ocr-context-list,
 :root .upload-form fieldset small,
 :root .upload-role-option strong,

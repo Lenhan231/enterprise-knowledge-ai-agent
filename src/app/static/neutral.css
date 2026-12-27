@@ -314,14 +314,9 @@ html #tab-dashboard .dw-heading p:not(.eyebrow) { margin-top: 4px; }
 :root .composer-actions { display: flex; align-items: center; gap: 8px; margin-right: auto; position: relative; }
 :root .route-pill-wrap { margin-left: 0; }
 :root .composer-action { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 13px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); font: 500 14px/1 var(--font); cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; }
-:root .composer-action:hover, :root .composer-action[aria-expanded="true"] { background: var(--aic-pill-hover); color: var(--ink); }
-:root .composer-action[hidden], :root .composer-count[hidden], :root .examples-menu[hidden] { display: none; }
+:root .composer-action:hover { background: var(--aic-pill-hover); color: var(--ink); }
+:root .composer-action[hidden], :root .composer-count[hidden] { display: none; }
 :root .composer-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-:root .examples-wrap { position: relative; }
-:root .examples-menu { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30; display: flex; flex-direction: column; gap: 2px; width: min(340px, 80vw); padding: 6px; border: 1px solid var(--aic-pop-border); border-radius: 18px; background: linear-gradient(160deg, var(--aic-pop-start) 0%, var(--aic-pop-end) 100%); box-shadow: var(--aic-pop-shadow); transform-origin: bottom left; animation: routeMenuIn .2s cubic-bezier(.22,1,.36,1) both; }
-:root .examples-menu button { text-align: left; padding: 9px 12px; border: 0; border-radius: 11px; background: transparent; color: var(--ink); font: 500 14px/1.35 var(--font); cursor: pointer; }
-:root .examples-menu button:hover, :root .examples-menu button:focus-visible { background: var(--aic-item-hover); outline: none; }
-:root .examples-empty { margin: 0; padding: 9px 12px; color: var(--muted); font-size: 14px; }
 @property --shine { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
 @keyframes shineSpin { to { --shine: 360deg; } }
 :root .general-chat-composer { position: relative; }
@@ -332,10 +327,8 @@ html #tab-dashboard .dw-heading p:not(.eyebrow) { margin-top: 4px; }
 @media (max-width: 640px) { :root .composer-action span { display: none; } :root .composer-action { padding: 0 11px; } }
 :root .composer-actions { flex: 0 0 auto; }
 :root .general-chat-composer .composer-action { display: inline-flex; place-items: initial; width: auto; height: 38px; padding: 0 13px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); box-shadow: none; white-space: nowrap; overflow: visible; }
-:root .general-chat-composer .composer-action:hover:not(:disabled), :root .general-chat-composer .composer-action[aria-expanded="true"] { background: var(--aic-pill-hover); color: var(--ink); }
+:root .general-chat-composer .composer-action:hover:not(:disabled) { background: var(--aic-pill-hover); color: var(--ink); }
 :root .general-chat-composer .composer-action svg { width: 15px; height: 15px; }
-:root .general-chat-composer .examples-menu button { display: block; place-items: initial; width: 100%; height: auto; padding: 9px 12px; border: 0; border-radius: 11px; background: transparent; color: var(--ink); box-shadow: none; text-align: left; white-space: normal; }
-:root .general-chat-composer .examples-menu button:hover:not(:disabled), :root .general-chat-composer .examples-menu button:focus-visible { background: var(--aic-item-hover); }
 :root .general-chat-composer .general-chat-mode { margin-left: 0; }
 
 /* ---- Dashboards sit directly on the page (no frame), and the repeated headings go ---- */
@@ -355,13 +348,12 @@ html #home-overview-preview { height: 1000px; }
 @keyframes glassOut { to { opacity: 0; } }
 /* composer actions: icons line up with the text above, both buttons share one centre line */
 :root .composer-actions { margin-left: -11px; gap: 2px; align-items: center; }
-:root .examples-wrap { display: flex; align-items: center; }
 :root .general-chat-composer .composer-action { padding: 0 11px; line-height: 1; gap: 6px; }
 :root .general-chat-composer .general-chat-mode.visually-hidden { display: none; }
 /* the pill edge (not the icon) lines up with the text edge, like the controls on the right line up with its end */
 :root .composer-actions { margin-left: 0; gap: 4px; }
 /* text and icon sit on the vertical centre of the pill (the earlier reset had put them at the top) */
-:root .general-chat-composer .composer-action, :root .general-chat-composer .examples-menu button { align-items: center; }
+:root .general-chat-composer .composer-action{ align-items: center; }
 :root .general-chat-composer .composer-action { justify-content: center; }
 
 /* ---- Skeleton loading ---- */

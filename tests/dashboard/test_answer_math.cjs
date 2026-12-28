@@ -8,6 +8,7 @@ test('formulas are drawn, also across lines and beside a citation',()=>{
   assert.equal(draw('$$ \\frac{a}{b} $$ [S2]').includes('<math display>\\frac{a}{b}</math>'),true);
   assert.equal(draw('$$\nx_1\n$$'),'<p><math display>x_1</math></p>');
   assert.equal(draw('tập $Rel(q)$ và \\(a^2\\)'),'<p>tập <math>Rel(q)</math> và <math>a^2</math></p>');
+  assert.equal(draw('vị trí $i$.'),'<p>vị trí <math>i</math>.</p>');
   assert.equal(draw('| a | b |\n|---|---|\n| $|x|_1$ | 2 |').includes('<td><math>|x|_1</math></td>'),true);
 });
 test('money, broken LaTeX and a missing library leave the text as written',()=>{

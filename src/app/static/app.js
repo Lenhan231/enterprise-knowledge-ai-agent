@@ -1288,8 +1288,8 @@ function renderDashboardVisualization(visualization) {
 const SEAL_MARK = '<span class="answer-seal" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="seal-outer" cx="50" cy="50" r="46"/><circle class="seal-inner" cx="50" cy="50" r="38"/><path class="seal-check" d="M35 51 l10 10 l20 -22"/></svg></span>';
 
 // LaTeX in an answer, drawn as MathML so no extra fonts or styles are needed. A single "$" also marks money, so
-// inline math has to touch both signs and hold a character prices do not.
-const ANSWER_MATH = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\((.+?)\\\)|\$(?=[^$\n]*[\\_^{}()=])([^\s$](?:[^$\n]*[^\s$])?)\$(?!\d)/g;
+// inline math has to touch both signs and be one letter or hold a character prices do not.
+const ANSWER_MATH = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\((.+?)\\\)|\$(?=[^$\n]*[\\_^{}()=]|[A-Za-z]\$)([^\s$](?:[^$\n]*[^\s$])?)\$(?!\d)/g;
 
 function renderAnswerBody(answer) {
   const formulas = [];

@@ -16,3 +16,7 @@ test('money, broken LaTeX and a missing library leave the text as written',()=>{
   assert.equal(render({})('$$x_1$$'),'<p>$$x_1$$</p>');
   assert.equal(draw('<b> $x_1$').startsWith('<p>&lt;b>'),true);
 });
+test('the word-by-word reveal keeps a formula whole',()=>{
+  const reveal=source.slice(source.indexOf('function typeOutText'),source.indexOf('const STAGE_STATUS'));
+  assert.match(reveal,/closest\("\.cite-ref, \.katex"\)/);
+});

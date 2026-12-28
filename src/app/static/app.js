@@ -1287,7 +1287,7 @@ function renderDashboardVisualization(visualization) {
 // The verified seal: a stamped ring with a check that draws itself in.
 const SEAL_MARK = '<span class="answer-seal" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="seal-outer" cx="50" cy="50" r="46"/><circle class="seal-inner" cx="50" cy="50" r="38"/><path class="seal-check" d="M35 51 l10 10 l20 -22"/></svg></span>';
 
-// LaTeX in an answer, drawn as MathML so no extra fonts or styles are needed. A single "$" also marks money, so
+// LaTeX in an answer, drawn with KaTeX's own fonts: Chrome misplaces MathML braces when no math font is installed. A single "$" also marks money, so
 // inline math has to touch both signs and be one letter or hold a character prices do not.
 const ANSWER_MATH = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\((.+?)\\\)|\$(?=[^$\n]*[\\_^{}()=]|[A-Za-z]\$)([^\s$](?:[^$\n]*[^\s$])?)\$(?!\d)/g;
 
@@ -1299,7 +1299,7 @@ function renderAnswerBody(answer) {
     const tex = block ?? bracket ?? paren ?? inlineMath;
     try {
       formulas.push(window.katex.renderToString(tex.trim(), {
-        output: "mathml", displayMode: (block ?? bracket) !== undefined,
+        displayMode: (block ?? bracket) !== undefined,
       }));
     } catch {
       return source;
@@ -3293,7 +3293,7 @@ function swapStageText(heading, text) {
 // Skipped for reduced motion.
 function typeOutText(element, revealAfter = []) {
   // Word reveal after 21st.dev AI Response (SmoothUI): each word blurs in as it "arrives"; a citation
-  // chip is one token and pops in. 2–6 s in total, punctuation and whitespace stay plain text.
+  // chip or a formula is one token and pops in. 2–6 s in total, punctuation and whitespace stay plain text.
   if (!element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const nodes = [];
@@ -3301,7 +3301,7 @@ function typeOutText(element, revealAfter = []) {
   const tokens = [];
   const chips = new Set();
   for (const node of nodes) {
-    const chip = node.parentElement?.closest(".cite-ref");
+    const chip = node.parentElement?.closest(".cite-ref, .katex"); // a formula breaks when its letters are wrapped one by one
     if (chip) {
       if (!chips.has(chip)) { chips.add(chip); chip.classList.add("ai-pending"); tokens.push([chip, "ai-pop"]); }
       continue;

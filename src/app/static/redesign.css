@@ -1276,7 +1276,7 @@
 @media (max-width:600px){.vector-model{grid-template-columns:minmax(0,1fr)}.config-dialog{padding:20px 16px}}
 
 /* A long formula scrolls inside the answer instead of widening the page. */
-.answer-text math[display="block"] {
+.answer-text .katex-display {
   max-width: 100%;
   margin: 0.4em 0;
   overflow-x: auto;

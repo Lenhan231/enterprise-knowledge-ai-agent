@@ -728,7 +728,11 @@ def _finish_document_upload(
         cache = _EMBED_CACHE.pop((document_id, embedding_service.model_name), {})
         missing = [text for text in dict.fromkeys(texts) if text not in cache]
         if missing:
-            cache.update(zip(missing, embedding_service.embed_documents([titled(title, text) for text in missing]), strict=True))
+            from core.embeddings.headings import heading_of, word_sections
+
+            sections = word_sections(parsed.get("elements", []))
+            cache.update(zip(missing, embedding_service.embed_documents(
+                [titled(title, text, heading_of(text, sections)) for text in missing]), strict=True))
         vectors = [cache[text] for text in texts]
         on_stage("index_document")
         chunk_repository = DocumentChunkRepository(**database)
@@ -1730,8 +1734,16 @@ def retry_document_embedding(
             if not bounded_chunks:
                 raise ValueError("Saved parser output contains no embeddable text")
 
+            from core.database.connection_limit import close_database_connection, connect_database
+            from core.embeddings.headings import heading_of, saved_sections
+
+            connection = connect_database(autocommit=True)
+            try:
+                sections = saved_sections(connection, document_id).get(document_id, [])
+            finally:
+                close_database_connection(connection)
             vectors = embedding_service.embed_documents(
-                [titled(document.get("title"), chunk["text"]) for chunk in bounded_chunks])
+                [titled(document.get("title"), chunk["text"], heading_of(chunk["text"], sections)) for chunk in bounded_chunks])
             if len(vectors) != len(bounded_chunks):
                 raise ValueError("Embedding provider returned a different number of vectors than passages")
             chunk_repository = DocumentChunkRepository()

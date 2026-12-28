@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 from core.database import search_settings
 from core.database.connection_limit import close_database_connection, connect_database
 from core.embeddings.embedding_service import EmbeddingService, titled
+from core.embeddings.headings import heading_of, saved_sections
 from core.embeddings.settings import DIMENSIONS
 
 _log = logging.getLogger(__name__)
@@ -66,15 +67,17 @@ def _run(model: str, chunks: tuple[int, int] | None = None) -> None:
 
 
 def _embed_missing(connection, service) -> None:
-    rows = connection.execute("""SELECT c.id, c.content, d.title FROM public.document_chunks c
+    rows = connection.execute("""SELECT c.id, c.content, d.title, c.metadata->>'document_id' FROM public.document_chunks c
                                  LEFT JOIN public.documents d ON d.document_id = c.metadata->>'document_id'
                                  ORDER BY c.metadata->>'document_id', c.chunk_index""").fetchall()
     _state["total"] = len(rows)
     missing = [row for row in rows if row[0] not in _vectors]
+    sections = saved_sections(connection) if missing else {}
     for start_at in range(0, len(missing), BATCH):
         batch = missing[start_at:start_at + BATCH]
-        for vector, (chunk_id, _, _) in zip(
-                _embed(service, [titled(title, content) for _, content, title in batch]), batch, strict=True):
+        texts = [titled(title, content, heading_of(content, sections.get(document_id, [])))
+                 for _, content, title, document_id in batch]
+        for vector, (chunk_id, *_) in zip(_embed(service, texts), batch, strict=True):
             _vectors[chunk_id] = np.asarray(vector, dtype=np.float32)
         _state["done"] = len(rows) - len(missing) + start_at + len(batch)
 
@@ -157,14 +160,14 @@ def _rechunk(connection, service, size: int, overlap: int) -> None:
     vectors: dict[str, list[float]] = {}
 
     def cut_and_embed():
-        documents = []
+        documents, sections = [], saved_sections(connection)
         for document_id, name, title, blocks in _saved_texts(connection):
             chunks = build_embedding_chunks(blocks, counter, service.max_sequence_length, service.model_name,
                                             chunk_size=size, chunk_overlap=overlap, fill=True)
             if not chunks:
                 raise RuntimeError(f"No saved text for {document_id}")
             for chunk in chunks:
-                chunk["embedded"] = titled(title, chunk["text"])
+                chunk["embedded"] = titled(title, chunk["text"], heading_of(chunk["text"], sections.get(document_id, [])))
             documents.append((document_id, name, chunks))
         texts = [chunk["embedded"] for _, _, chunks in documents for chunk in chunks]
         missing = [text for text in dict.fromkeys(texts) if text not in vectors]

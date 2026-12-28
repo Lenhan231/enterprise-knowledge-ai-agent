@@ -42,6 +42,8 @@ class Database:
             self.rows = [("D", "file.pdf", "Quy chế"), ("GONE", "gone.pdf", None)]
         elif "document_parser_chunks" in sql:
             self.rows = [(block["text"], block["metadata"]) for block in self.blocks]
+        elif "document_processing_outputs" in sql:
+            self.rows = []  # no Word file
         elif "FOR UPDATE" in sql:
             self.rows = [("D", ["admin", "employee"])]  # GONE was deleted during the run
         elif sql.startswith("DELETE"):

@@ -25,8 +25,11 @@ class FakeDatabase:
             self.schema.append((len(self.updates), " ".join(sql.split())))
         if "SELECT c.id, c.content" in sql:
             self.reads += 1
-            rows = [(1, "a", None), (2, "b", None), (3, "c", "[TEST] Quy chế")][:1 + self.reads]
+            rows = [(1, "a", None, "d1"), (2, "b", None, "d1"), (3, "Lương c", "[TEST] Quy chế", "d2")][:1 + self.reads]
             return SimpleNamespace(fetchall=lambda: rows)
+        if "document_processing_outputs" in sql:
+            element = {"text": "Lương c", "metadata": {"format": "DOCX", "section_path": ["II. Chi", "2. Lương"]}}
+            return SimpleNamespace(fetchall=lambda: [("d2", [element])])
         if sql.startswith("UPDATE"):
             self.updates.append(parameters)
         return self
@@ -57,7 +60,7 @@ def run(database, embed):
 def test_every_passage_is_switched_together_with_the_model():
     database, seen = FakeDatabase(), []
     save = run(database, lambda texts: seen.extend(texts) or [[float(ord(text[-1]))] for text in texts])
-    assert seen == ["a", "b", "Quy chế | c"]  # the document's name goes in front, without its tag
+    assert seen == ["a", "b", "Quy chế | II. Chi > 2. Lương | Lương c"]  # its document's name, without the tag, and heading
     assert [parameters[1] for parameters in database.updates] == [[1, 2, 3]]  # passage 3 came during the run
     assert database.updates[0][2] == ["[97.0]", "[98.0]", "[99.0]"]
     save.assert_called_once()

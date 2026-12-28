@@ -587,7 +587,7 @@ class UploadProcessingFlowTest(unittest.TestCase):
         parsed_repo = MagicMock()
         parsed_repo.get_document.return_value = [{
             "content": "Inventory policy passage",
-            "metadata": {"filename": "inventory-policy.pdf", "page_number": 2},
+            "metadata": {"filename": "inventory-policy.docx", "page_number": 2},
         }]
         embedding = MagicMock(model_name="local-test-embedding", max_sequence_length=128)
         embedding.embed_documents.return_value = [[0.1, 0.2]]
@@ -599,6 +599,10 @@ class UploadProcessingFlowTest(unittest.TestCase):
             patch("core.embeddings.embedding_service.EmbeddingService", return_value=embedding),
             patch("core.tokenization.token_counter.TokenCounter") as counter_cls,
             patch("core.database.document_chunks_repository.DocumentChunkRepository") as chunks_cls,
+            patch("core.database.connection_limit.connect_database"),
+            patch("core.database.connection_limit.close_database_connection"),
+            patch("core.embeddings.headings.saved_sections",
+                  return_value={document_id: [("Inventory policy passage", ("1. Stock",))]}),
         ):
             tokenizer = counter_cls.return_value.tokenizer
             tokenizer.return_value = {"input_ids": [0, 1, 2], "offset_mapping": [(0, 9), (10, 16), (17, 24)]}
@@ -612,8 +616,9 @@ class UploadProcessingFlowTest(unittest.TestCase):
         self.assertEqual(result["indexed_chunk_count"], 1)
         document_repo.update_processing_status.assert_any_call(document_id, "processing")
         document_repo.update_processing_status.assert_any_call(document_id, "ready")
+        embedding.embed_documents.assert_called_once_with(["1. Stock | Inventory policy passage"])
         indexed = chunks_cls.return_value.replace_document.call_args.args[1]
-        self.assertEqual(indexed[0][0:3], ("inventory-policy.pdf", 0, "Inventory policy passage"))
+        self.assertEqual(indexed[0][0:3], ("inventory-policy.docx", 0, "Inventory policy passage"))
         self.assertEqual(indexed[0][3]["allowed_roles"], ["admin"])
         self.assertEqual(indexed[0][3]["page_number"], 2)
         document_repo.set_knowledge_base_active.assert_not_called()

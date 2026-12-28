@@ -576,6 +576,9 @@
                 <p>Prepares the question for the search. The answer model is chosen in its own node and still sees what the user typed.</p>
               </div>
             </div>
+            <h4><label for="rewrite-glossary">Glossary</label> <small>always used, one term per line</small></h4>
+            <textarea id="rewrite-glossary" rows="5" placeholder="hard negative = ví dụ sai khó" aria-describedby="rewrite-glossary-note"></textarea>
+            <p id="rewrite-glossary-note" class="ss-note">Write "term = meaning", with the words your documents use. A question about "hard negative" is then searched as "hard negative (ví dụ sai khó)".</p>
             <h4><label for="rewrite-instruction">Instruction</label> <small>used while the switch is on</small></h4>
             <textarea id="rewrite-instruction" rows="13"></textarea>
             <p id="rewrite-size" class="ss-size"></p>
@@ -833,7 +836,7 @@
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.4/dist/katex.min.js" integrity="sha384-thazbaCpP+I6tVPDyFZFqjnu9Pqd1h2QBusTc8yYsmRgA5X1x4igiZRq5vt5BxU5" crossorigin="anonymous" defer></script>
-  <script src="/static/app.js?v=math-20261228c" defer></script>
+  <script src="/static/app.js?v=glossary-20261228" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

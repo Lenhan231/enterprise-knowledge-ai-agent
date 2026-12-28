@@ -275,7 +275,7 @@ class RAGService:
             limit = int(os.getenv("KNOWLEDGE_TOP_K", "5"))
         if decompose:
             retrieval_log.typed_question.set(None)
-            questions = self._search_questions(question)
+            questions = [search_settings.with_glossary(query) for query in self._search_questions(question)]
             if (typed := _typed(question)) != question:
                 # Only the short search step reads the earlier turns; the answer model gets the question spelled out,
                 # so a long chat does not use up its input tokens.

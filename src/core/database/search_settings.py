@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 
 from psycopg.types.json import Jsonb
@@ -18,6 +19,7 @@ _log = logging.getLogger(__name__)
 LIMITS = {"chunk_size": (64, 512), "chunk_overlap": (0, 448), "embedding_top": (5, 50), "rerank_top": (0, 10),
           "direct_top": (1, 10)}  # rerank_top 0 turns the reranker off; direct_top is used then
 INSTRUCTION_MAX_CHARS = 4000
+GLOSSARY_MAX_CHARS = 2000
 CHARS_PER_TOKEN = 2.4  # Vietnamese text, measured on a real prompt: 14,801 characters were 6,177 Groq tokens
 # Chat models this deployment can answer with (Groq).
 ANSWER_MODELS = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b")
@@ -223,6 +225,29 @@ def rewrite_instruction() -> str:
     return _saved().get("rewrite_instruction") or REWRITE_INSTRUCTION
 
 
+def glossary() -> str:
+    """One "term = meaning" per line, as the administrator wrote it."""
+    return _saved().get("glossary") or ""
+
+
+def with_glossary(question: str) -> str:
+    """Write each term's meaning after it, so the search text has the words the documents use."""
+    terms = {}
+    for line in glossary().splitlines():
+        term, _, meaning = (part.strip() for part in line.partition("="))
+        if term and meaning and meaning.casefold() not in question.casefold():
+            terms[term.casefold()] = meaning
+    # Every known term is matched, longest first: "hard negative" must not also get the meaning of "negative".
+    known = sorted({line.partition("=")[0].strip() for line in glossary().splitlines()} - {""}, key=len, reverse=True)
+    if not terms:
+        return question
+
+    def explain(match):
+        meaning = terms.pop(match[0].casefold(), None)  # once per question
+        return f"{match[0]} ({meaning})" if meaning else match[0]
+    return re.sub(rf"(?<!\w)(?:{'|'.join(map(re.escape, known))})(?!\w)", explain, question, flags=re.IGNORECASE)
+
+
 def rewrite_model() -> str:
     """The model that prepares the search question; empty means the server's configured one."""
     model = _saved().get("rewrite_model", "")
@@ -230,7 +255,7 @@ def rewrite_model() -> str:
 
 
 def save_rewrite(values: dict) -> None:
-    """Any of enabled, model and instruction; an empty model or instruction restores the default."""
+    """Any of enabled, model, instruction and glossary; an empty model or instruction restores the default."""
     changes = {}
     if "enabled" in values:
         if type(values["enabled"]) is not bool:
@@ -246,6 +271,15 @@ def save_rewrite(values: dict) -> None:
             raise ValueError(f"The instruction can be at most {INSTRUCTION_MAX_CHARS} characters")
         text = text.strip()
         changes["rewrite_instruction"] = "" if text == REWRITE_INSTRUCTION else text
+    if "glossary" in values:
+        text = values["glossary"]
+        if not isinstance(text, str) or len(text) > GLOSSARY_MAX_CHARS:
+            raise ValueError(f"The glossary can be at most {GLOSSARY_MAX_CHARS} characters")
+        for line in filter(str.strip, text.splitlines()):
+            term, _, meaning = line.partition("=")
+            if not term.strip() or not meaning.strip():
+                raise ValueError(f'Write each glossary line as "term = meaning": {line.strip()[:60]}')
+        changes["glossary"] = text.strip()
     if not changes:
         raise ValueError("Nothing to save")
     _merge(changes)

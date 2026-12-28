@@ -2119,7 +2119,8 @@ def read_question_rewrite(user: dict = Depends(_require_admin)):
             "default_model": os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b"), "models": search_settings.ANSWER_MODELS,
             "instruction": search_settings.rewrite_instruction(),
             "default_instruction": search_settings.REWRITE_INSTRUCTION,
-            "max_chars": search_settings.INSTRUCTION_MAX_CHARS}
+            "max_chars": search_settings.INSTRUCTION_MAX_CHARS,
+            "glossary": search_settings.glossary(), "glossary_max_chars": search_settings.GLOSSARY_MAX_CHARS}
 
 
 @app.put("/api/admin/question-rewrite")

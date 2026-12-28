@@ -2489,6 +2489,11 @@ function showRewrite(data) {
   box.maxLength = data.max_chars;
   box.defaultValue = data.instruction;
   if (!editing) box.value = data.instruction;
+  const glossary = $("#rewrite-glossary");
+  const editingGlossary = glossary.value !== glossary.defaultValue;
+  glossary.maxLength = data.glossary_max_chars;
+  glossary.defaultValue = data.glossary;
+  if (!editingGlossary) glossary.value = data.glossary;
   showRewriteSize();
   showPipeline();
 }
@@ -2523,10 +2528,14 @@ $("#rewrite-settings").addEventListener("submit", (event) => {
   event.preventDefault();
   const box = $("#rewrite-instruction");
   const instruction = box.value;
+  const glossaryBox = $("#rewrite-glossary");
+  const glossary = glossaryBox.value;
   box.value = box.defaultValue; // not "being edited" any more, so the saved text is shown
-  void saveRewrite({ instruction }).then(() => {
+  glossaryBox.value = glossaryBox.defaultValue;
+  void saveRewrite({ instruction, glossary }).then(() => {
     if ($("#rewrite-status").textContent.startsWith("Saved")) return;
     box.value = instruction; // not saved: keep what was written
+    glossaryBox.value = glossary;
     showRewriteSize();
   });
 });

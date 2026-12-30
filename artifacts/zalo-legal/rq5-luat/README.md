@@ -45,8 +45,14 @@ Tài liệu giống thứ một công ty luật hay phòng pháp chế dùng h�
 - `question_styles.csv`: `std` 81, `nodia` (không dấu) 12, `genz` 7; câu không chuẩn có thêm bản chính tả chuẩn.
 - Mỗi tài liệu được hỏi tối đa 2 lần. 95/100 tài liệu có câu hỏi. Bỏ L060, L079, L082, L091 vì chữ trích ra bị lỗi font hoặc không có ý cụ thể để hỏi, và L066 vì lạc miền (thủ tục của Sở KH&CN).
 - `evidence_quote` là nguyên văn trong trang ghi ở cột `pages` (file .doc/.docx tính là trang 1); với câu nhiều trích dẫn, các trích dẫn và số trang cách nhau bằng ` || `. `python3 check_questions.py` kiểm lại toàn bộ trên file gốc (cần `pdftotext` và LibreOffice).
-- Câu hỏi và đáp án do Claude (AI) soạn từ văn bản thật; cột `reviewer` để trống, **cần người trong nhóm đọc duyệt** trước khi dùng để chấm.
-- Chưa có `evidence.json` (ánh xạ sang chunk id) vì bộ này chưa qua luồng upload; phải chạy upload và chunk rồi mới dựng được, như RQ5.
+- Câu hỏi và đáp án do Claude (AI) soạn từ văn bản thật. **Một người duyệt** (Quốc An, 30/12/2026) trên trang duyệt: 90 câu Đạt, 10 câu Cần sửa, 0 câu Loại. Kết quả từng câu: [`duyet.csv`](duyet.csv). Ngày 31/12 Claude sửa 10 câu đó theo góp ý (8 câu kéo dài trích dẫn cho đủ ý đáp án, 2 câu ghi rõ kế hoạch/danh mục nào); 10 câu sửa chưa được duyệt lại.
+- Ngày 31/12 thêm quyền xem cho 34 tài liệu (cột `roles`) để người hỏi của mọi câu đều được xem tài liệu của câu đó, vì bộ này không có câu RBAC. `check_questions.py` kiểm điều này.
+
+## Chunk và evidence
+
+- [`make_chunks.py`](make_chunks.py) cắt 100 file bằng đúng hàm cắt của luồng upload trên `main` (`build_embedding_chunks`, `fill=True`: cửa sổ 512 token tính cả `passage: `, bước 256, tokenizer e5-base đã ghim). Ra [`chunks-512-256-pdftotext.jsonl`](chunks-512-256-pdftotext.jsonl): 5.216 chunk.
+- **Khác RQ5:** bước đọc file không qua Docling/OCR của luồng upload mà dùng `pdftotext` (PDF) và LibreOffice (DOC/DOCX); dòng trong trang được nối lại thành đoạn. Vì vậy đây không phải "toàn bộ luồng upload" như RQ5, chỉ cùng cách cắt chunk.
+- [`make_evidence.py`](make_evidence.py) ra [`evidence.json`](evidence.json): mỗi trích dẫn ứng với mọi chunk chứa trọn nó (bỏ qua khoảng trắng và dấu ` | `). 119 trích dẫn, đều tìm được chunk.
 
 ## Lấy từ đâu
 

@@ -30,3 +30,5 @@ styles = list(csv.DictReader(open(f"{D}/question_styles.csv", encoding="utf-8"))
 assert [s["question_id"] for s in styles] == [r["question_id"] for r in rows]
 assert all(bool(s["standard_spelling"]) == (s["style"] != "std") for s in styles)
 print("OK: 100 câu, mọi trích dẫn khớp file gốc")
+roles = {d: set(r["roles"].split(";")) for d, r in docs.items()}
+assert all(r["asker_role"] in roles[d] for r in rows for d in r["doc_ids"].split(";")), "người hỏi phải được xem tài liệu của câu (không có câu RBAC)"

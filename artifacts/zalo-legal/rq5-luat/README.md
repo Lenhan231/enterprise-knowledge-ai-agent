@@ -1,0 +1,64 @@
+# RQ5-luật: 100 tài liệu thật của ngành tư pháp
+
+Bộ 100 file thật, cùng một miền là pháp luật, để thử luồng upload giống [RQ5](../rq5/) nhưng không trộn nhiều miền. Thu thập ngày 30/12/2026. Chưa có câu hỏi, nhãn hay kết quả chạy: RQ1 đến RQ4 đã freeze, bộ này chỉ là dữ liệu.
+
+## Có gì
+
+- `files/`: 100 file, giữ nguyên bản gốc tải về, chỉ đổi tên. 96 PDF (2.5 nghìn trang, có lớp chữ), 2 DOC, 2 DOCX. Khoảng 99 MB.
+- [`documents.csv`](documents.csv): cùng cột với `rq5/documents.csv` (`doc_id, file_name, sha256, format, kind, topic, organization, source_url, license, conversion, roles`).
+- [`LICENSES.md`](LICENSES.md): nguồn và cơ sở phát hành lại.
+- [`tai_ve.py`](tai_ve.py): script đã dùng để tải (giãn cách 2 giây mỗi file, ghi status, kích thước, 8 byte đầu).
+- [`check.py`](check.py): kiểm tra 100 file khớp `sha256` trong `documents.csv`.
+
+Tài liệu giống thứ một công ty luật hay phòng pháp chế dùng hằng ngày: quy trình nội bộ giải quyết hồ sơ công chứng, luật sư, thừa phát lại, chứng thực; văn bản hợp nhất Luật Công chứng, Thông tư hướng dẫn Luật Luật sư; tài liệu bồi dưỡng hòa giải viên; hỏi đáp Luật Đất đai, hợp đồng lao động; đề cương giới thiệu luật mới; quy chế, kế hoạch, kết luận thanh tra của Sở Tư pháp.
+
+| Chủ đề (`topic`) | Nội dung | Số file |
+|---|---|---|
+| `pbgdpl` | Phổ biến pháp luật: đề cương giới thiệu luật, hỏi đáp, tài liệu tuyên truyền | 27 |
+| `ho-tich-chung-thuc` | Hộ tịch, chứng thực | 10 |
+| `cong-chung` | Công chứng | 9 |
+| `tthc` | Thủ tục hành chính lĩnh vực tư pháp | 8 |
+| `dat-dai` | Đất đai | 8 |
+| `luat-su` | Luật sư, tư vấn pháp luật | 7 |
+| `hoa-giai` | Hòa giải ở cơ sở | 7 |
+| `van-ban-qppl` | Xây dựng, rà soát văn bản QPPL | 6 |
+| `lao-dong` | Lao động | 5 |
+| `quan-tri-noi-bo` | Quy chế, kế hoạch nội bộ của Sở Tư pháp | 4 |
+| `tro-giup-phap-ly` | Trợ giúp pháp lý | 3 |
+| `bo-tro-tu-phap` | Thừa phát lại, quản tài viên, trọng tài thương mại | 3 |
+| `xu-ly-vphc` | Xử lý vi phạm hành chính | 3 |
+
+`topic` gán tự động theo từ khóa trong 3 trang đầu (2 file DOC sửa tay), nên có file xếp chưa đúng chủ đề.
+
+## Lấy từ đâu
+
+| Trang | Số file |
+|---|---|
+| pbgdpl.tuyenquang.gov.vn | 27 |
+| storage-vnportal.vnpt.vn | 15 |
+| tuphap.hatinh.gov.vn | 15 |
+| datafiles.chinhphu.vn | 12 |
+| laichau.gov.vn | 11 |
+| stp.angiang.gov.vn | 6 |
+| sotuphap.daklak.gov.vn | 3 |
+| sotp.laichau.gov.vn | 3 |
+| angiang.gov.vn | 2 |
+| stp.laichau.gov.vn | 2 |
+| pbgdpl.daklak.gov.vn | 1 |
+| congbao.hatinh.gov.vn | 1 |
+| donghung.angiang.gov.vn | 1 |
+| kdpm.khanhhoa.gov.vn | 1 |
+
+## Cách chọn
+
+1. Tìm file qua công cụ tìm kiếm, chỉ lấy link file có sẵn trên trang `*.gov.vn`, không dò hay đoán đường dẫn.
+2. Tải từng file, giãn cách 2 giây, bỏ file lỗi, trả HTML, hoặc trùng `sha256`.
+3. Đọc chữ 3 trang đầu bằng `pdftotext` (DOC đọc bằng LibreOffice). Bỏ 17 file: 1 PDF ảnh scan không có lớp chữ, 7 file lạc đề (an ninh trật tự, quy chuẩn kỹ thuật, thông tin đối ngoại, ôn thi công chức...), 1 file trùng với `rq5/files/`, 5 bản tin pháp luật của Công đoàn VNPT, 1 tờ rơi của Hội Luật gia, 1 bài dự thi của học sinh (ba nhóm cuối không phải văn bản của cơ quan nhà nước), 1 file 624 trang 21 MB cho gọn repo.
+
+## Giới hạn
+
+- **Không có PPTX, XLSX, ảnh.** File thật trong miền luật trên trang nhà nước gần như toàn PDF. Khác RQ5, bộ này không chuyển định dạng và không tạo bản scan giả.
+- **Không có tài liệu nội bộ của công ty luật thật.** Tài liệu nội bộ của công ty luật không công khai, và bài trên web công ty luật (Dương Gia, Minh Khuê...) có bản quyền nên không đưa vào. Thư Viện Pháp Luật và LuatVietnam cấm thu thập tự động nên không dùng.
+- **Các trang trung ương của Bộ Tư pháp** (moj.gov.vn, pbgdpl, tgpl, vbpl) bắt xác minh trình duyệt với máy cloud, nên không lấy được từ đó. Phần lớn file là của Sở Tư pháp các tỉnh, nhiều nhất là Tuyên Quang, Lai Châu, Hà Tĩnh.
+- **Văn bản có thể đã hết hiệu lực** (một số từ 2020-2023). Không dùng làm căn cứ pháp lý.
+- Có cặp gần trùng nội dung: Thông tư 05/2025/TT-BTP bản gốc và văn bản hợp nhất của nó. Giữ cả hai vì công ty luật cũng lưu như vậy.

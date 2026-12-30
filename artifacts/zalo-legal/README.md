@@ -9,6 +9,8 @@
 > Không chạy thêm, không sửa kết quả; chỉ được thêm ghi chú hoặc sửa lỗi chữ, và phải ghi ngày. Không còn việc mở. Các mục "nếu mở lại" trong [tasks/README.md](tasks/README.md) chỉ ghi là hạn chế.
 >
 > _Ghi chú 25/12/2026:_ hai thư mục được thêm sau mốc đóng băng, để riêng và không đổi số RQ1–RQ4: [`extra-voyage/`](extra-voyage/README.md) (thí nghiệm bổ sung, 19–24/12) và [`rq5/`](rq5/README.md) (tài liệu doanh nghiệp, từ 22/12). Đoạn này được tách dòng cho dễ đọc và ghi rõ hash của commit freeze cuối; nội dung giữ nguyên.
+>
+> _Ghi chú 30/12/2026:_ thêm [`rq5-luat/`](rq5-luat/README.md): 100 file thật của ngành tư pháp (Sở Tư pháp các tỉnh, văn bản hợp nhất trên datafiles.chinhphu.vn), cùng khuôn `documents.csv` với `rq5/`. Chỉ là dữ liệu, chưa có câu hỏi hay kết quả chạy.
 
 Ba câu đầu dùng dữ liệu công khai Zalo Legal. RQ4 kết hợp hai thành phần đã fine-tune, đánh giá trên Zalo Legal, rồi kiểm tra cấu hình đã chốt đó trên 7 bộ dữ liệu công khai khác nguồn: văn bản luật ALQAC và ba miền ngoài luật (chăm sóc khách hàng, giáo dục, y tế). Không train thêm trên các bộ này.
 

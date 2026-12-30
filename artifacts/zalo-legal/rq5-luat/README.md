@@ -4,12 +4,12 @@ Bộ 100 file thật, cùng một miền là pháp luật, để thử luồng u
 
 ## Có gì
 
-- `files/`: 66 văn bản nhà nước, giữ nguyên bản gốc tải về, chỉ đổi tên. 34 tài liệu phổ biến pháp luật còn lại **chỉ để link** (cột `source_url`), không đăng lại vì chưa chắc thuộc Điều 15 Luật SHTT. Đủ bộ là 100 file: 96 PDF (2.5 nghìn trang, có lớp chữ), 2 DOC, 2 DOCX, khoảng 99 MB.
-- [`lay_file.py`](lay_file.py): tải các file còn thiếu từ `source_url` vào `files/` và kiểm `sha256`. Ngày 31/12/2026 chạy thử, cả 34 file tải được và khớp `sha256`.
+- **File gốc không có trong repo**, chỉ có link ở cột `source_url`. Đủ bộ là 100 file: 96 PDF (2.5 nghìn trang, có lớp chữ), 2 DOC, 2 DOCX, khoảng 99 MB. Nhóm nộp kèm bản zip riêng.
+- [`lay_file.py`](lay_file.py): tải 100 file từ `source_url` vào `files/` và kiểm `sha256`.
 - [`documents.csv`](documents.csv): cùng cột với `rq5/documents.csv` (`doc_id, file_name, sha256, format, kind, topic, organization, source_url, license, conversion, roles`).
 - [`LICENSES.md`](LICENSES.md): nguồn và cơ sở phát hành lại.
 - [`tai_ve.py`](tai_ve.py): script đã dùng để tải (giãn cách 2 giây mỗi file, ghi status, kích thước, 8 byte đầu).
-- [`check.py`](check.py): kiểm tra các file trong `files/` khớp `sha256` trong `documents.csv`.
+- [`check.py`](check.py): sau khi tải, kiểm tra 100 file trong `files/` khớp `sha256` trong `documents.csv`.
 
 Tài liệu giống thứ một công ty luật hay phòng pháp chế dùng hằng ngày: quy trình nội bộ giải quyết hồ sơ công chứng, luật sư, thừa phát lại, chứng thực; văn bản hợp nhất Luật Công chứng, Thông tư hướng dẫn Luật Luật sư; tài liệu bồi dưỡng hòa giải viên; hỏi đáp Luật Đất đai, hợp đồng lao động; đề cương giới thiệu luật mới; quy chế, kế hoạch, kết luận thanh tra của Sở Tư pháp.
 

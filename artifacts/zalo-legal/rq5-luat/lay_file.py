@@ -1,11 +1,11 @@
 """Tải lại các file trong documents.csv chưa có trong files/ và kiểm sha256.
 
-34 tài liệu phổ biến pháp luật không đăng lại trong repo, chỉ để link: chạy
-`python3 lay_file.py` trước make_chunks.py để có đủ 100 file.
+Repo chỉ để link, không chứa file: chạy `python3 lay_file.py` trước make_chunks.py để có đủ 100 file.
 """
 import csv, hashlib, os, subprocess, sys, time, urllib.parse
 
 here = os.path.dirname(os.path.abspath(__file__))
+os.makedirs(os.path.join(here, 'files'), exist_ok=True)
 bad = 0
 for d in csv.DictReader(open(os.path.join(here, 'documents.csv'), encoding='utf-8')):
     f = os.path.join(here, 'files', d['file_name'])

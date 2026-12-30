@@ -1,6 +1,6 @@
 # RQ5-luật: 100 tài liệu thật của ngành tư pháp
 
-Bộ 100 file thật, cùng một miền là pháp luật, để thử luồng upload giống [RQ5](../rq5/) nhưng không trộn nhiều miền. Thu thập ngày 30/12/2026. Chưa có câu hỏi, nhãn hay kết quả chạy: RQ1 đến RQ4 đã freeze, bộ này chỉ là dữ liệu.
+Bộ 100 file thật, cùng một miền là pháp luật, để thử luồng upload giống [RQ5](../rq5/) nhưng không trộn nhiều miền. Thu thập ngày 30/12/2026. Có 100 câu hỏi kèm đáp án (thêm cùng ngày, xem mục [Câu hỏi](#câu-hỏi)); chưa có kết quả chạy. RQ1 đến RQ4 đã freeze.
 
 ## Có gì
 
@@ -29,6 +29,24 @@ Tài liệu giống thứ một công ty luật hay phòng pháp chế dùng h�
 | `xu-ly-vphc` | Xử lý vi phạm hành chính | 3 |
 
 `topic` gán tự động theo từ khóa trong 3 trang đầu (2 file DOC sửa tay), nên có file xếp chưa đúng chủ đề.
+
+## Câu hỏi
+
+`questions.csv` có 100 câu, cùng cột với [`../rq5/questions.csv`](../rq5/questions.csv). Khác RQ5: chỉ có câu **trả lời được**, không có câu `none` (từ chối) hay `forbidden` (RBAC).
+
+| Loại | Số câu | Ý nghĩa |
+|---|---:|---|
+| fact | 54 | một ý trong văn bản (thời hạn, con số, điều kiện, hiệu lực) |
+| table | 16 | ô trong bảng thủ tục hành chính, bảng lưu trữ, mức phạt, giải thưởng |
+| procedure | 15 | bước làm hoặc cách xử lý hồ sơ |
+| multi | 15 | cần ghép hai tài liệu |
+
+- `asker_role`: `lawyer` 39, `staff` 39, `client` 22, khớp cột `roles` của `documents.csv`.
+- `question_styles.csv`: `std` 81, `nodia` (không dấu) 12, `genz` 7; câu không chuẩn có thêm bản chính tả chuẩn.
+- Mỗi tài liệu được hỏi tối đa 2 lần. 95/100 tài liệu có câu hỏi. Bỏ L060, L079, L082, L091 vì chữ trích ra bị lỗi font hoặc không có ý cụ thể để hỏi, và L066 vì lạc miền (thủ tục của Sở KH&CN).
+- `evidence_quote` là nguyên văn trong trang ghi ở cột `pages` (file .doc/.docx tính là trang 1); với câu nhiều trích dẫn, các trích dẫn và số trang cách nhau bằng ` || `. `python3 check_questions.py` kiểm lại toàn bộ trên file gốc (cần `pdftotext` và LibreOffice).
+- Câu hỏi và đáp án do Claude (AI) soạn từ văn bản thật; cột `reviewer` để trống, **cần người trong nhóm đọc duyệt** trước khi dùng để chấm.
+- Chưa có `evidence.json` (ánh xạ sang chunk id) vì bộ này chưa qua luồng upload; phải chạy upload và chunk rồi mới dựng được, như RQ5.
 
 ## Lấy từ đâu
 

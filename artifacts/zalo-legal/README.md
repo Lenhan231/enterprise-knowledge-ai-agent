@@ -11,6 +11,8 @@
 > _Ghi chú 25/12/2026:_ hai thư mục được thêm sau mốc đóng băng, để riêng và không đổi số RQ1–RQ4: [`extra-voyage/`](extra-voyage/README.md) (thí nghiệm bổ sung, 19–24/12) và [`rq5/`](rq5/README.md) (tài liệu doanh nghiệp, từ 22/12). Đoạn này được tách dòng cho dễ đọc và ghi rõ hash của commit freeze cuối; nội dung giữ nguyên.
 >
 > _Ghi chú 30/12/2026:_ thêm [`rq5-luat/`](rq5-luat/README.md): 100 file thật của ngành tư pháp (Sở Tư pháp các tỉnh, văn bản hợp nhất trên datafiles.chinhphu.vn), cùng khuôn `documents.csv` với `rq5/`. Chỉ là dữ liệu, chưa có câu hỏi hay kết quả chạy.
+>
+> _Ghi chú 31/12/2026 (sau freeze, bổ sung):_ [`rq5-luat/`](rq5-luat/README.md#kết-quả-phần-1-7-cấu-hình-như-rq5-31122026) có 100 câu hỏi (An duyệt) và kết quả 7 cấu hình như RQ5 trên T4: E 0.628, B 0.623, C 0.611, D 0.600, S0 0.557 nDCG@10; D − S0 chưa xác nhận. Không đổi số RQ1–RQ4.
 
 Ba câu đầu dùng dữ liệu công khai Zalo Legal. RQ4 kết hợp hai thành phần đã fine-tune, đánh giá trên Zalo Legal, rồi kiểm tra cấu hình đã chốt đó trên 7 bộ dữ liệu công khai khác nguồn: văn bản luật ALQAC và ba miền ngoài luật (chăm sóc khách hàng, giáo dục, y tế). Không train thêm trên các bộ này.
 

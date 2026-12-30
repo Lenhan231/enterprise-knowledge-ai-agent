@@ -1,0 +1,49 @@
+{
+ "key": {
+  "chunks": "1dd1d636fdd929ae06ca3aa06e77a113aa66c03b79aef51564aca4172d04942c",
+  "documents": "25c1291daf59e53a6e89080a05452203ba4fee0eccf4a7e70c3f1d6c0d2a4403",
+  "questions": "2e4203aa3411295c30b102865f35f685d11566b2840ece85ea4b2a03719e3d06",
+  "config": "D",
+  "device": "cuda",
+  "limit": null,
+  "embedding": [
+   "/root/.cache/huggingface/hub/models--EroEroz--zalo-legal-e5small-distill/snapshots/755b5b81d6554db063573305655f628047dd7f30/s42",
+   null
+  ],
+  "reranker": [
+   "/kaggle/input/notebooks/ltrngnhn/zalo-rq3-test/7_distill-seed42/best",
+   null
+  ]
+ },
+ "questions": 100,
+ "index": {
+  "chunks": 5216,
+  "dim": 384,
+  "encode_s": 27.2,
+  "index_fp16_mb": 3.82,
+  "peak_gpu_mb_encode": 312
+ },
+ "params_m": 235.3,
+ "time": {
+  "total": {
+   "median_ms": 337.4,
+   "p95_ms": 352.4
+  },
+  "embed": {
+   "median_ms": 15.3,
+   "p95_ms": 16.1
+  },
+  "search": {
+   "median_ms": 6.5,
+   "p95_ms": 6.9
+  },
+  "rerank": {
+   "median_ms": 314.4,
+   "p95_ms": 330.0
+  }
+ },
+ "pairs_per_question": 60.0,
+ "peak_gpu_mb_query": 481,
+ "machine": "Tesla T4",
+ "torch": "2.11.0+cu130"
+}

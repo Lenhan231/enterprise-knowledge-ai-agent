@@ -1,6 +1,6 @@
 # RQ5-luật: 100 tài liệu thật của ngành tư pháp
 
-Bộ 100 file thật, cùng một miền là pháp luật, để thử luồng upload giống [RQ5](../rq5/) nhưng không trộn nhiều miền. Thu thập ngày 30/12/2026. Có 100 câu hỏi kèm đáp án (thêm cùng ngày, xem mục [Câu hỏi](#câu-hỏi)); chưa có kết quả chạy. RQ1 đến RQ4 đã freeze.
+Bộ 100 file thật, cùng một miền là pháp luật, để thử luồng upload giống [RQ5](../rq5/) nhưng không trộn nhiều miền. Thu thập ngày 30/12/2026. Có 100 câu hỏi kèm đáp án (xem mục [Câu hỏi](#câu-hỏi)) và kết quả 7 cấu hình như RQ5 (xem [Kết quả phần 1](#kết-quả-phần-1-7-cấu-hình-như-rq5-31122026)). RQ1 đến RQ4 đã freeze.
 
 ## Có gì
 
@@ -53,6 +53,32 @@ Tài liệu giống thứ một công ty luật hay phòng pháp chế dùng h�
 - [`make_chunks.py`](make_chunks.py) cắt 100 file bằng đúng hàm cắt của luồng upload trên `main` (`build_embedding_chunks`, `fill=True`: cửa sổ 512 token tính cả `passage: `, bước 256, tokenizer e5-base đã ghim). Ra [`chunks-512-256-pdftotext.jsonl`](chunks-512-256-pdftotext.jsonl): 5.216 chunk.
 - **Khác RQ5:** bước đọc file không qua Docling/OCR của luồng upload mà dùng `pdftotext` (PDF) và LibreOffice (DOC/DOCX); dòng trong trang được nối lại thành đoạn. Vì vậy đây không phải "toàn bộ luồng upload" như RQ5, chỉ cùng cách cắt chunk.
 - [`make_evidence.py`](make_evidence.py) ra [`evidence.json`](evidence.json): mỗi trích dẫn ứng với mọi chunk chứa trọn nó (bỏ qua khoảng trắng và dấu ` | `). 119 trích dẫn, đều tìm được chunk.
+
+## Kết quả phần 1: 7 cấu hình như RQ5 (31/12/2026)
+
+> Chạy **sau** khi RQ1–RQ4 đã freeze, là phần bổ sung. Cùng 7 cấu hình, cùng `run_retrieval.py`, `score.py` của [`../rq5`](../rq5/README.md) và `RetrievalService` của `main` ở `bd9dde3f`; GPU **T4** trên Kaggle (kernel riêng tư `anquocc/rq5-luat-7-cau-hinh`, script [`kaggle_run.py`](kaggle_run.py)), nên thời gian không so được với RQ5 (RTX 2060). 100 câu, không rewrite. CI 95%: bootstrap theo cặp, gom cụm theo tài liệu (80 cụm).
+
+| Mã | nDCG@10 | FE@5 | hit@1 | recall@30 | Median ms/câu (T4) | RQ5 (doanh nghiệp), nDCG@10 |
+|---|---|---|---|---|---|---|
+| E | 0.628 | 0.72 | 0.57 | 0.744 | 1181 | 0.664 |
+| B | 0.623 | 0.74 | 0.55 | 0.769 | 1191 | 0.736 |
+| C | 0.611 | 0.74 | 0.49 | 0.769 | 346 | 0.698 |
+| D | 0.600 | 0.72 | 0.47 | 0.744 | 337 | 0.621 |
+| S0 | 0.557 | 0.66 | 0.47 | 0.735 | 334 | 0.599 |
+| F | 0.493 | 0.64 | 0.37 | 0.769 | 34 | 0.526 |
+| G | 0.433 | 0.57 | 0.27 | 0.744 | 21 | 0.453 |
+
+Hiệu nDCG@10 (CI 95%):
+
+- **D − S0** (so sánh chính của RQ5): +0.042 [−0.025; 0.109]. Như RQ5 (+0.023), chưa xác nhận được D hơn S0.
+- **B − C**: +0.012 [−0.020; 0.044]; **C − D**: +0.012 [−0.029; 0.049]; **B − E**: −0.005 [−0.046; 0.035]. Chưa phân biệt được.
+- **E − D**: +0.028 [0.000; 0.057], vừa sát 0. **E − C**: +0.017 [−0.028; 0.065].
+- **Reranker giúp rõ:** C − F +0.118 [0.065; 0.173], D − G +0.167 [0.112; 0.223], B − F +0.131, E − G +0.195 (đều có CI không chứa 0). F − G +0.060 [0.001; 0.119].
+- **Thứ tự gần giống RQ5:** có reranker > S0 > chỉ embedding; `aiteam` > e5-small khi không rerank. Khác RQ5: B không đứng đầu, E ngang B.
+- **Câu viết kiểu chat (19 câu không dấu/genz) gần như hỏng ở mọi cấu hình:** nDCG@10 0.12–0.19, so với 0.64–0.75 ở 81 câu viết chuẩn. Phần này chưa thử rewrite.
+- Theo loại câu (nDCG@10 của B / D): fact 0.585 / 0.591, table 0.627 / 0.602, procedure 0.757 / 0.690, multi 0.624 / 0.536.
+
+Giới hạn: câu hỏi do AI soạn, một người duyệt; trích dẫn lấy từ cùng bản chữ `pdftotext` dùng để cắt chunk (không qua Docling/OCR như RQ5), nên không đo lỗi đọc file; không chạy rewrite, CPU, VPS hay phần 3 (câu trả lời LLM). Số đầy đủ: [`results/scores.json`](results/scores.json), [`results/pairs.json`](results/pairs.json), thứ hạng từng câu: [`results/t4/`](results/t4/).
 
 ## Lấy từ đâu
 

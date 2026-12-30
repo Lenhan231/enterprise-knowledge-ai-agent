@@ -4,11 +4,12 @@ Bộ 100 file thật, cùng một miền là pháp luật, để thử luồng u
 
 ## Có gì
 
-- `files/`: 100 file, giữ nguyên bản gốc tải về, chỉ đổi tên. 96 PDF (2.5 nghìn trang, có lớp chữ), 2 DOC, 2 DOCX. Khoảng 99 MB.
+- `files/`: 66 văn bản nhà nước, giữ nguyên bản gốc tải về, chỉ đổi tên. 34 tài liệu phổ biến pháp luật còn lại **chỉ để link** (cột `source_url`), không đăng lại vì chưa chắc thuộc Điều 15 Luật SHTT. Đủ bộ là 100 file: 96 PDF (2.5 nghìn trang, có lớp chữ), 2 DOC, 2 DOCX, khoảng 99 MB.
+- [`lay_file.py`](lay_file.py): tải các file còn thiếu từ `source_url` vào `files/` và kiểm `sha256`. Ngày 31/12/2026 chạy thử, cả 34 file tải được và khớp `sha256`.
 - [`documents.csv`](documents.csv): cùng cột với `rq5/documents.csv` (`doc_id, file_name, sha256, format, kind, topic, organization, source_url, license, conversion, roles`).
 - [`LICENSES.md`](LICENSES.md): nguồn và cơ sở phát hành lại.
 - [`tai_ve.py`](tai_ve.py): script đã dùng để tải (giãn cách 2 giây mỗi file, ghi status, kích thước, 8 byte đầu).
-- [`check.py`](check.py): kiểm tra 100 file khớp `sha256` trong `documents.csv`.
+- [`check.py`](check.py): kiểm tra các file trong `files/` khớp `sha256` trong `documents.csv`.
 
 Tài liệu giống thứ một công ty luật hay phòng pháp chế dùng hằng ngày: quy trình nội bộ giải quyết hồ sơ công chứng, luật sư, thừa phát lại, chứng thực; văn bản hợp nhất Luật Công chứng, Thông tư hướng dẫn Luật Luật sư; tài liệu bồi dưỡng hòa giải viên; hỏi đáp Luật Đất đai, hợp đồng lao động; đề cương giới thiệu luật mới; quy chế, kế hoạch, kết luận thanh tra của Sở Tư pháp.
 
@@ -50,7 +51,7 @@ Tài liệu giống thứ một công ty luật hay phòng pháp chế dùng h�
 
 ## Chunk và evidence
 
-- [`make_chunks.py`](make_chunks.py) cắt 100 file bằng đúng hàm cắt của luồng upload trên `main` (`build_embedding_chunks`, `fill=True`: cửa sổ 512 token tính cả `passage: `, bước 256, tokenizer e5-base đã ghim). Ra [`chunks-512-256-pdftotext.jsonl`](chunks-512-256-pdftotext.jsonl): 5.216 chunk.
+- [`make_chunks.py`](make_chunks.py) cắt 100 file bằng đúng hàm cắt của luồng upload trên `main` (`build_embedding_chunks`, `fill=True`: cửa sổ 512 token tính cả `passage: `, bước 256, tokenizer e5-base đã ghim). Ra 5.216 chunk. File [`chunks-512-256-pdftotext.jsonl`](chunks-512-256-pdftotext.jsonl) trong repo chỉ giữ 3.862 chunk của 66 văn bản nhà nước; muốn đủ thì chạy `lay_file.py` rồi `make_chunks.py`.
 - **Khác RQ5:** bước đọc file không qua Docling/OCR của luồng upload mà dùng `pdftotext` (PDF) và LibreOffice (DOC/DOCX); dòng trong trang được nối lại thành đoạn. Vì vậy đây không phải "toàn bộ luồng upload" như RQ5, chỉ cùng cách cắt chunk.
 - [`make_evidence.py`](make_evidence.py) ra [`evidence.json`](evidence.json): mỗi trích dẫn ứng với mọi chunk chứa trọn nó (bỏ qua khoảng trắng và dấu ` | `). 119 trích dẫn, đều tìm được chunk.
 

@@ -2181,6 +2181,7 @@ let trial = null; // { question, steps: { node: { state, ms, since } }, result, 
 let trialTimer = 0;
 
 const trialSeconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
+const trialKept = () => trial.result.metadata.trace?.reduce((sum, search) => sum + Math.min(trial.keeps, search.passages.filter((passage) => passage.score !== null).length), 0) || 0;
 const trialPassages = () => trial.result.metadata.trace?.reduce((sum, search) => sum + search.passages.length, 0) || 0;
 
 function showTrial() {
@@ -2196,7 +2197,9 @@ function showTrial() {
     const done = trial.result && {
       rewrite: !trial.result.metadata.trace?.length ? "no search needed" : trial.result.metadata.trace.some((search) => search.query !== trial.question) ? "rewritten" : "kept as typed",
       find: `${formatNumber(trialPassages())} found`,
-      rank: `${formatNumber(trial.result.metadata.retrieved?.length || 0)} kept`,
+      rank: `${formatNumber(trialKept())} kept`,
+      // Fewer than Rerank kept when long passages do not fit the model's context limit.
+      model: `${formatNumber(trial.result.metadata.retrieved?.length || 0)} passages read`,
       done: `${formatNumber(trial.result.evidence.length)} ${trial.result.evidence.length === 1 ? "source" : "sources"}`,
     }[node.dataset.node];
     node.querySelector("span").textContent = [done, time].filter(Boolean).join("\n") || (step.state === "now" ? "working…" : "done");

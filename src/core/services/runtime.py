@@ -111,6 +111,7 @@ class Retrieve(BaseModel):
     query_language: Literal["auto", "en", "vn"] = "auto"
     document_languages: dict[str, str] | None = None
     candidates: int | None = Field(default=None, ge=1, le=100)
+    bm25_share: int | None = Field(default=None, ge=1, le=99)
     embedding_model: str | None = Field(default=None, max_length=255)
     trace: bool = False
 
@@ -166,6 +167,7 @@ def _run_retrieval(body: Retrieve, events: list[dict], notify=None):
             query_language=body.query_language,
             document_languages=body.document_languages,
             **({"candidates": body.candidates} if body.candidates else {}),
+            **({"bm25_share": body.bm25_share} if body.bm25_share else {}),
             **({"embedding_model": body.embedding_model} if body.embedding_model else {}),
             **({"trace": True} if body.trace else {}),
         )

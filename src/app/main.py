@@ -2005,7 +2005,7 @@ def write_search_settings(values: dict, user: dict = Depends(_require_admin)):
     try:
         # Chunking changes only together with the stored chunks, through /api/admin/re-chunk.
         current = search_settings.load()
-        return {"values": search_settings.save({**values, "chunk_size": current["chunk_size"],
+        return {"values": search_settings.save({**current, **values, "chunk_size": current["chunk_size"],
                                                 "chunk_overlap": current["chunk_overlap"]})}
     except ValueError as error:
         raise HTTPException(422, str(error)) from None

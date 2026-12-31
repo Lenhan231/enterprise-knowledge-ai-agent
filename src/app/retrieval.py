@@ -22,6 +22,7 @@ class RetrievalProxyRequest(BaseModel):
     document_ids: list[str] | None = Field(default=None, max_length=500)
     metadata_filter: dict | None = None
     candidates: int | None = Field(default=None, ge=1, le=100)
+    bm25_share: int | None = Field(default=None, ge=1, le=99)
     query_language: Literal["auto", "en", "vn"] = "auto"
     document_languages: dict[str, str] | None = None
 
@@ -42,6 +43,7 @@ def retrieve(payload: RetrievalProxyRequest, user: dict = Depends(require_permis
         document_ids=payload.document_ids,
         metadata_filter=payload.metadata_filter,
         **({"candidates": payload.candidates} if payload.candidates else {}),
+        **({"bm25_share": payload.bm25_share} if payload.bm25_share else {}),
         query_language=payload.query_language,
         document_languages=payload.document_languages,
     )

@@ -296,6 +296,7 @@ class DocumentChunkRepository:
         dense_weight: float = 1.0, bm25_weight: float = 2.0, rrf_k: int = 60,
         document_ids: list[str] | None = None,
         metadata_filter: dict | None = None,
+        similarity_scores: bool = False,  # bm25 only: rank by BM25 but return each chunk's embedding similarity
     ) -> list[RetrievedChunk]:
         """Compatibility boundary dispatching to the method-specific SQL modules."""
         if method not in {"dense", "bm25", "hybrid"}:
@@ -314,7 +315,7 @@ class DocumentChunkRepository:
             if method == "dense":
                 return dense.search(view, query_embedding, limit, **options)
             if method == "bm25":
-                return bm25.search(view, limit, **options)
+                return bm25.search(view, limit, query_embedding if similarity_scores else None, **options)
             return hybrid.search(
                 view, query_embedding, limit, dense_weight=dense_weight,
                 bm25_weight=bm25_weight, rrf_k=rrf_k, **options,

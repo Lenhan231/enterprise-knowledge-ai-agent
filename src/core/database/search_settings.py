@@ -17,7 +17,8 @@ from core.prompts.knowledge_search import REWRITE_INSTRUCTION
 _log = logging.getLogger(__name__)
 # name: (lowest, highest)
 LIMITS = {"chunk_size": (64, 512), "chunk_overlap": (0, 448), "embedding_top": (5, 50), "rerank_top": (0, 10),
-          "direct_top": (1, 10)}  # rerank_top 0 turns the reranker off; direct_top is used then
+          "direct_top": (1, 10),  # rerank_top 0 turns the reranker off; direct_top is used then
+          "bm25_share": (10, 90)}  # percent, used while hybrid is on; the embedding gets the rest
 INSTRUCTION_MAX_CHARS = 4000
 GLOSSARY_MAX_CHARS = 2000
 CHARS_PER_TOKEN = 2.4  # Vietnamese text, measured on a real prompt: 14,801 characters were 6,177 Groq tokens
@@ -29,7 +30,8 @@ _cache: tuple[float, dict] | None = None
 def defaults() -> dict:
     # The benchmarked configuration: 512-token windows every 256 tokens, 30 articles reranked.
     return {"chunk_size": 512, "chunk_overlap": 256, "embedding_top": 30,
-            "rerank_top": int(os.getenv("KNOWLEDGE_TOP_K", "5")), "direct_top": int(os.getenv("KNOWLEDGE_TOP_K", "5"))}
+            "rerank_top": int(os.getenv("KNOWLEDGE_TOP_K", "5")), "direct_top": int(os.getenv("KNOWLEDGE_TOP_K", "5")),
+            "hybrid": False, "bm25_share": 50}
 
 
 def validate(values: dict) -> dict:
@@ -38,7 +40,9 @@ def validate(values: dict) -> dict:
             raise ValueError(f"{name} must be a whole number from {low} to {high}")
     if values["chunk_overlap"] > values["chunk_size"] - 32:
         raise ValueError("chunk_overlap must be at least 32 tokens smaller than chunk_size")
-    return {name: values[name] for name in LIMITS}
+    if type(values.get("hybrid")) is not bool:
+        raise ValueError("hybrid must be true or false")
+    return {name: values[name] for name in (*LIMITS, "hybrid")}
 
 
 def _query(sql: str, parameters=()):

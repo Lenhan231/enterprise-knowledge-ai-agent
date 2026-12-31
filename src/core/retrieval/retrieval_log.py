@@ -75,6 +75,7 @@ def record(request, roles, response) -> None:
         "method": response.method,
         "latency_ms": round(response.latency_ms),
         "candidates": details.get("candidate_chunks"),
+        **({"bm25_share": details["bm25_share"]} if details.get("bm25_share") else {}),  # hybrid search
         "embedding_model": details.get("embedding_model"),
         "embedding_ms": None if embedding_ms is None else round(embedding_ms),
         "reranker_model": details.get("reranker_model") if details.get("reranker_applied") else None,

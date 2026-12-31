@@ -97,6 +97,8 @@ class KnowledgeAgent(BaseAgent):
         method = request.metadata.get("retrieval_method", "dense_rerank")
         if saved["rerank_top"] == 0:  # no reranking: the answer model reads the best dense hits
             method, depth = "dense", {"limit": saved["direct_top"]}
+        if saved["hybrid"] and (method == "dense_rerank" or saved["rerank_top"] == 0):
+            depth["bm25_share"] = saved["bm25_share"]
         trace = (request.metadata.get("trace") is True and request.identity is not None
                  and "agents:diagnostics" in request.identity.permissions)
         retrieval_log.start_question(trace)
@@ -154,6 +156,7 @@ class KnowledgeAgent(BaseAgent):
                 "passages_to_model": len(result.contexts),
                 "reranker_model": details.get("reranker_model"),
                 "context_radius": details.get("context_radius", 0),
+                **({"hybrid": True, "bm25_share": details["bm25_share"]} if details.get("bm25_share") else {}),
             }
             # Every passage the answer model saw (already role-filtered), for the UI's retrieved-chunks list.
             metadata["retrieved"] = [

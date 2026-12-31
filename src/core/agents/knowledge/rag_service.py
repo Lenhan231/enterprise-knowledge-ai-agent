@@ -211,6 +211,7 @@ class RAGService:
         query_language: str = "auto",
         document_languages: dict[str, str] | None = None,
         candidates: int | None = None,
+        bm25_share: int | None = None,
     ) -> list[dict]:
         request = RetrievalRequest(query=question, top_k=limit)
         parameters = inspect.signature(self.retrieval_service.retrieve).parameters
@@ -233,6 +234,7 @@ class RAGService:
             ("query_language", query_language),
             ("document_languages", document_languages),
             ("candidates", candidates),
+            ("bm25_share", bm25_share),
         ):
             if name in parameters and value is not None:
                 options[name] = value
@@ -270,6 +272,7 @@ class RAGService:
         decompose: bool = False,
         verify_claims: bool = False,
         candidates: int | None = None,
+        bm25_share: int | None = None,
     ) -> RAGResult:
         if limit is None:
             limit = int(os.getenv("KNOWLEDGE_TOP_K", "5"))
@@ -288,7 +291,7 @@ class RAGService:
                 return self._answer_from_searches(
                     question, questions, scopes, verify_claims=verify_claims, limit=limit, company=company, roles=roles,
                     retrieval_method=retrieval_method, metadata_filter=metadata_filter, query_language=query_language,
-                    document_languages=document_languages, candidates=candidates)
+                    document_languages=document_languages, candidates=candidates, bm25_share=bm25_share)
 
             everywhere = [document_ids] * len(questions)
             scopes = everywhere if document_ids is not None else self._named_scopes(questions, roles)
@@ -307,6 +310,7 @@ class RAGService:
             query_language=query_language,
             document_languages=document_languages,
             candidates=candidates,
+            bm25_share=bm25_share,
         )
         if not contexts:
             return self.generate_from_contexts(question, contexts, verify_claims=verify_claims)

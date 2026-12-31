@@ -68,17 +68,19 @@ BM25_CTES = """
 def search(
     repository: DocumentChunkRepository,
     limit: int,
+    query_embedding: list[float] | None = None,  # ranks nothing; when given, scores are its similarities
     *, query: str | None = None, company: str | None = None,
     roles: list[str] | None = None,
     document_ids: list[str] | None = None,
     metadata_filter: dict | None = None,
 ) -> list[RetrievedChunk]:
     eligible, parameters = eligible_cte(
-        None, query, company, roles,
-        include_vector=False, include_lexical=True, document_ids=document_ids,
+        query_embedding, query, company, roles,
+        include_vector=query_embedding is not None, include_lexical=True, document_ids=document_ids,
         metadata_filter=metadata_filter,
     )
     parameters.extend((lexical_tsquery(query), limit * 10, limit))
+    score = "b.bm25_score" if query_embedding is None else "e.similarity_score"
     sql = "WITH " + eligible + "," + BM25_CTES + """,
         bm25_candidates AS (
             SELECT id, bm25_score,
@@ -88,7 +90,7 @@ def search(
             LIMIT %s
         )
         SELECT e.document_name, e.chunk_index, e.content, e.metadata,
-               b.bm25_score AS retrieval_score
+               """ + score + """ AS retrieval_score
         FROM bm25_candidates AS b JOIN eligible AS e ON e.id = b.id
         ORDER BY b.candidate_rank
         LIMIT %s

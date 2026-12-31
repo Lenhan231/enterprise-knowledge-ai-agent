@@ -87,10 +87,13 @@ with patch("core.services.client.post", return_value={"elements": [], "tables": 
         response = self._http_response(json.dumps(expected.model_dump(mode="json")).encode(), "application/json")
         result, _, _, request = self._retrieve_remote(response, company="Example", method="hybrid", document_ids=["DOC-1"])
         self.assertEqual(result, expected)
+        self.assertNotIn("bm25_share", json.loads(request.data))  # a service without the field still answers
         self.assertEqual(request.full_url, "http://retrieval-api:8000/retrieve?stream=1")
         self.assertEqual(request.get_header("Authorization"), "Bearer t")
         sent = json.loads(request.data)
         self.assertEqual((sent["roles"], sent["company"], sent["document_ids"]), (["admin"], "Example", ["DOC-1"]))
+        response = self._http_response(json.dumps(expected.model_dump(mode="json")).encode(), "application/json")
+        self.assertEqual(json.loads(self._retrieve_remote(response, bm25_share=30)[3].data)["bm25_share"], 30)
 
     def test_remote_retrieval_streams_stages_as_they_happen(self):
         from core.retrieval.retrieval import RetrievalResponse
@@ -199,7 +202,7 @@ with patch("core.services.client.post", return_value={"elements": [], "tables": 
             client = TestClient(app)
             denied = client.post("/api/retrieval/retrieve", json={"query": "policy"})
             response = client.post("/api/retrieval/retrieve", headers={"Authorization": "Bearer " + token},
-                                   json={"query": "policy"})
+                                   json={"query": "policy", "bm25_share": 30})
             forged = client.post("/api/retrieval/retrieve", headers={"Authorization": "Bearer " + token},
                                  json={"query": "policy", "roles": ["admin"]})
 
@@ -208,6 +211,7 @@ with patch("core.services.client.post", return_value={"elements": [], "tables": 
         self.assertEqual(forged.status_code, 422)
         self.assertEqual(response.json()["query"], "policy")
         self.assertEqual(retrieve.call_args.kwargs["roles"], ["employee"])
+        self.assertEqual(retrieve.call_args.kwargs["bm25_share"], 30)
 
     def test_parser_delegates_without_local_docling(self):
         from document_processing.document_processor import DocumentProcessor
@@ -291,8 +295,10 @@ class InternalRuntimeTest(unittest.TestCase):
             unauthorized = self.client.post("/retrieve", json={"query": "policy", "roles": ["admin"]})
             response = self.client.post(
                 "/retrieve", headers=self.headers,
-                json={"query": "policy", "roles": ["admin"], "company": "Example", "method": "hybrid"},
+                json={"query": "policy", "roles": ["admin"], "company": "Example", "bm25_share": 30},
             )
+            refused = self.client.post("/retrieve", headers=self.headers,
+                                       json={"query": "policy", "roles": ["admin"], "bm25_share": 100})
         self.assertEqual(unauthorized.status_code, 401)
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["query"], "policy")
@@ -300,6 +306,8 @@ class InternalRuntimeTest(unittest.TestCase):
         self.assertEqual([(e["stage"], e["status"]) for e in stages], [("reranking", "completed")])
         self.assertEqual(service.retrieve.call_args.kwargs["roles"], ["admin"])
         self.assertEqual(service.retrieve.call_args.kwargs["company"], "Example")
+        self.assertEqual(service.retrieve.call_args.kwargs["bm25_share"], 30)
+        self.assertEqual(refused.status_code, 422)
 
         with patch.dict(os.environ, {"SERVICE_KIND": "retrieval"}):
             streamed = self.client.post("/retrieve?stream=1", headers=self.headers,

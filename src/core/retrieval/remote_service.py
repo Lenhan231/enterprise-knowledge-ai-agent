@@ -109,6 +109,7 @@ class RemoteRetrievalService:
         query_language: str = "auto",
         document_languages: dict[str, str] | None = None,
         candidates: int | None = None,
+        bm25_share: int | None = None,
     ) -> RetrievalResponse:
         if not roles:
             raise PermissionError("Role-scoped retrieval requires verified document roles")
@@ -128,6 +129,8 @@ class RemoteRetrievalService:
         }
         if candidates:
             payload["candidates"] = candidates
+        if bm25_share:
+            payload["bm25_share"] = bm25_share
         timeout = float(os.getenv("RETRIEVAL_SERVICE_TIMEOUT_SECONDS", "90"))
         if os.getenv("RETRIEVAL_SERVICE_AUTH", "internal") == "session":
             response = _replay_stage_events(self._retrieve_with_session(payload, timeout))

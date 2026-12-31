@@ -11,7 +11,7 @@ from core.database import search_settings
 from core.latency import measure
 from core.embeddings import EmbeddingService
 from core.retrieval.amounts import normalize_amounts
-from core.retrieval.methods import parent, translated_hybrid
+from core.retrieval.methods import hybrid, parent, translated_hybrid
 from core.retrieval.retrieval import (
     RankedChunk, RetrievalRequest, RetrievalResponse, SourceLocation, make_chunk_id,
 )
@@ -97,6 +97,7 @@ class RetrievalService:
         document_languages: dict[str, str] | None = None,
         candidates: int | None = None,  # how many first-stage hits the reranker sees (default 30)
         embedding_model: str | None = None,  # the model of the stored vectors, when the caller knows it
+        bm25_share: int | None = None,  # percent; dense and dense_rerank then search with BM25 too (hybrid)
         trace: bool = False,  # also return how every passage found was ranked, for the administrator's trial question
     ) -> RetrievalResponse:
         """Run one selected retrieval method and map its chunks to the public contract."""
@@ -104,6 +105,8 @@ class RetrievalService:
             raise TypeError("request must be a RetrievalRequest")
         if method not in {"dense", "bm25", "hybrid", "parent", "translated_hybrid", "translated_hybrid_rerank", "dense_rerank"}:
             raise ValueError("method must be dense, bm25, hybrid, parent, translated_hybrid, translated_hybrid_rerank, or dense_rerank")
+        if bm25_share is not None and (method not in {"dense", "dense_rerank"} or not 0 < bm25_share < 100):
+            raise ValueError("bm25_share needs method dense or dense_rerank and a percent from 1 to 99")
         # Only the search query changes; answer generation and the claim check keep the user's own question.
         original_query = request.query
         search_query = normalize_amounts(request.query)
@@ -144,8 +147,10 @@ class RetrievalService:
             )
         elif method == "dense_rerank":
             # Benchmarked RQ4 pipeline: dense pool of 100 chunks -> top-30 articles (MaxP) -> rerank -> top-k.
-            pool = self.repository.similarity_search(
-                query_embedding, 100, query=request.query, method="dense", **options)
+            pool = (
+                hybrid.fused_pool(self.repository, query_embedding, 100, bm25_share, query=request.query, **options)
+                if bm25_share else self.repository.similarity_search(
+                    query_embedding, 100, query=request.query, method="dense", **options))
             seen = {}
             for chunk in pool:
                 seen.setdefault(_parent_key(chunk), []).append(chunk)
@@ -154,6 +159,9 @@ class RetrievalService:
             retrieval_details = {"effective_method": "dense_rerank", "candidate_method": "dense",
                                  "candidate_parents": len(groups), "candidate_chunks": len(chunks),
                                  "normalized_query": request.query}
+        elif bm25_share:
+            chunks = hybrid.fused_pool(
+                self.repository, query_embedding, 100, bm25_share, query=request.query, **options)[:request.top_k]
         elif method == "parent":
             chunks, parent_contexts = parent.search(
                 self.repository, query_embedding, request, **options,
@@ -202,10 +210,14 @@ class RetrievalService:
         if query_embedding is not None:
             retrieval_details.setdefault("embedding_model", getattr(self.embedding_service, "model_name", None))
 
+        if bm25_share:
+            retrieval_details["bm25_share"] = bm25_share
+
         if trace:
             scores = {(chunk.document_id, chunk.chunk_index): chunk.retrieval_score for chunk in ranked or []}
             retrieval_details["trace"] = {
                 "vector": [round(float(value), 3) for value in (query_embedding or [])[:10]],
+                **({"bm25_share": bm25_share} if bm25_share else {}),
                 "passages": [{  # in the order Search found them
                     "document_id": chunk.document_id, "chunk_index": chunk.chunk_index,
                     "page": chunk.metadata.get("page_number"), "similarity": round(chunk.retrieval_score, 4),

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
+from core.latency import measure
 from core.retrieval.methods.bm25 import BM25_CTES
 from core.retrieval.methods.common import eligible_cte, fetch_ranked, lexical_tsquery
-from core.retrieval.retrieval import RetrievedChunk
+from core.retrieval.methods.translated_hybrid import fuse
+from core.retrieval.retrieval import RetrievedChunk, make_chunk_id
 
 if TYPE_CHECKING:
     from core.database.document_chunks_repository import DocumentChunkRepository
@@ -59,3 +62,23 @@ def search(
         LIMIT %s
     """
     return fetch_ranked(repository, sql, parameters)
+
+
+def fused_pool(repository: DocumentChunkRepository, query_embedding: list[float], limit: int, bm25_share: int,
+               *, query: str, **filters) -> list[RetrievedChunk]:
+    """The first `limit` chunks of the dense and of the BM25 search, joined by reciprocal rank fusion (k 60).
+
+    Only the order comes from the fusion: retrieval_score stays the embedding similarity, which is what the
+    answer prompt and the page show.
+    """
+    def ranked(method):
+        options = {"similarity_scores": True} if method == "bm25" else {}
+        return repository.similarity_search(query_embedding, limit, query=query, method=method, **options, **filters)
+
+    # Each search pays a database round trip, so they overlap.
+    with measure("database_retrieval"), ThreadPoolExecutor(max_workers=2) as pool:
+        rankings = [{make_chunk_id(chunk.document_id, chunk.chunk_index): chunk for chunk in chunks}
+                    for chunks in pool.map(ranked, ("bm25", "dense"))]
+    order, _ = fuse(rankings, [bm25_share / 100, (100 - bm25_share) / 100])
+    found = {**rankings[0], **rankings[1]}
+    return [found[chunk_id] for chunk_id in order[:limit]]

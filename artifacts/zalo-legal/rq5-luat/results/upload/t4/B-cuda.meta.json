@@ -1,0 +1,49 @@
+{
+ "key": {
+  "chunks": "8ec7f1ce12c0b58b37ccf9ea85da0d5316652dc0faead0ea500fb6a0bd2d5a70",
+  "documents": "25c1291daf59e53a6e89080a05452203ba4fee0eccf4a7e70c3f1d6c0d2a4403",
+  "questions": "2e4203aa3411295c30b102865f35f685d11566b2840ece85ea4b2a03719e3d06",
+  "config": "B",
+  "device": "cuda",
+  "limit": null,
+  "embedding": [
+   "AITeamVN/Vietnamese_Embedding",
+   "dea33aa1ab339f38d66ae0a40e6c40e0a9249568"
+  ],
+  "reranker": [
+   "AITeamVN/Vietnamese_Reranker",
+   "f536976248403314225d7fdfdbc87f0e9516a54e"
+  ]
+ },
+ "questions": 100,
+ "index": {
+  "chunks": 6744,
+  "dim": 1024,
+  "encode_s": 145.3,
+  "index_fp16_mb": 13.17,
+  "peak_gpu_mb_encode": 1288
+ },
+ "params_m": 1135.5,
+ "time": {
+  "total": {
+   "median_ms": 1026.3,
+   "p95_ms": 1083.3
+  },
+  "embed": {
+   "median_ms": 27.5,
+   "p95_ms": 29.2
+  },
+  "search": {
+   "median_ms": 9.0,
+   "p95_ms": 9.7
+  },
+  "rerank": {
+   "median_ms": 989.1,
+   "p95_ms": 1043.8
+  }
+ },
+ "pairs_per_question": 60.0,
+ "peak_gpu_mb_query": 2220,
+ "machine": "Tesla T4",
+ "torch": "2.11.0+cu130"
+}

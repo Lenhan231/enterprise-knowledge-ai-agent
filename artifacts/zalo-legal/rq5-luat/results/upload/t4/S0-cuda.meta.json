@@ -1,0 +1,49 @@
+{
+ "key": {
+  "chunks": "8ec7f1ce12c0b58b37ccf9ea85da0d5316652dc0faead0ea500fb6a0bd2d5a70",
+  "documents": "25c1291daf59e53a6e89080a05452203ba4fee0eccf4a7e70c3f1d6c0d2a4403",
+  "questions": "2e4203aa3411295c30b102865f35f685d11566b2840ece85ea4b2a03719e3d06",
+  "config": "S0",
+  "device": "cuda",
+  "limit": null,
+  "embedding": [
+   "intfloat/multilingual-e5-base",
+   "d128750597153bb5987e10b1c3493a34e5a4502a"
+  ],
+  "reranker": [
+   "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+   "1427fd652930e4ba29e8149678df786c240d8825"
+  ]
+ },
+ "questions": 100,
+ "index": {
+  "chunks": 6744,
+  "dim": 768,
+  "encode_s": 53.8,
+  "index_fp16_mb": 9.88,
+  "peak_gpu_mb_encode": 703
+ },
+ "params_m": 395.7,
+ "time": {
+  "total": {
+   "median_ms": 329.1,
+   "p95_ms": 354.4
+  },
+  "embed": {
+   "median_ms": 15.0,
+   "p95_ms": 16.3
+  },
+  "search": {
+   "median_ms": 8.6,
+   "p95_ms": 9.8
+  },
+  "rerank": {
+   "median_ms": 303.9,
+   "p95_ms": 325.3
+  }
+ },
+ "pairs_per_question": 60.0,
+ "peak_gpu_mb_query": 798,
+ "machine": "Tesla T4",
+ "torch": "2.11.0+cu130"
+}

@@ -51,35 +51,45 @@ Tài liệu giống thứ một công ty luật hay phòng pháp chế dùng h�
 
 ## Chunk và evidence
 
-- [`make_chunks.py`](make_chunks.py) cắt 100 file bằng đúng hàm cắt của luồng upload trên `main` (`build_embedding_chunks`, `fill=True`: cửa sổ 512 token tính cả `passage: `, bước 256, tokenizer e5-base đã ghim). Ra 5.216 chunk. File [`chunks-512-256-pdftotext.jsonl`](chunks-512-256-pdftotext.jsonl) trong repo chỉ giữ 3.862 chunk của 66 văn bản nhà nước; muốn đủ thì chạy `lay_file.py` rồi `make_chunks.py`.
-- **Khác RQ5:** bước đọc file không qua Docling/OCR của luồng upload mà dùng `pdftotext` (PDF) và LibreOffice (DOC/DOCX); dòng trong trang được nối lại thành đoạn. Vì vậy đây không phải "toàn bộ luồng upload" như RQ5, chỉ cùng cách cắt chunk.
-- [`make_evidence.py`](make_evidence.py) ra [`evidence.json`](evidence.json): mỗi trích dẫn ứng với mọi chunk chứa trọn nó (bỏ qua khoảng trắng và dấu ` | `). 119 trích dẫn, đều tìm được chunk.
+- **Đọc file bằng đúng bước parse của luồng upload** trên `main` (`bd9dde3f`): [`parse_upload.py`](parse_upload.py) gọi thẳng các hàm mà `main` gọi khi upload (Docling, PP-DocLayout-M, TableFormer; trang không có lớp chữ thì VietOCR). [`kaggle_parse.py`](kaggle_parse.py) dựng môi trường theo `docker/Dockerfile.document-processing` bản CPU. Đủ 100/100 file, 2.534 trang PDF (69 trang phải OCR) và 4 file Word; từng file: [`results/upload/parse-log.jsonl`](results/upload/parse-log.jsonl).
+- **Khác RQ5:** RQ5 upload qua API web rồi lưu vào database. Ở đây bỏ web và database, chỉ chạy bước đọc file, `ChunkingProcessor` và `build_embedding_chunks`.
+- [`chunk_upload.py`](chunk_upload.py) cắt chunk (512 token tính cả `passage: `, gối 256) và ghép trích dẫn vào chunk. Ra **6.744 chunk** (SHA-256 `8ec7f1ce12c0…`). [`chunks-512-256-upload.jsonl`](chunks-512-256-upload.jsonl) trong repo chỉ giữ 5.340 chunk của 66 văn bản nhà nước; muốn đủ thì chạy `lay_file.py`, `parse_upload.py` rồi `chunk_upload.py`.
+- [`evidence-upload.json`](evidence-upload.json): 119 trích dẫn, 110 cái khớp nguyên văn từng từ. 9 cái còn lại (Q020, Q021, Q032, Q040, Q048, Q049, Q058, Q087 hai chỗ) bị xen tên cột của bảng hoặc mất vài chữ, đã xem tay; Q048 phải chỉ định chunk vì dòng "Cấp lại thẻ" cũng khớp gần đúng.
+- Bản chunk đầu đọc bằng `pdftotext`: [`make_chunks.py`](make_chunks.py), [`make_evidence.py`](make_evidence.py), [`evidence.json`](evidence.json), [`chunks-512-256-pdftotext.jsonl`](chunks-512-256-pdftotext.jsonl) (5.216 chunk, trong repo giữ 3.862).
 
 ## Kết quả phần 1: 7 cấu hình như RQ5 (31/12/2026)
 
-> Chạy **sau** khi RQ1–RQ4 đã freeze, là phần bổ sung. Cùng 7 cấu hình, cùng `run_retrieval.py`, `score.py` của [`../rq5`](../rq5/README.md) và `RetrievalService` của `main` ở `bd9dde3f`; GPU **T4** trên Kaggle (kernel riêng tư `anquocc/rq5-luat-7-cau-hinh`, script [`kaggle_run.py`](kaggle_run.py)), nên thời gian không so được với RQ5 (RTX 2060). 100 câu, không rewrite. CI 95%: bootstrap theo cặp, gom cụm theo tài liệu (80 cụm).
+> Chạy **sau** khi RQ1–RQ4 đã freeze, là phần bổ sung. Cùng 7 cấu hình, cùng `run_retrieval.py`, `score.py` của [`../rq5`](../rq5/README.md) và `RetrievalService` của `main` ở `bd9dde3f`; GPU **T4** trên Kaggle (script [`kaggle_run_upload.py`](kaggle_run_upload.py)), nên thời gian không so được với RQ5 (RTX 2060). 100 câu, không rewrite. CI 95%: bootstrap theo cặp, gom cụm theo tài liệu (80 cụm). **Đây là bảng số chính**; lượt đọc file bằng `pdftotext` ở mục dưới chỉ để đối chiếu.
 
 | Mã | nDCG@10 | FE@5 | hit@1 | recall@30 | Median ms/câu (T4) | RQ5 (doanh nghiệp), nDCG@10 |
 |---|---|---|---|---|---|---|
-| E | 0.628 | 0.72 | 0.57 | 0.744 | 1181 | 0.664 |
-| B | 0.623 | 0.74 | 0.55 | 0.769 | 1191 | 0.736 |
-| C | 0.611 | 0.74 | 0.49 | 0.769 | 346 | 0.698 |
-| D | 0.600 | 0.72 | 0.47 | 0.744 | 337 | 0.621 |
-| S0 | 0.557 | 0.66 | 0.47 | 0.735 | 334 | 0.599 |
-| F | 0.493 | 0.64 | 0.37 | 0.769 | 34 | 0.526 |
-| G | 0.433 | 0.57 | 0.27 | 0.744 | 21 | 0.453 |
+| B | 0.596 | 0.70 | 0.54 | 0.729 | 1026 | 0.736 |
+| E | 0.592 | 0.68 | 0.53 | 0.707 | 1014 | 0.664 |
+| C | 0.586 | 0.72 | 0.49 | 0.729 | 347 | 0.698 |
+| D | 0.586 | 0.70 | 0.48 | 0.707 | 328 | 0.621 |
+| S0 | 0.543 | 0.64 | 0.45 | 0.700 | 329 | 0.599 |
+| F | 0.483 | 0.59 | 0.40 | 0.729 | 37 | 0.526 |
+| G | 0.415 | 0.57 | 0.28 | 0.707 | 23 | 0.453 |
 
 Hiệu nDCG@10 (CI 95%):
 
-- **D − S0** (so sánh chính của RQ5): +0.042 [−0.025; 0.109]. Như RQ5 (+0.023), chưa xác nhận được D hơn S0.
-- **B − C**: +0.012 [−0.020; 0.044]; **C − D**: +0.012 [−0.029; 0.049]; **B − E**: −0.005 [−0.046; 0.035]. Chưa phân biệt được.
-- **E − D**: +0.028 [0.000; 0.057], vừa sát 0. **E − C**: +0.017 [−0.028; 0.065].
-- **Reranker giúp rõ:** C − F +0.118 [0.065; 0.173], D − G +0.167 [0.112; 0.223], B − F +0.131, E − G +0.195 (đều có CI không chứa 0). F − G +0.060 [0.001; 0.119].
-- **Thứ tự gần giống RQ5:** có reranker > S0 > chỉ embedding; `aiteam` > e5-small khi không rerank. Khác RQ5: B không đứng đầu, E ngang B.
-- **Câu viết kiểu chat (19 câu không dấu/genz) gần như hỏng ở mọi cấu hình:** nDCG@10 0.12–0.19, so với 0.64–0.75 ở 81 câu viết chuẩn. Phần này chưa thử rewrite.
-- Theo loại câu (nDCG@10 của B / D): fact 0.585 / 0.591, table 0.627 / 0.602, procedure 0.757 / 0.690, multi 0.624 / 0.536.
+- **D − S0** (so sánh chính của RQ5): +0.042 [−0.026; 0.109]. Như RQ5 (+0.023), chưa xác nhận được D hơn S0.
+- **Bốn cấu hình fine-tune có rerank chưa phân biệt được:** B − C +0.010 [−0.018; 0.038], C − D +0.001 [−0.041; 0.042], B − D +0.010 [−0.039; 0.061], B − E +0.004 [−0.041; 0.051], E − D +0.006 [−0.022; 0.034]. So với S0, CI của cả B (+0.053), E (+0.048) và C (+0.043) đều chứa 0.
+- **Reranker giúp rõ:** C − F +0.104 [0.052; 0.155], B − F +0.113 [0.064; 0.160], D − G +0.171 [0.114; 0.229], E − G +0.177 [0.116; 0.238]. F − G +0.068 [−0.000; 0.138].
+- **Câu viết kiểu chat (19 câu không dấu/genz) gần như hỏng ở mọi cấu hình:** nDCG@10 0.11–0.21, so với 0.48–0.70 ở 81 câu viết chuẩn. Phần này chưa thử rewrite.
+- Theo loại câu (nDCG@10 của B / D): fact 0.589 / 0.587, table 0.562 / 0.496, procedure 0.678 / 0.770, multi 0.575 / 0.493.
 
-Giới hạn: câu hỏi do AI soạn, một người duyệt; trích dẫn lấy từ cùng bản chữ `pdftotext` dùng để cắt chunk (không qua Docling/OCR như RQ5), nên không đo lỗi đọc file; không chạy rewrite, CPU, VPS hay phần 3 (câu trả lời LLM). Số đầy đủ: [`results/scores.json`](results/scores.json), [`results/pairs.json`](results/pairs.json), thứ hạng từng câu: [`results/t4/`](results/t4/).
+### Đối chiếu: đọc file bằng `pdftotext`
+
+| | S0 | G | D | E | F | C | B |
+|---|---|---|---|---|---|---|---|
+| `pdftotext`, 5.216 chunk | 0.557 | 0.433 | 0.600 | 0.628 | 0.493 | 0.611 | 0.623 |
+| Luồng upload, 6.744 chunk | 0.543 | 0.415 | 0.586 | 0.592 | 0.483 | 0.586 | 0.596 |
+| Hiệu | −0.014 | −0.018 | −0.014 | −0.036 | −0.010 | −0.025 | −0.027 |
+
+Điểm qua luồng upload thấp hơn ở cả 7 cấu hình, nhưng CI của mọi hiệu đều chứa 0. Trích dẫn của câu hỏi lấy từ bản chữ `pdftotext`, nên phép so này hơi thiên về `pdftotext`. Hai kết luận chính (reranker giúp rõ, D chưa chắc hơn S0) giữ nguyên. Ở lượt `pdftotext`, B và E hơn S0 với CI không chứa 0; qua luồng upload thì không còn.
+
+Giới hạn: câu hỏi do AI soạn, một người duyệt; 10 câu sửa theo góp ý chưa được duyệt lại; không chạy rewrite, CPU, VPS hay phần 3 (câu trả lời LLM). Số đầy đủ: [`results/upload/scores.json`](results/upload/scores.json), [`results/upload/pairs.json`](results/upload/pairs.json), thứ hạng từng câu: [`results/upload/t4/`](results/upload/t4/). Lượt `pdftotext`: [`results/scores.json`](results/scores.json), [`results/pairs.json`](results/pairs.json), [`results/t4/`](results/t4/), script [`kaggle_run.py`](kaggle_run.py).
 
 ## Lấy từ đâu
 

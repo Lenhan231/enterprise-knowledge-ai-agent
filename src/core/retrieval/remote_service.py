@@ -131,7 +131,7 @@ class RemoteRetrievalService:
             payload["candidates"] = candidates
         if bm25_share:
             payload["bm25_share"] = bm25_share
-        timeout = float(os.getenv("RETRIEVAL_SERVICE_TIMEOUT_SECONDS", "90"))
+        timeout = search_settings.answer_seconds(float(os.getenv("RETRIEVAL_SERVICE_TIMEOUT_SECONDS", "90")))
         if os.getenv("RETRIEVAL_SERVICE_AUTH", "internal") == "session":
             response = _replay_stage_events(self._retrieve_with_session(payload, timeout))
         else:

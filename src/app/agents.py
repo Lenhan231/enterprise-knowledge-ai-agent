@@ -317,7 +317,14 @@ async def agent_chat_stream(
     async def events():
         try:
             yield ": stream open\n\n"  # flushes headers so the browser knows streaming works
-            while (item := await queue.get()) is not None:
+            while True:
+                try:
+                    item = await asyncio.wait_for(queue.get(), 15)
+                except TimeoutError:
+                    yield ": still working\n\n"  # a slow reranker is silent for minutes; proxies and the page give up on silence
+                    continue
+                if item is None:
+                    break
                 yield item
         finally:
             if not task.done():

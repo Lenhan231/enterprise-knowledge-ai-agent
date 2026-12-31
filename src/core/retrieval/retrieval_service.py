@@ -179,9 +179,10 @@ class RetrievalService:
         found = chunks
         ranked = None
         if method in {"translated_hybrid_rerank", "dense_rerank"}:
-            from core.retrieval.reranker import MAX_PASSAGES, BGEReranker
+            from core.retrieval.reranker import CHAT_PASSAGES, MAX_PASSAGES, BGEReranker
             reranker_name = search_settings.reranker()
-            chunks = chunks[:MAX_PASSAGES.get(reranker_name)]
+            # Only chat says how many passages it wants, and only chat waits long enough for a slow model.
+            chunks = chunks[:(CHAT_PASSAGES if candidates else MAX_PASSAGES).get(reranker_name)]
             if self.reranker is None:
                 self.reranker = BGEReranker()
             retrieval_details["candidate_method"] = retrieval_details["effective_method"]

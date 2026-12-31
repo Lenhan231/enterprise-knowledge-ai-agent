@@ -214,6 +214,11 @@ def reranker() -> str:
     return saved if saved in RERANKERS else ""
 
 
+def answer_seconds(default: float) -> float:
+    """How long one answer may take: 10 minutes with the AITeam reranker, which needs 7 to 15 s for each of 30 passages."""
+    return max(default, 600.0) if reranker() == "aiteamrr" else default
+
+
 def save_reranker(name: str) -> None:
     if name not in RERANKERS:
         raise ValueError("Unknown reranker model")

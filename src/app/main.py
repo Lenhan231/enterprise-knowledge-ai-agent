@@ -2100,9 +2100,9 @@ def read_server(user: dict = Depends(_require_admin)):
 
 @app.get("/api/admin/reranker")
 def read_reranker(user: dict = Depends(_require_admin)):
-    from core.retrieval.reranker import MAX_PASSAGES, SWITCHABLE
+    from core.retrieval.reranker import CHAT_PASSAGES, SWITCHABLE
     return {"model": search_settings.reranker() or os.getenv("RERANKER_MODEL", "mminilm"),
-            "models": [{"id": name, "label": label, "max_passages": MAX_PASSAGES.get(name)}
+            "models": [{"id": name, "label": label, "max_passages": CHAT_PASSAGES.get(name)}
                        for name, label in SWITCHABLE.items()]}
 
 

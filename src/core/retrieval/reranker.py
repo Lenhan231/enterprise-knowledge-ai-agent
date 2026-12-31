@@ -16,9 +16,10 @@ MODELS = {  # name -> (model id, pinned revision, max pair tokens)
     "aiteamrr": ("AITeamVN/Vietnamese_Reranker", "f536976248403314225d7fdfdbc87f0e9516a54e", 1024),
 }
 FOLDERS = {"lenhanm1/zalo-legal-mminilm-distill": "s42"}
-# shortcut: 7 to 15 s a passage on the 6-vCPU server (its speed varies) and an answer must finish in 60 s, so this model reads only the
-# first passages found; raise the number when the reranker service runs on a GPU.
+# shortcut: 7 to 15 s a passage on the 6-vCPU server (its speed varies). Chat waits for 30 passages (search_settings.answer_seconds);
+# reports and data questions wait 15 to 60 s, so there it reads only the first 3. Drop both limits when it runs on a GPU.
 MAX_PASSAGES = {"aiteamrr": 3}
+CHAT_PASSAGES = {"aiteamrr": 30}
 # Models an administrator may switch to, with their labels; the reranker service loads the others on first use.
 SWITCHABLE = {"mminilm-zalo": "mMiniLM distilled (RQ3)", "mminilm": "mMiniLM original",
               "aiteamrr": "AITeam reranker"}
@@ -92,7 +93,7 @@ class BGEReranker:
             response = post(os.environ["RERANKER_URL"], "/rerank", {
                 "query": query, "texts": [chunk.content for chunk in chunks], "maxp": maxp,
                 **({"model_name": model_name} if model_name else {}),
-            })
+            }, timeout=600 if model_name in CHAT_PASSAGES else 120)
             scores = response["scores"]
             # This process's RERANKER_MODEL is not the service's; never label remote scores with it.
             details.update(reranker_model=response.get("model", "remote-unreported"), reranker_revision=response.get("revision"),

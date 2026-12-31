@@ -7,6 +7,7 @@ import time
 from dataclasses import dataclass
 
 from core.agents.runtime import deadline, remaining
+from core.database import search_settings
 from core.models.agents import AgentResult
 from core.models.agent_plan import AgentPlan, AgentTask
 
@@ -146,7 +147,7 @@ class Execution:
                 outcome.attempts += 1
                 # SQL may spend one model call drafting and a second repairing; leave it
                 # enough of the router's 120s request budget to finish that repair.
-                task_budget = 90 if task.agent == 'sql' else 60
+                task_budget = 90 if task.agent == 'sql' else await asyncio.to_thread(search_settings.answer_seconds, 60)
                 token = deadline.set(time.monotonic() + remaining(task_budget))
                 try:
                     result = await asyncio.wait_for(

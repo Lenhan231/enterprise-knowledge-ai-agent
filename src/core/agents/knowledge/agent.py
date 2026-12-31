@@ -79,7 +79,7 @@ class KnowledgeAgent(BaseAgent):
             )
         usage_log.session.set(session)
         multiquery = os.getenv("KNOWLEDGE_MULTIQUERY_ENABLED", "0") == "1"
-        timeout = 90.0 if multiquery else 60.0
+        timeout = await run_sync(search_settings.answer_seconds, 90.0 if multiquery else 60.0, _timeout=10)
         token = deadline.set(time.monotonic() + remaining(timeout))
         question = request.question
         conversation_context = request.metadata.get('_conversation_context')
@@ -97,6 +97,8 @@ class KnowledgeAgent(BaseAgent):
         method = request.metadata.get("retrieval_method", "dense_rerank")
         if saved["rerank_top"] == 0:  # no reranking: the answer model reads the best dense hits
             method, depth = "dense", {"limit": saved["direct_top"]}
+        elif search_settings.reranker() == "aiteamrr":
+            depth["candidates"] = saved["embedding_top"]  # asking for a number lets this slow model read more than 3
         if saved["hybrid"] and (method == "dense_rerank" or saved["rerank_top"] == 0):
             depth["bm25_share"] = saved["bm25_share"]
         trace = (request.metadata.get("trace") is True and request.identity is not None

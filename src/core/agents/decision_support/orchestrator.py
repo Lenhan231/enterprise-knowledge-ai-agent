@@ -15,6 +15,7 @@ from core.agents.decision_support.route_selector import AgentRouter as RouteSele
 from core.agents.decision_support.planning import plan_request
 from core.agents.decision_support.workflow import AgentWorkflow
 from core.agents.runtime import deadline
+from core.database import search_settings
 from core.agents.sql.intent_resolution import resolve_pending_clarification
 from core.agents.sql.metric_validation import MetricDefinitionError
 from core.agents.sql.query_intent import PendingClarification, QueryIntent
@@ -77,10 +78,11 @@ class AgentOrchestrator:
     async def _run(self, request, *, report_headings=None, config=None, forced_plan=None):
         execution = Execution(request, {'knowledge': self.knowledge_agent, 'sql': self.analytics_agent},
                               auto_mode=report_headings is None and forced_plan is None)
-        token = deadline.set(time.monotonic() + self.request_timeout)
+        budget = await asyncio.to_thread(search_settings.answer_seconds, self.request_timeout)
+        token = deadline.set(time.monotonic() + budget)
         try:
             with measure('agent_workflow'):
-                async with asyncio.timeout(self.request_timeout):
+                async with asyncio.timeout(budget):
                     store = self.report_conversations if report_headings is not None else self.conversations
                     async with store.session(request) as history:
                         pending = pending_from_history(history)

@@ -2452,7 +2452,7 @@ let rerankers = [];
 function showRerankerLimit() {
   const limit = rerankers.find((item) => item.id === $("#reranker-model").value)?.max_passages;
   $("#reranker-limit").hidden = !limit;
-  $("#reranker-limit").textContent = limit ? `Slow without a GPU: 7 to 15 seconds a passage, so it reads only the first ${limit} passages found and at most ${limit} are kept. Expect ${7 * limit} to ${15 * limit} seconds more per question.` : "";
+  $("#reranker-limit").textContent = limit ? `Slow without a GPU: 7 to 15 seconds a passage. In chat it reads up to ${limit} passages, so expect ${(7 * limit / 60).toFixed(1)} to ${(15 * limit / 60).toFixed(1)} minutes more per question, one question at a time. Reports and data questions read only the first 3.` : "";
 }
 
 async function refreshReranker() {
@@ -3379,7 +3379,7 @@ const STAGE_STATUS = {
 
 // Streams stage progress; the answer arrives only after the claim verifier, never as draft tokens.
 // Throws { streamUnavailable: true } before any answer is received so the caller can retry on /chat.
-async function askAgentStream(body, signal, onStatus) {
+async function askAgentStream(body, signal, onStatus, onAlive = () => {}) {
   const unavailable = (message) => Object.assign(new Error(message), { streamUnavailable: true });
   let response;
   try {
@@ -3408,6 +3408,7 @@ async function askAgentStream(body, signal, onStatus) {
       throw unavailable(error.message);
     }
     if (chunk.done) throw unavailable("The stream ended before the answer");
+    onAlive();
     buffer += chunk.value;
     let end;
     while ((end = buffer.indexOf("\n\n")) >= 0) {
@@ -4187,7 +4188,13 @@ async function sendChatMessage({ question, displayQuestion, requestMetadata, mod
   } else {
     button.innerHTML = "<span>Working…</span>";
   }
-  const timeout = setTimeout(() => turn.abort?.abort(new DOMException("The request timed out", "TimeoutError")), 135_000);
+  // Counts silence, not the whole wait: the server sends a sign of life every 15 s while a slow reranker works.
+  let timeout;
+  const alive = () => {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => turn.abort?.abort(new DOMException("The request timed out", "TimeoutError")), 135_000);
+  };
+  alive();
   const ticker = setInterval(() => updatePendingElapsed(turn), 1000);
   try {
     const body = JSON.stringify({
@@ -4205,7 +4212,7 @@ async function sendChatMessage({ question, displayQuestion, requestMetadata, mod
     };
     let data;
     try {
-      data = await askAgentStream(body, signal, showStage);
+      data = await askAgentStream(body, signal, showStage, alive);
     } catch (error) {
       if (!error.streamUnavailable) throw error;
       turn.note = "Waiting for the agent to finish";

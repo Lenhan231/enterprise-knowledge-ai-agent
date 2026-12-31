@@ -242,7 +242,8 @@ reroute a 403 through another role or silently remove requested evidence sources
 Error `detail` may be a string or a FastAPI validation-error array.
 
 The unified backend chat budget is 120 seconds. Set the browser/transport timeout
-to at least 135 seconds and verify the actual tunnel/rewrite/proxy limits support
+to at least 135 seconds (10 minutes while the AITeam reranker is chosen, which `/api/agents/chat/stream` bridges
+with a comment line every 15 seconds) and verify the actual tunnel/rewrite/proxy limits support
 that interval. If a proxy times out, show a transport error; do not translate it
 into a successful empty answer. Avoid automatic client retries: the backend already
 has bounded retries and replanning, and a retried request can duplicate work.

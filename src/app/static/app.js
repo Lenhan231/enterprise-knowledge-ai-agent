@@ -117,7 +117,7 @@ function syncWorkspaceTabs(user = currentUser) {
     knowledge: false,
     "general-chat": hasPermission(user, "ask_documents"),
     upload: hasPermission(user, "upload_documents"),
-    "invoice-review": false,  // hidden, like dashboard and reports
+    "invoice-review": user?.role === "admin" && hasPermission(user, "upload_documents"),  // hidden for other roles
     processing: hasPermission(user, "process_documents"),
     "ocr-lab": hasPermission(user, "run_upload_tests") || hasPermission(user, "review_upload_tests"),
     access: false,  // hidden
@@ -3525,9 +3525,11 @@ async function loadWorkspace(user) {
     $(selector).hidden = !canUseAnalytics;
   });
   const salesRoute = $("#general-chat-mode option[value='sql']");
-  salesRoute.disabled = !canUseAnalytics;
-  salesRoute.title = canUseAnalytics ? "" : "Requires analytics access";
-  if (!canUseAnalytics && $("#general-chat-mode").value === "sql") {
+  const canUseSales = canUseAnalytics && user.role === "admin";
+  salesRoute.hidden = user.role !== "admin";
+  salesRoute.disabled = !canUseSales;
+  salesRoute.title = canUseSales ? "" : "Requires analytics access";
+  if (!canUseSales && $("#general-chat-mode").value === "sql") {
     $("#general-chat-mode").value = "auto";
     $("#general-chat-mode").dispatchEvent(new Event("change"));
   }

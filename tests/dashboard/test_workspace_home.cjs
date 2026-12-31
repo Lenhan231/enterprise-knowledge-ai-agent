@@ -7,7 +7,7 @@ function workspace(role='operations') {
       setAttribute(k,v){this.attrs[k]=v;},getAttribute(k){return this.attrs[k];},querySelectorAll(){return [];},replaceChildren(){},addEventListener(){}});
     return nodes.get(id);
   };
-  const tabs=['dashboard','knowledge','general-chat','upload','processing'];
+  const tabs=['dashboard','knowledge','general-chat','upload','invoice-review','processing'];
   const buttons=tabs.map(name=>{const n=node('tab-button-'+name);n.dataset.tabTarget=name;n.attrs['aria-controls']='tab-'+name;return n;});
   const panels=tabs.map(name=>node('tab-'+name));
   const permissions={operations:['view_corpus','ask_documents','view_analytics'],employee:['view_corpus','ask_documents']}[role]||[];
@@ -30,6 +30,15 @@ test('login lands on chat; the hidden overview, dashboard and reports cannot be 
   assert.equal(env.buttons.find(b=>b.dataset.tabTarget==='general-chat').tabIndex,0);
   for(const hidden of ['home','dashboard','knowledge']){env.context.selectWorkspaceTab(hidden);onlyChat();}
   assert.deepEqual(env.shows,[]);
+});
+test('only an administrator gets the invoice tab',()=>{
+  const env=workspace();const tab=env.buttons.find(b=>b.dataset.tabTarget==='invoice-review');
+  for(const [role,permissions,hidden] of [['admin',['ask_documents','upload_documents'],false],['admin',['ask_documents'],true],['operations',['ask_documents','upload_documents'],true]]){
+    env.context.syncWorkspaceTabs({role,permissions});assert.equal(tab.hidden,hidden,role);
+  }
+  env.context.currentUser={role:'admin',permissions:['ask_documents','upload_documents']};
+  env.context.syncWorkspaceTabs();env.context.selectWorkspaceTab('invoice-review');
+  assert.equal(env.node('tab-invoice-review').hidden,false);
 });
 test('slow login metadata does not reveal report headers',async()=>{
   const env=workspace();let resolve;
@@ -129,7 +138,10 @@ test('Sales route is greyed for roles without analytics and follows the signed-i
   assert.equal(sales.disabled,true);assert.match(sales.title,/analytics/);
   assert.equal(mode.value,'auto');assert.deepEqual(changes,['change']);
   await env.context.loadWorkspace({username:'admin',role:'admin',permissions:['view_corpus','ask_documents','view_analytics']});
-  assert.equal(sales.disabled,false);assert.equal(sales.title,'');
+  assert.equal(sales.disabled,false);assert.equal(sales.hidden,false);assert.equal(sales.title,'');
+  mode.value='sql';
+  await env.context.loadWorkspace({username:'ops',role:'operations',permissions:['view_corpus','ask_documents','view_analytics']});
+  assert.equal(sales.hidden,true,'Sales is offered to administrators only');assert.equal(mode.value,'auto');
   await env.context.loadWorkspace({username:'viewer2',role:'employee',permissions:['view_corpus','ask_documents']});
   assert.equal(sales.disabled,true,'a later login in the same page re-applies the restriction');
 });

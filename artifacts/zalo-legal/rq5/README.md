@@ -207,6 +207,21 @@ Cần biết khi đọc kết quả này:
 
 Ghi chú 25/12/2026: ba ô đầu chưa từng được đánh dấu. Nội dung của chúng đã có trong bản thiết kế commit trước khi chạy (`88505109`, 23/12/2026). Sau khi biết điểm, nhóm đổi hai chỗ: phần 2 chạy cả 7 cấu hình (23/12), và luật chọn cấu hình có thêm hai điều kiện (25/12).
 
+## Phép thử thêm: BM25, số candidates và số đoạn cho LLM (31/12/2026)
+
+**Thăm dò:** làm sau khi đã xem điểm phần 1 và 2, trên cùng 85 câu. Chỉ đo cặp D, trên GPU máy nhà. Không đo câu trả lời của LLM, không đo CPU. Ứng dụng chưa tìm theo cách này.
+
+| Candidates, có rewrite | Chỉ embedding: nDCG@10, câu đủ bằng chứng trong 6 đoạn | BM25 + embedding |
+|---|---|---|
+| 30 | 0.698, 67 | **0.741, 73** |
+| 40 | 0.704, 68 | 0.754, 73 |
+| 50 | 0.714, 70 | 0.760, 73 |
+
+- **Cách trộn, chốt trước khi xem điểm:** 100 chunk đầu của embedding và 100 chunk đầu của BM25 (k1 1.2, b 0.75), RRF k = 60, hai bên ngang nhau. Rerank như cũ.
+- **Vì sao 6 đoạn:** một lần viết lại câu hỏi cộng một lần trả lời phải dưới 7.000 token input, mức mà gói miễn phí của Groq từng từ chối (ghi trong `rag_service.py` của `main`). Ước tính 2.4 ký tự mỗi token: 6 đoạn thì cả 100 câu đều vừa, 7 đoạn thì 24 câu vượt.
+- **Điểm, khoảng tin cậy, số token:** [`results/candidates/scores.txt`](results/candidates/scores.txt). Thời gian của hai lượt "embedding 30" trong đó là của ngày 23/12; đo lại ngày 31/12 thì là 254 ms (không rewrite) và 281 ms (có rewrite), nên hãy so 302 ms của hybrid với 281 ms.
+- **Chạy lại:** [`run_candidates.py`](run_candidates.py) (cần GPU và model), rồi [`score_candidates.py`](score_candidates.py) (không cần GPU).
+
 ## Code và kết quả đã lưu
 
 - [`results/`](results/): thời gian và khóa model của từng lượt (`*.meta.json`), điểm phần 1 (`home/scores.json`), điểm phần 2 (`home-rewrite/rewrite-vs-off.json`). `home` là máy nhà, `vps` là VPS; `voyage` là V1 và V2 gọi API từ VPS; đuôi `-rewrite` là lượt có rewrite.

@@ -1,0 +1,39 @@
+Pair D, 85 questions with an answer. FE@k: questions with all their evidence in the first k passages.
+
+embedding 30: nDCG@10 0.621; FE @5 59, @6 61, @7 63, @10 63; evidence among the candidates 69; GPU median 223 ms
+embedding 50: nDCG@10 0.641; FE @5 61, @6 62, @7 66, @10 66; evidence among the candidates 75; GPU median 406 ms
+embedding 30, rewriting: nDCG@10 0.698; FE @5 66, @6 67, @7 68, @10 71; evidence among the candidates 76; GPU median 229 ms
+embedding 40, rewriting: nDCG@10 0.704; FE @5 67, @6 68, @7 69, @10 71; evidence among the candidates 78; GPU median 337 ms
+embedding 50, rewriting: nDCG@10 0.714; FE @5 68, @6 70, @7 70, @10 73; evidence among the candidates 80; GPU median 441 ms
+hybrid 30, rewriting: nDCG@10 0.741; FE @5 70, @6 73, @7 73, @10 76; evidence among the candidates 82; GPU median 302 ms
+hybrid 40, rewriting: nDCG@10 0.754; FE @5 71, @6 73, @7 73, @10 76; evidence among the candidates 83; GPU median 380 ms
+hybrid 50, rewriting: nDCG@10 0.760; FE @5 71, @6 73, @7 73, @10 76; evidence among the candidates 83; GPU median 442 ms
+
+The runs that return 6 or 7 passages give the first 6 or 7 of the 30:
+  embedding-30-top6-rewrite: 100 of 100 questions
+  embedding-30-top7: 100 of 100 questions
+  embedding-30-top7-rewrite: 100 of 100 questions
+
+Differences, 95% interval by document cluster:
+FE, rewriting and 6 passages against the report's D (5 passages): +0.094 [+0.025, +0.169], 9 questions better, 1 worse
+nDCG@10, hybrid against embedding, 30 candidates: +0.042 [+0.002, +0.088], 14 questions better, 11 worse
+FE@6, hybrid against embedding, 30 candidates: +0.071 [+0.023, +0.130], 6 questions better, 0 worse
+nDCG@10, hybrid against embedding, 40 candidates: +0.051 [+0.011, +0.097], 13 questions better, 10 worse
+FE@6, hybrid against embedding, 40 candidates: +0.059 [+0.000, +0.122], 6 questions better, 1 worse
+nDCG@10, hybrid against embedding, 50 candidates: +0.046 [+0.004, +0.097], 9 questions better, 11 worse
+FE@6, hybrid against embedding, 50 candidates: +0.035 [-0.012, +0.088], 4 questions better, 1 worse
+nDCG@10, hybrid 40 against hybrid 30: +0.014 [-0.004, +0.036], 4 questions better, 4 worse
+nDCG@10, hybrid 50 against hybrid 30: +0.020 [-0.002, +0.045], 6 questions better, 6 worse
+nDCG@10, hybrid 30 with rewriting against the report's D: +0.119 [+0.065, +0.178], 27 questions better, 11 worse
+FE, hybrid 30 with rewriting and 6 passages against the report's D: +0.165 [+0.092, +0.250], 14 questions better, 0 worse
+
+Input tokens of one question (rewriting call and answer call), at 2.4 characters a token, passages not cut:
+  instructions: rewriting 448, answer 565
+  embedding 30, rewriting, 5 passages: median 5164, longest 5718, over 7000: 0 of 100
+  embedding 30, rewriting, 6 passages: median 5979, longest 6665, over 7000: 0 of 100
+  embedding 30, rewriting, 7 passages: median 6805, longest 7608, over 7000: 24 of 100
+  embedding 30, rewriting, 10 passages: median 9283, longest 10348, over 7000: 99 of 100
+  hybrid 30, rewriting, 5 passages: median 5182, longest 5842, over 7000: 0 of 100
+  hybrid 30, rewriting, 6 passages: median 5987, longest 6783, over 7000: 0 of 100
+  hybrid 30, rewriting, 7 passages: median 6812, longest 7691, over 7000: 24 of 100
+  hybrid 30, rewriting, 10 passages: median 9268, longest 10357, over 7000: 97 of 100

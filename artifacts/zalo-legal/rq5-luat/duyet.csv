@@ -99,3 +99,75 @@ Q097,An,ok,,
 Q098,An,ok,,
 Q099,An,ok,,
 Q100,An,ok,,
+Q001,Lê Trọng Nhân,ok,,
+Q002,Lê Trọng Nhân,ok,,
+Q003,Lê Trọng Nhân,ok,,
+Q004,Lê Trọng Nhân,ok,,
+Q005,Lê Trọng Nhân,ok,,
+Q006,Lê Trọng Nhân,ok,,
+Q007,Lê Trọng Nhân,ok,,
+Q008,Lê Trọng Nhân,ok,,
+Q009,Lê Trọng Nhân,ok,,
+Q010,Lê Trọng Nhân,ok,,
+Q011,Lê Trọng Nhân,ok,,
+Q012,Lê Trọng Nhân,ok,,
+Q013,Lê Trọng Nhân,ok,,
+Q014,Lê Trọng Nhân,ok,,
+Q015,Lê Trọng Nhân,ok,,
+Q016,Lê Trọng Nhân,ok,,
+Q017,Lê Trọng Nhân,ok,,
+Q018,Lê Trọng Nhân,ok,,
+Q019,Lê Trọng Nhân,ok,,
+Q020,Lê Trọng Nhân,ok,,
+Q021,Lê Trọng Nhân,ok,,
+Q022,Lê Trọng Nhân,ok,,
+Q023,Lê Trọng Nhân,ok,,
+Q024,Lê Trọng Nhân,ok,,
+Q025,Lê Trọng Nhân,ok,,
+Q026,Lê Trọng Nhân,ok,bôi đen thiếu,Kéo dài trích dẫn (nêu rõ báo cáo về Sở Tài chính)
+Q027,Lê Trọng Nhân,ok,bôi đen thêm phần trả lời ...,Kéo dài trích dẫn và đáp án cho đủ 4 nguyên tắc
+Q028,Lê Trọng Nhân,ok,,Rà thêm: Thêm chunk của L032 vào nhãn đúng: tài liệu đó có nguyên văn đoạn này
+Q029,Lê Trọng Nhân,ok,câu này thì đúng nhưng mà retrival được không và llm trả lời được không thì không chắc,Giữ nguyên câu. Thêm chunk của L031 vào nhãn đúng: tài liệu đó có nguyên văn đoạn này
+Q030,Lê Trọng Nhân,ok,,
+Q031,Lê Trọng Nhân,fix,thiếu các giấy tờ nào,"Kéo dài trích dẫn, đáp án ghi rõ các giấy tờ"
+Q032,Lê Trọng Nhân,ok,,
+Q033,Lê Trọng Nhân,ok,,
+Q034,Lê Trọng Nhân,ok,,
+Q035,Lê Trọng Nhân,fix,câu này không nêu rõ cái kỳ họp thứ 8,"Bỏ 'Kỳ họp thứ 8' khỏi câu hỏi, kéo dài trích dẫn"
+Q036,Lê Trọng Nhân,fix,chunk này chưa nêu rõ,Thêm trích dẫn tên Điều 10 (tiêu chuẩn bổ nhiệm). Thêm chunk của L043 vào nhãn đúng: tài liệu đó có nguyên văn đoạn này
+Q037,Lê Trọng Nhân,ok,,Rà thêm: Thêm chunk của L043 vào nhãn đúng: tài liệu đó có nguyên văn đoạn này
+Q038,Lê Trọng Nhân,ok,,
+Q039,Lê Trọng Nhân,ok,,
+Q040,Lê Trọng Nhân,fix,này chắc trả lời đúng nhưng bôi đen thiếu,"Câu hỏi nêu đúng tên nhóm hồ sơ, trích dẫn phủ cả tên nhóm hồ sơ; thêm chunk cùng nội dung của L046"
+Q041,Lê Trọng Nhân,ok,,
+Q042,Lê Trọng Nhân,ok,,
+Q043,Lê Trọng Nhân,ok,,
+Q044,Lê Trọng Nhân,ok,,
+Q045,Lê Trọng Nhân,fix,bôi đen thiếu,"Đã kéo dài sau phiếu của An, không đổi thêm"
+Q046,Lê Trọng Nhân,fix,nguyên chunk không đề cập đến năm 2025,"Bỏ năm 2025 khỏi câu hỏi, kéo dài trích dẫn, bổ sung đáp án"
+Q047,Lê Trọng Nhân,ok,,"Rà thêm: Thêm chunk của L036, L092 vào nhãn đúng: tài liệu đó có nguyên văn đoạn này"
+Q048,Lê Trọng Nhân,ok,,
+Q049,Lê Trọng Nhân,ok,,
+Q050,Lê Trọng Nhân,ok,,
+Q051,Lê Trọng Nhân,fix,bôi đen thiếu,"Đã kéo dài sau phiếu của An, không đổi thêm"
+Q052,Lê Trọng Nhân,ok,oke cái evidence oke cái cách tìm kiếm nhma có cần phải bôi đen khúc trách nhiệm ... không ta,Kéo dài trích dẫn tới câu nêu trách nhiệm
+Q053,Lê Trọng Nhân,ok,,
+Q054,Lê Trọng Nhân,ok,,
+Q055,Lê Trọng Nhân,fix,bôi đen evidence,Kéo dài trích dẫn tới tên tờ gấp
+Q056,Lê Trọng Nhân,ok,,
+Q057,Lê Trọng Nhân,fix,bôi đen thêm evidence,Kéo dài trích dẫn tới nội dung công văn
+Q058,Lê Trọng Nhân,fix,đáp án thiếu à với bôi đen phần sau chứ hả,"Kéo dài trích dẫn, đáp án nêu nội dung 10 Điều"
+Q059,Lê Trọng Nhân,fix,có cần bôi đen thêm không,Kéo dài trích dẫn tới tên luật
+Q060,Lê Trọng Nhân,fix,bôi đen ko?,Kéo dài trích dẫn tới tên luật
+Q061,Lê Trọng Nhân,fix,bôi đen thêm,Kéo dài trích dẫn
+Q062,Lê Trọng Nhân,fix,cái này có retrival có tìm được không ta ngày cũng đâu khớp mà trong chunk cũng không có thông tin ấy,Thêm trích dẫn 'định hướng tuyên truyền tháng 8 năm 2026' (cùng chunk)
+Q063,Lê Trọng Nhân,ok,,
+Q064,Lê Trọng Nhân,ok,,
+Q065,Lê Trọng Nhân,ok,,
+Q066,Lê Trọng Nhân,ok,,
+Q067,Lê Trọng Nhân,ok,,
+Q068,Lê Trọng Nhân,fix,bôi đen,Kéo dài trích dẫn
+Q069,Lê Trọng Nhân,fix,bôi đen,"Đáp án cũ sai: 2–3 triệu là mức của đất chưa sử dụng. Sửa thành 3–5 triệu, đổi trích dẫn, câu hỏi ghi rõ loại đất và nông thôn"
+Q070,Lê Trọng Nhân,ok,,"Rà thêm: câu hỏi ghi rõ đất chưa sử dụng, nông thôn; kéo dài trích dẫn"
+Q071,Lê Trọng Nhân,ok,,
+Q072,Lê Trọng Nhân,fix,bôi đen,"Đã kéo dài sau phiếu của An, không đổi thêm"

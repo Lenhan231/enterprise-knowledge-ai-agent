@@ -46,7 +46,13 @@ Tài liệu giống thứ một công ty luật hay phòng pháp chế dùng h�
 - `question_styles.csv`: `std` 81, `nodia` (không dấu) 12, `genz` 7; câu không chuẩn có thêm bản chính tả chuẩn.
 - Mỗi tài liệu được hỏi tối đa 2 lần. 95/100 tài liệu có câu hỏi. Bỏ L060, L079, L082, L091 vì chữ trích ra bị lỗi font hoặc không có ý cụ thể để hỏi, và L066 vì lạc miền (thủ tục của Sở KH&CN).
 - `evidence_quote` là nguyên văn trong trang ghi ở cột `pages` (file .doc/.docx tính là trang 1); với câu nhiều trích dẫn, các trích dẫn và số trang cách nhau bằng ` || `. `python3 check_questions.py` kiểm lại toàn bộ trên file gốc (cần `pdftotext` và LibreOffice).
-- Câu hỏi và đáp án do Claude (AI) soạn từ văn bản thật. **Một người duyệt** (Quốc An, 30/12/2026) trên trang duyệt: 90 câu Đạt, 10 câu Cần sửa, 0 câu Loại. Kết quả từng câu: [`duyet.csv`](duyet.csv). Ngày 31/12 Claude sửa 10 câu đó theo góp ý (8 câu kéo dài trích dẫn cho đủ ý đáp án, 2 câu ghi rõ kế hoạch/danh mục nào); 10 câu sửa chưa được duyệt lại.
+- Câu hỏi và đáp án do Claude (AI) soạn từ văn bản thật. **Hai người duyệt**, kết quả từng câu ở [`duyet.csv`](duyet.csv):
+  - Quốc An, đủ 100 câu (30/12/2026): 90 Đạt, 10 Cần sửa, 0 Loại.
+  - Lê Trọng Nhân, **chỉ Q001–Q072** (31/12/2026, trên bản câu hỏi trước khi sửa theo An): 55 Đạt (4 câu có góp ý), 17 Cần sửa, 0 Loại. Q073–Q100 chỉ có An duyệt.
+- Ngày 31/12 Claude sửa theo cả hai phiếu; các câu sửa chưa được duyệt lại. Phần lớn là kéo dài trích dẫn cho đủ ý. Đáng chú ý:
+  - **Q069 sai đáp án:** ghi 2–3 triệu (mức của đất chưa sử dụng), đúng là 3–5 triệu cho đất nông nghiệp.
+  - Đổi lời câu hỏi: Q026, Q032 (sau phiếu An); Q035, Q040, Q046, Q069 (sau phiếu Nhân); Q070 (Claude rà thêm, câu cũ không nói loại đất).
+  - Q028, Q029, Q036, Q037, Q047: tài liệu khác trong bộ có nguyên văn đoạn trả lời, nên chunk ở đó cũng được tính là đúng (danh sách `SAME` trong `chunk_upload.py`). Q040 cũng vậy với L046.
 - Ngày 31/12 thêm quyền xem cho 34 tài liệu (cột `roles`) để người hỏi của mọi câu đều được xem tài liệu của câu đó, vì bộ này không có câu RBAC. `check_questions.py` kiểm điều này.
 
 ## Chunk và evidence
@@ -54,8 +60,8 @@ Tài liệu giống thứ một công ty luật hay phòng pháp chế dùng h�
 - **Đọc file bằng đúng bước parse của luồng upload** trên `main` (`bd9dde3f`): [`parse_upload.py`](parse_upload.py) gọi thẳng các hàm mà `main` gọi khi upload (Docling, PP-DocLayout-M, TableFormer; trang không có lớp chữ thì VietOCR). [`kaggle_parse.py`](kaggle_parse.py) dựng môi trường theo `docker/Dockerfile.document-processing` bản CPU. Đủ 100/100 file, 2.534 trang PDF (69 trang phải OCR) và 4 file Word; từng file: [`results/upload/parse-log.jsonl`](results/upload/parse-log.jsonl).
 - **Khác RQ5:** RQ5 upload qua API web rồi lưu vào database. Ở đây bỏ web và database, chỉ chạy bước đọc file, `ChunkingProcessor` và `build_embedding_chunks`.
 - [`chunk_upload.py`](chunk_upload.py) cắt chunk (512 token tính cả `passage: `, gối 256) và ghép trích dẫn vào chunk. Ra **6.744 chunk** (SHA-256 `8ec7f1ce12c0…`). [`chunks-512-256-upload.jsonl`](chunks-512-256-upload.jsonl) trong repo chỉ giữ 5.340 chunk của 66 văn bản nhà nước; muốn đủ thì chạy `lay_file.py`, `parse_upload.py` rồi `chunk_upload.py`.
-- [`evidence-upload.json`](evidence-upload.json): 119 trích dẫn, 110 cái khớp nguyên văn từng từ. 9 cái còn lại (Q020, Q021, Q032, Q040, Q048, Q049, Q058, Q087 hai chỗ) bị xen tên cột của bảng hoặc mất vài chữ, đã xem tay; Q048 phải chỉ định chunk vì dòng "Cấp lại thẻ" cũng khớp gần đúng.
-- Bản chunk đầu đọc bằng `pdftotext`: [`make_chunks.py`](make_chunks.py), [`make_evidence.py`](make_evidence.py), [`evidence.json`](evidence.json), [`chunks-512-256-pdftotext.jsonl`](chunks-512-256-pdftotext.jsonl) (5.216 chunk, trong repo giữ 3.862).
+- [`evidence-upload.json`](evidence-upload.json): 121 trích dẫn, 113 cái khớp nguyên văn từng từ. 8 cái còn lại (Q020, Q021, Q032, Q040, Q048, Q049, Q087 hai chỗ) bị xen tên cột của bảng hoặc mất vài chữ, đã xem tay; Q040 và Q048 phải chỉ định chunk (lý do ghi trong `chunk_upload.py`).
+- Bản chunk đầu đọc bằng `pdftotext`: [`make_chunks.py`](make_chunks.py), [`make_evidence.py`](make_evidence.py), [`evidence.json`](evidence.json), [`chunks-512-256-pdftotext.jsonl`](chunks-512-256-pdftotext.jsonl) (5.216 chunk, trong repo giữ 3.862). `evidence.json` theo bộ câu trước khi sửa theo phiếu của Nhân.
 
 ## Kết quả phần 1: 7 cấu hình như RQ5 (31/12/2026)
 
@@ -63,23 +69,27 @@ Tài liệu giống thứ một công ty luật hay phòng pháp chế dùng h�
 
 | Mã | nDCG@10 | FE@5 | hit@1 | recall@30 | Median ms/câu (T4) | RQ5 (doanh nghiệp), nDCG@10 |
 |---|---|---|---|---|---|---|
-| B | 0.596 | 0.70 | 0.54 | 0.729 | 1026 | 0.736 |
-| E | 0.592 | 0.68 | 0.53 | 0.707 | 1014 | 0.664 |
-| C | 0.586 | 0.72 | 0.49 | 0.729 | 347 | 0.698 |
-| D | 0.586 | 0.70 | 0.48 | 0.707 | 328 | 0.621 |
-| S0 | 0.543 | 0.64 | 0.45 | 0.700 | 329 | 0.599 |
-| F | 0.483 | 0.59 | 0.40 | 0.729 | 37 | 0.526 |
-| G | 0.415 | 0.57 | 0.28 | 0.707 | 23 | 0.453 |
+| B | 0.626 | 0.72 | 0.59 | 0.736 | 1092 | 0.736 |
+| E | 0.616 | 0.68 | 0.58 | 0.713 | 1070 | 0.664 |
+| C | 0.611 | 0.73 | 0.53 | 0.736 | 340 | 0.698 |
+| D | 0.606 | 0.70 | 0.52 | 0.713 | 321 | 0.621 |
+| S0 | 0.558 | 0.64 | 0.47 | 0.708 | 324 | 0.599 |
+| F | 0.500 | 0.63 | 0.41 | 0.736 | 35 | 0.526 |
+| G | 0.426 | 0.58 | 0.30 | 0.713 | 21 | 0.453 |
 
 Hiệu nDCG@10 (CI 95%):
 
-- **D − S0** (so sánh chính của RQ5): +0.042 [−0.026; 0.109]. Như RQ5 (+0.023), chưa xác nhận được D hơn S0.
-- **Bốn cấu hình fine-tune có rerank chưa phân biệt được:** B − C +0.010 [−0.018; 0.038], C − D +0.001 [−0.041; 0.042], B − D +0.010 [−0.039; 0.061], B − E +0.004 [−0.041; 0.051], E − D +0.006 [−0.022; 0.034]. So với S0, CI của cả B (+0.053), E (+0.048) và C (+0.043) đều chứa 0.
-- **Reranker giúp rõ:** C − F +0.104 [0.052; 0.155], B − F +0.113 [0.064; 0.160], D − G +0.171 [0.114; 0.229], E − G +0.177 [0.116; 0.238]. F − G +0.068 [−0.000; 0.138].
-- **Câu viết kiểu chat (19 câu không dấu/genz) gần như hỏng ở mọi cấu hình:** nDCG@10 0.11–0.21, so với 0.48–0.70 ở 81 câu viết chuẩn. Phần này chưa thử rewrite.
-- Theo loại câu (nDCG@10 của B / D): fact 0.589 / 0.587, table 0.562 / 0.496, procedure 0.678 / 0.770, multi 0.575 / 0.493.
+- **D − S0** (so sánh chính của RQ5): +0.048 [−0.023; 0.118]. Như RQ5 (+0.023), chưa xác nhận được D hơn S0.
+- **Bốn cấu hình fine-tune có rerank chưa phân biệt được:** B − C +0.015 [−0.014; 0.044], C − D +0.005 [−0.038; 0.048], B − D +0.020 [−0.030; 0.070], B − E +0.010 [−0.035; 0.056], E − D +0.010 [−0.019; 0.039]. So với S0, CI của cả B (+0.068), E (+0.058) và C (+0.053) đều chứa 0.
+- **Reranker giúp rõ:** C − F +0.111 [0.057; 0.165], B − F +0.125 [0.075; 0.175], D − G +0.180 [0.122; 0.238], E − G +0.190 [0.127; 0.253]. Không rerank thì aiteam hơn RQ2: F − G +0.074 [0.007; 0.143].
+- **Câu viết kiểu chat (19 câu không dấu/genz) gần như hỏng ở mọi cấu hình:** nDCG@10 0.13–0.22, so với 0.49–0.73 ở 81 câu viết chuẩn. Phần này chưa thử rewrite.
+- Theo loại câu (nDCG@10 của B / D): fact 0.612 / 0.598, table 0.627 / 0.553, procedure 0.728 / 0.805, multi 0.575 / 0.493.
+
+**Số đã đổi so với lượt trước cùng ngày** (commit `92fce01d`: B 0.596, E 0.592, C 0.586, D 0.586, S0 0.543, F 0.483, G 0.415). Điểm tăng 0.01–0.03 là do sửa câu hỏi và nhãn sau phiếu của Nhân, không phải do mô hình; chunk và mô hình giữ nguyên, thứ hạng chỉ đổi ở 5 câu đổi lời (Q035, Q040, Q046, Q069, Q070). Các câu này được sửa sau khi đã có lượt chấm trước. Kết luận chính không đổi; riêng F − G trước có CI chạm 0, nay vừa qua 0.
 
 ### Đối chiếu: đọc file bằng `pdftotext`
+
+Bảng này so trên **bộ câu trước khi sửa theo phiếu của Nhân** (cả hai dòng, số ở commit `92fce01d`), không so với bảng chính ở trên.
 
 | | S0 | G | D | E | F | C | B |
 |---|---|---|---|---|---|---|---|
@@ -89,7 +99,7 @@ Hiệu nDCG@10 (CI 95%):
 
 Điểm qua luồng upload thấp hơn ở cả 7 cấu hình, nhưng CI của mọi hiệu đều chứa 0. Trích dẫn của câu hỏi lấy từ bản chữ `pdftotext`, nên phép so này hơi thiên về `pdftotext`. Hai kết luận chính (reranker giúp rõ, D chưa chắc hơn S0) giữ nguyên. Ở lượt `pdftotext`, B và E hơn S0 với CI không chứa 0; qua luồng upload thì không còn.
 
-Giới hạn: câu hỏi do AI soạn, một người duyệt; 10 câu sửa theo góp ý chưa được duyệt lại; không chạy rewrite, CPU, VPS hay phần 3 (câu trả lời LLM). Số đầy đủ: [`results/upload/scores.json`](results/upload/scores.json), [`results/upload/pairs.json`](results/upload/pairs.json), thứ hạng từng câu: [`results/upload/t4/`](results/upload/t4/). Lượt `pdftotext`: [`results/scores.json`](results/scores.json), [`results/pairs.json`](results/pairs.json), [`results/t4/`](results/t4/), script [`kaggle_run.py`](kaggle_run.py).
+Giới hạn: câu hỏi do AI soạn; An duyệt đủ 100 câu, Nhân duyệt Q001–Q072; các câu sửa theo góp ý chưa được duyệt lại; không chạy rewrite, CPU, VPS hay phần 3 (câu trả lời LLM). Số đầy đủ: [`results/upload/scores.json`](results/upload/scores.json), [`results/upload/pairs.json`](results/upload/pairs.json), thứ hạng từng câu: [`results/upload/t4/`](results/upload/t4/). Lượt `pdftotext`: [`results/scores.json`](results/scores.json), [`results/pairs.json`](results/pairs.json), [`results/t4/`](results/t4/), script [`kaggle_run.py`](kaggle_run.py).
 
 ## Lấy từ đâu
 
@@ -121,5 +131,5 @@ Giới hạn: câu hỏi do AI soạn, một người duyệt; 10 câu sửa the
 - **Không có PPTX, XLSX, ảnh.** File thật trong miền luật trên trang nhà nước gần như toàn PDF. Khác RQ5, bộ này không chuyển định dạng và không tạo bản scan giả.
 - **Không có tài liệu nội bộ của công ty luật thật.** Tài liệu nội bộ của công ty luật không công khai, và bài trên web công ty luật (Dương Gia, Minh Khuê...) có bản quyền nên không đưa vào. Thư Viện Pháp Luật và LuatVietnam cấm thu thập tự động nên không dùng.
 - **Các trang trung ương của Bộ Tư pháp** (moj.gov.vn, pbgdpl, tgpl, vbpl) bắt xác minh trình duyệt với máy cloud, nên không lấy được từ đó. Phần lớn file là của Sở Tư pháp các tỉnh, nhiều nhất là Tuyên Quang, Lai Châu, Hà Tĩnh.
-- **Văn bản có thể đã hết hiệu lực** (một số từ 2020-2023). Không dùng làm căn cứ pháp lý.
+- **Văn bản có thể đã hết hiệu lực** (một số từ 2020-2023, ví dụ tờ gấp mức phạt đất đai của Q069, Q070 theo Nghị định 91/2019, đã được Nghị định 123/2024 thay từ 4/10/2024). Đáp án là theo tài liệu trong bộ. Không dùng làm căn cứ pháp lý.
 - Có cặp gần trùng nội dung: Thông tư 05/2025/TT-BTP bản gốc và văn bản hợp nhất của nó. Giữ cả hai vì công ty luật cũng lưu như vậy.

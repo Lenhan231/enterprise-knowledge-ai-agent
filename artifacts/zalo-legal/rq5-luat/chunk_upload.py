@@ -35,7 +35,10 @@ by_doc = collections.defaultdict(list)
 for r in rows:
     by_doc[r["doc_id"]].append((r["chunk_id"], words(r["text"]), r["text"]))
 # Khớp gần đúng nhận nhầm dòng "Cấp lại thẻ" (cùng 07 ngày); xem tay: câu hỏi về cấp mới
-PIN = {"Q048": [["L057-000"]]}
+# Q040: L046 (thông tư gốc của văn bản hợp nhất L045) có cùng dòng, bảng tách cột khác nên không khớp nguyên văn; xem tay
+PIN = {"Q040": [["L045-010", "L046-000"]], "Q048": [["L057-000"]]}
+# Tài liệu khác trong bộ có nguyên văn trích dẫn và cũng trả lời đúng câu hỏi (xem tay): chunk ở đó cũng là đúng
+SAME = {"Q028": ["L032"], "Q029": ["L031"], "Q036": ["L043"], "Q037": ["L043"], "Q047": ["L036", "L092"]}
 ev, fuzzy = {}, 0
 for q in csv.DictReader(open(f"{args.here}/questions.csv", encoding="utf-8")):
     docs, quotes = q["doc_ids"].split(";"), q["evidence_quote"].split(" || ")
@@ -48,7 +51,9 @@ for q in csv.DictReader(open(f"{args.here}/questions.csv", encoding="utf-8")):
             best = max(s for s, _, _ in scores)
             hit = [i for s, i, _ in scores if s >= best - 1e-9]; fuzzy += 1
             print(f"\n{q['question_id']} {doc} {best:.2f} {hit}\n  Q: {quote[:400]}")
-        ev[q["question_id"]].append(sorted(hit))
+        same = [i for d in SAME.get(q["question_id"], []) for i, t, _ in by_doc[d] if key in " " + " ".join(t) + " "]
+        assert bool(same) == (q["question_id"] in SAME), q["question_id"]
+        ev[q["question_id"]].append(sorted(hit + same))
 ev.update(PIN)
 json.dump(ev, open(args.evidence, "w"), indent=0)
 print(f"\n{len(rows)} chunk; {sum(map(len, ev.values()))} trích dẫn, {fuzzy} không khớp nguyên văn; {sum(len(x) for v in ev.values() for x in v)} cặp trích dẫn–chunk")

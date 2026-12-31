@@ -2,7 +2,7 @@
  "key": {
   "chunks": "8ec7f1ce12c0b58b37ccf9ea85da0d5316652dc0faead0ea500fb6a0bd2d5a70",
   "documents": "25c1291daf59e53a6e89080a05452203ba4fee0eccf4a7e70c3f1d6c0d2a4403",
-  "questions": "2e4203aa3411295c30b102865f35f685d11566b2840ece85ea4b2a03719e3d06",
+  "questions": "90ac5c4e44b8bb86b6ff470fc59c2bf5ef5b81f5334e6a460fb178a48c909766",
   "config": "D",
   "device": "cuda",
   "limit": null,
@@ -19,27 +19,27 @@
  "index": {
   "chunks": 6744,
   "dim": 384,
-  "encode_s": 33.7,
+  "encode_s": 34.7,
   "index_fp16_mb": 4.94,
   "peak_gpu_mb_encode": 312
  },
  "params_m": 235.3,
  "time": {
   "total": {
-   "median_ms": 328.1,
-   "p95_ms": 346.2
+   "median_ms": 321.0,
+   "p95_ms": 338.4
   },
   "embed": {
-   "median_ms": 14.8,
-   "p95_ms": 16.0
+   "median_ms": 14.4,
+   "p95_ms": 15.5
   },
   "search": {
-   "median_ms": 8.2,
-   "p95_ms": 8.8
+   "median_ms": 7.9,
+   "p95_ms": 8.5
   },
   "rerank": {
-   "median_ms": 303.7,
-   "p95_ms": 322.5
+   "median_ms": 297.6,
+   "p95_ms": 315.1
   }
  },
  "pairs_per_question": 60.0,

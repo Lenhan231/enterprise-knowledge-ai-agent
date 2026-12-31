@@ -209,7 +209,7 @@ Ghi chú 25/12/2026: ba ô đầu chưa từng được đánh dấu. Nội dung
 
 ## Phép thử thêm: BM25, số candidates và số đoạn cho LLM (31/12/2026)
 
-**Thăm dò:** làm sau khi đã xem điểm phần 1 và 2, trên cùng 85 câu. Chỉ đo cặp D, trên GPU máy nhà. Không đo câu trả lời của LLM, không đo CPU. Ứng dụng chưa tìm theo cách này.
+Làm sau khi đã xem điểm phần 1 và 2, trên cùng 85 câu. Chỉ đo cặp D: điểm trên GPU máy nhà, thời gian trên GPU máy nhà và CPU VPS. Không đo câu trả lời của LLM. Ứng dụng chưa tìm theo cách này.
 
 | Candidates, có rewrite | Chỉ embedding: nDCG@10, câu đủ bằng chứng trong 6 đoạn | BM25 + embedding |
 |---|---|---|
@@ -220,6 +220,7 @@ Ghi chú 25/12/2026: ba ô đầu chưa từng được đánh dấu. Nội dung
 - **Cách trộn, chốt trước khi xem điểm:** 100 chunk đầu của embedding và 100 chunk đầu của BM25 (k1 1.2, b 0.75), RRF k = 60, hai bên ngang nhau. Rerank như cũ.
 - **Vì sao 6 đoạn:** một lần viết lại câu hỏi cộng một lần trả lời phải dưới 7.000 token input, mức mà gói miễn phí của Groq từng từ chối (ghi trong `rag_service.py` của `main`). Ước tính 2.4 ký tự mỗi token: 6 đoạn thì cả 100 câu đều vừa, 7 đoạn thì 24 câu vượt.
 - **Điểm, khoảng tin cậy, số token:** [`results/candidates/scores.txt`](results/candidates/scores.txt). Thời gian của hai lượt "embedding 30" trong đó là của ngày 23/12; đo lại ngày 31/12 thì là 254 ms (không rewrite) và 281 ms (có rewrite), nên hãy so 302 ms của hybrid với 281 ms.
+- **Trên CPU VPS**, 10 câu có rewrite, 30 candidates, hai lượt chạy liền nhau: chỉ embedding 10.1 s, thêm BM25 9.8 s (median, chưa gồm lệnh gọi rewrite). BM25 thêm khoảng 0.1 s; phần chênh còn lại là dao động của reranker. Script: [`run/vps-candidates.sh`](run/vps-candidates.sh).
 - **Chạy lại:** [`run_candidates.py`](run_candidates.py) (cần GPU và model), rồi [`score_candidates.py`](score_candidates.py) (không cần GPU).
 
 ## Code và kết quả đã lưu

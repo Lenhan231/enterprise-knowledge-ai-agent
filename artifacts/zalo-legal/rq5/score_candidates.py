@@ -79,3 +79,11 @@ for name in (rewrite, hybrid):
                  + len(answer_prompt(DEFAULT_INSTRUCTION, "\n\n".join(block(i, chunks[c]) for i, c in enumerate(ranked[name][q][:k], 1)),
                                      "\n".join(r["queries"])))) / CHARS_PER_TOKEN for q, r in runs[name].items()]
         print(f"  {name}, {k} passages: median {st.median(size):.0f}, longest {max(size):.0f}, over {LIMIT}: {sum(s > LIMIT for s in size)} of {len(size)}")
+
+print("\nVPS CPU, ten questions, 30 candidates, rewriting, median ms (the rewriting call is not included):")
+for kind, name in (("embedding", rewrite), ("hybrid", hybrid)):
+    rows = [json.loads(line) for line in open(HERE / f"results/candidates/vps-{kind}-30-rewrite/D-cpu.jsonl", encoding="utf-8")]
+    ms, middle = [r["ms"] for r in rows], lambda f: st.median(map(f, ms))
+    same = sum({c for c, _ in r["ranked"][:6]} == set(ranked[name][r["question_id"]][:6]) for r in rows)
+    print(f"  {kind}: total {middle(lambda m: m['total']):.0f}, reranking {middle(lambda m: m['rerank']):.0f}, search without the two models "
+          f"{middle(lambda m: m['total'] - m['embed'] - m['rerank']):.0f}; same first six passages as on the GPU: {same} of {len(rows)}")

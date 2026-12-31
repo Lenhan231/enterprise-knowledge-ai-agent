@@ -37,3 +37,7 @@ Input tokens of one question (rewriting call and answer call), at 2.4 characters
   hybrid 30, rewriting, 6 passages: median 5987, longest 6783, over 7000: 0 of 100
   hybrid 30, rewriting, 7 passages: median 6812, longest 7691, over 7000: 24 of 100
   hybrid 30, rewriting, 10 passages: median 9268, longest 10357, over 7000: 97 of 100
+
+VPS CPU, ten questions, 30 candidates, rewriting, median ms (the rewriting call is not included):
+  embedding: total 10093, reranking 9955, search without the two models 10; same first six passages as on the GPU: 10 of 10
+  hybrid: total 9793, reranking 9445, search without the two models 151; same first six passages as on the GPU: 10 of 10

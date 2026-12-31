@@ -633,6 +633,18 @@
                 <div class="ss-range"><span data-min></span><span>default <b data-default></b></span><span data-max></span></div>
                 <p>Sent to the reranker. Lower is faster.</p>
               </div>
+              <div class="ss-card" data-view="find">
+                <div class="ss-top"><label for="ss-hybrid">Hybrid search</label><span class="ss-when">BM25 + embedding</span></div>
+                <label class="rewrite-switch"><input id="ss-hybrid" name="hybrid" type="checkbox" role="switch" class="chunk-switch"> <span id="hybrid-state">Off</span></label>
+                <p>On: BM25 also searches for the words of the question, and the two lists are joined by rank. Off: embedding only.</p>
+              </div>
+              <div class="ss-card" data-view="find">
+                <div class="ss-top"><label for="ss-bm25_share">Hybrid weight</label><span class="ss-when">BM25 share</span></div>
+                <output class="ss-value" for="ss-bm25_share"></output>
+                <input id="ss-bm25_share" name="bm25_share" type="range" step="1">
+                <div class="ss-range"><span data-min></span><span>default <b data-default></b></span><span data-max></span></div>
+                <p><b id="hybrid-shares"></b><br>How much each list counts when they are joined. Used only while hybrid search is on.</p>
+              </div>
               <div class="ss-card" data-view="rank">
                 <div class="ss-top"><label for="reranker-model">Reranker model</label><span class="ss-when">saved on change</span></div>
                 <select id="reranker-model" class="ss-field"></select>
@@ -836,7 +848,7 @@
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.4/dist/katex.min.js" integrity="sha384-thazbaCpP+I6tVPDyFZFqjnu9Pqd1h2QBusTc8yYsmRgA5X1x4igiZRq5vt5BxU5" crossorigin="anonymous" defer></script>
-  <script src="/static/app.js?v=glossary-20261228" defer></script>
+  <script src="/static/app.js?v=hybrid-20261231" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

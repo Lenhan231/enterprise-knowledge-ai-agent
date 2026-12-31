@@ -1928,11 +1928,14 @@ let searchSettingDefaults = {};
 let savedSearchSettings = {};
 const settingForms = ["#search-settings", "#index-settings"].map((selector) => $(selector));
 const settingInput = (name) => $(`#ss-${name}`);
+const settingValue = (input) => (input.type === "checkbox" ? input.checked : Number(input.value));
+const hybridShares = (bm25) => `BM25 ${bm25}% / Embedding ${100 - bm25}%`;
 
 function showSearchSettings(values) {
   Object.entries(values).forEach(([name, value]) => {
-    settingInput(name).value = value;
-    settingInput(name).dispatchEvent(new Event("input", { bubbles: true }));
+    const input = settingInput(name);
+    input[input.type === "checkbox" ? "checked" : "value"] = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 
@@ -1946,10 +1949,19 @@ function fillSlider(input) {
 }
 
 settingForms.forEach((form) => form.addEventListener("input", (event) => {
+  if (event.target.name === "hybrid") {
+    $("#hybrid-state").textContent = event.target.checked ? "On" : "Off";
+    settingInput("bm25_share").disabled = !event.target.checked;
+    settingInput("bm25_share").closest(".ss-card").classList.toggle("is-unused", !event.target.checked);
+  }
   if (event.target.type !== "range") return;
   fillSlider(event.target);
   const off = event.target.name === "rerank_top" && event.target.value === "0";
   event.target.closest(".ss-card").querySelector("output").textContent = off ? "Off" : event.target.value;
+  if (event.target.name === "bm25_share") {
+    $('output[for="ss-bm25_share"]').textContent += "%";
+    $("#hybrid-shares").textContent = hybridShares(event.target.value);
+  }
   if (form.id === "index-settings") showChunking();
   // Only the settings the current mode uses stay lit.
   const reranking = $("#search-settings").elements.rerank_top.value !== "0";
@@ -1989,7 +2001,7 @@ settingForms.forEach((form) => {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     // The server saves all values at once; the other form's unsaved edits stay out.
-    const values = { ...savedSearchSettings, ...Object.fromEntries(names().map((name) => [name, Number(form.elements[name].value)])) };
+    const values = { ...savedSearchSettings, ...Object.fromEntries(names().map((name) => [name, settingValue(form.elements[name])])) };
     if (form.id === "index-settings") return void rechunk(values);
     try {
       await api("/api/admin/search-settings", { method: "PUT", body: JSON.stringify(values) });
@@ -2015,7 +2027,7 @@ let vectorTimer = 0;
 let vectorChanged = false; // a run has finished since this page was opened
 
 function showPipeline() {
-  const { chunk_size, chunk_overlap, embedding_top, rerank_top, direct_top } = savedSearchSettings;
+  const { chunk_size, chunk_overlap, embedding_top, rerank_top, direct_top, hybrid } = savedSearchSettings;
   const jobShare = () => `${Math.floor(100 * job.done / (job.total || 1))}%`;
   const reranking = rerank_top !== 0;
   const { job, total, model, models } = vectorData || {};
@@ -2034,7 +2046,7 @@ function showPipeline() {
       : vectorData && `${vectorChanged ? (job.chunks ? `✓ ${formatNumber(total)} chunks` : "✓ Re-embedded") : `${formatNumber(total)} chunks`}\n${modelName}`,
     keys: pipelineKeys,
     rewrite: `${pipelineRewrite ? "On" : "Split only"}\n${pipelineRewriteModel}`.trim(),
-    find: chunk_size && `top ${reranking ? embedding_top : direct_top}\n${modelName}`.trim(),
+    find: chunk_size && `top ${reranking ? embedding_top : direct_top}${hybrid ? ", hybrid" : ""}\n${modelName}`.trim(),
     rank: chunk_size && (reranking ? `keeps ${rerank_top}\n${$("#reranker-model").selectedOptions[0]?.textContent.replace("distilled (RQ3)", "RQ3") || ""}`.trim() : "Off"),
     rules: instruction && `~${formatNumber(estimateTokens(instruction))} tokens`,
     model: ($("#answer-model").value || defaultAnswerModel).split("/").pop(),
@@ -2357,7 +2369,8 @@ function trialDetails(name) {
   return searches.map((search) => {
     const title = searches.length > 1 ? `<h4>${escapeHtml(search.query)}</h4>` : "";
     if (name === "find") {
-      return `${title}<p class="try-vector">The question as a vector <code>[ ${search.vector.join(", ")}, … ]</code></p><ol class="try-passages">${search.passages.map((passage, index) => row(index + 1, passage, `similarity ${passage.similarity.toFixed(3)}`, `<span class="try-bar"><i style="width:${Math.max(0, Math.min(100, passage.similarity * 100))}%"></i></span>`)).join("")}</ol>`;
+      const joined = search.bm25_share ? `<p class="try-hint">Hybrid search: ${hybridShares(search.bm25_share)}. The two lists are joined by rank, so the order does not follow the similarity.</p>` : "";
+      return `${title}${joined}<p class="try-vector">The question as a vector <code>[ ${search.vector.join(", ")}, … ]</code></p><ol class="try-passages">${search.passages.map((passage, index) => row(index + 1, passage, `similarity ${passage.similarity.toFixed(3)}`, `<span class="try-bar"><i style="width:${Math.max(0, Math.min(100, passage.similarity * 100))}%"></i></span>`)).join("")}</ol>`;
     }
     const scored = search.passages.filter((passage) => passage.score !== null);
     const after = [...scored].sort((a, b) => b.score - a.score);
@@ -2374,7 +2387,7 @@ function hasUnsavedConfig() {
   const box = $("#answer-instruction-text");
   const rewrite = $("#rewrite-instruction");
   return box.value !== box.defaultValue || rewrite.value !== rewrite.defaultValue || $("#groq-key-value").value !== ""
-    || Object.entries(savedSearchSettings).some(([name, value]) => Number(settingInput(name).value) !== value && !(name.startsWith("chunk_") && vectorData?.job.running));
+    || Object.entries(savedSearchSettings).some(([name, value]) => settingValue(settingInput(name)) !== value && !(name.startsWith("chunk_") && vectorData?.job.running));
 }
 
 function closeConfig() {

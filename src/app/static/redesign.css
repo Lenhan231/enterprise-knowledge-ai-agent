@@ -1288,3 +1288,17 @@
 :root .citation-details dt{color:var(--faint)}
 :root .citation-details dd{margin:0}
 :root .general-chat-note[hidden]{display:none}
+:root .context-meter{position:relative;flex:none}
+:root .general-chat-composer #context-ring{display:grid;place-items:center;width:38px;height:38px;min-height:0;padding:0;border:0;border-radius:999px;background:transparent;box-shadow:none;cursor:pointer}
+:root .general-chat-composer #context-ring:hover,:root .general-chat-composer #context-ring:focus-visible{background:var(--surface-2)}
+:root .general-chat-composer #context-ring svg{width:22px;height:22px;transform:rotate(-90deg)}
+:root #context-ring circle{fill:none;stroke:var(--line);stroke-width:2.6}
+:root #context-ring #context-arc{stroke:var(--accent);transition:stroke-dasharray .3s ease}
+:root #context-ring.is-high #context-arc{stroke:var(--warn-ink)}
+:root .context-card{position:absolute;right:-46px;bottom:calc(100% + 10px);z-index:30;width:290px;max-width:calc(100vw - 48px);padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.14);font-size:13px;visibility:hidden;opacity:0;transition:opacity .15s ease}
+:root .context-meter:hover .context-card,:root .context-meter:focus-within .context-card{visibility:visible;opacity:1}
+:root .context-card p{margin:8px 0 0;color:var(--muted);font-size:12.5px;line-height:1.4}
+:root .context-card-head{display:flex;align-items:baseline;gap:8px}
+:root .context-card-head span{margin-left:auto;color:var(--muted)}
+:root .context-bar{height:6px;margin-top:10px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+:root .context-bar i{display:block;height:100%;background:var(--accent)}

@@ -13,6 +13,7 @@ from openai import APIError
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from core.database import search_settings
+from core.llm import usage_log
 from core.llm.groq_provider import GroqProvider
 from core.agents.knowledge.named_documents import named_documents
 from core.agents.knowledge.claim_verification import VerificationOutcome, VERIFICATION_UNAVAILABLE_ANSWER, is_source_gap_answer, verify_answer
@@ -120,6 +121,7 @@ class RAGResult(BaseModel):
     searched_question: str | None = None  # the question spelled out, for the next turn to refer to
     prompt_sha256: str | None = None
     verification: VerificationOutcome | None = None
+    context_usage: dict | None = None  # tokens of the answer prompt and its limit, for the chat's context ring
     withheld_draft: str | None = None  # the generated answer that was not shown; returned only to agents:diagnostics
 
 
@@ -129,6 +131,11 @@ def _context_limit() -> int:
         return MAX_CONTEXT_CHARS
     # The saved limit covers the instruction too; the documents always keep some room.
     return max(1200, int(tokens * search_settings.CHARS_PER_TOKEN) - len(search_settings.instruction()))
+
+
+def _context_limit_tokens() -> int:
+    """The same limit in tokens, with the instruction counted in, as the provider counts the prompt."""
+    return round((_context_limit() + len(search_settings.instruction())) / search_settings.CHARS_PER_TOKEN)
 
 
 def _format_contexts(contexts: list[dict]) -> str:
@@ -396,6 +403,12 @@ class RAGService:
             deadline.reset(token)
 
     def generate_from_contexts(self, question: str, contexts: list[dict], *, verify_claims: bool = False) -> RAGResult:
+        usage: dict = {}
+        result = self._generate_from_contexts(question, contexts, usage, verify_claims=verify_claims)
+        return result.model_copy(update={"context_usage": usage or None})
+
+    def _generate_from_contexts(self, question: str, contexts: list[dict], usage: dict, *,
+                                verify_claims: bool = False) -> RAGResult:
         if not contexts:
             return RAGResult(answer=NO_MATCHING_DOCUMENTS_ANSWER, insufficient_context=True)
 
@@ -412,11 +425,14 @@ class RAGService:
         prompt_sha256 = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         with measure("answer_generation"):
             llm, started = self._answer_llm(), time.monotonic()
+            usage_log.last_input.set(None)
             answer = _normalize_source_citations(llm.generate(prompt, **{key: value for key, value in search_settings.generation().items()
                                                                          if key == "max_output_tokens"}).strip())
             retrieval_log.record_reply(model=getattr(llm, "last_model", None) or getattr(llm, "model_name", None), reply=answer[:20_000],
                                        elapsed_ms=round((time.monotonic() - started) * 1000))
             retrieval_log.trace_model(answer, contexts)
+            if sent := usage_log.last_input.get():
+                usage.update(input_tokens=sent, limit_tokens=_context_limit_tokens())
         # The model sometimes ends a cited partial answer with the stock "not enough" sentence, contradicting it.
         if answer != INSUFFICIENT_ANSWER and answer.endswith(INSUFFICIENT_ANSWER):
             answer = answer[:-len(INSUFFICIENT_ANSWER)].rstrip()

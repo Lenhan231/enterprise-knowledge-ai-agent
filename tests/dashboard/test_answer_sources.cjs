@@ -33,3 +33,12 @@ test('the memory note follows the mode and the 30 minute limit of the server',()
   assert.match(fs.readFileSync('src/core/agents/decision_support/conversation_context.py','utf8'),/ttl=1800/);
   assert.match(fs.readFileSync('src/core/agents/decision_support/orchestrator.py','utf8'),/history\[-2:\]/);
 });
+test('the context ring shows the newest reported token count',()=>{
+  const usage=run('contextUsage'),turn=(input_tokens,more={})=>({result:{metadata:{context_usage:{input_tokens,limit_tokens:8000,...more}}}});
+  assert.equal(usage([]).percent,0);
+  const shown=usage([turn(1000),turn(6160,{session_tokens:9000,session_limit:50000}),{state:'pending'}]);
+  assert.equal(shown.percent,77);
+  assert.match(shown.html,/6\.2k \/ 8k/);
+  assert.match(shown.html,/This chat so far: 9k of 50k tokens/);
+  assert.match(usage([turn(9000)]).html,/width:100%/);
+});

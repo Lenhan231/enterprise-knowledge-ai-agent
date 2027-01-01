@@ -19,6 +19,8 @@ _restore_lock = Lock()
 # The chat session being answered, so its calls are counted together.
 session: ContextVar[tuple | None] = ContextVar("llm_session", default=None)
 _sessions: OrderedDict = OrderedDict()
+# Tokens the newest call of this request sent; None when the provider did not say.
+last_input: ContextVar[int | None] = ContextVar("llm_last_input", default=None)
 
 
 def session_tokens(key) -> int:
@@ -52,6 +54,7 @@ def _restore() -> None:
 
 def record(model: str, usage: dict | None, elapsed_ms: int) -> None:
     sent, received = ((usage or {}).get(name) or 0 for name in ("input_tokens", "output_tokens"))
+    last_input.set(sent or None)
     call = {"at": datetime.now(timezone.utc).isoformat(), "model": model,
             "input_tokens": sent, "output_tokens": received, "elapsed_ms": elapsed_ms}
     monitoring_log.save(uuid.uuid4().hex, "llm_call", call)

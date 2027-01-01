@@ -124,6 +124,17 @@ class GuardrailSettingsTest(unittest.TestCase):
         self.assertIn("bị chặn", result["reply"])
         self.assertEqual(self.client.post("/api/admin/guardrails/check", json={"question": " "}).status_code, 422)
 
+    def test_instruction_is_saved_tried_as_a_draft_and_restored(self):
+        default = self.client.get("/api/admin/guardrails").json()["default_instruction"]
+        saved = self.client.put("/api/admin/guardrails", json={"instruction": "Block questions about salaries."}).json()
+        self.assertEqual((saved["instruction"], saved["enabled"]), ("Block questions about salaries.", True))
+        self.assertEqual(guardrails.policy(), "Block questions about salaries.")
+        with patch.object(guardrails, "_classify", return_value="safe") as model:
+            self.client.post("/api/admin/guardrails/check", json={"question": "xin chào", "instruction": "Draft"})
+        model.assert_called_once_with("xin chào", "Draft")
+        self.assertEqual(self.client.put("/api/admin/guardrails", json={"instruction": ""}).json()["instruction"], default)
+        self.assertEqual(self.client.put("/api/admin/guardrails", json={"instruction": "x" * 4001}).status_code, 422)
+
     def test_only_an_administrator_may_use_it(self):
         self.main.app.dependency_overrides.clear()
         for call in (self.client.get("/api/admin/guardrails"), self.client.put("/api/admin/guardrails", json={"enabled": False}),

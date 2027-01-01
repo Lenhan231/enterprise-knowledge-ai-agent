@@ -2469,7 +2469,8 @@ new ResizeObserver(drawPipelineWires).observe($("#pipeline"));
 function hasUnsavedConfig() {
   const box = $("#answer-instruction-text");
   const rewrite = $("#rewrite-instruction");
-  return box.value !== box.defaultValue || rewrite.value !== rewrite.defaultValue || $("#groq-key-value").value !== ""
+  const guard = $("#guardrail-instruction");
+  return box.value !== box.defaultValue || guard.value !== guard.defaultValue || rewrite.value !== rewrite.defaultValue || $("#groq-key-value").value !== ""
     || Object.entries(savedSearchSettings).some(([name, value]) => settingValue(settingInput(name)) !== value && !(name.startsWith("chunk_") && vectorData?.job.running));
 }
 
@@ -2528,6 +2529,8 @@ configDialog.addEventListener("close", () => {
   showInstructionSize();
   editGroqKey();
   $("#guardrail-text").value = "";
+  $("#guardrail-instruction").value = $("#guardrail-instruction").defaultValue;
+  showGuardrailSize();
   $("#guardrail-result").replaceChildren();
   $("#guardrail-status").textContent = "";
   showPipeline();
@@ -2556,8 +2559,19 @@ $("#reranker-model").addEventListener("change", async (event) => {
   }
 });
 
+function showGuardrailSize() {
+  const box = $("#guardrail-instruction");
+  $("#guardrail-size").textContent = `About ${formatNumber(estimateTokens(box.value))} tokens · ${formatNumber(box.value.length)} / ${formatNumber(box.maxLength)} characters. Sent with every question that no fixed rule has blocked.`;
+}
+
 function showGuardrails(data) {
   guardrails = data;
+  const text = $("#guardrail-instruction");
+  const editing = text.value !== text.defaultValue; // never overwrite text the administrator is still editing
+  text.maxLength = data.max_chars;
+  text.defaultValue = data.instruction;
+  if (!editing) text.value = data.instruction;
+  showGuardrailSize();
   $("#guardrail-enabled").checked = data.enabled;
   $("#guardrail-enabled").disabled = data.locked;
   $("#guardrail-state").textContent = data.locked ? "Off (set on the server)" : data.enabled ? "On" : "Off";
@@ -2587,13 +2601,30 @@ $("#guardrail-enabled").addEventListener("change", async (event) => {
   }
 });
 
+$("#guardrail-instruction").addEventListener("input", showGuardrailSize);
+$("#guardrail-reset").addEventListener("click", () => {
+  $("#guardrail-instruction").value = guardrails?.default_instruction || "";
+  showGuardrailSize();
+});
+$("#guardrail-save").addEventListener("click", async () => {
+  const box = $("#guardrail-instruction");
+  try {
+    const data = await api("/api/admin/guardrails", { method: "PUT", body: JSON.stringify({ instruction: box.value }) });
+    box.value = box.defaultValue = data.instruction;
+    showGuardrails(data);
+    $("#guardrail-status").textContent = "Saved. It applies within 30 seconds.";
+  } catch (error) {
+    $("#guardrail-status").textContent = error.message;
+  }
+});
+
 $("#guardrail-try").addEventListener("submit", async (event) => {
   event.preventDefault();
   const box = $("#guardrail-result");
   $("#guardrail-run").disabled = true;
   box.innerHTML = '<p class="try-hint">Checking…</p>';
   try {
-    const result = await api("/api/admin/guardrails/check", { method: "POST", body: JSON.stringify({ question: $("#guardrail-text").value }) });
+    const result = await api("/api/admin/guardrails/check", { method: "POST", body: JSON.stringify({ question: $("#guardrail-text").value, instruction: $("#guardrail-instruction").value }) });
     const by = { rule: "a fixed rule", model: "the moderation model", unavailable: "" }[result.source];
     const title = result.category ? `Blocked: ${GUARDRAIL_NAMES[result.category]}` : by ? "Allowed" : "Not fully checked";
     const note = by ? `Decided by ${by}${result.elapsed_ms < 50 ? " at once" : ` in ${trialSeconds(result.elapsed_ms)}`}.` : "The moderation model did not answer. Only the fixed rules were checked, so the question would go on.";

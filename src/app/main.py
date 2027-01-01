@@ -2068,7 +2068,9 @@ def write_answer_instruction(body: dict, user: dict = Depends(_require_admin)):
 def _guardrail_state() -> dict:
     from core.agents import guardrails
     model, backup = guardrails.models()
-    return {"enabled": search_settings.guardrails_enabled(), "model": model, "backup_model": backup, "locked": os.getenv("GUARDRAILS_ENABLED", "1") == "0"}
+    return {"enabled": search_settings.guardrails_enabled(), "model": model, "backup_model": backup, "locked": os.getenv("GUARDRAILS_ENABLED", "1") == "0",
+            "instruction": guardrails.policy().strip(), "default_instruction": guardrails.POLICY.strip(),
+            "max_chars": search_settings.INSTRUCTION_MAX_CHARS}
 
 
 @app.get("/api/admin/guardrails")
@@ -2078,8 +2080,12 @@ def read_guardrails(user: dict = Depends(_require_admin)):
 
 @app.put("/api/admin/guardrails")
 def write_guardrails(body: dict, user: dict = Depends(_require_admin)):
+    from core.agents import guardrails
     try:
-        search_settings.save_guardrails(body.get("enabled"))
+        if "instruction" in body:
+            search_settings.save_guardrail_policy(body["instruction"], guardrails.POLICY)
+        if "enabled" in body or "instruction" not in body:
+            search_settings.save_guardrails(body.get("enabled"))
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
     return _guardrail_state()
@@ -2092,8 +2098,11 @@ async def try_guardrails(body: dict, user: dict = Depends(_require_admin)):
     question = body.get("question")
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 2000:
         raise HTTPException(422, "The question must have from 1 to 2000 characters")
+    draft = body.get("instruction")
+    if draft is not None and (not isinstance(draft, str) or len(draft) > search_settings.INSTRUCTION_MAX_CHARS):
+        raise HTTPException(422, f"The instruction can be at most {search_settings.INSTRUCTION_MAX_CHARS} characters")
     started = time.monotonic()
-    category, source = await guardrails.inspect(question.strip())
+    category, source = await guardrails.inspect(question.strip(), (draft or "").strip() or None)
     return {"category": category, "source": source, "elapsed_ms": round((time.monotonic() - started) * 1000),
             "reply": guardrails.refusal(category, question) if category else None}
 

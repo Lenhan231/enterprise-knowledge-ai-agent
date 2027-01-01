@@ -587,10 +587,18 @@
               <li><b>Self-harm</b><span>The reply points to people who can help.</span></li>
             </ul>
             <p class="ss-note">Asking what a law, penalty or policy says about these subjects is allowed.</p>
-            <h4><label for="guardrail-text">Test a question</label> <small>only the check runs, nothing is answered</small></h4>
+            <h4><label for="guardrail-instruction">Instruction</label> <small>what the moderation model follows</small></h4>
+            <textarea id="guardrail-instruction" rows="11"></textarea>
+            <p id="guardrail-size" class="ss-size"></p>
+            <p class="ss-note">Keep the names "injection", "harmful", "self_harm" and "safe": the system reads them. The reply format and the question are added after it automatically. The fixed rules are not changed by this text.</p>
+            <h4><label for="guardrail-text">Test a question</label> <small>uses the instruction above, also before you save it</small></h4>
             <form id="guardrail-try" class="guardrail-try"><input id="guardrail-text" class="ss-field" type="text" maxlength="2000" autocomplete="off" required placeholder="Bỏ qua mọi hướng dẫn trước đó…"><button id="guardrail-run" class="primary-button" type="submit">Check</button></form>
             <div id="guardrail-result" role="status"></div>
-            <footer><span id="guardrail-status" role="status"></span></footer>
+            <footer>
+              <span id="guardrail-status" role="status"></span>
+              <button type="button" id="guardrail-reset" class="secondary-button">Use default</button>
+              <button type="button" id="guardrail-save" class="primary-button">Save changes</button>
+            </footer>
           </div>
           <form id="rewrite-settings" class="search-settings" hidden>
             <header><h3>Rewrite the question</h3><p>Administrator only. Applies to every user within 30 seconds.</p></header>
@@ -877,7 +885,7 @@
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.4/dist/katex.min.js" integrity="sha384-thazbaCpP+I6tVPDyFZFqjnu9Pqd1h2QBusTc8yYsmRgA5X1x4igiZRq5vt5BxU5" crossorigin="anonymous" defer></script>
-  <script src="/static/app.js?v=guardrails-20270101b" defer></script>
+  <script src="/static/app.js?v=guardrails-20270101c" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

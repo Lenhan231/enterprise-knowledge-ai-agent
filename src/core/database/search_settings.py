@@ -186,6 +186,18 @@ def save_guardrails(enabled) -> None:
     _merge({"guardrails": enabled})
 
 
+def guardrail_policy() -> str:
+    """What the moderation model must block, as the administrator wrote it; empty means the built-in text."""
+    return _saved().get("guardrail_policy") or ""
+
+
+def save_guardrail_policy(text, default: str) -> None:
+    """Empty text restores the built-in policy."""
+    if not isinstance(text, str) or len(text) > INSTRUCTION_MAX_CHARS:
+        raise ValueError(f"The instruction can be at most {INSTRUCTION_MAX_CHARS} characters")
+    _merge({"guardrail_policy": "" if text.strip() == default.strip() else text.strip()})
+
+
 def groq_keys(fresh: bool = False) -> list[dict]:
     """Encrypted entries of core.llm.key_store. fresh reads the database and raises when it cannot, so an edit
     never starts from a wrongly empty list."""

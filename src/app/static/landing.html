@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Enterprise Knowledge AI</title>
-<meta name="description" content="Hỏi chính sách công ty bằng tiếng Việt. Mỗi ý trong câu trả lời được đối chiếu với đúng câu trong tài liệu.">
+<meta name="description" content="Hỏi chính sách công ty bằng tiếng Việt. Câu trả lời ghi rõ nguồn là đoạn nào trong tài liệu nào.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -74,7 +74,7 @@ html.lenis,html.lenis body{height:auto}
 <header class="wrap">
   <nav aria-label="Trang">
     <a class="brand" href="/static/landing.html">Enterprise Knowledge AI</a>
-    <div class="links"><a href="#how">Cách kiểm chứng</a><a href="#results">Kết quả đo</a></div>
+    <div class="links"><a href="#how">Cách hoạt động</a><a href="#results">Kết quả đo</a></div>
     <a class="btn btn-primary" href="/">Mở workspace</a>
   </nav>
 </header>
@@ -91,37 +91,37 @@ html.lenis,html.lenis body{height:auto}
       </svg>
     </svg>
     <div class="wrap">
-      <p class="eyebrow">✓ Mỗi ý đều có nguồn trước khi hiện ra</p>
+      <p class="eyebrow">✓ Trả lời kèm nguồn để bạn tự kiểm</p>
       <h1 id="headline">Mỗi câu trả lời, một nguồn để kiểm.</h1>
       <p class="lede">Trợ lý tài liệu cho phòng <span class="rotate" aria-live="off"><span id="rotate-word">Mua sắm</span></span><br>Hỏi chính sách công ty bằng tiếng Việt, kể cả không dấu hay viết tắt.</p>
-      <div class="ctas"><a class="btn btn-primary" href="/">Thử hỏi một câu</a><a class="btn-quiet" href="#how">Xem cách kiểm chứng ›</a></div>
-      <figure class="shot" style="margin-bottom:0"><img src="/static/landing-chat.webp" width="1168" height="760" alt="General Chat: câu trả lời có trích dẫn bên trái, các nguồn kèm điểm liên quan bên phải"></figure>
+      <div class="ctas"><a class="btn btn-primary" href="/">Thử hỏi một câu</a><a class="btn-quiet" href="#how">Xem cách hoạt động ›</a></div>
+      <figure class="shot" style="margin-bottom:0"><img src="/static/landing-chat.webp?v=20270101" width="1168" height="700" alt="General Chat: câu trả lời có trích dẫn bên trái, danh sách nguồn bên phải"></figure>
     </div>
   </div>
 
   <section id="how" class="band">
     <div class="wrap">
       <h2>Ba bước trước khi bạn thấy câu trả lời</h2>
-      <p class="sub">Câu trả lời nào cũng đi qua cùng một quy trình, và bạn xem được từng bước.</p>
+      <p class="sub">Câu hỏi về tài liệu nào cũng đi qua cùng một quy trình.</p>
       <div class="steps">
-        <div class="step"><span class="num">1</span><b>Hiểu câu hỏi viết kiểu gì cũng được</b><p>Khôi phục dấu, đổi "2tr2" thành 2.200.000 VND, tìm cả tài liệu tiếng Anh.</p></div>
-        <div class="step"><span class="num">2</span><b>Tìm và xếp hạng đoạn tài liệu</b><p>Tìm theo nghĩa và theo từ khóa, rồi mô hình xếp hạng đưa đoạn đúng lên đầu. Bạn thấy điểm của từng đoạn.</p></div>
-        <div class="step"><span class="num">3</span><b>Kiểm từng ý rồi mới hiện</b><p>Mỗi ý phải chỉ ra được câu trong tài liệu, phép tính phải ra đúng số. Ý không có nguồn thì không được hiện.</p></div>
+        <div class="step"><span class="num">1</span><b>Hiểu câu hỏi viết kiểu gì cũng được</b><p>Thêm dấu, đổi viết tắt thành chữ đầy đủ. Hỏi hai việc một lúc thì tách thành hai câu để tìm riêng.</p></div>
+        <div class="step"><span class="num">2</span><b>Tìm và xếp hạng đoạn tài liệu</b><p>Tìm theo nghĩa và theo từ khóa, rồi mô hình xếp hạng đưa đoạn sát câu hỏi nhất lên đầu.</p></div>
+        <div class="step"><span class="num">3</span><b>Trả lời kèm nguồn</b><p>Câu trả lời phải dẫn đến đoạn đã tìm thấy. Câu trả lời không dẫn nguồn thì không được hiện.</p></div>
       </div>
     </div>
   </section>
 
   <section id="results">
     <div class="wrap">
-      <h2>Đo trên 60 câu hỏi đã khoá trước khi chỉnh hệ thống</h2>
-      <p class="sub">Bộ câu hỏi kiểm tra được khoá bằng mã băm trước mọi lần chỉnh sửa, nên kết quả không bị "học tủ".</p>
+      <h2>Đo trên 100 tài liệu doanh nghiệp</h2>
+      <p class="sub">85 câu hỏi, chạy từ tệp gốc qua đủ các bước đọc tệp, OCR, chia đoạn và tìm kiếm.</p>
       <div class="stats">
-        <div class="stat"><strong>92%</strong><span>câu trả lời đúng với reranker BGE, 87% với bản đang chạy.</span></div>
-        <div class="stat"><strong>0</strong><span>câu sai được đóng dấu "đã kiểm chứng" ở bản đang chạy.</span></div>
-        <div class="stat"><strong>0</strong><span>lần lộ tài liệu cho người không có quyền xem.</span></div>
-        <div class="stat"><strong>20 s</strong><span>thời gian trả lời trung vị khi 8 người hỏi cùng lúc.</span></div>
+        <div class="stat"><strong>82%</strong><span>câu hỏi có đủ bằng chứng trong 5 kết quả đầu.</span></div>
+        <div class="stat"><strong>92%</strong><span>bằng chứng được tìm thấy trong 30 kết quả đầu, tính trung bình mỗi câu.</span></div>
+        <div class="stat"><strong>13 lần</strong><span>nhanh hơn cặp mô hình lớn khi tìm và xếp hạng: 9,8 giây so với 132 giây.</span></div>
+        <div class="stat"><strong>97/100</strong><span>tài liệu được mã hoá trong vòng một phút mỗi tệp.</span></div>
       </div>
-      <p class="note">Thời gian trả lời đo trên một bản thử nghiệm riêng, không phải trên máy chủ đang chạy.</p>
+      <p class="note">Đo phần tìm kiếm của cặp mô hình nhỏ đang dùng, có viết lại câu hỏi và BM25; chưa chấm câu trả lời cuối cùng. Thời gian đo trên máy chủ không có GPU, hỏi từng câu, chưa tính bước viết lại. Nguồn: báo cáo FA26AI48, mục VI.</p>
     </div>
   </section>
 

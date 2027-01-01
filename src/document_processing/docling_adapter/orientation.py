@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import platform
 import re
 import logging
 import subprocess
@@ -16,6 +17,8 @@ from PIL import Image
 from docling_core.types.doc import BoundingBox, CoordOrigin
 from docling.models.stages.ocr.tesseract_utils import parse_tesseract_orientation
 
+# PaddlePaddle crashes on ARM computers (a Mac with an Apple chip), so there the same models run with ONNX Runtime.
+PADDLE_MODEL_ENGINE = "onnxruntime" if platform.machine().lower() in {"aarch64", "arm64"} else None
 _orientation_lock = Lock()
 _log = logging.getLogger(__name__)
 
@@ -26,7 +29,7 @@ def _paddle_orientation_model():
 
     # oneDNN fails with std::exception on some requests, so it stays off as in the layout model.
     return DocImgOrientationClassification(
-        model_name="PP-LCNet_x1_0_doc_ori", device="cpu", enable_mkldnn=False
+        model_name="PP-LCNet_x1_0_doc_ori", device="cpu", enable_mkldnn=False, engine=PADDLE_MODEL_ENGINE
     )
 
 
@@ -35,7 +38,7 @@ def _paddle_textline_orientation_model():
     from paddleocr import TextLineOrientationClassification
 
     return TextLineOrientationClassification(
-        model_name="PP-LCNet_x0_25_textline_ori", device="cpu", enable_mkldnn=False
+        model_name="PP-LCNet_x0_25_textline_ori", device="cpu", enable_mkldnn=False, engine=PADDLE_MODEL_ENGINE
     )
 
 

@@ -82,7 +82,7 @@ Each part was tested on its own. The answers of the current version have not bee
 | The same, to also read invoices without a key | **16 GB** | 3.5 GB more while the invoice model runs |
 | Graphics memory (VRAM) | **0 GB** | Everything runs on the processor; a graphics card is not used even if there is one |
 | Free disk | **40 GB** | 26 GB of images, 3 GB of models and data, 1.5 GB for the invoice model |
-| Processor | 4 cores, 64-bit | The times below are from 4 cores; more cores are faster |
+| Processor | 4 cores | Intel, AMD or ARM, such as a Mac with an Apple chip. The times below are from 4 cores; more cores are faster |
 
 With a Groq key the local language model is not loaded, which saves 1.5 GB of memory.
 
@@ -118,7 +118,7 @@ These passwords are public, so the ports open on your own computer only. Do not 
 | --- | --- | --- |
 | Model | [Qwen3.5-2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF), open weights, on your computer | Qwen3.8-27B at Groq |
 | Extra download | 1.3 GB | None |
-| Answer from a document | 17 to 25 s on a 4-core machine without a GPU | Faster, and better on hard questions |
+| Answer from a document | 17 to 60 s on a 4-core machine without a GPU, depending on the processor | Faster, and better on hard questions |
 | Your questions and passages | Stay on your computer | Are sent to Groq |
 | Question check (guardrails) | Fixed rules, then the same open-weight model, about 1–2 s on a CPU | Fixed rules, then `openai/gpt-oss-safeguard-20b`, about 0.5 s |
 

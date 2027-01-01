@@ -20,6 +20,7 @@ from document_processing.cancellation import check as check_cancelled
 from .orientation import (
     detect_paddle_orientation,
     OrientedPageBackend,
+    PADDLE_MODEL_ENGINE,
 )
 
 _log = logging.getLogger(__name__)
@@ -116,7 +117,6 @@ class PPDocLayoutModel(BaseLayoutModel):
         **_: object,
     ) -> None:
         try:
-            import paddle
             from paddleocr import LayoutDetection
         except ImportError as error:
             raise RuntimeError(
@@ -127,6 +127,8 @@ class PPDocLayoutModel(BaseLayoutModel):
             getattr(accelerator_options.device, "value", accelerator_options.device)
         ).lower()
         if requested_device.startswith("cuda"):
+            import paddle
+
             if not paddle.is_compiled_with_cuda():
                 _log.warning(
                     "CUDA requested for PP-DocLayoutV3, but PaddlePaddle is CPU-only; "
@@ -146,7 +148,9 @@ class PPDocLayoutModel(BaseLayoutModel):
         # PaddlePaddle 3.3.1 CPU oneDNN fails on this model's PIR attributes.
         self.model = _shared_detector(
             LayoutDetection,
-            model_name=options.model_name,
+            # The only layout model of this family that is published for ONNX Runtime.
+            model_name="PP-DocLayoutV3" if PADDLE_MODEL_ENGINE else options.model_name,
+            engine=PADDLE_MODEL_ENGINE,
             device=device,
             threshold=options.score_threshold,
             enable_mkldnn=False,

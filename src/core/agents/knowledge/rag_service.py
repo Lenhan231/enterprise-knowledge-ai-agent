@@ -89,6 +89,11 @@ def _merge_contexts(groups: list[list[dict]]) -> list[dict]:
             if len(merged) == 10:
                 return merged
     return merged
+ADD_SOURCES_PROMPT = """
+{answer}
+
+Câu trả lời trên thiếu mã nguồn. Viết lại đúng câu trả lời đó và ghi mã nguồn của đoạn chứa thông tin, ví dụ [S1], ở cuối mỗi ý:
+"""
 REFUSAL_PATTERN = re.compile(r"không (?:có )?đủ (?:dữ liệu|thông tin)", re.IGNORECASE)
 # Only S numbers are ours: a document's own reference marks ([M5], [Z2]) may be quoted in an answer.
 CITATION_PATTERN = re.compile(
@@ -427,8 +432,14 @@ class RAGService:
         with measure("answer_generation"):
             llm, started = self._answer_llm(), time.monotonic()
             usage_log.last_input.set(None)
-            answer = _normalize_source_citations(llm.generate(prompt, **{key: value for key, value in search_settings.generation().items()
-                                                                         if key == "max_output_tokens"}).strip())
+            limits = {key: value for key, value in search_settings.generation().items() if key == "max_output_tokens"}
+            answer = _normalize_source_citations(llm.generate(prompt, **limits).strip())
+            if (not getattr(llm, "has_keys", True) and answer and not extract_source_ids(answer)
+                    and not answer.endswith(INSUFFICIENT_ANSWER) and not is_source_gap_answer(answer, question)):
+                # The small model of a setup without a key sometimes forgets its sources. It has just read the
+                # passages, so asking again takes seconds; an answer that still has none is withheld below.
+                answer = _normalize_source_citations(
+                    llm.generate(prompt + ADD_SOURCES_PROMPT.format(answer=answer), **limits).strip())
             retrieval_log.record_reply(model=getattr(llm, "last_model", None) or getattr(llm, "model_name", None), reply=answer[:20_000],
                                        elapsed_ms=round((time.monotonic() - started) * 1000))
             retrieval_log.trace_model(answer, contexts)

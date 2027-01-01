@@ -605,7 +605,7 @@ class OriginalQuestionContextTest(unittest.IsolatedAsyncioTestCase):
             AgentRequest(question=question, identity=IDENTITY), plan, execution, provider)
 
         self.assertFalse(provider.called)
-        self.assertIn('| product_name | total_quantity_sold |', answer.answer)
+        self.assertIn('| Sản phẩm | total quantity sold |', answer.answer)
         self.assertIn('Grid Runner', answer.answer)
         self.assertIn('chưa được xác minh', answer.answer)
         self.assertFalse(answer.metadata['fallback'])
@@ -831,7 +831,7 @@ class ResponseSynthesisBudgetTest(unittest.IsolatedAsyncioTestCase):
             response = await assemble_response(
                 AgentRequest(question=question, identity=IDENTITY), plan, execution, provider=object())
 
-        self.assertIn('| category | total_quantity_sold | revenue_after_discount |', response.answer)
+        self.assertIn('| Danh mục | total quantity sold | revenue after discount |', response.answer)
         self.assertIn('| Streetwear | 1557 | 12829075.42 |', response.answer)
         self.assertIn('SQL findings [S1]:', response.answer)
         self.assertNotIn('[{"category"', response.answer)

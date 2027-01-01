@@ -1,7 +1,7 @@
 """Combine authorized evidence with stable citations and explicit coverage gaps."""
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from core.agents.runtime import generate, generate_with_codex_cli
@@ -92,7 +92,46 @@ def _null_sql_findings(inputs, question):
             "between no matching rows and matching rows with missing values.")
 
 
-def _synthesis_context(inputs):
+# Result columns as a reader would name them; other columns lose only their underscores.
+_COLUMN_LABELS = {
+    'revenue': ('Doanh thu', 'Revenue'), 'product_revenue': ('Doanh thu', 'Revenue'),
+    'cogs': ('Giá vốn', 'COGS'), 'gross_profit': ('Lợi nhuận gộp', 'Gross profit'),
+    'order_count': ('Số đơn hàng', 'Orders'), 'total_orders': ('Số đơn hàng', 'Orders'),
+    'average_order_value': ('Giá trị đơn hàng trung bình', 'Average order value'),
+    'customer_count': ('Số khách hàng', 'Customers'), 'total_customers': ('Số khách hàng', 'Customers'),
+    'product_count': ('Số sản phẩm', 'Products'), 'total_products': ('Số sản phẩm', 'Products'),
+    'observed_product_count': ('Số sản phẩm trong kho', 'Products in the stock records'),
+    'stock_on_hand': ('Tồn kho', 'Stock on hand'), 'return_rate': ('Tỷ lệ trả hàng', 'Return rate'),
+    'month': ('Tháng', 'Month'), 'date': ('Ngày', 'Date'), 'day': ('Ngày', 'Day'), 'year': ('Năm', 'Year'),
+    'snapshot_date': ('Ngày chốt kho', 'Snapshot date'), 'category': ('Danh mục', 'Category'),
+    'product_name': ('Sản phẩm', 'Product'), 'product_id': ('Mã sản phẩm', 'Product ID'),
+}
+
+
+def _column_label(column, vietnamese):
+    labels = _COLUMN_LABELS.get(column.casefold())
+    return labels[0 if vietnamese else 1] if labels else column.replace('_', ' ')
+
+
+def _display_value(column, value, vietnamese):
+    """Dates without an empty clock time, and measures with thousands separators; anything else is unchanged."""
+    if isinstance(value, datetime) and not (value.hour or value.minute or value.second):
+        value = value.date()
+    if isinstance(value, date) and not isinstance(value, datetime):
+        if column.casefold() == 'month' and value.day == 1:
+            return f'{value:%m/%Y}'
+        return f'{value:%d/%m/%Y}' if vietnamese else value.isoformat()
+    if isinstance(value, (Decimal, float)) and abs(value) >= 10_000:
+        return format(Decimal(str(value)), ',f')
+    return value
+
+
+def _display_rows(rows, vietnamese):
+    return [{column: _display_value(column, value, vietnamese) for column, value in row.items()}
+            if isinstance(row, dict) else row for row in rows]
+
+
+def _synthesis_context(inputs, vietnamese=False):
     """Keep LLM context bounded while leaving complete query rows in the returned Results data."""
     row_limit = 20
     while True:
@@ -101,7 +140,7 @@ def _synthesis_context(inputs):
             data = item['data']
             if isinstance(data, dict) and isinstance(data.get('rows'), list):
                 rows = data['rows']
-                compact_data = {'rows': rows[:row_limit], 'rows_truncated': len(rows) > row_limit}
+                compact_data = {'rows': _display_rows(rows[:row_limit], vietnamese), 'rows_truncated': len(rows) > row_limit}
                 if 'query_status' in data:
                     compact_data['query_status'] = data['query_status']
             else:
@@ -152,11 +191,13 @@ def _scalar_sql_finding(item, question):
         except ValueError:
             pass
     vietnamese = _is_vietnamese(question)
-    if vietnamese:
-        label = {'revenue': 'Doanh thu', 'cogs': 'Giá vốn'}.get(column.casefold(), column)
-        return f'{label}{period}: {rendered} {refs}.'
-    label = {'revenue': 'Revenue', 'cogs': 'COGS'}.get(column.casefold(), column)
-    return f'{label}{period}: {rendered} {refs}.'
+    if snapshot := rows[0].get('snapshot_date'):
+        try:
+            day = _display_value('snapshot_date', date.fromisoformat(str(snapshot)[:10]), vietnamese)
+            period = f' (ngày {day})' if vietnamese else f' (as of {day})'
+        except ValueError:
+            pass
+    return f'{_column_label(column, vietnamese)}{period}: {rendered} {refs}.'
 
 
 def _unverified_metric_sql_finding(item, question):
@@ -168,18 +209,22 @@ def _unverified_metric_sql_finding(item, question):
     if not rows or not citations:
         return None
     refs = ' '.join(f'[{citation}]' for citation in citations)
-    if _is_vietnamese(question):
-        heading = f'Kết quả SQL (metric chưa được xác minh) {refs}:'
-        caveat = ('Các dòng dưới đây phản ánh công thức của truy vấn; metric chưa phải chỉ số nghiệp vụ đã được phê duyệt.')
+    vietnamese = _is_vietnamese(question)
+    if vietnamese:
+        heading = f'Kết quả {refs}:'
+        caveat = 'Cách tính này do AI lập theo câu hỏi, chưa phải chỉ số đã được duyệt.'
     else:
         heading = f'SQL results (metric unverified) {refs}:'
         caveat = 'These rows reflect the query formula; the metric is not an approved business definition.'
-    return f'{heading}\n\n{_markdown_sql_findings(rows[:10])}\n\n{caveat}'
+    if len(rows) == 1 and len(rows[0]) == 1 and (single := _scalar_sql_finding(item, question)):
+        return f'{single}\n\n{caveat}'
+    return f'{heading}\n\n{_markdown_sql_findings(rows[:10], vietnamese)}\n\n{caveat}'
 
 
-def _markdown_sql_findings(rows):
+def _markdown_sql_findings(rows, vietnamese=False):
     if not rows:
         return '_No rows returned._'
+    rows = _display_rows(rows, vietnamese)
     columns = list(dict.fromkeys(key for row in rows if isinstance(row, dict) for key in row))
     if not columns:
         return '\n'.join(f'- {json.dumps(row, ensure_ascii=False, default=str)}' for row in rows)
@@ -191,7 +236,7 @@ def _markdown_sql_findings(rows):
             value = json.dumps(value, ensure_ascii=False, default=str)
         return str(value).replace('|', r'\|').replace('\r\n', '<br>').replace('\n', '<br>').replace('\r', '<br>')
 
-    header = '| ' + ' | '.join(cell(column) for column in columns) + ' |'
+    header = '| ' + ' | '.join(cell(_column_label(column, vietnamese)) for column in columns) + ' |'
     divider = '| ' + ' | '.join('---' for _ in columns) + ' |'
     body = ['| ' + ' | '.join(cell(row.get(column)) for column in columns) + ' |'
             for row in rows if isinstance(row, dict)]
@@ -410,7 +455,7 @@ async def assemble_response(request, plan, execution, provider):
             answer = inputs[0]['answer']
             fallback = bool(usable[0].result.metadata.get('fallback', False))
     if usable and not answer:
-        synthesis_inputs, serialized = _synthesis_context(inputs)
+        synthesis_inputs, serialized = _synthesis_context(inputs, _is_vietnamese(request.question))
         if len(serialized) <= 32_000:
             prompt = SYNTHESIS_PROMPT.format(
                 question=request.question,
@@ -496,7 +541,7 @@ async def assemble_response(request, plan, execution, provider):
                     scalar_answer = scalar
                     blocks.append(scalar)
                     continue
-                blocks.append(f'SQL findings {refs}:\n' + _markdown_sql_findings(rows[:10]))
+                blocks.append(f'SQL findings {refs}:\n' + _markdown_sql_findings(rows[:10], _is_vietnamese(request.question)))
                 if len(rows) > 10:
                     limitations.append('Answer preview shows the first 10 rows; full returned rows remain in Results.')
             else:

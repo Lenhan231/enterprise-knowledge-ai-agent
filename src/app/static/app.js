@@ -2147,6 +2147,7 @@ function showPipeline() {
   const reranking = rerank_top !== 0;
   const { job, total, model, models } = vectorData || {};
   const modelName = models?.find((item) => item.id === model)?.label.replace(" Vietnamese", "") || "";
+  const twoLines = (name) => name.replace(/ (?=\S+$)/, "\n"); // the last word goes under the name
   const instruction = $("#answer-instruction-text").defaultValue;
   const ready = knowledgeDocuments.filter(knowledgeDocumentIsRetrievable).length;
   const removed = knowledgeDocuments.filter((doc) => !doc.knowledge_base_active).length;
@@ -2154,15 +2155,16 @@ function showPipeline() {
   const values = {
     docs: `${formatNumber(ready)} ${ready === 1 ? "file" : "files"} ready${notReady ? `\n${formatNumber(notReady)} not ready` : removed ? `\n${formatNumber(removed)} off` : ""}`,
     ask: "from the chat",
+    check: "required\n[S1] sources",
     done: "with sources",
     ocr: $("#ocr-engine").selectedOptions[0]?.textContent,
-    chunk: job?.running && job.chunks ? `Re-chunking ${jobShare()}` : chunk_size && `${chunk_size} / ${chunk_overlap} tokens`,
-    store: job?.running && !job.chunks ? `Re-embedding ${jobShare()}`
-      : vectorData && `${vectorChanged ? (job.chunks ? `✓ ${formatNumber(total)} chunks` : "✓ Re-embedded") : `${formatNumber(total)} chunks`}\n${modelName}`,
+    chunk: job?.running && job.chunks ? `Re-chunking ${jobShare()}` : chunk_size && `${chunk_size} / ${chunk_overlap}\ntokens`,
+    embed: job?.running && !job.chunks ? `Re-embedding\n${jobShare()}` : modelName && (vectorChanged && !job.chunks ? `✓ Re-embedded\n${modelName}` : twoLines(modelName)),
+    store: vectorData && `${vectorChanged && job.chunks ? "✓ " : ""}${formatNumber(total)} chunks\nvectors + text`,
     keys: pipelineKeys,
     guard: guardrails && `${guardrails.enabled ? "On" : "Off"}\n${guardrails.model ? "rules + model" : "fixed rules"}`,
     rewrite: `${pipelineRewrite ? "On" : "Split only"}\n${pipelineRewriteModel}`.trim(),
-    find: chunk_size && `top ${reranking ? embedding_top : direct_top}${hybrid ? ", hybrid" : ""}\n${modelName}`.trim(),
+    find: chunk_size && `top ${reranking ? embedding_top : direct_top}\n${hybrid ? "hybrid" : "embedding only"}`,
     rank: chunk_size && (reranking ? `keeps ${rerank_top}\n${$("#reranker-model").selectedOptions[0]?.textContent || ""}`.trim() : "Off"),
     rules: instruction && `~${formatNumber(estimateTokens(instruction))} tokens`,
     model: ($("#answer-model").value || defaultAnswerModel).split("/").pop(),
@@ -2175,13 +2177,14 @@ function showPipeline() {
   $('[data-node="guard"]').classList.toggle("is-off", guardrails?.enabled === false);
   $('[data-node="rewrite"]').classList.toggle("is-off", !pipelineRewrite);
   $('[data-node="rank"]').classList.toggle("is-off", !reranking);
-  $('[data-node="store"]').classList.toggle("is-done", vectorChanged && !job?.running);
+  $('[data-node="store"]').classList.toggle("is-done", vectorChanged && !job?.running && Boolean(job?.chunks));
+  $('[data-node="embed"]').classList.toggle("is-done", vectorChanged && !job?.running && !job?.chunks);
   drawPipelineWires();
 }
 
-// Each wire: from, to, and the turn at which the idle pulse passes it, so one light seems to travel the pipeline.
-const PIPELINE_WIRES = [["docs", "ocr"], ["ocr", "chunk"], ["chunk", "store"], ["store", "find"], ["ask", "guard"], ["guard", "rewrite"], ["rewrite", "find"],
-  ["find", "rank"], ["rank", "model"], ["rules", "model"], ["keys", "model"], ["model", "done"]];
+// Each wire: from, to.
+const PIPELINE_WIRES = [["docs", "ocr"], ["ocr", "chunk"], ["chunk", "embed"], ["embed", "store"], ["store", "find"], ["ask", "guard"], ["guard", "rewrite"], ["rewrite", "find"],
+  ["find", "rank"], ["rank", "model"], ["rules", "model"], ["model", "check"], ["check", "done"]];
 
 function drawPipelineWires() {
   const frame = $("#pipeline").getBoundingClientRect();
@@ -2192,18 +2195,13 @@ function drawPipelineWires() {
   const noRerank = $('[data-node="rank"]').classList.contains("is-off");
   const noSearch = Boolean(trial?.steps.model && !trial.steps.find);
   const detour = !stacked && (noSearch || noRerank);
-  $("#pipeline").classList.toggle("has-detour", detour); // room under the nodes for the wire that goes around
-  const line = (from, to, unused, around) => {
+  $("#pipeline").classList.toggle("has-detour", detour); // one wire then leads past the nodes that were left out
+  const line = (from, to, unused) => {
     const a = box(from), b = box(to);
     let start, end, path, heading;
-    if (around) { // under the nodes that were left out
+    if (b.top >= a.bottom) {
       start = [a.left + a.width / 2 - x, a.bottom - y];
-      end = [b.left + b.width / 2 - x, b.bottom + 2 - y];
-      path = `M${start}v14q0 14 14 14H${end[0] - 14}q14 0 14 -14V${end[1]}`;
-      heading = -90;
-    } else if (b.top >= a.bottom) {
-      start = [a.left + a.width / 2 - x, a.bottom - y];
-      end = [b.left + b.width / 2 - x + (from === "keys" ? b.width / 4 : 0), b.top - 2 - y];
+      end = [b.left + b.width / 2 - x, b.top - 2 - y];
       const side = Math.sign(end[0] - start[0]);
       // Nodes that do not stand above each other are joined through the space between the panels.
       path = Math.abs(end[0] - start[0]) < 24 ? `M${start}L${end[0] = start[0]} ${end[1]}`
@@ -2218,10 +2216,10 @@ function drawPipelineWires() {
     return `<g data-from="${from}" data-to="${to}" class="${unused ? "is-unused" : ""}"><path class="wire" d="${path}"/><path class="pulse" pathLength="100" d="${path}"/><path class="head" d="M-7 -4.5L0 0L-7 4.5Z" transform="translate(${end}) rotate(${heading})"/></g>`;
   };
   const skipped = noSearch ? ["find", "rank"] : noRerank ? ["rank"] : [];
-  const wires = PIPELINE_WIRES.filter(([from]) => !(stacked && ["store", "rules", "keys"].includes(from)))
+  const wires = PIPELINE_WIRES.filter(([from]) => !(stacked && ["store", "rules"].includes(from)))
     .map(([from, to]) => line(from, to, skipped.includes(from) || skipped.includes(to)));
-  if (!stacked && noSearch) wires.push(line("rewrite", "model", false, true));
-  else if (!stacked && noRerank) wires.push(line("find", "model", false, true));
+  if (!stacked && noSearch) wires.push(line("rewrite", "model"));
+  else if (!stacked && noRerank) wires.push(line("find", "model"));
   const drawing = wires.join("");
   const layer = $(".pipeline-wires");
   if (layer.dataset.drawing !== drawing) { // drawing again would restart the pulses
@@ -2319,13 +2317,14 @@ function showTrial() {
       rank: `${formatNumber(trialKept())} kept`,
       // Fewer than Rerank kept when long passages do not fit the model's context limit.
       model: `${formatNumber(trial.result.metadata.retrieved?.length || 0)} passages read`,
+      check: trial.result.evidence.length ? "passed" : "no source",
       done: blocked ? "refused" : `${formatNumber(trial.result.evidence.length)} ${trial.result.evidence.length === 1 ? "source" : "sources"}`,
     }[node.dataset.node];
     node.querySelector("span").textContent = [done, time].filter(Boolean).join("\n") || (step.state === "now" ? "working…" : "done");
   });
   document.querySelectorAll(".pipeline-wires g").forEach((wire) => {
     const from = trial?.steps[wire.dataset.from]?.state, to = trial?.steps[wire.dataset.to]?.state;
-    const feeds = ["store", "keys"].includes(wire.dataset.from);
+    const feeds = wire.dataset.from === "store";
     const used = !wire.classList.contains("is-unused");
     wire.classList.toggle("is-live", used && to === "now");
     wire.classList.toggle("is-past", used && to === "ran" && (from === "ran" || feeds));
@@ -2388,6 +2387,7 @@ $("#try-question").addEventListener("submit", async (event) => {
     const times = result.metadata.latency?.stages_ms || {};
     Object.keys(run.steps).forEach((name) => { if (run.steps[name].ms !== undefined) run.steps[name] = { state: "ran", ms: 0 }; });
     Object.entries(TRIAL_STAGES).forEach(([stage, name]) => { if (times[stage] && run.steps[name]) run.steps[name].ms += times[stage]; });
+    if (run.steps.model) run.steps.check = { state: "ran" }; // no timing of its own
     run.steps.done = { state: "ran" };
     run.result = result;
     showTrialAnswer();
@@ -2551,7 +2551,7 @@ function openConfig(node, showsTrial) {
   if (!configDialog.open) configDialog.showModal();
   configDialog.scrollTop = 0;
   if (showsTrial) return;
-  if (node.dataset.node === "store" || node.dataset.node === "chunk") void refreshVectorStore();
+  if (["embed", "store", "chunk"].includes(node.dataset.node)) void refreshVectorStore();
   if (node.dataset.node === "chunk") void openChunking();
   if (node.dataset.node === "docs") void refreshKnowledgeDocuments().catch((error) => { $("#knowledge-documents-status").textContent = error.message; });
 }

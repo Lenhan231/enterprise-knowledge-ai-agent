@@ -14,7 +14,7 @@ from core.agents.decision_support.execution import Execution, authorize
 from core.agents.decision_support.route_selector import AgentRouter as RouteSelector
 from core.agents.decision_support.planning import plan_request
 from core.agents.decision_support.workflow import AgentWorkflow
-from core.agents.runtime import deadline
+from core.agents.runtime import TIME_SCALE, deadline
 from core.database import search_settings
 from core.agents.sql.intent_resolution import resolve_pending_clarification
 from core.agents.sql.metric_validation import MetricDefinitionError
@@ -78,7 +78,7 @@ class AgentOrchestrator:
     async def _run(self, request, *, report_headings=None, config=None, forced_plan=None):
         execution = Execution(request, {'knowledge': self.knowledge_agent, 'sql': self.analytics_agent},
                               auto_mode=report_headings is None and forced_plan is None)
-        budget = await asyncio.to_thread(search_settings.answer_seconds, self.request_timeout)
+        budget = TIME_SCALE * await asyncio.to_thread(search_settings.answer_seconds, self.request_timeout)
         token = deadline.set(time.monotonic() + budget)
         try:
             with measure('agent_workflow'):

@@ -14,6 +14,8 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.error import HTTPError
 
 logger = logging.getLogger(__name__)
+# The local open-weight model on a CPU needs minutes where Groq needs seconds; docker/local.env raises this.
+TIME_SCALE = float(os.getenv('AGENT_TIME_SCALE', '1'))
 deadline = contextvars.ContextVar('agent_deadline', default=None)
 _slots = threading.BoundedSemaphore(8)
 _workers = ThreadPoolExecutor(max_workers=8, thread_name_prefix='agent')
@@ -21,6 +23,7 @@ _workers = ThreadPoolExecutor(max_workers=8, thread_name_prefix='agent')
 
 def remaining(default=60.0):
     end = deadline.get()
+    default *= TIME_SCALE
     value = default if end is None else min(default, end - time.monotonic())
     if value <= 0:
         raise TimeoutError('Agent request deadline exhausted')

@@ -414,7 +414,7 @@ class RAGService:
             llm, started = self._answer_llm(), time.monotonic()
             answer = _normalize_source_citations(llm.generate(prompt, **{key: value for key, value in search_settings.generation().items()
                                                                          if key == "max_output_tokens"}).strip())
-            retrieval_log.record_reply(model=getattr(llm, "model_name", None), reply=answer[:20_000],
+            retrieval_log.record_reply(model=getattr(llm, "last_model", None) or getattr(llm, "model_name", None), reply=answer[:20_000],
                                        elapsed_ms=round((time.monotonic() - started) * 1000))
             retrieval_log.trace_model(answer, contexts)
         # The model sometimes ends a cited partial answer with the stock "not enough" sentence, contradicting it.

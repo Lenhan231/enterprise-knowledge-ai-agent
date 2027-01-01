@@ -44,3 +44,13 @@ while True:
         sys.exit(f"The uploaded document was not found by search: {str(found)[:500]}")
     time.sleep(10)
 print(f"found after {time.monotonic() - started:.0f} s:", str(found)[:400])
+
+# No Groq key here, so the open-weight model writes these. Its wording is not judged, only that an answer arrives.
+for mode, question in (("knowledge", "Kiểm kê chu kỳ được thực hiện bao lâu một lần?"),
+                       ("auto", "Kiểm kê chu kỳ được thực hiện bao lâu một lần?"),
+                       ("auto", "Doanh thu tháng 10 năm 2026 là bao nhiêu?")):
+    started = time.monotonic()
+    answer = json.loads(call("/api/agents/chat", {"question": question, "agent_mode": mode}))
+    print(f"[{mode}] {question} ({time.monotonic() - started:.0f} s)\n  {answer.get('answer')}\n  {str(answer.get('metadata'))[:300]}", flush=True)
+    if mode == "knowledge" and (not answer.get("answer") or answer.get("metadata", {}).get("ok") is False):
+        sys.exit("The local model did not answer from the document")

@@ -29,7 +29,10 @@ class GroqProvider(LLMInterface):
         keys = api_keys if api_keys is not None else ([api_key] if api_key is not None else [
             *key_store.server_keys(), *key_store.web_keys()])
         keys = list(dict.fromkeys(key for key in keys if key))
-        if not keys:
+        # Local setup: an open-weight model in a container answers as long as there is no Groq key at all.
+        self._local = OpenAI(api_key="local", base_url=os.environ["LOCAL_LLM_URL"]) \
+            if self._shared_keys and os.getenv("LOCAL_LLM_URL") else None
+        if not keys and self._local is None:
             raise ValueError("GROQ_API_KEY is not set")
 
         self.model_name = model or os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
@@ -39,13 +42,14 @@ class GroqProvider(LLMInterface):
         self.top_p = 1
         self.reasoning_effort = "none" if self.model_name.startswith("qwen/") else "low"
         self.last_usage: dict[str, int | None] | None = None
+        self.last_model = self.model_name  # the model that wrote the last answer
         # Evaluation only: GROQ_BASE_URL points the same calls at a self-hosted copy of the model (vLLM).
         self._self_hosted = bool(os.getenv('GROQ_BASE_URL'))
         self._server_key_count = len(key_store.server_keys()) if self._shared_keys else len(keys)
         self._keys = keys
         self._usable = set(range(len(keys)))
         self._clients = [self._connect(key) for key in keys]
-        self.client = self._clients[0]
+        self.client = self._clients[0] if self._clients else self._local
         self._active = 0
         self._cooldowns = [0.0] * len(keys)
         self._lock = threading.Lock()
@@ -78,7 +82,9 @@ class GroqProvider(LLMInterface):
         with self._lock:
             order = [index for offset in range(len(self._clients))
                      if (index := (self._active + offset) % len(self._clients)) in self._usable]
-        response = None
+        use_local = not order and self._local is not None
+        self.last_model = os.getenv("LOCAL_LLM_MODEL", "local model") if use_local else self.model_name
+        response = self._create_local(prompt, max_output_tokens, response_schema) if use_local else None
         last_rate_error = self._last_rate_error
         rejected = None
         give_up = started + remaining(CALL_TIMEOUT)
@@ -120,10 +126,10 @@ class GroqProvider(LLMInterface):
             "output_tokens": self._token_count(usage, "output_tokens"),
             "total_tokens": self._token_count(usage, "total_tokens"),
         }
-        usage_log.record(self.model_name, self.last_usage, round((time.monotonic() - started) * 1000))
+        usage_log.record(self.last_model, self.last_usage, round((time.monotonic() - started) * 1000))
         if not answer:
             raise RuntimeError(
-                "Groq returned empty output "
+                f"{'The local model' if use_local else 'Groq'} returned empty output "
                 f"(status={getattr(response, 'status', None)}, "
                 f"incomplete={getattr(response, 'incomplete_details', None)})"
             )
@@ -180,6 +186,23 @@ class GroqProvider(LLMInterface):
                     raise
                 time.sleep(min(1.0, remaining(CALL_TIMEOUT)))
 
+    def _create_local(self, prompt, max_output_tokens, response_schema):
+        if not isinstance(prompt, str):
+            raise ValueError("The local model reads text only")
+        messages, options = [{'role': 'user', 'content': prompt}], {}
+        if response_schema:
+            schema = response_schema.copy()
+            messages.insert(0, {'role': 'system', 'content': schema.pop(
+                'description', 'Return only a response matching the supplied JSON schema.')})
+            options['response_format'] = {'type': 'json_schema', 'json_schema': {'name': 'response', 'schema': schema}}
+        result = self._local.with_options(timeout=remaining(CALL_TIMEOUT), max_retries=0).chat.completions.create(
+            model=self.last_model, messages=messages, temperature=self.temperature, max_tokens=max_output_tokens,
+            extra_body={'chat_template_kwargs': {'enable_thinking': False}}, **options)
+        usage = result.usage
+        return SimpleNamespace(output_text=result.choices[0].message.content or '',
+            usage=None if usage is None else SimpleNamespace(
+                input_tokens=usage.prompt_tokens, output_tokens=usage.completion_tokens, total_tokens=usage.total_tokens))
+
     def _self_hosted_reasoning(self):
         # vLLM: Qwen's thinking is a chat-template switch (off = Groq's "none"); gpt-oss takes reasoning_effort as Groq does.
         if self.model_name.startswith('qwen/'):
@@ -192,7 +215,7 @@ class GroqProvider(LLMInterface):
         return value if isinstance(value, int) else None
 
     def close(self) -> None:
-        for client in self._clients:
+        for client in [*self._clients, *([self._local] if self._local else [])]:
             client.close()
 
 

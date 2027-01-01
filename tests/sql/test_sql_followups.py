@@ -37,7 +37,9 @@ class FailureMessageTest(unittest.TestCase):
             [outcome('SQLValidationError', 'JOIN does not match an approved relationship.')],
             'doanh thu theo khu vực')
         self.assertIn('không vượt qua kiểm tra SQL', validation)
-        self.assertIn('JOIN does not match', validation)
+        self.assertNotIn('JOIN does not match', validation)  # an English reason stays out of a Vietnamese answer
+        self.assertIn('JOIN does not match', _failure_answer(
+            [outcome('SQLValidationError', 'JOIN does not match an approved relationship.')], 'revenue by region'))
         self.assertIn('an toàn SQL', _failure_answer([outcome('SQLSecurityError')], question))
         self.assertIn('hết thời gian', _failure_answer([outcome('TimeoutError')], question))
 

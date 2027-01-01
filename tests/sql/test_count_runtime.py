@@ -139,7 +139,8 @@ class CountRuntimeTest(unittest.IsolatedAsyncioTestCase):
                 self.repo.execute_approved_query.reset_mock()
                 doc = await self.agent.build(self.request, QUESTION + ' ' + grouping)
                 self.assertEqual('failed', doc.status)
-                self.assertIn('omitted requested grouping', doc.results[0].message)
+                self.assertIn('chưa lập được truy vấn' if 'danh mục' in grouping else 'omitted requested grouping',
+                              doc.results[0].message)
                 self.repo.execute_approved_query.assert_not_awaited()
 
     async def test_count_presentation_defaults_need_no_model_outputs_or_output_repair(self):

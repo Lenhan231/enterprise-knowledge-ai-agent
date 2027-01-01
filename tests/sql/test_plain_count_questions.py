@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
+from core.agents.sql.agent import SQLAnalyticsAgent
 from core.agents.sql.compiler_dispatch import CompilerKind, match_fixed_query
 from core.agents.sql.intent_resolution import interpret_query_intent
 from core.agents.sql.query_intent import PendingClarification, QueryIntent
@@ -88,3 +89,39 @@ def test_revenue_of_one_named_month_is_compiled(question):
 ])
 def test_other_month_requests_are_not_reduced_to_one_total(question):
     assert match_fixed_query(question, today=date(2027, 1, 1)).compiler != CompilerKind.EXPLICIT_MONTH_REVENUE
+
+
+@pytest.mark.parametrize("fields, expected", [
+    ({"attempted_sql": "SELECT 1", "query_status": "rejected"}, "đã bị chặn trước khi chạy"),
+    ({"query_status": "error"}, "Database chưa hoàn tất"),
+    ({"metadata": {"metric_error_code": "requested_period_unavailable", "latest_available_snapshot": "2026-11-13"}},
+     "ngày 13/11/2026"),
+])
+def test_a_vietnamese_question_fails_in_vietnamese(fields, expected):
+    def failed():
+        return {"ok": False, "answer": "I couldn't run it: reason", **fields, "metadata": dict(fields.get("metadata", {}))}
+    result = SQLAnalyticsAgent._error_in_vietnamese(failed(), "so sánh doanh thu")
+    assert expected in result["answer"]
+    assert result["metadata"]["error_detail"] == "I couldn't run it: reason"
+    assert SQLAnalyticsAgent._error_in_vietnamese(failed(), "compare revenue")["answer"] == "I couldn't run it: reason"
+
+
+@pytest.mark.parametrize("question, metric, months", [
+    ("so sánh doanh thu tháng 8 và tháng 9 năm 2026", "revenue", (8, 9)),
+    ("So sánh số đơn hàng tháng 10/2026 với tháng 6/2026?", "order_count", (6, 10)),
+    ("so sánh lợi nhuận gộp tháng 12 năm 2025 và tháng 1 năm 2026", "gross_profit", (12, 1)),
+])
+def test_two_named_months_are_compiled(question, metric, months):
+    match = match_fixed_query(question)
+    assert match.compiler == CompilerKind.TWO_MONTHS and match.metric_names == {metric}
+    assert (match.parameters[0].month, match.parameters[2].month) == months
+    assert match.parameters[1].month == match.parameters[0].month % 12 + 1
+
+
+@pytest.mark.parametrize("question", [
+    "so sánh doanh thu theo danh mục tháng 8 và tháng 9 năm 2026", "so sánh doanh thu tháng 8 và tháng 8 năm 2026",
+    "so sánh doanh thu tháng 8 và tháng 9", "so sánh doanh thu tháng 7, tháng 8 và tháng 9 năm 2026",
+    "so sánh đơn hàng đã hủy tháng 8 và tháng 9 năm 2026",
+])
+def test_other_comparisons_are_left_to_the_model(question):
+    assert match_fixed_query(question).compiler != CompilerKind.TWO_MONTHS

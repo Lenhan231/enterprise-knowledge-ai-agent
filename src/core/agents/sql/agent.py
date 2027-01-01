@@ -117,6 +117,9 @@ def payload_to_agent_result(payload: Mapping[str, Any], *, agent: str = "analyti
     return AgentResult(answer=answer, agent=agent, evidence=evidence, data=data, metadata=metadata)
 
 
+_VIETNAMESE_RE = re.compile(r'[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]', re.I)
+
+
 class SQLAnalyticsAgent(BaseAgent):
     async def run_inventory_report(self, request, scope):
         from core.agents.sql.inventory_report import run
@@ -191,6 +194,35 @@ class SQLAnalyticsAgent(BaseAgent):
                 payload.setdefault('metadata', {}).update(sql_scope=metadata['sql_scope'], **context_info)
                 payload['metadata']['execution_status'] = self._execution_status(payload)
             metadata['execution_status'] = 'independent_queries'
+        return self._error_in_vietnamese(result, self._query_text(request))
+
+    @staticmethod
+    def _error_in_vietnamese(result, question):
+        """Answer a Vietnamese question in Vietnamese when it fails; the technical reason stays in the metadata."""
+        answer, metadata = result.get('answer'), result['metadata']
+        if (result.get('ok') is not False or not isinstance(answer, str) or not _VIETNAMESE_RE.search(question)
+                or _VIETNAMESE_RE.search(answer) or metadata.get('clarification_options')):
+            return result
+        metadata.setdefault('error_detail', answer[:800])
+        latest = metadata.get('latest_available_snapshot')
+        if metadata.get('metric_error_code') == 'requested_period_unavailable':
+            result['answer'] = 'Chưa có số liệu tồn kho cho thời điểm bạn hỏi.'
+            if latest:
+                day = date.fromisoformat(str(latest)[:10])
+                result['answer'] += (f' Lần chốt kho gần nhất là ngày {day:%d/%m/%Y}; '
+                                     'bạn có thể hỏi "tồn kho mới nhất" hoặc nêu ngày này.')
+        elif metadata.get('metric_error_code') == 'snapshot_required':
+            result['answer'] = 'Bạn muốn xem tồn kho ngày nào? Bạn có thể nêu một ngày hoặc nói "mới nhất".'
+        elif metadata.get('clarification_required'):
+            result['answer'] = 'Câu hỏi chưa đủ rõ để tra số liệu. Bạn nêu rõ chỉ số, thời gian và phạm vi cần xem nhé.'
+        elif result.get('query_status') == 'error':
+            result['answer'] = 'Database chưa hoàn tất được truy vấn. Bạn thử lại sau ít phút.'
+        elif result.get('attempted_sql'):
+            result['answer'] = ('Mình chưa trả lời được câu này: câu SQL do AI viết không khớp với yêu cầu nên đã bị chặn '
+                                'trước khi chạy. Bạn thử hỏi cụ thể hơn, ví dụ ghi rõ chỉ số, tháng và năm.')
+        else:
+            result['answer'] = ('Mình chưa lập được truy vấn cho câu này. Bạn thử hỏi cụ thể hơn, '
+                                'ví dụ ghi rõ chỉ số, tháng và năm.')
         return result
 
     @staticmethod

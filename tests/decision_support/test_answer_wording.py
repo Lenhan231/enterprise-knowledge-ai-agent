@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from core.agents.decision_support.response import (
-    _markdown_sql_findings, _scalar_sql_finding, _supported_numbers, _synthesis_context, _unverified_metric_sql_finding,
+    _markdown_sql_findings, _two_month_sql_finding, _scalar_sql_finding, _supported_numbers, _synthesis_context, _unverified_metric_sql_finding,
     assemble_response,
 )
 from core.agents.decision_support.execution import TaskOutcome
@@ -79,3 +79,12 @@ def test_an_answer_written_from_part_of_the_rows_says_so():
 def test_a_complete_answer_has_no_such_note():
     assert "dòng đầu" not in _answer(20, reply="01/08/2026: 1 [S1]")
     assert "dòng đầu" not in _answer(8)
+
+
+def test_two_months_are_compared_with_a_computed_difference():
+    rows = item({"month": datetime(2026, 9, 1, tzinfo=timezone.utc), "revenue": Decimal("2090232.15")},
+                {"month": datetime(2026, 8, 1, tzinfo=timezone.utc), "revenue": Decimal("1832695.76")})
+    assert _two_month_sql_finding(rows, "so sánh doanh thu tháng 8 và tháng 9 năm 2026") == (
+        "Doanh thu tháng 8 năm 2026: 1,832,695.76; tháng 9 năm 2026: 2,090,232.15. "
+        "Tháng 9 tăng 257,536.39 (14.1%) so với tháng 8 [S1].")
+    assert _two_month_sql_finding(rows, "doanh thu theo tháng") is None

@@ -177,6 +177,15 @@ def _time_grain_present(tree, grain, intent, aliases, schema_sources):
             return False
         return _column_key(column, aliases, schema_sources) in date_columns
 
+    # The grouping may sit in a single CTE whose column the outer query returns.
+    if (not tree.args.get('group') and len(tree.ctes) == 1 and isinstance(tree.ctes[0].this, exp.Select)
+            and isinstance(tree.args.get('from_') and tree.args['from_'].this, exp.Table)
+            and tree.args['from_'].this.name == tree.ctes[0].alias and not tree.args.get('joins')):
+        inner = tree.ctes[0].this
+        names = {item.alias_or_name for item in inner.selects if is_requested_truncation(item)}
+        if any(isinstance(item.unalias(), exp.Column) and item.unalias().name in names for item in tree.selects):
+            tree = inner
+
     selected = any(is_requested_truncation(expression)
                    for expression in tree.selects)
     group = tree.args.get('group')
@@ -225,6 +234,38 @@ def _date_bound_present(tree, columns, aliases, schema_sources, parameters, oper
         if value is not _MISSING and _same_value(value, expected):
             return True
     return False
+
+
+def _separate_periods_present(tree, intervals, columns, aliases, schema_sources, parameters):
+    """One WHERE condition made only of the requested periods: (d >= a AND d < b) OR (d >= c AND d < d2)."""
+    expected = {(interval.start, interval.end_exclusive) for interval in intervals}
+
+    def period(node):
+        node = node.unnest()
+        if not isinstance(node, exp.And):
+            return None
+        bounds = {}
+        for side in (node.this.unnest(), node.expression.unnest()):
+            if not isinstance(side, (exp.GTE, exp.LT)) or not isinstance(side.this, exp.Column):
+                return None
+            if _column_key(side.this, aliases, schema_sources) not in columns:
+                return None
+            bounds[type(side)] = _parameter_value(side.expression, parameters)
+        if set(bounds) != {exp.GTE, exp.LT} or _MISSING in bounds.values():
+            return None
+        return next((pair for pair in expected
+                     if _same_value(bounds[exp.GTE], pair[0]) and _same_value(bounds[exp.LT], pair[1])), None)
+
+    for where in tree.find_all(exp.Where):
+        for node in where.this.unnest().flatten() if isinstance(where.this.unnest(), exp.And) else (where.this,):
+            node = node.unnest()
+            if isinstance(node, exp.Or) and {period(branch) for branch in node.flatten()} == expected:
+                return True
+    # Periods that touch may also be read as one span; the month grouping then keeps them apart.
+    ordered = sorted(expected)
+    return (all(left[1] == right[0] for left, right in zip(ordered, ordered[1:]))
+            and _date_bound_present(tree, columns, aliases, schema_sources, parameters, 'gte', ordered[0][0])
+            and _date_bound_present(tree, columns, aliases, schema_sources, parameters, 'lt', ordered[-1][1]))
 
 
 def _join_present(tree, left, right, aliases, schema_sources):
@@ -278,9 +319,14 @@ def verify_query_contract(intent: QueryIntent, sql: str, parameters, schema: dic
         if not _filter_present(item, tree, aliases, schema_sources, parameters):
             issues.append(f'Requested filter is missing or changed: {item.field} {item.operator}')
 
-    if intent.time_scope and intent.time_scope.mode == 'range':
+    if intent.time_scope and (intent.time_scope.mode == 'range' or (
+            intent.time_scope.mode == 'comparison' and len(intent.time_scope.ranges) > 1)):
         columns = _date_columns(intent)
-        for interval in intent.time_scope.ranges:
+        ranges = intent.time_scope.ranges
+        # Several periods in one condition are only told apart when the rows are grouped by time.
+        together = len(ranges) > 1 and intent.time_grain and _separate_periods_present(
+            tree, ranges, columns, aliases, schema_sources, parameters)
+        for interval in () if together else ranges:
             if (not _date_bound_present(tree, columns, aliases, schema_sources, parameters, 'gte', interval.start)
                     or not _date_bound_present(tree, columns, aliases, schema_sources, parameters,
                                                'lt', interval.end_exclusive)):

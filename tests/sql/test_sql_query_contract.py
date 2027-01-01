@@ -128,6 +128,25 @@ class QueryContractTest(unittest.TestCase):
         self.assertEqual(self.verify(self._revenue_intent(time_grain='month', dimensions=['date']), by_day,
                                      ('2026-08-01', '2026-09-01')).status, 'incomplete')
 
+    def test_two_months_may_share_one_condition_when_grouped_by_month(self):
+        intent = self._revenue_intent(operation='compare', time_grain='month', time_scope={'mode': 'range', 'ranges': [
+            {'start': '2026-08-01', 'end_exclusive': '2026-09-01'}, {'start': '2026-09-01', 'end_exclusive': '2026-10-01'}]})
+        either = '(s.date >= $1 AND s.date < $2) OR (s.date >= $3 AND s.date < $4)'
+        months = ('2026-08-01', '2026-09-01', '2026-09-01', '2026-10-01')
+        query = ("WITH agg AS (SELECT DATE_TRUNC('month', s.date) AS month, SUM(s.revenue) AS revenue "
+                 'FROM commerce.sales AS s WHERE {} GROUP BY 1) SELECT month, revenue FROM agg ORDER BY month LIMIT 200')
+        self.assertEqual(self.verify(intent, query.format(either), months).issues, ())
+        self.assertEqual(self.verify(intent, query.format('s.date >= $1 AND s.date < $2'),
+                                     ('2026-08-01', '2026-10-01')).issues, ())
+        for where, parameters in (
+            (either, ('2026-08-01', '2026-09-01', '2026-10-01', '2026-11-01')),
+            (either + ' OR s.revenue > 0', months),
+            ('s.date >= $1 AND s.date < $2', ('2026-08-01', '2026-09-01')),
+        ):
+            self.assertEqual(self.verify(intent, query.format(where), parameters).status, 'incomplete', where)
+        ungrouped = f'SELECT SUM(s.revenue) AS revenue FROM commerce.sales AS s WHERE {either} LIMIT 1'
+        self.assertEqual(self.verify(intent, ungrouped, months).status, 'incomplete')
+
     def test_a_total_must_be_aggregated(self):
         where = 'FROM commerce.sales AS s WHERE s.date >= $1 AND s.date < $2 LIMIT 200'
         parameters = ('2026-08-01', '2026-09-01')

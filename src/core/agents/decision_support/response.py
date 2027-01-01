@@ -138,7 +138,7 @@ def _shortened_notice(inputs, shown_rows, vietnamese):
     if not cut:
         return ''
     counts = ', '.join(f'{shown}/{total}' for shown, total in cut)
-    return (f'\n\nCâu trả lời chỉ dựa trên {counts} dòng đầu; xem đủ trong bảng Results.' if vietnamese
+    return (f'\n\nCâu trả lời chỉ dựa trên {counts} dòng đầu; xem đủ trong bảng Kết quả bên dưới.' if vietnamese
             else f'\n\nThis answer uses only the first {counts} rows; see Results for all of them.')
 
 
@@ -302,6 +302,37 @@ def _calendar_year_comparison_sql_finding(item, question):
             f'than in {lower} ({format(values[lower], ",f")}) {refs}.')
 
 
+def _two_month_sql_finding(item, question):
+    """Compare exactly two month rows of one measure; the difference is computed here, not by the model."""
+    if not re.search(r'\b(?:compare|comparison|versus|vs\.?)\b|so sánh|đối chiếu|so với', question, re.I):
+        return None
+    rows = item['data'].get('rows', [])
+    citations = [e['citation_id'] for e in item['evidence'] if e.get('citation_id')]
+    if len(rows) != 2 or not citations or set(rows[0]) != set(rows[1]) or len(rows[0]) != 2:
+        return None
+    month_column = next((key for key in rows[0] if key.casefold() == 'month'), None)
+    if month_column is None:
+        return None
+    column = next(key for key in rows[0] if key != month_column)
+    try:
+        (first, before), (second, after) = sorted(
+            (date.fromisoformat(str(row[month_column])[:10]), Decimal(str(row[column]))) for row in rows)
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if first == second or not (before.is_finite() and after.is_finite()):
+        return None
+    vietnamese, change = _is_vietnamese(question), after - before
+    percent = f' ({abs(change) / abs(before) * 100:.1f}%)' if before else ''
+    refs = ' '.join(f'[{citation}]' for citation in citations)
+    label = _column_label(column, vietnamese)
+    if vietnamese:
+        move = f'{"tăng" if change > 0 else "giảm"} {abs(change):,f}{percent}' if change else 'không đổi'
+        return (f'{label} tháng {first.month} năm {first.year}: {before:,f}; tháng {second.month} năm {second.year}: '
+                f'{after:,f}. Tháng {second.month} {move} so với tháng {first.month} {refs}.')
+    move = f'{"up" if change > 0 else "down"} {abs(change):,f}{percent}' if change else 'unchanged'
+    return f'{label} in {first:%B %Y}: {before:,f}; {second:%B %Y}: {after:,f}, {move} {refs}.'
+
+
 def _month_over_month_sql_finding(item, question):
     rows = item['data'].get('rows', [])
     if len(rows) != 1:
@@ -346,12 +377,15 @@ def _failure_answer(outcomes, question):
     if 'SQLSecurityError' in error_types:
         return ('Truy vấn bị chặn vì không vượt qua kiểm tra an toàn SQL.' if vietnamese
                 else 'The query was blocked because it did not pass SQL safety checks.')
+    if (vietnamese and len(failures) == 1 and failures[0].result and failures[0].task.agent == 'sql'
+            and _is_vietnamese(failures[0].result.answer)):
+        return failures[0].result.answer  # the SQL agent already says what went wrong and what to ask instead
     validation_types = {'SQLValidationError', 'SQLSchemaMismatchError', 'MetricDefinitionError'}
     if error_types & validation_types:
         detail = next((detail for kind, detail in errors if kind in validation_types and detail), None)
         prefix = ('Truy vấn chưa chạy vì không vượt qua kiểm tra SQL.' if vietnamese
                   else 'The query was not run because it failed SQL validation.')
-        return f'{prefix} {detail}' if detail else prefix
+        return f'{prefix} {detail}' if detail and (not vietnamese or _is_vietnamese(detail)) else prefix
     if error_types & {'TimeoutError', 'InvocationBudget'}:
         return ('Yêu cầu hết thời gian xử lý trước khi hoàn tất.' if vietnamese
                 else 'The request timed out before it could be completed.')
@@ -373,7 +407,7 @@ def _failure_answer(outcomes, question):
             prefix = ('Database không hoàn tất được truy vấn.' if vietnamese
                       else 'The database did not complete the query.')
             detail = result.metadata.get('error_detail')
-            return f'{prefix} {detail}' if detail else prefix
+            return f'{prefix} {detail}' if detail and (not vietnamese or _is_vietnamese(detail)) else prefix
     return ('Chưa thể hoàn tất yêu cầu do một tác vụ xử lý thất bại hoặc hết thời gian.' if vietnamese
             else 'The request could not be completed because a task failed or timed out.')
 
@@ -460,7 +494,8 @@ async def assemble_response(request, plan, execution, provider):
             if (inputs[0].get('metric_validation') or {}).get('status') == 'unverified':
                 deterministic_answer = _unverified_metric_sql_finding(inputs[0], request.question)
             else:
-                deterministic_answer = (_month_over_month_sql_finding(inputs[0], request.question)
+                deterministic_answer = (_two_month_sql_finding(inputs[0], request.question)
+                                        or _month_over_month_sql_finding(inputs[0], request.question)
                                         or _scalar_sql_finding(inputs[0], request.question))
         if deterministic_answer:
             answer, fallback = deterministic_answer, False
@@ -548,6 +583,7 @@ async def assemble_response(request, plan, execution, provider):
                     blocks.append(unverified)
                     continue
                 scalar = (_calendar_year_comparison_sql_finding(item, request.question)
+                          or _two_month_sql_finding(item, request.question)
                           or _month_over_month_sql_finding(item, request.question)
                           or _scalar_sql_finding(item, request.question))
                 if scalar:

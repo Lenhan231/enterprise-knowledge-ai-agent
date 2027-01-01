@@ -1666,7 +1666,7 @@ function renderAnswer(data, panel = $("#answer-panel"), shouldScroll = true) {
 
 function renderAgentRows(data) {
   const groups = Object.entries(data || {}).filter(([, value]) => value && !Array.isArray(value) && typeof value === "object");
-  if (Array.isArray(data?.rows)) groups.unshift(["Results", data]);
+  if (Array.isArray(data?.rows)) groups.unshift(["Kết quả", data]);
   return groups.map(([label, value]) => {
     const rows = value?.rows;
     if (!Array.isArray(rows) && !value?.attempted_sql) return "";
@@ -1676,20 +1676,20 @@ function renderAgentRows(data) {
     const statusLabel = executed ? "Đã chạy" : value.query_status === "error"
       ? (value.failure_code === "analytics_not_configured" ? "Thiếu cấu hình" : value.failure_code === "sql_timeout" ? "Dừng do timeout" : "Lỗi khi chạy")
       : value.query_status === "rejected" ? "Bị chặn trước khi chạy"
-        : value.query_status === "clarification_required" ? "Chờ bạn làm rõ" : value.query_status;
+        : value.query_status === "clarification_required" ? "Chờ bạn làm rõ" : value.query_status === "unsupported" ? "Chưa hỗ trợ" : value.query_status;
     const queryStatus = value.query_status
       ? `<span class="query-status ${executed ? "is-executed" : "is-not-executed"}">${escapeHtml(statusLabel)}</span>`
       : "";
     const canShowRows = value.query_status == null || executed;
     const table = canShowRows && validRows.length
       ? `<div class="commerce-table-wrap"><table><thead><tr>${columns.map((key) => `<th scope="col">${escapeHtml(key.replaceAll("_", " "))}</th>`).join("")}</tr></thead><tbody>${validRows.slice(0, 50).map((row) => `<tr>${columns.map((key) => `<td>${escapeHtml(row[key] ?? "—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
-      : executed && Array.isArray(rows) ? '<p class="no-citations">The query ran and returned no rows.</p>' : "";
+      : executed && Array.isArray(rows) ? '<p class="no-citations">Truy vấn đã chạy nhưng không có dòng nào.</p>' : "";
     const diagnosticSql = value.attempted_sql || value.sql;
     const parameters = Array.isArray(value.parameters) && value.parameters.length
-      ? `<p>Parameters: <code>${escapeHtml(JSON.stringify(value.parameters))}</code></p>`
+      ? `<p>Tham số: <code>${escapeHtml(JSON.stringify(value.parameters))}</code></p>`
       : "";
     const diagnostics = diagnosticSql || parameters
-      ? `<details><summary>${value.query_status === "error" ? "Show the failed query" : value.query_status === "rejected" ? "Show the blocked query" : executed ? "Show the SQL that ran" : "Query details"}</summary>${diagnosticSql ? `<pre>${escapeHtml(diagnosticSql)}</pre>` : ""}${parameters}</details>`
+      ? `<details><summary>${value.query_status === "error" ? "Xem câu truy vấn bị lỗi" : value.query_status === "rejected" ? "Xem câu truy vấn bị chặn" : executed ? "Xem câu SQL đã chạy" : "Chi tiết truy vấn"}</summary>${diagnosticSql ? `<pre>${escapeHtml(diagnosticSql)}</pre>` : ""}${parameters}</details>`
       : "";
     const jev = value.jev;
     const jevNote = jev?.probabilities ? `<p class="jev-note">JEV · rõ ${Math.round((jev.probabilities.clear || 0) * 100)}% · mơ hồ ${Math.round((jev.probabilities.ambiguous || 0) * 100)}% · độ rõ tối thiểu để chạy ${Math.round((jev.threshold || 0) * 100)}%</p>` : "";

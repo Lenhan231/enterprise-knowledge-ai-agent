@@ -248,6 +248,20 @@ def docx_preview(body: Parse):
     return {"pdf": base64.b64encode(pdf).decode("ascii")}
 
 
+class Stop(BaseModel):
+    document_id: str = Field(min_length=1, max_length=255)
+
+
+@app.post("/parse/stop")
+def stop_parse(body: Stop):
+    if os.getenv("SERVICE_KIND") != "document-processing":
+        raise HTTPException(404)
+    from document_processing import cancellation  # only this image has the parser
+
+    cancellation.stop(body.document_id)
+    return {"document_id": body.document_id}
+
+
 @app.post("/parse")
 def parse(body: Parse):
     service_kind = os.getenv("SERVICE_KIND")
@@ -258,6 +272,8 @@ def parse(body: Parse):
     )
     if service_kind != "document-processing" and not (service_kind == "fast-pdf" and fast_pdf):
         raise HTTPException(404)
+    from document_processing import cancellation  # not in the model images, which share this file
+
     request_started = time.perf_counter()
     timings_ms = {}
     invoice_id = body.metadata.get("invoice_id")
@@ -298,8 +314,12 @@ def parse(body: Parse):
                 timings_ms["queue_lock_wait"] = round((time.perf_counter() - lock_started) * 1000, 2)
                 stage_started = time.perf_counter()
                 try:
+                    if not fast_pdf:
+                        cancellation.start(body.metadata.get("document_id"))
                     result = processor.process(body.filename, content, body.metadata)
                 finally:
+                    if not fast_pdf:
+                        cancellation.finish()
                     timings_ms["document_processor"] = round((time.perf_counter() - stage_started) * 1000, 2)
         if "page_previews" in result:
             stage_started = time.perf_counter()
@@ -309,6 +329,8 @@ def parse(body: Parse):
             timings_ms["preview_base64_encode"] = round((time.perf_counter() - stage_started) * 1000, 2)
         result_status = "completed"
         return result
+    except cancellation.ParseCancelled as error:
+        raise HTTPException(409, str(error)) from error
     except PageLimitExceeded as error:
         raise HTTPException(422, str(error)) from error
     except (ValueError, binascii.Error) as error:

@@ -4462,6 +4462,9 @@ async function refreshPdfJobs() {
       ${job.processing_status === "failed"
         ? `<button class="secondary-button" type="button" data-retry-pdf="${escapeHtml(job.document_id)}">Retry processing</button>`
         : ""}
+      ${job.processing_status === "failed" || job.pages_processed < job.page_count
+        ? `<button class="secondary-button" type="button" data-stop-pdf="${escapeHtml(job.document_id)}" data-title="${escapeHtml(job.title)}">${job.processing_status === "failed" ? "Delete" : "Stop"}</button>`
+        : ""}
     </li>`).join("");
     if (documents.some((job) => job.processing_status === "processing")) {
       pdfJobsTimer = window.setTimeout(() => {
@@ -4474,6 +4477,9 @@ async function refreshPdfJobs() {
     $("#pdf-jobs-status").textContent = `Could not load PDF progress: ${error.message}`;
   }
 }
+
+const stoppedPdfJobs = new Set();
+const stoppedPdfError = () => new Error("Stopped. The file was deleted and nothing was added to the knowledge base.");
 
 async function waitForPdfJob(job, onProgress = () => {}, quickPdf = false) {
   const url = `/api/documents/pdf-jobs/${encodeURIComponent(job.document_id)}`;
@@ -4489,7 +4495,12 @@ async function waitForPdfJob(job, onProgress = () => {}, quickPdf = false) {
     hasPreview ||= Boolean(job.preview_chunks?.length);
     await new Promise((resolve) => window.setTimeout(resolve, quickPdf ? 1000 : 3000));
     if (generation !== sessionGeneration) throw new Error("Session changed during PDF processing.");
-    job = await api(url + (quickPdf && !hasPreview ? "?include_preview=true" : ""));
+    if (stoppedPdfJobs.has(job.document_id)) throw stoppedPdfError();
+    try {
+      job = await api(url + (quickPdf && !hasPreview ? "?include_preview=true" : ""));
+    } catch (error) {
+      throw error.status === 404 ? stoppedPdfError() : error; // stopped here or in another tab
+    }
     if (generation !== sessionGeneration) throw new Error("Session changed during PDF processing.");
   }
   return job;
@@ -4529,6 +4540,25 @@ $("#quick-pdf-more").addEventListener("click", async (event) => {
   } finally {
     more.disabled = false;
   }
+});
+
+$("#pdf-job-list").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-stop-pdf]");
+  if (!button) return;
+  const id = button.dataset.stopPdf;
+  const label = button.textContent;
+  if (!window.confirm(`${label} "${button.dataset.title}"? The file and its saved pages will be deleted.`)) return;
+  button.disabled = true;
+  const status = $("#pdf-jobs-status");
+  const generation = sessionGeneration;
+  try {
+    await api(`/api/documents/pdf-jobs/${encodeURIComponent(id)}`, { method: "DELETE" });
+    stoppedPdfJobs.add(id);
+    if (generation === sessionGeneration) status.textContent = `"${button.dataset.title}" was ${label === "Stop" ? "stopped and deleted" : "deleted"}.`;
+  } catch (error) {
+    if (generation === sessionGeneration) status.textContent = error.message;
+  }
+  if (generation === sessionGeneration) void refreshPdfJobs();
 });
 
 $("#pdf-job-list").addEventListener("click", async (event) => {
@@ -4692,7 +4722,7 @@ $("#upload-form").addEventListener("submit", async (event) => {
     progress.hidden = true;
     elapsedLabel.hidden = true;
     status.dataset.state = result ? "warning" : "error";
-    status.textContent = result?.processing_status === "failed"
+    status.textContent = result?.processing_status === "failed" || stoppedPdfJobs.has(result?.document_id)
       ? error.message
       : result?.processing_status === "processing"
       ? `The PDF was saved as ${result.document_id}. Check PDF processing for its current status.`

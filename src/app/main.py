@@ -1157,6 +1157,39 @@ def get_quick_pdf_chunks(
     }
 
 
+@app.delete("/api/documents/pdf-jobs/{document_id}")
+def stop_pdf_job(
+    document_id: str,
+    request: Request,
+    user: dict = Depends(require_permission("upload_documents")),
+):
+    """Stop reading an uploaded file and delete it."""
+    _require_same_origin(request)
+    is_admin = user["role"] == "admin"
+    with pdf_jobs() as jobs:
+        if jobs.get(document_id, user["sub"], is_admin) is None:
+            raise HTTPException(404, "PDF job not found")
+        storage_path = jobs.stop(document_id, user["sub"], is_admin)
+    if storage_path is None:
+        raise HTTPException(409, "All pages are read and the file is being added now, so it can no longer be stopped. "
+                                 "Remove it from the knowledge base instead.")
+    for key in [key for key in _EMBED_CACHE if key[0] == document_id]:
+        _EMBED_CACHE.pop(key, None)
+    # The file is already gone from the site; these two only free the parser sooner and the stored copy.
+    try:
+        if url := document_processing_url():
+            post_internal_service(url, "/parse/stop", {"document_id": document_id}, timeout=5)
+    except Exception:
+        logger.exception("The parser could not be told to stop %s", document_id)
+    try:
+        if storage_path:
+            storage, bucket = _storage_client()
+            storage.storage.from_(bucket).remove([storage_path])
+    except Exception:
+        logger.exception("Source file cleanup failed after stopping %s", document_id)
+    return {"document_id": document_id, "stopped": True}
+
+
 @app.post("/api/documents/pdf-jobs/{document_id}/retry", status_code=202)
 def retry_pdf_job(
     document_id: str,

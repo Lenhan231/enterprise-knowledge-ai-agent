@@ -27,6 +27,7 @@ from docling.models.base_ocr_model import BaseOcrModel
 from docling.models.factories import get_ocr_factory
 from docling.models.stages.ocr.tesseract_utils import tesseract_box_to_bounding_rectangle
 from docling.utils.profiling import TimeRecorder
+from document_processing.cancellation import check as check_cancelled
 from .line_detection import create_line_detector, crop_line, detect_line_boxes, merge_line_fragments
 from ..orientation import (
     detect_paddle_orientation,
@@ -201,6 +202,7 @@ class VietOcrModel(BaseOcrModel):
         if batch_size is None:
             batch_size = 64 if len(lines) >= 128 else _VIETOCR_BATCH_SIZE
         for start in range(0, len(lines), batch_size):
+            check_cancelled()
             images = [
                 Image.fromarray(cv2.cvtColor(line, cv2.COLOR_BGR2RGB))
                 for line in lines[start : start + batch_size]
@@ -334,6 +336,7 @@ class VietOcrModel(BaseOcrModel):
                 cell_region_indices: list[int] = []
                 page_lines = []
                 for ocr_rect, region_label in ocr_regions:
+                    check_cancelled()
                     if ocr_rect.area() == 0:
                         continue
                     region_started = time.perf_counter()

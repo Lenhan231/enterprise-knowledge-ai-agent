@@ -16,6 +16,7 @@ from docling.datamodel.pipeline_options import BaseLayoutOptions
 from docling.models.base_layout_model import BaseLayoutModel
 from docling.models.factories import get_layout_factory
 from docling_core.types.doc import BoundingBox, CoordOrigin, DocItemLabel
+from document_processing.cancellation import check as check_cancelled
 from .orientation import (
     detect_paddle_orientation,
     OrientedPageBackend,
@@ -187,6 +188,7 @@ class PPDocLayoutModel(BaseLayoutModel):
 
         predictions: list[LayoutPrediction] = []
         for page in pages:
+            check_cancelled()
             page_started = time.perf_counter()
             timings_ms: dict[str, float] = {}
             stage_started = time.perf_counter()

@@ -92,6 +92,21 @@ class PdfJobRepository:
             self.set_status(document_id, "processing")
             return row["attempt"]
 
+    def stop(self, document_id, uploader, is_admin):
+        """Delete an upload that is still being read, or has failed, with its saved pages; return its storage path.
+
+        Its worker then cannot save the next checkpoint and ends. Once every page is saved the passages are being
+        written to the knowledge base, so it is too late to stop: the row lock orders this against that last save."""
+        with self.connection.transaction(), self.connection.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM public.document_pdf_jobs WHERE document_id = %s FOR UPDATE", (document_id,))
+            job = self.get(document_id, uploader, is_admin)
+            if job is None or job["result"] is not None or (
+                job["pages_processed"] >= job["page_count"] and job["processing_status"] != "failed"
+            ):
+                return None
+            cursor.execute("DELETE FROM public.documents WHERE document_id = %s", (document_id,))
+            return job["storage_path"] or ""
+
     def claim(self, document_id, attempt):
         job = self.get(document_id, is_admin=True)
         if job is None or job["attempt"] != attempt or job["result"] is not None:

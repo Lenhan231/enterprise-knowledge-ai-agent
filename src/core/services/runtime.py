@@ -315,8 +315,13 @@ def parse(body: Parse):
                 stage_started = time.perf_counter()
                 try:
                     if not fast_pdf:
-                        cancellation.start(body.metadata.get("document_id"))
+                        cancellation.start(body.metadata.get("document_id"), body.config.get("max_seconds"))
                     result = processor.process(body.filename, content, body.metadata)
+                except Exception as error:
+                    # Docling reports the stopped pages as its own failure, so the clock decides, not the error type.
+                    if not fast_pdf and cancellation.too_slow():
+                        raise HTTPException(504, "These pages take too long to read at once") from error
+                    raise
                 finally:
                     if not fast_pdf:
                         cancellation.finish()

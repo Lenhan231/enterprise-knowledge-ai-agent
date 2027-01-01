@@ -18,6 +18,9 @@ from core.services.client import post
 
 PDF_BATCH_SIZE = 8
 FAST_PDF_BATCH_SIZE = 3
+# Pages full of dense tables can take over a minute each. Past this time the parser gives a range up and it is sent
+# again in halves, so the file still finishes. A single page has no limit of its own.
+PDF_BATCH_MAX_SECONDS = 420
 logger = logging.getLogger("uvicorn.error").getChild(__name__)
 
 
@@ -73,8 +76,9 @@ def _parse_range(source, job, first_page, last_page, url, native=False):
         "filename": job["filename"],
         "content": base64.b64encode(content).decode("ascii"),
         "metadata": job["document_metadata"],
-        "config": {**job["parser_config"], "require_complete_pdf": True, **({"pdf_native_text": True} if native else {})},
-    }, timeout=int(os.getenv("DOCUMENT_PROCESSING_TIMEOUT_SECONDS", "600")))
+        "config": {**job["parser_config"], "require_complete_pdf": True, **({"pdf_native_text": True} if native else {}),
+                   **({"max_seconds": PDF_BATCH_MAX_SECONDS} if last_page > first_page else {})},
+    }, timeout=int(os.getenv("DOCUMENT_PROCESSING_TIMEOUT_SECONDS", "1200")))  # includes waiting for other files
     expected_pages = set(range(1, last_page - first_page + 2))
     if {int(page) for page in result.get("page_sizes", {})} != expected_pages:
         raise ValueError("Parser did not return every page in the requested range")
@@ -214,9 +218,10 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload, warm=None)
                         native = set() if fast_pdf else native_text_pages(source)
                         logger.info("PDF_ROUTING %s", json.dumps({"document_id": document_id, "text_layer_pages": len(native),
                                                                    "ocr_pages": page_count - len(native)}))
-                        batches = ((a, b, False) for a, b in _pdf_batches(page_count, batch_size, True, first_page)) \
-                            if fast_pdf else _typed_batches(page_count, batch_size, native, first_page)
-                        for first_page, last_page, native_batch in batches:
+                        while first_page <= page_count:
+                            first_page, last_page, native_batch = next(
+                                ((a, b, False) for a, b in _pdf_batches(page_count, batch_size, True, first_page))
+                                if fast_pdf else _typed_batches(page_count, batch_size, native, first_page))
                             batch_started = time.perf_counter()
                             batch_context = {
                                 "document_id": document_id,
@@ -227,7 +232,14 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload, warm=None)
                             logger.info("PDF_BATCH_STARTED %s", json.dumps(
                                 batch_context, separators=(",", ":"),
                             ))
-                            result = _parse_range(source, job, first_page, last_page, url, native_batch)
+                            try:
+                                result = _parse_range(source, job, first_page, last_page, url, native_batch)
+                            except RuntimeError as error:
+                                if last_page == first_page or getattr(error.__cause__, "code", None) != 504:
+                                    raise
+                                batch_size = (last_page - first_page + 1) // 2
+                                logger.warning("PDF_BATCH_TOO_SLOW %s", json.dumps({**batch_context, "next_batch_size": batch_size}))
+                                continue
                             parsed_at = time.perf_counter()
                             jobs.save_checkpoint(document_id, first_page, last_page, result)
                             saved_at = time.perf_counter()
@@ -246,6 +258,7 @@ def process_pdf_job(document_id, attempt, read_source, finish_upload, warm=None)
                                 "pages_processed": last_page,
                             }, separators=(",", ":")))
                             batch_started = None
+                            first_page = last_page + 1
                 first_page = None
                 last_page = None
                 if warmer is not None:

@@ -1,10 +1,29 @@
 """Reuse loaded Docling pipelines across documents with the same options."""
 
 from collections import OrderedDict
+from functools import wraps
 from threading import Lock
 
 _converters = OrderedDict()
 _lock = Lock()
+
+
+def _check_between_tables():
+    """A page full of dense tables takes minutes: let a stopped or too slow upload leave after the current table."""
+    from docling_ibm_models.tableformer.data_management.tf_predictor import TFPredictor
+
+    from document_processing.cancellation import check
+
+    predict = TFPredictor.multi_table_predict
+    if hasattr(predict, "__wrapped__"):
+        return
+
+    @wraps(predict)
+    def checked(*args, **kwargs):
+        check()
+        return predict(*args, **kwargs)
+
+    TFPredictor.multi_table_predict = checked
 
 
 def get_converter(options):
@@ -22,6 +41,7 @@ def get_converter(options):
     )
     with _lock:
         if key not in _converters:
+            _check_between_tables()
             _converters[key] = DocumentConverter(format_options={
                 InputFormat.PDF: PdfFormatOption(pipeline_options=options),
                 InputFormat.IMAGE: ImageFormatOption(pipeline_options=options),

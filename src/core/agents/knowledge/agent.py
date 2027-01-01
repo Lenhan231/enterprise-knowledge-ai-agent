@@ -85,7 +85,9 @@ class KnowledgeAgent(BaseAgent):
         conversation_context = request.metadata.get('_conversation_context')
         if isinstance(conversation_context, list) and conversation_context:
             # Labelled: from a plain list the model often took the document of the older turn.
-            turns = dict(zip(("latest_turn", "older_turn"), reversed(conversation_context)))
+            turns = dict(zip(("latest_turn", "older_turn", "oldest_turn"), reversed(conversation_context)))
+            if summary := request.metadata.get("_conversation_summary"):
+                turns["summary_of_earlier_turns"] = summary
             question = (
                 CURRENT_QUESTION + request.question + CONVERSATION_CONTEXT
                 + json.dumps(turns, ensure_ascii=False, default=str)

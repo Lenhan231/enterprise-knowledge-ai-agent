@@ -1395,7 +1395,7 @@ function chatMemoryNote(turns, mode, now) {
   if (now - last.startedAt - (last.elapsedMs || 0) >= CHAT_MEMORY_MINUTES * 60_000) {
     return "The assistant no longer remembers this chat (over 30 minutes idle). Ask your next question in full.";
   }
-  return mode === "knowledge" ? "Follow-ups use your last 2 questions" : mode === "auto" ? "Follow-ups use this chat" : "";
+  return mode === "knowledge" ? "Follow-ups use your last 2 questions and a summary of the earlier ones" : mode === "auto" ? "Follow-ups use this chat" : "";
 }
 
 // The context ring: real token counts of the newest document answer of this chat, as the model provider reported them.
@@ -1403,11 +1403,13 @@ const shortTokens = (count) => count >= 1000 ? `${(count / 1000).toFixed(1).repl
 function contextUsage(turns) {
   const usage = turns.map((turn) => turn.result?.metadata?.context_usage).filter((item) => item?.limit_tokens > 0).at(-1);
   if (!usage) return { percent: 0, html: "<strong>Context</strong><p>No token count yet. It appears after an answer from your documents.</p>" };
+  const packed = turns.map((turn) => turn.result?.metadata?.context_compression).filter(Boolean).at(-1);
   const percent = Math.round(usage.input_tokens / usage.limit_tokens * 100);
   const session = Number(usage.session_tokens) || 0, cap = Number(usage.session_limit) || 0;
   return { percent, html: `<div class="context-card-head"><strong>Context</strong><span>${shortTokens(usage.input_tokens)} / ${shortTokens(usage.limit_tokens)}</span><b>${percent}%</b></div>
     <div class="context-bar"><i style="width:${Math.min(100, percent)}%"></i></div>
     <p>Tokens sent to the model for the last document answer</p>
+    ${packed ? `<p>${packed.turns} older ${packed.turns === 1 ? "question" : "questions"} compressed: about ${shortTokens(packed.tokens_before)} → ${shortTokens(packed.tokens_after)} tokens</p>` : ""}
     ${session ? `<p>This chat so far: ${shortTokens(session)}${cap ? ` of ${shortTokens(cap)}` : ""} tokens</p>` : ""}` };
 }
 

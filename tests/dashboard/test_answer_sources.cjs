@@ -31,7 +31,7 @@ test('the memory note follows the mode and the 30 minute limit of the server',()
   assert.equal(note(turns,'auto',1000),'');
   assert.equal(note([],'knowledge',0),'');
   assert.match(fs.readFileSync('src/core/agents/decision_support/conversation_context.py','utf8'),/ttl=1800/);
-  assert.match(fs.readFileSync('src/core/agents/decision_support/orchestrator.py','utf8'),/history\[-2:\]/);
+  assert.match(fs.readFileSync('src/core/agents/decision_support/orchestrator.py','utf8'),/_conversation_summary/);
 });
 test('the context ring shows the newest reported token count',()=>{
   const usage=run('contextUsage'),turn=(input_tokens,more={})=>({result:{metadata:{context_usage:{input_tokens,limit_tokens:8000,...more}}}});
@@ -40,5 +40,7 @@ test('the context ring shows the newest reported token count',()=>{
   assert.equal(shown.percent,77);
   assert.match(shown.html,/6\.2k \/ 8k/);
   assert.match(shown.html,/This chat so far: 9k of 50k tokens/);
+  const packed={result:{metadata:{context_usage:{input_tokens:5,limit_tokens:10},context_compression:{turns:4,tokens_before:1200,tokens_after:150}}}};
+  assert.match(usage([packed]).html,/4 older questions compressed: about 1\.2k → 150 tokens/);
   assert.match(usage([turn(9000)]).html,/width:100%/);
 });

@@ -7,13 +7,15 @@ from collections import OrderedDict
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
+from core.agents.decision_support.context_compression import History
+
 
 @dataclass
 class _Conversation:
     fingerprint: tuple
     touched: float
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    history: list[dict[str, str]] = field(default_factory=list)
+    history: History = field(default_factory=History)
     users: int = 0
 
 
@@ -27,7 +29,7 @@ class ConversationStore:
     async def session(self, request):
         identity = request.identity
         if identity is None or not request.conversation_id:
-            yield []
+            yield History()
             return
         now = self.clock()
         key = (identity.subject, request.conversation_id)

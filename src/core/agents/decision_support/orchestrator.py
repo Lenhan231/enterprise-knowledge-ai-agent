@@ -6,6 +6,7 @@ import inspect
 import os
 import time
 
+from core.agents.decision_support.context_compression import compress_later
 from core.agents.decision_support.conversation_context import ConversationStore
 from core.agents.decision_support.conversation_context import (
     resolve_clarification_choice as _resolve_clarification_choice,
@@ -235,9 +236,11 @@ class AgentOrchestrator:
                 result = without_pending_metadata(result)
         elif mode == 'knowledge':
             async with self.document_conversations.session(request) as history:
-                if history:  # the last turns are enough to resolve "it" or "what about SMS?"
+                compressed = history.usage()
+                if history:  # the last turns resolve "it" or "what about SMS?"; the summary covers what came before
                     request = request.model_copy(update={
-                        'metadata': {**request.metadata, '_conversation_context': history[-2:]}})
+                        'metadata': {**request.metadata, '_conversation_context': history[-3:],
+                                     '_conversation_summary': history.summary}})
                 with measure('agent_workflow'):
                     result = agent.run(request)
                     if inspect.isawaitable(result):
@@ -248,6 +251,9 @@ class AgentOrchestrator:
                 if not result.metadata.get('insufficient_context'):
                     turn['answer'] = result.answer[:300]
                 history.append(turn)
+                compress_later(history)
+                if compressed:
+                    result.metadata['context_compression'] = compressed
         else:
             with measure('agent_workflow'):
                 result = agent.run(request)

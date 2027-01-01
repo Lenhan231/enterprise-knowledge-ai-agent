@@ -2450,22 +2450,12 @@ configDialog.addEventListener("close", () => {
   showPipeline();
 });
 
-let rerankers = [];
-
-function showRerankerLimit() {
-  const limit = rerankers.find((item) => item.id === $("#reranker-model").value)?.max_passages;
-  $("#reranker-limit").hidden = !limit;
-  $("#reranker-limit").textContent = limit ? `Slow without a GPU: 7 to 15 seconds a passage. In chat it reads up to ${limit} passages, so expect ${(7 * limit / 60).toFixed(1)} to ${(15 * limit / 60).toFixed(1)} minutes more per question, one question at a time. Reports and data questions read only the first 3.` : "";
-}
-
 async function refreshReranker() {
   if (currentUser?.role !== "admin") return;
   try {
     const data = await api("/api/admin/reranker");
     $("#reranker-model").innerHTML = data.models.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}</option>`).join("");
     $("#reranker-model").value = data.model;
-    rerankers = data.models;
-    showRerankerLimit();
     showPipeline();
   } catch (error) {
     $("#reranker-status").textContent = error.message;
@@ -2476,7 +2466,6 @@ $("#reranker-model").addEventListener("change", async (event) => {
   try {
     await api("/api/admin/reranker", { method: "PUT", body: JSON.stringify({ model: event.target.value }) });
     $("#reranker-status").textContent = "Saved. It applies within 30 seconds; the model loads in the background meanwhile.";
-    showRerankerLimit();
     showPipeline();
   } catch (error) {
     $("#reranker-status").textContent = error.message;

@@ -125,3 +125,21 @@ def test_two_named_months_are_compiled(question, metric, months):
 ])
 def test_other_comparisons_are_left_to_the_model(question):
     assert match_fixed_query(question).compiler != CompilerKind.TWO_MONTHS
+
+
+@pytest.mark.parametrize("question, metric", [
+    ("doanh thu theo tháng năm 2026", "revenue"), ("Cho tôi xem giá vốn từng tháng trong năm 2026?", "cogs"),
+    ("lợi nhuận gộp theo từng tháng 2026", "gross_profit"), ("số đơn hàng mỗi tháng năm 2026", "order_count"),
+])
+def test_each_month_of_a_named_year_is_compiled(question, metric):
+    match = match_fixed_query(question)
+    assert match.compiler == CompilerKind.MONTHS_OF_YEAR and match.metric_names == {metric}
+    assert match.parameters == (date(2026, 1, 1), date(2027, 1, 1))
+
+
+@pytest.mark.parametrize("question", [
+    "doanh thu theo tháng", "doanh thu theo tháng và danh mục năm 2026", "doanh thu theo tháng năm 2025 và 2026",
+    "doanh thu tháng cao nhất năm 2026", "đơn hàng bị hủy theo tháng năm 2026",
+])
+def test_other_monthly_requests_are_left_to_the_model(question):
+    assert match_fixed_query(question).compiler != CompilerKind.MONTHS_OF_YEAR

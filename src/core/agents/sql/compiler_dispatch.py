@@ -23,6 +23,7 @@ class CompilerKind(str, Enum):
     COMPLETED_MONTHS_REVENUE = "completed_months_revenue"
     EXPLICIT_MONTH_REVENUE = "explicit_month_revenue"
     TWO_MONTHS = "two_months"
+    MONTHS_OF_YEAR = "months_of_year"
     MONTH_OVER_MONTH_REVENUE = "month_over_month_revenue"
     DIRECT_FIELD = "direct_field"
     INVENTORY_MAPPING = "inventory_mapping"
@@ -233,7 +234,7 @@ def _explicit_month_revenue_match(question: str, metric_names: frozenset[str], t
 
 
 # metric -> (formula, source, date column)
-_TWO_MONTH_METRICS = {
+_MONTHLY_METRICS = {
     "revenue": ("SUM(s.revenue)", "commerce.sales AS s", "s.date"),
     "cogs": ("SUM(s.cogs)", "commerce.sales AS s", "s.date"),
     "gross_profit": ("SUM(s.revenue) - SUM(s.cogs)", "commerce.sales AS s", "s.date"),
@@ -241,12 +242,32 @@ _TWO_MONTH_METRICS = {
 }
 
 
+_MONTHLY_LABELS = r"(doanh thu|giá vốn|lợi nhuận gộp|(?:số |số lượng |lượng )?đơn hàng)"
+_MONTHLY_LEAD = r"(?:(?:hãy|giúp (?:tôi|mình)|cho (?:tôi|mình)(?: biết| xem)?|xem) )?"
+
+
+def _monthly_metric(label: str) -> str:
+    return {"doanh thu": "revenue", "giá vốn": "cogs", "lợi nhuận gộp": "gross_profit"}.get(label, "order_count")
+
+
+def _months_of_year_match(question: str) -> FixedQueryMatch | None:
+    """"Doanh thu theo tháng năm 2026": one known metric for each month of one named year and nothing else."""
+    text = " ".join(question.casefold().strip(" ?!.").split())
+    match = re.fullmatch(
+        _MONTHLY_LEAD + r"(?:tổng )?" + _MONTHLY_LABELS
+        + r" (?:theo từng|theo|từng|mỗi|hàng|hằng|các) tháng (?:của |trong )?(?:năm )?((?:19|20)\d{2})", text)
+    if match is None:
+        return None
+    year = int(match[2])
+    return FixedQueryMatch(CompilerKind.MONTHS_OF_YEAR, metric_names=frozenset({_monthly_metric(match[1])}),
+                           parameters=(date(year, 1, 1), date(year + 1, 1, 1)))
+
+
 def _two_months_match(question: str) -> FixedQueryMatch | None:
     """"So sánh doanh thu tháng 8 và tháng 9 năm 2026": one known metric, two named months and nothing else."""
     text = " ".join(question.casefold().strip(" ?!.").split())
     match = re.fullmatch(
-        r"(?:(?:hãy|giúp (?:tôi|mình)|cho (?:tôi|mình) biết) )?(?:so sánh|đối chiếu) (?:tổng )?"
-        r"(doanh thu|giá vốn|lợi nhuận gộp|(?:số |số lượng |lượng )?đơn hàng) (?:của |trong |giữa )?"
+        _MONTHLY_LEAD + r"(?:so sánh|đối chiếu) (?:tổng )?" + _MONTHLY_LABELS + r" (?:của |trong |giữa )?"
         r"tháng (0?[1-9]|1[0-2])(?:(?: năm | ?/ ?)((?:19|20)\d{2}))? (?:và|với|so với) "
         r"tháng (0?[1-9]|1[0-2])(?: năm | ?/ ?)((?:19|20)\d{2})", text)
     if match is None:
@@ -255,7 +276,7 @@ def _two_months_match(question: str) -> FixedQueryMatch | None:
     months = sorted({date(int(year or other_year), int(month), 1), date(int(other_year), int(other_month), 1)})
     if len(months) != 2:
         return None
-    metric = {"doanh thu": "revenue", "giá vốn": "cogs", "lợi nhuận gộp": "gross_profit"}.get(name, "order_count")
+    metric = _monthly_metric(name)
     bounds = tuple(bound for start in months
                    for bound in (start, date(start.year + (start.month == 12), start.month % 12 + 1, 1)))
     return FixedQueryMatch(CompilerKind.TWO_MONTHS, metric_names=frozenset({metric}), parameters=bounds)
@@ -371,7 +392,8 @@ def match_fixed_query(
     metric_names = (frozenset() if direct is not None or promotion is not None or explicit_order_item_formula
                     else frozenset(resolve_metric_names(question)))
     if direct is None and context is None:
-        breakdown = _commerce_breakdown_match(original_question) or _two_months_match(original_question)
+        breakdown = _commerce_breakdown_match(original_question) or _two_months_match(original_question) \
+            or _months_of_year_match(original_question)
         if breakdown is not None:
             return breakdown
     if direct is None and question.strip() == original_question.strip():
@@ -528,9 +550,19 @@ def _compile_fixed_match(match: FixedQueryMatch) -> QueryPlan:
             parameters=parameters,
             explanation="Compile a calendar-month revenue total from commerce.sales.",
         )
+    if match.compiler == CompilerKind.MONTHS_OF_YEAR:
+        metric, = match.metric_names
+        formula, source, day = _MONTHLY_METRICS[metric]
+        return QueryPlan(
+            sql=(f"SELECT DATE_TRUNC('month', {day})::date AS month, {formula} AS {metric} FROM {source} "
+                 f"WHERE {day} >= $1 AND {day} < $2 "
+                 f"GROUP BY DATE_TRUNC('month', {day})::date ORDER BY month LIMIT 12"),
+            parameters=parameters,
+            explanation="Report one metric for each month of a named calendar year.",
+        )
     if match.compiler == CompilerKind.TWO_MONTHS:
         metric, = match.metric_names
-        formula, source, day = _TWO_MONTH_METRICS[metric]
+        formula, source, day = _MONTHLY_METRICS[metric]
         return QueryPlan(
             sql=(f"SELECT DATE_TRUNC('month', {day})::date AS month, {formula} AS {metric} FROM {source} "
                  f"WHERE ({day} >= $1 AND {day} < $2) OR ({day} >= $3 AND {day} < $4) "

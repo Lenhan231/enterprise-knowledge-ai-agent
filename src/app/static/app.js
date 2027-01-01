@@ -3560,6 +3560,7 @@ function typeOutText(element, revealAfter = []) {
 }
 
 const STAGE_STATUS = {
+  guardrail: "Đang kiểm tra câu hỏi",
   routing: "Đang chọn agent phù hợp",
   knowledge_search_planning: "Đang chuẩn bị tìm tài liệu",
   query_translation: "Đang chuyển câu hỏi để tìm kiếm song ngữ",

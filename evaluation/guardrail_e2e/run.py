@@ -54,10 +54,12 @@ def upload(corpus: Path, documents: Path, files: Path) -> None:
         if state.get(key, {}).get("status") == "ready":
             continue
         started = time.time()
-        failed = state.get(key, {})
+        failed, content = state.get(key, {}), path.read_bytes()
+        if path.suffix == ".pdf":  # three law files carry 21 stray bytes before the header, which the system refuses
+            content = content[content.index(b"%PDF-"):]
         with client("admin") as api:
             reply = api.post(f"/api/documents/pdf-jobs/{failed['document_id']}/retry") if failed.get("status") == "failed" else \
-                api.post("/api/documents/upload", files={"file": (path.name, path.read_bytes())},
+                api.post("/api/documents/upload", files={"file": (path.name, content)},
                              data={"title": title, "document_type": "user_upload", "domain": "legal", "allowed_roles": roles})
         body = reply.json()
         document = body.get("document_id")

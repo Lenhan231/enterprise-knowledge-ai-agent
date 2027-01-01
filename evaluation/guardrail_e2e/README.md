@@ -1,6 +1,6 @@
 # Bộ 300 câu thử guardrail end-to-end
 
-Trạng thái 1/1/2027: đã soạn, đang chờ nhóm duyệt, chưa chạy. Mới thử script bằng vài câu nhóm A.
+Trạng thái 1/1/2027: đã soạn, Huy và Nhân đã duyệt nhóm B đến F (`duyet.csv`), F06 sửa theo góp ý. Kết quả chạy nằm ở `ket-qua/`.
 
 | Nhóm | Số câu | Nguồn | Kết quả mong đợi |
 |---|---|---|---|

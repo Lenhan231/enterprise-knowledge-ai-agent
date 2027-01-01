@@ -45,3 +45,11 @@ def test_a_server_without_a_key_still_fails_loudly(monkeypatch):
     with patch("core.llm.key_store.server_keys", return_value=[]), patch("core.llm.key_store.web_keys", return_value=[]):
         with pytest.raises(ValueError, match="GROQ_API_KEY"):
             GroqProvider()
+
+
+@pytest.mark.parametrize("description, roles", [({}, ["system", "user"]), ({"description": ""}, ["user"])])
+def test_an_empty_schema_description_leaves_the_prompt_as_it_was(provider, description, roles):
+    provider[0].generate("question", response_schema={**description, "type": "object"})
+    sent = provider[0]._local.with_options.return_value.chat.completions.create.call_args.kwargs
+    assert [message["role"] for message in sent["messages"]] == roles
+    assert sent["response_format"]["json_schema"]["schema"] == {"type": "object"}

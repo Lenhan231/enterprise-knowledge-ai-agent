@@ -66,11 +66,12 @@ class KnowledgeOutcomeTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((withheld.verification.status, withheld.verification.reason), ("unavailable", reason))
                 self.assertEqual(withheld.source_ids, [])
 
-    def test_only_the_model_of_a_setup_without_a_key_is_asked_once_more_for_its_sources(self):
+    def test_only_the_model_of_a_setup_without_a_key_is_asked_which_passage_it_used(self):
         generate = self.rag.llm.generate
         for has_keys, replies, answer, calls in (
-            (False, ["Mỗi tuần.", "Mỗi tuần [S1]."], "Mỗi tuần [S1].", 2),
-            (False, ["Mỗi tuần.", "Mỗi tuần."], VERIFICATION_UNAVAILABLE_ANSWER, 2),
+            (False, ["Mỗi tuần.", '{"source": "S1"}'], "Mỗi tuần. [S1]", 2),
+            (False, ["Mỗi tuần.", '{"source": "none"}'], VERIFICATION_UNAVAILABLE_ANSWER, 2),
+            (False, ["Mỗi tuần.", RuntimeError("stopped")], VERIFICATION_UNAVAILABLE_ANSWER, 2),
             (False, ["Mỗi tuần [S1]."], "Mỗi tuần [S1].", 1),
             (False, [INSUFFICIENT_ANSWER], INSUFFICIENT_ANSWER, 1),
             (True, ["Mỗi tuần."], VERIFICATION_UNAVAILABLE_ANSWER, 1),
@@ -82,6 +83,9 @@ class KnowledgeOutcomeTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(generate.call_count, calls)
                 first = generate.call_args_list[0].args[0]
                 self.assertTrue(generate.call_args.args[0].startswith(first))  # so the passages need no second reading
+                if calls == 2:
+                    schema = generate.call_args.kwargs["response_schema"]
+                    self.assertEqual(schema["properties"]["source"]["enum"], ["S1", "none"])
 
     async def test_knowledge_propagates_both_empty_outcomes(self):
         self.enterContext(patch.dict(os.environ, {"KNOWLEDGE_MULTIQUERY_ENABLED": "1"}))

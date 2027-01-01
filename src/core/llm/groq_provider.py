@@ -196,8 +196,8 @@ class GroqProvider(LLMInterface):
         messages, options = [{'role': 'user', 'content': prompt}], {}
         if response_schema:
             schema = response_schema.copy()
-            messages.insert(0, {'role': 'system', 'content': schema.pop(
-                'description', 'Return only a response matching the supplied JSON schema.')})
+            if instruction := schema.pop('description', 'Return only a response matching the supplied JSON schema.'):
+                messages.insert(0, {'role': 'system', 'content': instruction})
             options['response_format'] = {'type': 'json_schema', 'json_schema': {'name': 'response', 'schema': schema}}
         result = self._local.with_options(timeout=remaining(CALL_TIMEOUT), max_retries=0).chat.completions.create(
             model=self.last_model, messages=messages, temperature=self.temperature, max_tokens=max_output_tokens,

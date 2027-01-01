@@ -89,10 +89,10 @@ def _merge_contexts(groups: list[list[dict]]) -> list[dict]:
             if len(merged) == 10:
                 return merged
     return merged
-ADD_SOURCES_PROMPT = """
+PICK_SOURCE_PROMPT = """
 {answer}
 
-Câu trả lời trên thiếu mã nguồn. Viết lại đúng câu trả lời đó và ghi mã nguồn của đoạn chứa thông tin, ví dụ [S1], ở cuối mỗi ý:
+Câu trả lời trên thiếu mã nguồn. Đoạn nào ở phần Nguồn chứa thông tin đó? Trả về JSON, ví dụ {{"source": "S1"}}, hoặc {{"source": "none"}} nếu không có đoạn nào:
 """
 REFUSAL_PATTERN = re.compile(r"không (?:có )?đủ (?:dữ liệu|thông tin)", re.IGNORECASE)
 # Only S numbers are ours: a document's own reference marks ([M5], [Z2]) may be quoted in an answer.
@@ -163,6 +163,20 @@ def _format_contexts(contexts: list[dict]) -> str:
         lines.append(f"Nội dung: {context['content']}")
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
+
+
+def _with_picked_source(llm, prompt: str, answer: str, contexts: list[dict]) -> str:
+    """The small model of a setup without a key often forgets its sources, also when asked to write them. Here it can
+    only pick one of the passages it was given, or none; an answer without a source is withheld by the caller."""
+    try:
+        source = json.loads(llm.generate(prompt + PICK_SOURCE_PROMPT.format(answer=answer), max_output_tokens=20, response_schema={
+            "description": "",  # no extra instruction: the passages it has just read then need no second reading
+            "type": "object", "properties": {"source": {"type": "string", "enum": [*(c["source_id"] for c in contexts), "none"]}},
+            "required": ["source"], "additionalProperties": False}))["source"]
+    except Exception as error:
+        _log.warning("No source picked for an answer: %s", type(error).__name__)
+        return answer
+    return answer if source == "none" else f"{answer} [{source}]"
 
 
 def _contexts_within_budget(contexts: list[dict]) -> list[dict]:
@@ -436,10 +450,7 @@ class RAGService:
             answer = _normalize_source_citations(llm.generate(prompt, **limits).strip())
             if (not getattr(llm, "has_keys", True) and answer and not extract_source_ids(answer)
                     and not answer.endswith(INSUFFICIENT_ANSWER) and not is_source_gap_answer(answer, question)):
-                # The small model of a setup without a key sometimes forgets its sources. It has just read the
-                # passages, so asking again takes seconds; an answer that still has none is withheld below.
-                answer = _normalize_source_citations(
-                    llm.generate(prompt + ADD_SOURCES_PROMPT.format(answer=answer), **limits).strip())
+                answer = _with_picked_source(llm, prompt, answer, contexts)
             retrieval_log.record_reply(model=getattr(llm, "last_model", None) or getattr(llm, "model_name", None), reply=answer[:20_000],
                                        elapsed_ms=round((time.monotonic() - started) * 1000))
             retrieval_log.trace_model(answer, contexts)

@@ -131,6 +131,17 @@ def _display_rows(rows, vietnamese):
             if isinstance(row, dict) else row for row in rows]
 
 
+def _shortened_notice(inputs, shown_rows, vietnamese):
+    """Say so when an answer was written from only the first rows of a longer result."""
+    cut = [(min(shown, len(rows)), len(rows)) for item, shown in zip(inputs, shown_rows)
+           if (rows := item['data'].get('rows') if isinstance(item['data'], dict) else None) and len(rows) > shown]
+    if not cut:
+        return ''
+    counts = ', '.join(f'{shown}/{total}' for shown, total in cut)
+    return (f'\n\nCâu trả lời chỉ dựa trên {counts} dòng đầu; xem đủ trong bảng Results.' if vietnamese
+            else f'\n\nThis answer uses only the first {counts} rows; see Results for all of them.')
+
+
 def _synthesis_context(inputs, vietnamese=False):
     """Keep LLM context bounded while leaving complete query rows in the returned Results data."""
     row_limit = 20
@@ -432,6 +443,8 @@ async def assemble_response(request, plan, execution, provider):
         data[key] = result.data
     fallback = True
     answer = ''
+    shown_rows = [10] * len(inputs)  # the tables below stop at 10 rows; synthesis says how many it read
+    synthesized = False
     # A lone Knowledge task is the whole answer: keep its claim check and coverage outcome for the page.
     specialist = {}
     claim_checked = False
@@ -500,7 +513,7 @@ async def assemble_response(request, plan, execution, provider):
                     # This detects invented numeric tokens, not all possible semantic errors.
                     if not _supported_numbers(candidate, inputs, request.question):
                         raise ValueError('Unsupported numeric value')
-                    answer, fallback = candidate.strip(), False
+                    answer, fallback, synthesized = candidate.strip(), False, True
                     break
                 except Exception:
                     if attempt == 0:
@@ -518,7 +531,7 @@ async def assemble_response(request, plan, execution, provider):
                    # Knowledge's claim check already verified its answer against the cited text, which may spell a
                    # number out ('năm ngày' for '5 ngày'); the digit-matching check would reject a correct answer.
                    or (not claim_checked and not _supported_numbers(answer, inputs, request.question))):
-        answer, fallback = '', True
+        answer, fallback, synthesized = '', True, False
     if not answer:
         blocks = []
         scalar_answer = None
@@ -562,6 +575,12 @@ async def assemble_response(request, plan, execution, provider):
                            if item != f'knowledge task {active[0].task.id}: {active[0].status}.']
         else:
             answer = _failure_answer(active, request.question)
+    if synthesized:
+        shown_rows = [len(item['data'].get('rows') or []) if isinstance(item['data'], dict) else 0
+                      for item in synthesis_inputs]
+    if usable and answer != null_answer:
+        # Added by code after the number check, so it never depends on the model remembering to say it.
+        answer += _shortened_notice(inputs, shown_rows, _is_vietnamese(request.question))
     if limitations:
         answer += '\n\nLimitations: ' + ' '.join(dict.fromkeys(limitations))
     agent_names = {task.agent for task in plan.tasks}

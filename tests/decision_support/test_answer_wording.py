@@ -1,11 +1,19 @@
 """SQL answers name things as a reader would: no column names, empty clock times or bare long numbers."""
 
+import asyncio
+import json
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 from core.agents.decision_support.response import (
     _markdown_sql_findings, _scalar_sql_finding, _supported_numbers, _synthesis_context, _unverified_metric_sql_finding,
+    assemble_response,
 )
+from core.agents.decision_support.execution import TaskOutcome
+from core.models.agent_plan import AgentPlan, AgentTask
+from core.models.agents import AgentRequest, AgentResult, Evidence, VerifiedIdentity
 
 
 def item(*rows, **fields):
@@ -44,3 +52,30 @@ def test_reformatted_days_still_pass_the_number_check():
 
 def test_identifiers_are_not_given_separators():
     assert "| 123456 |" in _markdown_sql_findings([{"order_id": 123456}])
+
+
+def _answer(row_count, question="doanh thu từng ngày trong tháng 8 năm 2026", reply=None):
+    rows = [{"date": date(2026, 8, day), "revenue": Decimal(day)} for day in range(1, row_count + 1)]
+    task = AgentTask(id="s", agent="sql", question=question)
+    result = AgentResult(
+        answer="Query completed.", agent="analytics", metadata={"ok": True},
+        evidence=[Evidence(citation_id="S1", source_type="database", source="commerce.sales")],
+        data={"rows": rows, "query_status": "executed"})
+    execution = SimpleNamespace(outcomes={"s": TaskOutcome(task, "complete", result)}, trace=[], invocations=1)
+    generate = AsyncMock(return_value=json.dumps({"answer": reply, "used_tasks": ["s"]})) if reply else AsyncMock(
+        side_effect=TimeoutError)
+    with patch("core.agents.decision_support.response.generate", new=generate):
+        return asyncio.run(assemble_response(
+            AgentRequest(question=question, identity=VerifiedIdentity(subject="t", permissions={"analytics:read"})),
+            AgentPlan(objective=question, tasks=[task]), execution, object())).answer
+
+
+def test_an_answer_written_from_part_of_the_rows_says_so():
+    assert "chỉ dựa trên 20/31 dòng đầu" in _answer(31, reply="01/08/2026: 1 [S1]")
+    assert "first 20/31 rows" in _answer(31, "daily revenue in August 2026", "2026-08-01: 1 [S1]")
+    assert "chỉ dựa trên 10/31 dòng đầu" in _answer(31)  # the table shown when the model fails
+
+
+def test_a_complete_answer_has_no_such_note():
+    assert "dòng đầu" not in _answer(20, reply="01/08/2026: 1 [S1]")
+    assert "dòng đầu" not in _answer(8)

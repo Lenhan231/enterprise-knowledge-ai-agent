@@ -1282,3 +1282,9 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
+:root .general-chat .chat-turn .citation .citation-title strong+span:not(.citation-meta){display:block;margin-left:0}
+:root .citation-details{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0;color:var(--muted);font-size:12.5px}
+:root .citation-details div{display:flex;gap:5px}
+:root .citation-details dt{color:var(--faint)}
+:root .citation-details dd{margin:0}
+:root .general-chat-note[hidden]{display:none}

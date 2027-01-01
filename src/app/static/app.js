@@ -1344,6 +1344,59 @@ function renderAnswerBody(answer) {
   return blocks.join("").replace(/\uE000(\d+)\uE001/g, (mark, number) => formulas[number] ?? "");
 }
 
+// Where a cited passage stands in its file. Word files have no pages, so a heading inside the passage helps find it;
+// it often starts halfway through, so it is "includes", not the section the passage belongs to.
+function sourceSection(source) {
+  if (source.section_title) return String(source.section_title);
+  // A heading such as "6.6. Title" inside the passage; contents lines ("....... 18") are not headings.
+  const heading = String(source.content || source.excerpt || "").split(/\n|\s\|\s/).map((line) => line.trim())
+    .find((line) => /^\d{1,2}(\.\d{1,2})+\.\s+\p{L}.{3,90}$/u.test(line) && !/\.{4}/.test(line));
+  return heading ? `includes “${heading}”` : "";
+}
+
+function sourcePlace(source) {
+  return [source.page_number ? `Page ${source.page_number}` : "", sourceSection(source),
+    Number.isInteger(source.chunk_index) ? `passage ${source.chunk_index}` : ""].filter(Boolean).join(" · ") || "Reference";
+}
+
+function sourceDetails(source) {
+  const plain = (value) => String(value).replaceAll("_", " ");
+  return [["File type", source.format], ["Document type", source.document_type && source.document_type !== "knowledge_document" && plain(source.document_type)],
+    ["Year", source.fiscal_year], ["Text read by", source.text_extraction_method && plain(source.text_extraction_method)]]
+    .filter(([, value]) => value);
+}
+
+// The copied answer keeps its sources: "[S1]" alone means nothing outside this page.
+function answerWithSources(answer, citations) {
+  const text = String(answer || "").replace(/\n*Limitations:[\s\S]*$/, "").trim();
+  const sources = citations.filter((source) => source.source_type === "document")
+    .map((source) => `[${source.id}] ${source.title}, ${sourcePlace(source)}`);
+  return sources.length ? `${text}\n\n${VI_LETTERS.test(text) ? "Nguồn" : "Sources"}:\n${sources.join("\n")}` : text;
+}
+
+// The server and the models word some failures in English only; a Vietnamese question gets a Vietnamese reply.
+const ENGLISH_FAILURES = [
+  [/^Automatic planning is unavailable/, "Câu này chưa xử lý được. Bạn thử hỏi lại cụ thể hơn, hoặc chọn \"Documents only\" nếu hỏi về tài liệu."],
+  [/^Request deadline exhausted before/, "Câu này mất quá nhiều thời gian nên đã dừng. Bạn thử hỏi ngắn hơn hoặc thử lại sau."],
+  [/^(I[’']m )?sorry, (but )?I can(['’]t|not)\b/i, "Mình không thể giúp yêu cầu này. Bạn có thể hỏi về tài liệu hoặc số liệu của công ty."],
+];
+function inQuestionLanguage(answer, question) {
+  // Only a bare refusal: a long or cited answer that opens with "Sorry" still says something.
+  if (!VI_LETTERS.test(question || "") || String(answer || "").length > 250 || /\[\w+\]/.test(answer)) return answer;
+  return ENGLISH_FAILURES.find(([pattern]) => pattern.test(answer || ""))?.[1] || answer;
+}
+
+// What the assistant still remembers of this chat. The limits are those of ConversationStore on the server.
+const CHAT_MEMORY_MINUTES = 30;
+function chatMemoryNote(turns, mode, now) {
+  const last = turns.filter((turn) => turn.state === "complete" && turn.mode === mode).at(-1);
+  if (!last) return "";
+  if (now - last.startedAt - (last.elapsedMs || 0) >= CHAT_MEMORY_MINUTES * 60_000) {
+    return "The assistant no longer remembers this chat (over 30 minutes idle). Ask your next question in full.";
+  }
+  return mode === "knowledge" ? "Follow-ups use your last 2 questions" : mode === "auto" ? "Follow-ups use this chat" : "";
+}
+
 // How an answer measured up: verified (the seal), withheld by the claim check, not covered, or partial.
 // Withholding is the product keeping its promise, so it reads as amber information, never as an error.
 // A Vietnamese answer gets Vietnamese labels around it, so one answer does not read in two languages.
@@ -1561,11 +1614,10 @@ function renderAnswer(data, panel = $("#answer-panel"), shouldScroll = true) {
             || syntheticPolicySourcePageUrl(source)
             || validSourceUrl(source.source_url);
           const link = href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">View original</a>` : "";
-          const chunk = Number.isInteger(source.chunk_index) ? `, passage ${source.chunk_index}` : "";
-          const location = source.page_number ? `Page ${source.page_number}${chunk}`
-            : source.source_type === "commerce_sql" ? `SQL aggregate · ${(source.source_tables || []).join(", ")}`
+          const location = source.source_type === "commerce_sql" ? `SQL aggregate · ${(source.source_tables || []).join(", ")}`
               : source.source_type === "commerce_schema" ? `Schema coverage · ${(source.source_tables || []).join(", ")}`
-              : Number.isInteger(source.chunk_index) ? `Passage ${source.chunk_index + 1}` : "Reference";
+              : sourcePlace(source);
+          const details = sourceDetails(source);
           const referenceScope = source.reference_applicability
             ? `<p class="citation-scope"><strong>Source scope:</strong> ${escapeHtml(source.reference_applicability)}</p>`
             : "";
@@ -1600,6 +1652,7 @@ function renderAnswer(data, panel = $("#answer-panel"), shouldScroll = true) {
               ${sourceExcerpt}
               ${observationTrace}
               ${sqlTrace}
+              ${details.length ? `<dl class="citation-details">${details.map(([name, value]) => `<div><dt>${name}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl>` : ""}
               <div class="citation-foot">
                 ${publisher || source.evidence_class ? `<span>${escapeHtml([publisher, source.evidence_class?.replaceAll("_", " ")].filter(Boolean).join(" · "))}</span>` : ""}
                 ${sourceExcerpt ? `<button type="button" class="citation-toggle" aria-expanded="false">Show full passage</button>` : ""}
@@ -1647,7 +1700,7 @@ function renderAnswer(data, panel = $("#answer-panel"), shouldScroll = true) {
   if (copyBtn) {
     copyBtn.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(data.answer);
+        await navigator.clipboard.writeText(answerWithSources(data.answer, citations));
         copyBtn.innerHTML = `${ICONS.check}<span class="action-label">Copied</span>`;
         window.toast?.("Copied to clipboard");
         copyBtn.classList.add("copied");
@@ -4033,6 +4086,7 @@ function renderSessionTranscript(shouldScroll = false) {
 function renderGeneralChatTranscript(shouldScroll = false) {
   renderChatTranscript($("#general-chat-transcript"), generalTurns, shouldScroll);
   $("#general-chat-welcome").hidden = generalTurns.length > 0;
+  showChatMemory();
 }
 
 // Pointing at a citation marks the sentence of its source passage that best matches the claim.
@@ -4161,6 +4215,14 @@ $("#new-general-chat").addEventListener("click", () => {
   $("#general-chat-question").focus();
 });
 
+function showChatMemory() {
+  const note = chatMemoryNote(generalTurns, $("#general-chat-mode").value, Date.now());
+  $("#general-chat-memory").textContent = note;
+  $("#general-chat-memory").hidden = !note;
+}
+$("#general-chat-mode").addEventListener("change", showChatMemory);
+setInterval(showChatMemory, 30_000);
+
 async function sendChatMessage({ question, displayQuestion, requestMetadata, mode, button, input, state, render }) {
   const requestConversationId = state.getId();
   const requestGeneration = sessionGeneration;
@@ -4214,7 +4276,7 @@ async function sendChatMessage({ question, displayQuestion, requestMetadata, mod
     if (state.getId() !== requestConversationId || sessionGeneration !== requestGeneration || sessionSubject !== requestSubject) return;
     $("#connection-status").textContent = "Services connected";
     $(".status-dot").classList.add("connected");
-    turn.result = data;
+    turn.result = { ...data, answer: inQuestionLanguage(data.answer, turn.question) };
     turn.state = "complete";
     turn.elapsedMs = Date.now() - turn.startedAt;
     turn.typeOut = true;

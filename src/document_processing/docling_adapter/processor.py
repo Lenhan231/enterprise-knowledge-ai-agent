@@ -15,7 +15,7 @@ from typing import Any
 
 from document_processing.diagnostics import component_errors, document_log_context, log_component_error
 
-from .chart_recognition import recognize_chart_regions
+from .chart_recognition import has_chart_service, keep_ocr_text, recognize_chart_regions
 from .converters import get_converter
 from .result_mapper import associate_chart_title_regions, map_result
 from .scanned.embedded_images import process_embedded_images
@@ -295,6 +295,9 @@ class DoclingProcessor:
                 source_format=source_format,
                 page_orientation_corrections=page_orientation_corrections,
             )
+            keep_ocr_text(chart_recognition_results, getattr(result, "pages", []))
+            if source_format == "pdf" and not do_ocr and not has_chart_service():
+                self._read_charts_with_ocr(chart_recognition_results, input_path, payload)
 
         with _timed_component("result_mapping", **log_context):
             mapped = map_result(
@@ -351,6 +354,21 @@ class DoclingProcessor:
             mapped["page_previews"] = page_previews
             mapped["page_sizes"] = page_sizes
         return mapped
+
+    def _read_charts_with_ocr(self, charts: list[dict[str, Any]], input_path: Path | None, payload: bytes | None) -> None:
+        """A PDF with a text layer is not read with OCR, so a chart pasted in as a picture has no words yet."""
+        pages = sorted({chart["page_no"] for chart in charts if not chart["text"]})
+        if not pages:
+            return
+        converter = get_converter(self._pipeline_options(
+            True, False, False, table_mode="fast",
+            layout_threads=int(os.getenv("DOCUMENT_PROCESSING_INVOICE_LAYOUT_THREADS", "2")),
+        ))  # the scanned route that preload() has already loaded
+        with tempfile.NamedTemporaryFile(suffix=".pdf") as temporary:
+            temporary.write(payload if payload is not None else input_path.read_bytes())
+            temporary.flush()
+            for page in pages:
+                keep_ocr_text(charts, converter.convert(temporary.name, page_range=(page, page)).pages)
 
     def _pipeline_options(
         self,

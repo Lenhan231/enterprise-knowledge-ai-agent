@@ -12,7 +12,7 @@ from io import BytesIO
 
 import fitz
 
-from app.picture_text import add_picture_text
+from app.picture_text import add_picture_text, read_words
 from core.database.pdf_job_repository import pdf_jobs
 from core.services.client import post
 
@@ -101,7 +101,7 @@ def _parse_file(job, content, url):
     parsed = parse(job["filename"], content, config)
     if describe:
         add_picture_text(parsed, content, lambda png: "\n".join(
-            str(element.get("text") or "") for element in parse("picture.png", png, config)["elements"]))
+            str(element.get("text") or "") for element in parse("picture.png", png, config)["elements"]).strip() or read_words(png))
     return parsed
 
 

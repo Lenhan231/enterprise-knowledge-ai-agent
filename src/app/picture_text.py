@@ -72,8 +72,27 @@ def question_text(picture: bytes) -> str:
     llm = GroqProvider()
     try:
         return _describe(llm, png, _QUESTION_PROMPT)
+    except Exception:
+        if llm.has_keys:
+            raise
+        return read_words(png)  # the open-weight model of a local setup cannot see pictures
     finally:
         llm.close()
+
+
+def read_words(png: bytes) -> str:
+    """The words of a whole picture, without a key. The quick reader is used because the full one looks for the parts
+    of a page first, and takes a picture of one line for a chart."""
+    from app.pdf_processing import document_processing_url
+    from core.services.client import post
+
+    page = BytesIO()
+    with Image.open(BytesIO(png)) as picture:
+        picture.convert("RGB").save(page, "PDF", resolution=150, quality=95)
+    parsed = post(document_processing_url(fast_pdf=True), "/parse", {
+        "filename": "picture.pdf", "content": base64.b64encode(page.getvalue()).decode("ascii"),
+        "metadata": {}, "config": {"parser_engine": "fast_pdf"}}, timeout=60)
+    return "\n".join(text for element in parsed["elements"] if (text := str(element.get("text") or "").strip()))
 
 
 def add_picture_text(parsed: dict, content: bytes, read_with_ocr, llm=None) -> None:

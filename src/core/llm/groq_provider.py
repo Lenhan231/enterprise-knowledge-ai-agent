@@ -55,6 +55,10 @@ class GroqProvider(LLMInterface):
         self._lock = threading.Lock()
         self._last_rate_error = None
 
+    @property
+    def has_keys(self) -> bool:
+        return bool(self._keys)
+
     @staticmethod
     def _connect(key: str) -> OpenAI:
         return OpenAI(api_key=key, base_url=os.getenv('GROQ_BASE_URL') or 'https://api.groq.com/openai/v1')

@@ -364,5 +364,65 @@ class TableTextIsKeptTest(unittest.TestCase):
         self.assertEqual(table["rows"], [{"Tên": "An", "Số tiền": "100", "Số tiền (2)": "200"}])
 
 
+class TableReadingStopsTest(unittest.TestCase):
+    def test_a_stopped_upload_leaves_before_the_next_table(self):
+        from docling_ibm_models.tableformer.data_management.tf_predictor import TFPredictor
+        from document_processing import cancellation
+        from document_processing.docling_adapter.converters import _check_between_tables
+
+        with patch.object(TFPredictor, "multi_table_predict", lambda *_: "read"):
+            _check_between_tables()
+            _check_between_tables()
+            self.assertEqual(TFPredictor.multi_table_predict(None), "read")
+            try:
+                cancellation.start(None, 1e-9)
+            except cancellation.ParseTooSlow:
+                pass
+            with self.assertRaises(cancellation.ParseTooSlow):
+                TFPredictor.multi_table_predict(None)
+            cancellation.finish()
+
+
+class ChartWithoutKeysTest(unittest.TestCase):
+    """A chart that no service could read keeps the words OCR found inside it."""
+
+    def setUp(self):
+        def cell(text, left, top):
+            return SimpleNamespace(text=text, to_bounding_box=lambda: BoundingBox(l=left, r=left + 10, t=top, b=top + 10))
+
+        clusters = [SimpleNamespace(cells=[cell("Kho Huế", 60, 90), cell("287", 60, 40), cell("Ngoài biểu đồ", 60, 300)]),
+                    SimpleNamespace(cells=[cell("287", 60, 40)])]  # the same word found by an overlapping region
+        self.pages = [SimpleNamespace(page_no=number, predictions=SimpleNamespace(layout=SimpleNamespace(clusters=found)))
+                      for number, found in ((1, []), (2, clusters))]
+        self.chart = {"page_no": 2, "bbox": [50, 30, 200, 120], "text": "", "model": "x"}
+        self.words = "Chữ đọc được trong biểu đồ (không rõ số nào thuộc mục nào): 287; Kho Huế"
+
+    def test_only_an_unread_chart_gets_its_words_and_says_what_is_unknown(self):
+        from document_processing.docling_adapter.chart_recognition import keep_ocr_text
+
+        charts = [self.chart, {**self.chart, "text": "A | 1"}, {**self.chart, "input": "disabled_chart_recognition"},
+                  {**self.chart, "page_no": 1}]
+        keep_ocr_text(charts, self.pages)
+        self.assertEqual([chart["text"] for chart in charts], [self.words, "A | 1", "", ""])
+        self.assertEqual(self.chart["text_refinement"], "ocr_lines_only")
+
+    def test_a_pdf_with_a_text_layer_is_read_with_ocr_on_the_chart_page_only(self):
+        from document_processing.docling_adapter import processor
+
+        asked = []
+
+        def convert(_path, page_range):
+            asked.append(page_range)
+            return SimpleNamespace(pages=self.pages)
+
+        reader = processor.DoclingProcessor({})
+        with patch.object(processor, "get_converter", return_value=SimpleNamespace(convert=convert)), \
+                patch.object(reader, "_pipeline_options"):
+            reader._read_charts_with_ocr([self.chart, {**self.chart, "page_no": 5, "text": "A | 1"}], None, b"%PDF-")
+            reader._read_charts_with_ocr([{**self.chart, "text": "A | 1"}], None, b"%PDF-")
+        self.assertEqual(asked, [(2, 2)])
+        self.assertEqual(self.chart["text"], self.words)
+
+
 if __name__ == "__main__":
     unittest.main()

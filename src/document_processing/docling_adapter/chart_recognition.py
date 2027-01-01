@@ -191,6 +191,33 @@ def recognize_chart_regions(
     return results
 
 
+def has_chart_service() -> bool:
+    return bool(os.getenv("OPEN_PARSER_API_KEY") or os.getenv("GROQ_API_KEY"))
+
+
+def keep_ocr_text(charts: list[dict[str, Any]], pages: Any) -> None:
+    """Give a chart that no service could read (no key, or the service failed) the words OCR found inside it.
+
+    Their positions are lost, so the text says so: a number must not be taken for the value of a nearby name."""
+    for chart in charts:
+        if chart["text"] or chart.get("input") == "disabled_chart_recognition":
+            continue
+        left, top, right, bottom = chart["bbox"]
+        lines = set()
+        for page in pages:
+            layout = page.predictions.layout if int(page.page_no) == chart["page_no"] else None
+            for cluster in layout.clusters if layout is not None else []:
+                for cell in cluster.cells:
+                    box, text = cell.to_bounding_box(), str(cell.text).strip()
+                    if text and left <= (box.l + box.r) / 2 <= right and top <= (box.t + box.b) / 2 <= bottom:
+                        lines.add((round(box.t), round(box.l), text))
+        if lines:
+            chart["text"] = "Chữ đọc được trong biểu đồ (không rõ số nào thuộc mục nào): " + "; ".join(
+                text for _, _, text in sorted(lines))
+            chart["model"] = "OCR"
+            chart["text_refinement"] = "ocr_lines_only"
+
+
 def _ocr_text_candidates(page: Any, bbox: tuple[float, float, float, float]) -> list[str]:
     """Collect existing OCR lines whose centers fall within the chart/title crop."""
     x0, y0, x1, y1 = bbox

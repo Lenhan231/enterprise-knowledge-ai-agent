@@ -299,6 +299,12 @@ class InvoiceTextProcessor:
         ).strip().lower()
         if provider not in {"gemini", "groq", "modal", "local"}:
             raise ValueError(f"Unsupported invoice extraction provider: {provider}")
+        modal_url = str(
+            self.config.get("invoice_modal_url")
+            or os.environ.get("DOCUMENT_PROCESSING_INVOICE_MODAL_URL")
+            or ""
+        ).strip()
+        provider = _provider_with_a_key(provider, modal_url)
 
         if provider == "gemini":
             model_id = str(
@@ -353,11 +359,6 @@ class InvoiceTextProcessor:
             "invoice_timeout_seconds",
             os.environ.get("DOCUMENT_PROCESSING_INVOICE_TIMEOUT_SECONDS", 1200),
         ))
-        modal_url = str(
-            self.config.get("invoice_modal_url")
-            or os.environ.get("DOCUMENT_PROCESSING_INVOICE_MODAL_URL")
-            or ""
-        ).strip()
         job_build_ms = (time.perf_counter() - stage_started) * 1000
         inference_started = time.perf_counter()
         try:
@@ -518,6 +519,18 @@ class InvoiceTextProcessor:
             ),
         )
         return output
+
+
+def _provider_with_a_key(provider: str, modal_url: str) -> str:
+    """The chosen provider if this computer can reach it, else Groq, else the team's own model on this computer, so
+    that a clone without any key still reads invoices."""
+    if provider == "gemini" and not (os.environ.get("GEMINI_API") or os.environ.get("GEMINI_API_KEY")):
+        provider = "groq"
+    if provider == "groq" and not os.environ.get("GROQ_API_KEY"):
+        provider = "local"
+    if provider == "modal" and not modal_url:
+        provider = "local"
+    return provider
 
 
 def _infer_with_groq(

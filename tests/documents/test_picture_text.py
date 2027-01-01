@@ -89,3 +89,17 @@ def test_only_zipped_office_files_leave_pictures_to_the_model(content, described
         pdf_processing._parse_file(job, content, "http://parser")
     assert post.call_args.args[2]["config"]["vision_captioning"] is described
     assert add.called is described
+
+
+def test_a_picture_the_parser_finds_no_words_in_goes_to_the_quick_reader():
+    job = {"filename": "a.docx", "document_metadata": {}, "parser_config": {"vision_captioning": True}}
+    empty = {"elements": [{"text": ""}, {"text": ""}]}
+    with patch.object(pdf_processing, "post", return_value=empty), \
+            patch.object(pdf_processing, "read_words", return_value="Nghỉ phép") as quick, \
+            patch.object(pdf_processing, "add_picture_text") as add:
+        pdf_processing._parse_file(job, office_file(), "http://parser")
+        read = add.call_args.args[2]
+        assert read(b"png") == "Nghỉ phép"
+        empty["elements"][0]["text"] = "Đã đọc được"
+        assert read(b"png") == "Đã đọc được"
+    quick.assert_called_once_with(b"png")

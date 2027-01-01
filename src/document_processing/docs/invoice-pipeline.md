@@ -16,9 +16,11 @@ as separate JSON-mode requests. The default `modal` provider sends those same
 text prompts to the isolated GPU endpoint. When Modal is not configured, the
 Qwen path uses the local isolated Transformers worker, which loads the pinned
 `Qwen/Qwen3-0.6B` base revision and the
-private `lenhanm1/qwen3-0.6b-invoice-lora-900` adapter. Set
-`HF_INVOICE_LLM_TOKEN` in the
-document-processing service environment so the worker can read the adapter.
+public `lenhanm1/qwen3-0.6b-invoice-lora-900` adapter; neither needs a token.
+A provider without a key is replaced: Gemini by Groq, and Groq by this local
+worker. The saved result names the model that really read the invoice. Set
+`HF_INVOICE_LLM_TOKEN` in the document-processing service environment only for a
+private adapter or the Modal endpoint.
 Model and adapter revisions are pinned in [`text_processor.py`](../invoice/text_processor.py) and can
 be overridden with `DOCUMENT_PROCESSING_INVOICE_*` environment variables. The
 local worker uses the interpreter configured by `DOCUMENT_PROCESSING_INVOICE_WORKER_PYTHON`

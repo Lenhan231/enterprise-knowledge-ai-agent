@@ -754,6 +754,8 @@ def _chart_parser(chart: dict[str, Any]) -> str:
         return "openparser"
     if refinement.startswith("groq"):
         return "groq"
+    if refinement == "ocr_lines_only":
+        return "docling"
     return "paddleocr_vl"
 
 
@@ -765,6 +767,8 @@ def _chart_text_extraction_method(chart: dict[str, Any]) -> str:
         return "groq.chart_recognition"
     if refinement == "openparser_only":
         return "openparser.chart_recognition"
+    if refinement == "ocr_lines_only":
+        return "ocr.chart_words"
     return "paddleocr_vl.chart_recognition"
 
 

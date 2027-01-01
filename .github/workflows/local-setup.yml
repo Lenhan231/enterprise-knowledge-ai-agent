@@ -9,6 +9,7 @@ on:
       - "docker/**"
       - "supabase/migrations/**"
       - "src/app/local_storage.py"
+      - "src/document_processing/**"
       - "src/core/llm/groq_provider.py"
       - "src/core/agents/guardrails.py"
       - "scripts/provision_commerce_analytics_reader.sql"
@@ -19,7 +20,11 @@ permissions:
 
 jobs:
   up:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]  # Intel/AMD computers, and ARM ones such as a Mac with an Apple chip
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

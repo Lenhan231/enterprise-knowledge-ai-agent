@@ -13,6 +13,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+COPY docker/document-processing.constraints.txt docker/invoice-worker.constraints.txt /
+
+# PyPI has no PaddlePaddle for ARM computers (Apple silicon); its makers' own index has.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libgomp1 libgl1 libglib2.0-0 \
@@ -22,21 +25,22 @@ RUN apt-get update \
     && python -m pip install --no-cache-dir --upgrade pip \
     && python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
         "torch==2.10.0" "torchvision==0.25.0" \
-    && python -m pip install --no-cache-dir \
+    && python -m pip install --no-cache-dir -c /document-processing.constraints.txt \
+        $([ "$(uname -m)" != aarch64 ] || echo --extra-index-url https://www.paddlepaddle.org.cn/packages/stable/cpu/) \
         "fastapi>=0.115" "uvicorn>=0.30" \
         "docling==2.129.0" "rapidocr==3.9.2" "onnxruntime>=1.18,<2" \
         "paddlepaddle==3.3.1" "paddleocr[doc-parser]==3.7.0" \
         "setuptools<81" "langchain-text-splitters>=1.0.0" \
         "vietocr==0.3.13" "opencv-python-headless" "openai==2.41.0"
 
-RUN python -m pip install --no-cache-dir "pymupdf==1.27.2.3"
+RUN python -m pip install --no-cache-dir -c /document-processing.constraints.txt "pymupdf==1.27.2.3"
 
 RUN python -m venv /opt/invoice-worker \
     && /opt/invoice-worker/bin/python -m pip install --no-cache-dir --upgrade pip \
     && /opt/invoice-worker/bin/python -m pip install --no-cache-dir \
         --index-url https://download.pytorch.org/whl/cpu \
         "torch==2.3.1" \
-    && /opt/invoice-worker/bin/python -m pip install --no-cache-dir \
+    && /opt/invoice-worker/bin/python -m pip install --no-cache-dir -c /invoice-worker.constraints.txt \
         "transformers==4.57.6" "accelerate==1.15.0" "peft==0.21.2"
 
 RUN python -m venv /opt/images \

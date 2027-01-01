@@ -74,8 +74,19 @@ Each part was tested on its own. The answers of the current version have not bee
 ### What you need
 
 - Docker with Compose 2.24 or newer. On Windows and Mac that is Docker Desktop.
-- About 40 GB of free disk and 12 GB of memory for Docker.
 - An internet connection for the first start. No account, API key or `.env` file.
+
+| | Needed | Measured |
+| --- | --- | --- |
+| Memory (RAM) for Docker | **12 GB** | 7 GB in use on a clean machine after an upload, searches and answers; the rest is room for long scanned files |
+| The same, to also read invoices without a key | **16 GB** | 3.5 GB more while the invoice model runs |
+| Graphics memory (VRAM) | **0 GB** | Everything runs on the processor; a graphics card is not used even if there is one |
+| Free disk | **40 GB** | 26 GB of images, 3 GB of models and data, 1.5 GB for the invoice model |
+| Processor | 4 cores, 64-bit | The times below are from 4 cores; more cores are faster |
+
+With a Groq key the local language model is not loaded, which saves 1.5 GB of memory.
+
+Docker Desktop gives containers only part of the computer's memory, often half, so a 16 GB computer may offer 8 GB. Raise it under Settings → Resources on a Mac, or with `memory=12GB` under `[wsl2]` in `%UserProfile%\.wslconfig` on Windows, then restart Docker.
 
 ### Start
 
@@ -120,10 +131,13 @@ To use Groq, create a free key at <https://console.groq.com/keys> and do one of 
 
 To try another open model, name a GGUF repository on Hugging Face: `LOCAL_LLM_MODEL=unsloth/Qwen3.5-4B-GGUF:Q4_K_M docker compose up`. That one is 2.7 GB, and slower.
 
-### What does not work without more keys
+### What is weaker without a key
 
-- **Invoices:** reading one needs a Gemini key (`GEMINI_API` with `DOCUMENT_PROCESSING_INVOICE_PROVIDER=gemini` in `.env`) or the team's private model.
-- **Pictures inside documents:** without Groq they are read with OCR instead of being described.
+Nothing needs a key. One Groq key improves all of this:
+
+- **Invoices:** without a Gemini or Groq key, the team's small model reads them on your computer. The first one downloads 1.5 GB; each takes about 5 minutes and 3.5 GB more memory, and some fields come out wrong, so check the draft before you approve it.
+- **Charts:** without a key, only the words and numbers in the chart are kept, without saying which number belongs to which name.
+- **Pictures in documents and in the question box:** without Groq they are read with OCR instead of being described.
 
 ### Stop, start over, fix problems
 
@@ -137,7 +151,7 @@ To try another open model, name a GGUF repository on Hugging Face: `LOCAL_LLM_MO
 
 If a container stops with exit code 137, give Docker more memory. The page opens only after the language model has been downloaded; follow it with `docker compose logs -f llm`.
 
-GitHub repeats this on a clean machine whenever the setup changes: start, sign in, upload, search and ask ([workflow](.github/workflows/local-setup.yml)).
+GitHub repeats this on a clean machine whenever the setup changes: start, sign in, upload, search, ask and read a scanned invoice ([workflow](.github/workflows/local-setup.yml)).
 
 ### With your own Supabase project
 

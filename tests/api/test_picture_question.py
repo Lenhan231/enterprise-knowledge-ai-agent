@@ -1,5 +1,6 @@
 """A picture in the chat box: its words come back as text to check, and nothing is asked or kept."""
 
+import base64
 import os
 from io import BytesIO
 from unittest.mock import patch
@@ -59,3 +60,16 @@ def test_busy_model_asks_to_try_again(send):
         provider.return_value.generate.side_effect = RateLimitError
         response = send(jpeg())
     assert response.status_code == 503 and "đông" in response.json()["detail"]
+
+
+def test_without_a_groq_key_the_words_are_read_with_ocr(send):
+    parsed = {"elements": [{"text": "Nghỉ phép"}, {"text": ""}, {"text": "12 ngày"}]}
+    with patch("core.llm.groq_provider.GroqProvider") as provider, \
+            patch("core.services.client.post", return_value=parsed) as post, \
+            patch.dict(os.environ, {"FAST_PDF_PROCESSING_URL": "http://quick.test"}):
+        provider.return_value.has_keys = False
+        provider.return_value.generate.side_effect = RuntimeError("image input is not supported")
+        assert send(jpeg()).json() == {"text": "Nghỉ phép\n12 ngày"}
+        url, path, sent = post.call_args.args
+    assert (url, path, sent["config"]) == ("http://quick.test", "/parse", {"parser_engine": "fast_pdf"})
+    assert base64.b64decode(sent["content"]).startswith(b"%PDF-")

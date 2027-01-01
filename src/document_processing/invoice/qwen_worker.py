@@ -23,11 +23,7 @@ class InvoiceModelRuntime:
         self.revision = str(request["revision"])
         self.adapter_id = str(request.get("adapter_id") or "").strip() or None
         self.adapter_revision = str(request.get("adapter_revision") or "main")
-        token = os.environ.get("HF_INVOICE_LLM_TOKEN")
-        if self.adapter_id and not token:
-            raise RuntimeError(
-                "HF_INVOICE_LLM_TOKEN is required to load the private invoice LoRA adapter"
-            )
+        token = os.environ.get("HF_INVOICE_LLM_TOKEN") or None  # the default model and adapter are public
 
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.model_dtype = torch.float16 if self.device.type == "cuda" else torch.float32

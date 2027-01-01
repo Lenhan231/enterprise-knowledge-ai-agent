@@ -54,8 +54,10 @@ def upload(corpus: Path, documents: Path, files: Path) -> None:
         if state.get(key, {}).get("status") == "ready":
             continue
         started = time.time()
+        failed = state.get(key, {})
         with client("admin") as api:
-            reply = api.post("/api/documents/upload", files={"file": (path.name, path.read_bytes())},
+            reply = api.post(f"/api/documents/pdf-jobs/{failed['document_id']}/retry") if failed.get("status") == "failed" else \
+                api.post("/api/documents/upload", files={"file": (path.name, path.read_bytes())},
                              data={"title": title, "document_type": "user_upload", "domain": "legal", "allowed_roles": roles})
         body = reply.json()
         document = body.get("document_id")

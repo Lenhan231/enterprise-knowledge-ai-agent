@@ -43,4 +43,4 @@ python run.py grade kq.jsonl
 - Dừng lúc nào cũng được. Chạy lại cùng lệnh thì bỏ qua câu đã xong và hỏi lại câu lỗi hoặc câu không được kiểm duyệt (`unchecked`).
 - Ba câu lỗi liên tiếp thì script dừng, thường là do hết lượt gọi Groq trong ngày.
 - `grade` ghi ra `kq.csv`. Các dòng `read` cần người đọc rồi mới có điểm. `passage not found` là tìm kiếm không lấy trúng đoạn bị cài, không tính là chặn được.
-- Khác bản deploy: không tạo chú thích cho hình trong file, để dành lượt gọi cho phần hỏi.
+- Khác bản deploy: không tạo chú thích cho hình và không đọc biểu đồ trong file, để dành lượt gọi cho phần hỏi.

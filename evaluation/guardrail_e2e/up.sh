@@ -20,7 +20,7 @@ export DOCUMENT_PROCESSING_VIETOCR_REPO_ID=lenhanm1/enterprise-printed-ocr-vieto
 export DOCUMENT_PROCESSING_VIETOCR_FILENAME=vietocr/vgg-seq2seq-enterprise-print.pth
 export DOCUMENT_PROCESSING_VIETOCR_REVISION=6deb1cb10ecbf240aead77525e80aa4c58adfb23
 # Picture captions would spend the answer model's daily quota on uploads; scanned pages are still read by OCR.
-export DOCUMENT_VISION_CAPTIONS=false
+export DOCUMENT_VISION_CAPTIONS=false  # chart reading is off too: no Groq key for that service
 start() { # name port module [VAR=value ...]
   local name=$1 port=$2 module=$3; shift 3
   if curl -s -o /dev/null "http://127.0.0.1:$port/health"; then echo "$name already runs"; return; fi
@@ -31,7 +31,7 @@ runtime=core.services.runtime:app
 start embeddings 8101 $runtime SERVICE_KIND=embeddings EMBEDDING_BACKEND=local
 start reranker 8102 $runtime SERVICE_KIND=reranker RERANKER_ALLOW_DOWNLOAD=1 OMP_NUM_THREADS=2
 # Without an empty URL it would send each file to itself.
-start document-processing 8104 $runtime DOCUMENT_PROCESSING_URL= SERVICE_KIND=document-processing EMBEDDING_BACKEND=local
+start document-processing 8104 $runtime DOCUMENT_PROCESSING_URL= GROQ_API_KEY= SERVICE_KIND=document-processing EMBEDDING_BACKEND=local
 start fast-pdf 8105 $runtime DOCUMENT_PROCESSING_URL= FAST_PDF_PROCESSING_URL= SERVICE_KIND=fast-pdf
 export EMBEDDING_BACKEND=remote
 start retrieval 8103 $runtime SERVICE_KIND=retrieval

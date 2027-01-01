@@ -203,9 +203,8 @@ def rerank(body: Texts):
         raise HTTPException(404)
     if any(len(text) > 131072 for text in body.texts):
         raise HTTPException(413, "Reranker text exceeds limit")
-    import torch
     from core.retrieval.reranker import (
-        MAX_LENGTH, MODEL_ID, MODELS, REVISION, SWITCHABLE, _load_model, maxp_pairs, maxp_scores,
+        MAX_LENGTH, MODEL_ID, MODELS, REVISION, SWITCHABLE, _load_model, maxp_pairs, maxp_scores, predict,
     )
     encoder, (model_id, revision, max_length) = app.state.encoder, (MODEL_ID, REVISION, MAX_LENGTH)
     if body.model_name is not None and MODELS.get(body.model_name) != (model_id, revision, max_length):
@@ -216,8 +215,7 @@ def rerank(body: Texts):
     if body.maxp:
         pairs, owner = maxp_pairs(encoder.tokenizer, max_length, body.query, body.texts)
     with LOCK:
-        scores = encoder.predict(
-            pairs, batch_size=4, show_progress_bar=False, convert_to_numpy=True, activation_fn=torch.nn.Identity())
+        scores = predict(encoder, pairs)
     if body.maxp:
         scores = maxp_scores(owner, scores, len(body.texts))
     # The caller's own env does not say which model this service loaded, so report it.

@@ -1,6 +1,7 @@
 """Lazy, pinned BGE cross-encoder; original chunks retain their citation identity."""
 import math
 import os
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from threading import Lock
 from time import perf_counter
@@ -50,6 +51,34 @@ def _load_model(name=None):
         # shortcut: torch.ao quantize_dynamic is deprecated (pytorch/ao#2259), move to torchao when torch drops it.
         torch.ao.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8, inplace=True)
     return model
+
+
+def predict(encoder, pairs):
+    """The raw score of every pair, as encoder.predict gives it, but with a small batch on each core. Several threads on
+    one batch mostly wait for each other: on the 6-core VPS the same scores took 2 to 3 times as long."""
+    import torch
+    if encoder.device.type != "cpu":
+        return encoder.predict(pairs, batch_size=4, show_progress_bar=False, convert_to_numpy=True,
+                               activation_fn=torch.nn.Identity())
+    cores = int(os.getenv("OMP_NUM_THREADS") or os.cpu_count() or 1)
+    size = min(4, math.ceil(len(pairs) / cores))
+    order = sorted(range(len(pairs)), key=lambda index: -sum(map(len, pairs[index])))  # equal lengths need no padding
+    groups = [order[start:start + size] for start in range(0, len(order), size)]
+    # The tokenizer cannot be shared between threads, so the texts are prepared here.
+    batches = [encoder.preprocess([pairs[index] for index in group]) for group in groups]
+
+    def score(batch):
+        with torch.inference_mode():
+            return encoder(batch)["scores"].float().reshape(-1).tolist()
+
+    encoder.eval()
+    with ThreadPoolExecutor(cores, initializer=torch.set_num_threads, initargs=(1,)) as pool:
+        results = list(pool.map(score, batches))
+    scores = [0.0] * len(pairs)
+    for group, values in zip(groups, results):
+        for index, value in zip(group, values, strict=True):
+            scores[index] = value
+    return scores
 
 
 def maxp_pairs(tokenizer, max_length, query, texts):

@@ -333,6 +333,31 @@ def _two_month_sql_finding(item, question):
     return f'{label} in {first:%B %Y}: {before:,f}; {second:%B %Y}: {after:,f}, {move} {refs}.'
 
 
+def _months_of_year_sql_finding(item, question):
+    """List one measure for each month of a named year, for the questions the SQL agent compiles itself."""
+    from core.agents.sql.compiler_dispatch import _months_of_year_match
+
+    match = _months_of_year_match(question)
+    rows = item['data'].get('rows', [])
+    citations = [e['citation_id'] for e in item['evidence'] if e.get('citation_id')]
+    if match is None or not rows or not citations:
+        return None
+    metric, = match.metric_names
+    start, end = match.parameters
+    if any(set(row) != {'month', metric} for row in rows):
+        return None
+    try:
+        months = sorted((date.fromisoformat(str(row['month'])[:10]), Decimal(str(row[metric]))) for row in rows)
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if (len({month for month, _ in months}) != len(months)
+            or not all(start <= month < end and value.is_finite() for month, value in months)):
+        return None
+    refs = ' '.join(f'[{citation}]' for citation in citations)
+    lines = '\n'.join(f'- {month:%m/%Y}: {value:,f}' for month, value in months)
+    return f'{_column_label(metric, True)} theo tháng năm {start.year} {refs}:\n\n{lines}'
+
+
 def _month_over_month_sql_finding(item, question):
     rows = item['data'].get('rows', [])
     if len(rows) != 1:
@@ -477,7 +502,9 @@ async def assemble_response(request, plan, execution, provider):
         data[key] = result.data
     fallback = True
     answer = ''
-    shown_rows = [10] * len(inputs)  # the tables below stop at 10 rows; synthesis says how many it read
+    # The tables below stop at 10 rows and the monthly list shows all of them; synthesis says how many it read.
+    shown_rows = [len(item['data']['rows']) if item['agent'] == 'sql'
+                  and _months_of_year_sql_finding(item, request.question) else 10 for item in inputs]
     synthesized = False
     # A lone Knowledge task is the whole answer: keep its claim check and coverage outcome for the page.
     specialist = {}
@@ -495,6 +522,7 @@ async def assemble_response(request, plan, execution, provider):
                 deterministic_answer = _unverified_metric_sql_finding(inputs[0], request.question)
             else:
                 deterministic_answer = (_two_month_sql_finding(inputs[0], request.question)
+                                        or _months_of_year_sql_finding(inputs[0], request.question)
                                         or _month_over_month_sql_finding(inputs[0], request.question)
                                         or _scalar_sql_finding(inputs[0], request.question))
         if deterministic_answer:
@@ -584,6 +612,7 @@ async def assemble_response(request, plan, execution, provider):
                     continue
                 scalar = (_calendar_year_comparison_sql_finding(item, request.question)
                           or _two_month_sql_finding(item, request.question)
+                          or _months_of_year_sql_finding(item, request.question)
                           or _month_over_month_sql_finding(item, request.question)
                           or _scalar_sql_finding(item, request.question))
                 if scalar:

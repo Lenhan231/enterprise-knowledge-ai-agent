@@ -71,37 +71,38 @@ Each part was tested on its own. The answers of the current version have not bee
 
 ## Quick start
 
-You need Docker with Compose v2, a Supabase project and a Groq API key.
+You need Docker with Compose 2.24 or newer, about 30 GB of free disk and 8 GB of memory for Docker.
 
 ```bash
 git clone https://github.com/Lenhan231/enterprise-knowledge-ai-agent.git
 cd enterprise-knowledge-ai-agent
-cp .env.example .env
+docker compose up
 ```
 
-Fill in `.env`:
+Open <http://localhost:3000> and sign in as `admin` with the password `local-demo`. The first start builds the images and downloads the models, so it takes a while; later starts are much faster.
+
+No `.env` is needed. Docker starts its own database with all tables and made-up sales data, and keeps uploaded files on your computer. The document list starts empty: upload a file, for example from [data/raw/VietStyle_Inventory_Policy_Pack](data/raw/VietStyle_Inventory_Policy_Pack/).
+
+**Answers need a Groq key.** The language model runs at Groq, so create a free key at <https://console.groq.com/keys> and add it in Configuration, or start with `GROQ_API_KEY=gsk_... docker compose up`. Without a key you can still sign in, upload and search documents.
+
+These demo passwords are public, so the ports open on your computer only. To start over with an empty database, run `docker compose down -v`, which deletes the uploaded files too.
+
+### With your own Supabase project
+
+Copy `.env.example` to `.env` and fill it in. As soon as `DATABASE_URL` is set, the demo database, files and accounts above are not used.
 
 | Setting | What it is |
 | --- | --- |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DATABASE_URL` | Your Supabase project |
+| `ANALYTICS_DATABASE_URL` | A read-only login for sales questions, see [the script](scripts/provision_commerce_analytics_reader.sql) |
 | `GROQ_API_KEY` | Key for the language models |
 | `AUTH_SECRET_KEY`, `INTERNAL_SERVICE_TOKEN` | Two different random secrets of at least 32 characters |
 | `DEMO_..._PASSWORD` | A password for each demo account |
-
-Create the tables, then start the services:
 
 ```bash
 export DATABASE_URL="<the same value as in .env>"
 npx supabase db push --db-url "$DATABASE_URL"
 docker compose up -d --build --wait --wait-timeout 1800
-curl -fsS http://127.0.0.1:8000/health
-```
-
-The first start is slow because the models are downloaded. By default the search uses the public E5-base and mMiniLM models. To use our two small models instead, add these lines to `.env` before the first upload:
-
-```bash
-EMBEDDING_MODEL=/models/zalo-legal-e5small/s42
-RERANKER_MODEL=mminilm-zalo
 ```
 
 The [deployment guide](docs/deployment-guide.md) covers running without Docker, the web page on Vercel and troubleshooting. Never commit `.env`.

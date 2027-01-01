@@ -100,6 +100,9 @@ OCR_LANGUAGES = {"eng", "vie+eng"}
 
 
 def _storage_client():
+    if os.getenv("LOCAL_STORAGE_DIR"):
+        from app.local_storage import LocalStorage
+        return LocalStorage(os.environ["LOCAL_STORAGE_DIR"]), "enterprise-documents"
     url = os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL")
     key = os.getenv("SUPABASE_SECRET_KEY") or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
     if not url or not key:

@@ -39,7 +39,7 @@ def test_a_worker_answers_and_a_dead_service_is_reported(monkeypatch):
 
 def test_every_compose_service_is_listed():
     compose = (ROOT / "docker-compose.yml").read_text().split("\nservices:\n")[1].split("\nvolumes:")[0]
-    names = set(re.findall(r"^  ([a-z-]+):$", compose, re.M)) - {"backend-api", "proxy"}
+    names = set(re.findall(r"^  ([a-z-]+):$", compose, re.M)) - {"backend-api", "proxy", "db", "web"}
     assert {url.split("//")[1].split(":")[0] for _, _, url in server_status.SERVICES} == names
 
 

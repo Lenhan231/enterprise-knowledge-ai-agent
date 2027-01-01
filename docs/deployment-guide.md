@@ -62,7 +62,8 @@ changes to repeat both checks. It never applies SQL or writes test rows.
 
 The deployment contains six backend services, each built from its own Dockerfile:
 `backend-api`, `retrieval-api`, `document-processing`, `chunking`, `embeddings`, and `reranker`.
-Supabase remains external; no local database or frontend is started.
+On a server Supabase remains external. Without `DATABASE_URL`, `docker compose up` also starts `db` and `web`
+for a demo on one computer (see the README); `scripts/deploy/deploy.sh` never starts those two.
 
 1. Configure `.env` as above and generate `INTERNAL_SERVICE_TOKEN` with
    `python -c "import secrets; print(secrets.token_hex(32))"`. Set the generated

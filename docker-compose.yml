@@ -1,7 +1,9 @@
+# `docker compose up` needs no .env: while DATABASE_URL is empty it starts a demo with its own database, files and
+# accounts (docker/local.env). A server sets DATABASE_URL and the other values in .env, and docker/local.env is not used.
 x-private: &private
   restart: unless-stopped
   environment: &internal-env
-    INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN in .env}
+    INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-demo-only-internal-token}
   healthcheck:
     test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen(urllib.request.Request('http://localhost:8000/health', headers={'Authorization':'Bearer '+os.environ['INTERNAL_SERVICE_TOKEN']}),timeout=5)"]
     interval: 15s
@@ -16,12 +18,16 @@ services:
       context: .
       dockerfile: docker/Dockerfile.backend-api
     restart: unless-stopped
-    env_file: .env
+    env_file:
+      - {path: .env, required: false}
+      # With DATABASE_URL set this names a file that does not exist, so a server never gets the demo accounts.
+      - {path: "docker/${DATABASE_URL:+not-}local.env", required: false}
     environment:
       <<: *internal-env
       BACKEND_ONLY: "1"
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:local-only@db:5432/postgres}
       EMBEDDING_BACKEND: remote
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-intfloat/multilingual-e5-base}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-/models/zalo-legal-e5small/s42}
       EMBEDDING_MAX_SEQUENCE_LENGTH: ${EMBEDDING_MAX_SEQUENCE_LENGTH:-512}
       EMBEDDING_PRELOAD: "0"
       RERANKER_PRELOAD: "0"
@@ -38,7 +44,9 @@ services:
     volumes:
       - embedding_model_cache:/models
       - ./artifacts/local/knowledge-latency:/benchmarks
+      - document_files:/files
     depends_on:
+      db: {condition: service_healthy}
       embeddings: {condition: service_healthy}
       retrieval-api: {condition: service_healthy}
       document-processing: {condition: service_healthy}
@@ -97,10 +105,10 @@ services:
     environment:
       <<: *internal-env
       SERVICE_KIND: retrieval
-      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:local-only@db:5432/postgres}
       DATABASE_MAX_CONNECTIONS_PER_PROCESS: ${DATABASE_MAX_CONNECTIONS_PER_PROCESS:-10}
       EMBEDDING_BACKEND: remote
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-intfloat/multilingual-e5-base}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-/models/zalo-legal-e5small/s42}
       EMBEDDING_MAX_SEQUENCE_LENGTH: ${EMBEDDING_MAX_SEQUENCE_LENGTH:-512}
       EMBEDDINGS_URL: http://embeddings:8000
       RERANKER_URL: http://reranker:8000
@@ -110,6 +118,7 @@ services:
       QUERY_NORMALIZATION_ENABLED: ${QUERY_NORMALIZATION_ENABLED:-0}
       KNOWLEDGE_CONTEXT_RADIUS: ${KNOWLEDGE_CONTEXT_RADIUS:-0}
     depends_on:
+      db: {condition: service_healthy}
       embeddings: {condition: service_healthy}
       reranker: {condition: service_healthy}
 
@@ -121,8 +130,10 @@ services:
     restart: unless-stopped
     init: true
     stop_grace_period: 30s
+    depends_on:
+      db: {condition: service_healthy}
     environment:
-      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:local-only@db:5432/postgres}
       DATABASE_MAX_CONNECTIONS_PER_PROCESS: "1"
       DOCUMENT_CHUNKING_STRATEGY: ${DOCUMENT_CHUNKING_STRATEGY:-sentence}
       CHUNKING_POLL_INTERVAL_SECONDS: ${CHUNKING_POLL_INTERVAL_SECONDS:-1}
@@ -135,7 +146,7 @@ services:
       dockerfile: docker/Dockerfile.embeddings
     environment:
       <<: *internal-env
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-intfloat/multilingual-e5-base}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-/models/zalo-legal-e5small/s42}
       EMBEDDING_MAX_SEQUENCE_LENGTH: ${EMBEDDING_MAX_SEQUENCE_LENGTH:-512}
       HUGGINGFACE_API_KEY: ${HUGGINGFACE_API_KEY:-}
     volumes: ["embedding_model_cache:/models"]
@@ -149,11 +160,42 @@ services:
     environment:
       <<: *internal-env
       # mMiniLM fp32: VPS rerank ~2-8 s vs ~21 s BGE int8, same VietStyle answers; BGE: RERANKER_MODEL=bge RERANKER_QUANTIZE=int8.
-      RERANKER_MODEL: ${RERANKER_MODEL:-mminilm}
+      RERANKER_MODEL: ${RERANKER_MODEL:-mminilm-zalo}
       RERANKER_QUANTIZE: ${RERANKER_QUANTIZE-}
       # On the shared 6-vCPU VPS, 6 torch threads contend: 2 threads halved rerank time (median 5.7 s vs 7.8-13.5 s, 10 Nov).
       OMP_NUM_THREADS: ${RERANKER_THREADS:-2}
     volumes: ["embedding_model_cache:/models"]
+
+  # Only for running on one computer; servers use Supabase and Vercel, and scripts/deploy/deploy.sh never starts these two.
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: local-only
+      ANALYTICS_PASSWORD: local-only
+    volumes:
+      - local_database:/var/lib/postgresql/data
+      - ./docker/db/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ./docker/db/sample_data.sql:/local/sample_data.sql:ro
+      - ./scripts/provision_commerce_analytics_reader.sql:/local/analytics_reader.sql:ro
+      - ./supabase/migrations:/local/migrations:ro
+    healthcheck:
+      # Over TCP: while init.sh runs the server answers on its socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 3m
+
+  web:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      backend-api: {condition: service_healthy}
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:80"]
+    volumes:
+      - ./docker/web.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./src/app/static:/site:ro
 
   proxy:
     image: nginx:1.27-alpine
@@ -167,3 +209,5 @@ services:
 volumes:
   embedding_model_cache:
   document_model_cache:
+  document_files:
+  local_database:

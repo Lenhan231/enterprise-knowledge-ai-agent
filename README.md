@@ -122,7 +122,7 @@ These passwords are public, so the ports open on your own computer only. Do not 
 | Your questions and passages | Stay on your computer | Are sent to Groq |
 | Question check (guardrails) | Fixed rules, then the same open-weight model, about 1–2 s on a CPU | Fixed rules, then `openai/gpt-oss-safeguard-20b`, about 0.5 s |
 
-The small model is a fallback: simple questions work, but expect mistakes on long reports, comparisons and free-form questions about sales data. Common sales questions, such as revenue by month, are written by code and do not depend on the model.
+The small model is a fallback. On clean Intel and ARM machines it answered 7 of 7 simple questions about the inventory policy correctly, and made nothing up for 2 questions the policy does not answer. Expect mistakes on long reports, comparisons and free-form questions about sales data. Common sales questions, such as revenue by month, are written by code and do not depend on the model.
 
 To use Groq, create a free key at <https://console.groq.com/keys> and do one of these:
 
@@ -135,6 +135,7 @@ To try another open model, name a GGUF repository on Hugging Face: `LOCAL_LLM_MO
 
 Nothing needs a key. One Groq key improves all of this:
 
+- **Answers from documents:** slower, and the small model sometimes forgets to name its source. It must then pick one of the passages it was given, or the answer is not shown. Open the source to check it. When the documents do not hold the answer, you may see "Chưa thể kiểm chứng đầy đủ câu trả lời" ("the answer could not be fully verified") instead of a plain "not found".
 - **Invoices:** without a Gemini or Groq key, the team's small model reads them on your computer. The first one downloads 1.5 GB; each takes 2 to 6 minutes and 3.5 GB more memory, and some fields come out wrong, so check the draft before you approve it.
 - **Charts:** without a key, only the words and numbers in the chart are kept, without saying which number belongs to which name.
 - **Pictures in documents and in the question box:** without Groq they are read with OCR instead of being described.

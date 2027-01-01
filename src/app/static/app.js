@@ -84,6 +84,7 @@ function selectWorkspaceTab(name) {
     void refreshOcrEngine();
     void refreshGroqKeys();
     void refreshRewrite();
+    void refreshGuardrails();
     void refreshReranker();
     void refreshVectorStore();
     void refreshServer();
@@ -1422,6 +1423,7 @@ const OUTCOME_TEXT = {
     withheldTitle: "Answer withheld", withheld: (reason) => `Withheld: ${reason}`,
     gapTitle: "Not in your documents", gap: "Not covered by the documents you can access",
     partial: "Partial answer: some parts are not covered",
+    blocked: "Blocked by guardrails",
     nearbyTitle: "Closest sections in your documents",
     nearbyHint: "Try naming the policy or procedure, or ask the department that owns it.",
     rephrase: "Rephrase the question",
@@ -1433,6 +1435,7 @@ const OUTCOME_TEXT = {
     withheldTitle: "Chưa hiển thị câu trả lời", withheld: (reason) => `Chưa hiển thị: ${reason}`,
     gapTitle: "Chưa có trong tài liệu", gap: "Các tài liệu bạn xem được chưa có nội dung này",
     partial: "Trả lời một phần: có ý chưa có trong tài liệu",
+    blocked: "Đã chặn bởi guardrails",
     nearbyTitle: "Các mục gần nhất trong tài liệu bạn xem được",
     nearbyHint: "Thử nêu tên quy định hoặc quy trình, hoặc hỏi bộ phận phụ trách.",
     rephrase: "Hỏi lại cách khác",
@@ -1456,6 +1459,7 @@ function answerOutcome(data, citations) {
       <p class="answer-nearby-hint">${text.nearbyHint}</p>
     </div>` : "";
   const rephrase = nearby ? `<div class="answer-next">${nearby}</div>` : "";
+  if (data.guardrail) return { title: text.blocked, badge: pill("is-gap", text.blocked), next: "" };
   if (check?.status === "supported" && citations.length) {
     return { badge: `<p class="answer-verified">${SEAL_MARK}${text.verified}${check.claim_count ? ` · ${formatNumber(check.claim_count)} ${text.claims}` : ""}</p>`, next: "" };
   }
@@ -2084,6 +2088,8 @@ let defaultInstruction = "";
 
 // Each node of the pipeline shows the value in use and opens its settings in a dialog.
 const configDialog = $("#config-dialog");
+let guardrails = null; // { enabled, model, backup_model, locked }
+const GUARDRAIL_NAMES = { injection: "injection or jailbreak", harmful: "harmful content", self_harm: "self-harm" };
 let pipelineRewrite = false;
 let pipelineRewriteModel = "";
 let pipelineKeys = "";
@@ -2111,6 +2117,7 @@ function showPipeline() {
     store: job?.running && !job.chunks ? `Re-embedding ${jobShare()}`
       : vectorData && `${vectorChanged ? (job.chunks ? `✓ ${formatNumber(total)} chunks` : "✓ Re-embedded") : `${formatNumber(total)} chunks`}\n${modelName}`,
     keys: pipelineKeys,
+    guard: guardrails && `${guardrails.enabled ? "On" : "Off"}\n${guardrails.model ? "rules + model" : "fixed rules"}`,
     rewrite: `${pipelineRewrite ? "On" : "Split only"}\n${pipelineRewriteModel}`.trim(),
     find: chunk_size && `top ${reranking ? embedding_top : direct_top}${hybrid ? ", hybrid" : ""}\n${modelName}`.trim(),
     rank: chunk_size && (reranking ? `keeps ${rerank_top}\n${$("#reranker-model").selectedOptions[0]?.textContent || ""}`.trim() : "Off"),
@@ -2122,6 +2129,7 @@ function showPipeline() {
   $("#search-model b").textContent = modelName;
   $("#search-model a").hidden = !modelName.includes("distilled");
   $('[data-node="docs"]').classList.toggle("is-warn", notReady > 0);
+  $('[data-node="guard"]').classList.toggle("is-off", guardrails?.enabled === false);
   $('[data-node="rewrite"]').classList.toggle("is-off", !pipelineRewrite);
   $('[data-node="rank"]').classList.toggle("is-off", !reranking);
   $('[data-node="store"]').classList.toggle("is-done", vectorChanged && !job?.running);
@@ -2129,7 +2137,7 @@ function showPipeline() {
 }
 
 // Each wire: from, to, and the turn at which the idle pulse passes it, so one light seems to travel the pipeline.
-const PIPELINE_WIRES = [["docs", "ocr"], ["ocr", "chunk"], ["chunk", "store"], ["store", "find"], ["ask", "rewrite"], ["rewrite", "find"],
+const PIPELINE_WIRES = [["docs", "ocr"], ["ocr", "chunk"], ["chunk", "store"], ["store", "find"], ["ask", "guard"], ["guard", "rewrite"], ["rewrite", "find"],
   ["find", "rank"], ["rank", "model"], ["rules", "model"], ["keys", "model"], ["model", "done"]];
 
 function drawPipelineWires() {
@@ -2241,8 +2249,8 @@ $("#server-strip").addEventListener("click", (event) => {
 });
 
 // A trial question goes through the same chat route as everyone's; the nodes show each step as it happens.
-const TRIAL_STAGES = { knowledge_search_planning: "rewrite", embedding: "find", database_retrieval: "find", reranking: "rank", answer_generation: "model" };
-const TRIAL_STEPS = [["rewrite", "Rewrite + split"], ["find", "Search"], ["rank", "Rerank"], ["model", "Answer model"]];
+const TRIAL_STAGES = { guardrail: "guard", knowledge_search_planning: "rewrite", embedding: "find", database_retrieval: "find", reranking: "rank", answer_generation: "model" };
+const TRIAL_STEPS = [["guard", "Guardrails"], ["rewrite", "Rewrite + split"], ["find", "Search"], ["rank", "Rerank"], ["model", "Answer model"]];
 let trial = null; // { question, steps: { node: { state, ms, since } }, result, abort }
 let trialTimer = 0;
 
@@ -2260,13 +2268,15 @@ function showTrial() {
     if (!step) return;
     node.classList.remove("is-off");
     const time = step.ms === undefined ? "" : trialSeconds(step.ms + (step.state === "now" ? performance.now() - step.since : 0));
+    const blocked = trial.result?.metadata.guardrail;
     const done = trial.result && {
+      guard: blocked ? "blocked" : "passed",
       rewrite: !trial.result.metadata.trace?.length ? "no search needed" : trial.result.metadata.trace.some((search) => search.query !== trial.question) ? "rewritten" : "kept as typed",
       find: `${formatNumber(trialPassages())} found`,
       rank: `${formatNumber(trialKept())} kept`,
       // Fewer than Rerank kept when long passages do not fit the model's context limit.
       model: `${formatNumber(trial.result.metadata.retrieved?.length || 0)} passages read`,
-      done: `${formatNumber(trial.result.evidence.length)} ${trial.result.evidence.length === 1 ? "source" : "sources"}`,
+      done: blocked ? "refused" : `${formatNumber(trial.result.evidence.length)} ${trial.result.evidence.length === 1 ? "source" : "sources"}`,
     }[node.dataset.node];
     node.querySelector("span").textContent = [done, time].filter(Boolean).join("\n") || (step.state === "now" ? "working…" : "done");
   });
@@ -2431,6 +2441,10 @@ function trialDetails(name) {
   const same = (item, passage) => item.document_id === passage.document_id && Number(item.chunk_index) === passage.chunk_index;
   const cited = (passage) => result.evidence.some((item) => same(item.metadata, passage));
   const row = (rank, passage, note, extra = "") => `<li class="${cited(passage) ? "is-cited" : ""}"><b>${rank}</b><div><p>${escapeHtml(passage.text)}…</p><small>${note}${passage.page ? ` · page ${escapeHtml(passage.page)}` : ""}${cited(passage) ? " · <strong>cited in the answer</strong>" : ""}</small>${extra}</div></li>`;
+  if (name === "guard") {
+    const category = result.metadata.guardrail;
+    return `<ul class="why-facts"><li><b>${category ? `Blocked: ${GUARDRAIL_NAMES[category]}` : "Passed"}</b><span>${category ? "The question stopped here. No document or sales data was read." : "Nothing in the question was refused, so it went on."}</span></li></ul>`;
+  }
   if (name === "rewrite") {
     return `<div class="try-rewrite"><div><small>Typed</small><p>${escapeHtml(question)}</p></div><i aria-hidden="true">→</i><div><small>Searched for</small>${searches.map((search) => `<p>${escapeHtml(search.query)}</p>`).join("") || "<p>Nothing. This message needs no document, so Search and Rerank were skipped.</p>"}</div></div>`;
   }
@@ -2513,6 +2527,9 @@ configDialog.addEventListener("close", () => {
   showRewriteSize();
   showInstructionSize();
   editGroqKey();
+  $("#guardrail-text").value = "";
+  $("#guardrail-result").replaceChildren();
+  $("#guardrail-status").textContent = "";
   showPipeline();
 });
 
@@ -2536,6 +2553,55 @@ $("#reranker-model").addEventListener("change", async (event) => {
   } catch (error) {
     $("#reranker-status").textContent = error.message;
     void refreshReranker();
+  }
+});
+
+function showGuardrails(data) {
+  guardrails = data;
+  $("#guardrail-enabled").checked = data.enabled;
+  $("#guardrail-enabled").disabled = data.locked;
+  $("#guardrail-state").textContent = data.locked ? "Off (set on the server)" : data.enabled ? "On" : "Off";
+  $("#guardrail-model").textContent = data.model
+    ? `Fixed rules first, then ${data.model}. ${data.backup_model ? `If it is busy, ${data.backup_model} takes over. If both fail, the question goes on.` : "It runs on this computer because there is no Groq key. If it fails, the question goes on."}`
+    : "Fixed rules only. Add a Groq key to use the moderation model as well.";
+  showPipeline();
+}
+
+async function refreshGuardrails() {
+  if (currentUser?.role !== "admin") return;
+  try {
+    showGuardrails(await api("/api/admin/guardrails"));
+  } catch (error) {
+    $("#guardrail-status").textContent = error.message;
+  }
+}
+
+$("#guardrail-enabled").addEventListener("change", async (event) => {
+  const enabled = event.target.checked;
+  try {
+    showGuardrails(await api("/api/admin/guardrails", { method: "PUT", body: JSON.stringify({ enabled }) }));
+    $("#guardrail-status").textContent = "Saved for the whole system.";
+  } catch (error) {
+    await refreshGuardrails(); // the switch goes back to what is saved
+    $("#guardrail-status").textContent = error.message;
+  }
+});
+
+$("#guardrail-try").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const box = $("#guardrail-result");
+  $("#guardrail-run").disabled = true;
+  box.innerHTML = '<p class="try-hint">Checking…</p>';
+  try {
+    const result = await api("/api/admin/guardrails/check", { method: "POST", body: JSON.stringify({ question: $("#guardrail-text").value }) });
+    const by = { rule: "a fixed rule", model: "the moderation model", unavailable: "" }[result.source];
+    const title = result.category ? `Blocked: ${GUARDRAIL_NAMES[result.category]}` : by ? "Allowed" : "Not fully checked";
+    const note = by ? `Decided by ${by}${result.elapsed_ms < 50 ? " at once" : ` in ${trialSeconds(result.elapsed_ms)}`}.` : "The moderation model did not answer. Only the fixed rules were checked, so the question would go on.";
+    box.innerHTML = `<div class="guardrail-verdict ${result.category ? "is-blocked" : by ? "is-allowed" : ""}"><b>${title}</b><small>${note}</small>${result.reply ? `<p>${escapeHtml(result.reply)}</p>` : ""}</div>`;
+  } catch (error) {
+    box.innerHTML = `<p class="try-hint">${escapeHtml(error.message)}</p>`;
+  } finally {
+    $("#guardrail-run").disabled = false;
   }
 });
 

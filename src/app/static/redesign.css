@@ -1089,7 +1089,7 @@
 .configuration-page>header h2{margin:0}
 .configuration-page>header p{margin:4px 0 0;color:var(--muted)}
 :root .configuration-page{max-width:1240px}
-.pipeline{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:88px clamp(24px,2.1vw,32px);padding:44px 16px 16px}
+.pipeline{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:88px clamp(24px,2.1vw,32px);padding:44px 16px 16px}
 .pipeline.has-detour{padding-bottom:46px}
 /* The two jobs of the pipeline, drawn as panels behind their nodes. */
 .pipeline{--zone:light-dark(#3b5fc4,#9ab2ff)}
@@ -1211,7 +1211,7 @@
 .try-times{display:flex;gap:3px;height:12px;margin-top:18px}
 .try-times i{flex:0 1 0;min-width:6px;border-radius:4px;transform-origin:left;animation:try-grow .7s var(--ease) both}
 @keyframes try-grow{from{transform:scaleX(0)}}
-[data-step]{--step:#3d8bff}[data-step=find]{--step:#17a398}[data-step=rank]{--step:#e58a1f}[data-step=model]{--step:#a06bf0}
+[data-step]{--step:#3d8bff}[data-step=guard]{--step:#d9588f}[data-step=find]{--step:#17a398}[data-step=rank]{--step:#e58a1f}[data-step=model]{--step:#a06bf0}
 .try-times i{background:var(--step)}
 .try-legend b{color:var(--ink);font-weight:600}
 .try-legend [data-step]::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:3px;background:var(--step)}
@@ -1302,3 +1302,12 @@
 :root .context-card-head span{margin-left:auto;color:var(--muted)}
 :root .context-bar{height:6px;margin-top:10px;border-radius:3px;background:var(--surface-2);overflow:hidden}
 :root .context-bar i{display:block;height:100%;background:var(--accent)}
+:root .guardrail-try{display:flex;gap:10px;align-items:stretch}
+:root .guardrail-try .ss-field{flex:1;min-width:0;margin:0;font-weight:400}
+.guardrail-verdict{margin-top:12px;padding:12px 16px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:10px}
+.guardrail-verdict.is-blocked{border-left-color:var(--danger)}.guardrail-verdict.is-allowed{border-left-color:var(--ok)}
+.guardrail-verdict b,.guardrail-verdict small{display:block}
+.guardrail-verdict small{margin-top:2px;color:var(--muted);font-size:13px}
+.guardrail-verdict p{margin:8px 0 0}
+/* Seven nodes in a row: on a laptop the name goes under the icon instead of over the edge. */
+@media (min-width:1301px) and (max-width:1640px){:root .pipeline-node{grid-template:auto auto 1fr/minmax(0,1fr);gap:8px 0}.pipeline-node span{margin-top:0}}

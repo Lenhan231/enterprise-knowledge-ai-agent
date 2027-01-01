@@ -9,7 +9,7 @@ latency_events: ContextVar[list[dict] | None] = ContextVar("latency_events", def
 # Called with (stage, "started" | "completed" | "failed"); set by the streaming chat route.
 stage_listener: ContextVar[Callable[[str, str], None] | None] = ContextVar("stage_listener", default=None)
 STAGES = (
-    "routing", "knowledge_search_planning", "embedding", "database_retrieval", "retrieval_fusion",
+    "guardrail", "routing", "knowledge_search_planning", "embedding", "database_retrieval", "retrieval_fusion",
     "query_translation", "reranking", "answer_generation", "sql_planning",
     "sql_execution", "answer_synthesis", "retrieval_total", "agent_workflow", "telemetry_persistence", "claim_verification",
 )

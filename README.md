@@ -109,6 +109,7 @@ These passwords are public, so the ports open on your own computer only. Do not 
 | Extra download | 1.3 GB | None |
 | Answer from a document | 17 to 25 s on a 4-core machine without a GPU | Faster, and better on hard questions |
 | Your questions and passages | Stay on your computer | Are sent to Groq |
+| Question check (guardrails) | Fixed rules, then the same open-weight model, about 1–2 s on a CPU | Fixed rules, then `openai/gpt-oss-safeguard-20b`, about 0.5 s |
 
 The small model is a fallback: simple questions work, but expect mistakes on long reports, comparisons and free-form questions about sales data. Common sales questions, such as revenue by month, are written by code and do not depend on the model.
 

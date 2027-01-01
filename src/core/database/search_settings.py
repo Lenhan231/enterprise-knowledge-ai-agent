@@ -175,6 +175,17 @@ def session_token_limit() -> int:
     return value if type(value) is int and value > 0 else 0
 
 
+def guardrails_enabled() -> bool:
+    """On unless an administrator switched it off. GUARDRAILS_ENABLED=0 on the server wins over the page."""
+    return os.getenv("GUARDRAILS_ENABLED", "1") != "0" and _saved().get("guardrails") is not False
+
+
+def save_guardrails(enabled) -> None:
+    if type(enabled) is not bool:
+        raise ValueError("enabled must be true or false")
+    _merge({"guardrails": enabled})
+
+
 def groq_keys(fresh: bool = False) -> list[dict]:
     """Encrypted entries of core.llm.key_store. fresh reads the database and raises when it cannot, so an edit
     never starts from a wrongly empty list."""

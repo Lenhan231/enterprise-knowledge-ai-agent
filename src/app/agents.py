@@ -18,6 +18,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.security import ACCESS_DENIED_MESSAGE, get_role_permissions, require_permission
+from core.agents import guardrails
 from core.latency import latency_events, snapshot, stage_listener
 
 logger = logging.getLogger(__name__)
@@ -103,6 +104,13 @@ def _invoice_status_result(user: dict, question: str):
                        metadata={"ok": True, "status": "complete"})
 
 
+def _blocked_result(category: str, question: str):
+    from core.models.agents import AgentResult
+
+    return AgentResult(answer=guardrails.refusal(category, question), agent="guardrail",
+                       metadata={"ok": True, "status": "complete", "guardrail": category})
+
+
 def _agent_request(user: dict, question: str, **values):
     from core.models.agents import AgentRequest, VerifiedIdentity
 
@@ -170,6 +178,10 @@ async def agent_chat(
     error_type = "RequestFailed"
     citation_count = 0
     try:
+        if category := await guardrails.check_question(payload.question):
+            status, error_type = "completed", None
+            result = _blocked_result(category, payload.question)
+            return result
         if payload.agent_mode in {"auto", "sql"}:
             result = await asyncio.to_thread(_invoice_status_result, user, payload.question)
             if result is not None:
@@ -359,6 +371,8 @@ async def generate_agent_report(
         content = await template.read(10 * 1024 * 1024 + 1) if template else None
         if content is not None and len(content) > 10 * 1024 * 1024:
             raise HTTPException(413, "Report template exceeds 10 MiB")
+        if category := await guardrails.check_question(question):
+            raise HTTPException(422, guardrails.refusal(category, question))
         agent_request = _agent_request(user, AgentChatRequest(question=question).question,
                                        conversation_id=conversation_id)
         if report_type:

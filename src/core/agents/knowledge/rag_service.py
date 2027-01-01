@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from core.database import search_settings
 from core.llm import usage_log
+from core.agents.guardrails import leaks_instruction, refusal
 from core.llm.groq_provider import GroqProvider
 from core.agents.knowledge.named_documents import named_documents
 from core.agents.knowledge.claim_verification import VerificationOutcome, VERIFICATION_UNAVAILABLE_ANSWER, is_source_gap_answer, verify_answer
@@ -433,6 +434,9 @@ class RAGService:
             retrieval_log.trace_model(answer, contexts)
             if sent := usage_log.last_input.get():
                 usage.update(input_tokens=sent, limit_tokens=_context_limit_tokens())
+        if leaks_instruction(answer, search_settings.instruction()):
+            _log.warning("Knowledge answer withheld: it repeated the instruction")
+            return RAGResult(answer=refusal("injection", _typed(question)), prompt_sha256=prompt_sha256)
         # The model sometimes ends a cited partial answer with the stock "not enough" sentence, contradicting it.
         if answer != INSUFFICIENT_ANSWER and answer.endswith(INSUFFICIENT_ANSWER):
             answer = answer[:-len(INSUFFICIENT_ANSWER)].rstrip()

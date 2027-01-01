@@ -10,6 +10,7 @@ on:
       - "supabase/migrations/**"
       - "src/app/local_storage.py"
       - "src/core/llm/groq_provider.py"
+      - "src/core/agents/guardrails.py"
       - "scripts/provision_commerce_analytics_reader.sql"
       - ".github/workflows/local-setup.yml"
 

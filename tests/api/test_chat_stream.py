@@ -67,6 +67,7 @@ class ChatStreamTest(unittest.TestCase):
         events = _stream(runtime)
 
         self.assertEqual([(kind, data.get("stage"), data.get("state")) for kind, data in events[:-1]], [
+            ("stage", "guardrail", "started"), ("stage", "guardrail", "completed"),
             ("stage", "reranking", "started"), ("stage", "reranking", "completed"),
             ("stage", "claim_verification", "started"), ("stage", "claim_verification", "completed"),
         ])
@@ -80,7 +81,7 @@ class ChatStreamTest(unittest.TestCase):
         runtime.run_mode = AsyncMock(side_effect=RuntimeError("boom"))
         events = _stream(runtime)
 
-        self.assertEqual(events, [("error", {"status": 503, "detail": "The agent service is unavailable"})])
+        self.assertEqual([event for event in events if event[0] != "stage"], [("error", {"status": 503, "detail": "The agent service is unavailable"})])
 
 
 if __name__ == "__main__":

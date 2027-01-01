@@ -7,6 +7,7 @@ import base64
 import json
 import logging
 import os
+import threading
 import re
 import time
 import secrets
@@ -65,6 +66,9 @@ async def _lifespan(application: FastAPI):
     if os.getenv("RERANKER_PRELOAD") == "1":
         from core.retrieval.reranker import _load_model
         _load_model()
+    if os.getenv("GUARDRAILS_ENABLED", "1") != "0":
+        from core.agents import guardrails
+        threading.Thread(target=guardrails.warm_up, daemon=True).start()
     yield
     runtime = getattr(application.state, "agent_router", None)
     if runtime is not None:
@@ -2059,6 +2063,39 @@ def write_answer_instruction(body: dict, user: dict = Depends(_require_admin)):
         return {"text": search_settings.save_instruction(body.get("text"))}
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
+
+
+def _guardrail_state() -> dict:
+    from core.agents import guardrails
+    model, backup = guardrails.models()
+    return {"enabled": search_settings.guardrails_enabled(), "model": model, "backup_model": backup, "locked": os.getenv("GUARDRAILS_ENABLED", "1") == "0"}
+
+
+@app.get("/api/admin/guardrails")
+def read_guardrails(user: dict = Depends(_require_admin)):
+    return _guardrail_state()
+
+
+@app.put("/api/admin/guardrails")
+def write_guardrails(body: dict, user: dict = Depends(_require_admin)):
+    try:
+        search_settings.save_guardrails(body.get("enabled"))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return _guardrail_state()
+
+
+@app.post("/api/admin/guardrails/check")
+async def try_guardrails(body: dict, user: dict = Depends(_require_admin)):
+    """What the layer would decide, without asking any agent. Works while it is switched off."""
+    from core.agents import guardrails
+    question = body.get("question")
+    if not isinstance(question, str) or not 1 <= len(question.strip()) <= 2000:
+        raise HTTPException(422, "The question must have from 1 to 2000 characters")
+    started = time.monotonic()
+    category, source = await guardrails.inspect(question.strip())
+    return {"category": category, "source": source, "elapsed_ms": round((time.monotonic() - started) * 1000),
+            "reply": guardrails.refusal(category, question) if category else None}
 
 
 @app.get("/api/admin/llm-usage")

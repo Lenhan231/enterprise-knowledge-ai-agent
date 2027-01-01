@@ -118,7 +118,7 @@ These passwords are public, so the ports open on your own computer only. Do not 
 | --- | --- | --- |
 | Model | [Qwen3.5-2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF), open weights, on your computer | Qwen3.8-27B at Groq |
 | Extra download | 1.3 GB | None |
-| Answer from a document | 17 to 75 s on a 4-core machine without a GPU, depending on the processor | Faster, and better on hard questions |
+| Answer from a document | 20 s to 2 minutes on a 4-core machine without a GPU, depending on the processor | Faster, and better on hard questions |
 | Your questions and passages | Stay on your computer | Are sent to Groq |
 | Question check (guardrails) | Fixed rules, then the same open-weight model, about 1–2 s on a CPU | Fixed rules, then `openai/gpt-oss-safeguard-20b`, about 0.5 s |
 

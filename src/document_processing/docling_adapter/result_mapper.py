@@ -179,22 +179,29 @@ def map_result(
             else:
                 columns = [f"column_{index + 1}" for index in range(column_count)]
                 value_rows = grid
+            # A row is stored by column name, so a repeated name would overwrite the value of the earlier column.
+            for index, name in enumerate(columns):
+                copy = 2
+                while columns[index] in columns[:index]:
+                    columns[index] = f"{name} ({copy})"
+                    copy += 1
             rows = [dict(zip(columns, values)) for values in value_rows]
             if not columns or not rows:
-                if source_format == "docx":
-                    cell_texts = [
-                        _cell(cell.text) for cell in data.table_cells if _cell(cell.text)
-                    ]
-                    if cell_texts:
+                # One row only, such as a title above an Excel table: there is no table to keep, but there is text.
+                cell_texts = [
+                    _cell(cell.text) for cell in data.table_cells if _cell(cell.text)
+                ]
+                if cell_texts:
+                    if source_format == "docx":
                         layout_table_cell_texts.update(docx_text_key(value) for value in cell_texts)
-                        elements.append({
-                            "text": " | ".join(cell_texts),
-                            "metadata": {
-                                **base_metadata,
-                                "element_type": "text",
-                                "layout_type": "text",
-                            },
-                        })
+                    elements.append({
+                        "text": " | ".join(cell_texts),
+                        "metadata": {
+                            **base_metadata,
+                            "element_type": "text",
+                            "layout_type": "text",
+                        },
+                    })
                 continue
             table_index = table_number_by_page.get(page_number, 0)
             table_number_by_page[page_number] = table_index + 1

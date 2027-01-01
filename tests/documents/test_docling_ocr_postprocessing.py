@@ -340,5 +340,29 @@ class VietOcrPostprocessingTest(unittest.TestCase):
         self.assertEqual(diagnostics[0]["reason"], "long_separator_outside_table")
 
 
+class TableTextIsKeptTest(unittest.TestCase):
+    def mapped(self, *rows):
+        from types import SimpleNamespace
+        from docling_core.types.doc import DoclingDocument, TableCell, TableData, TableItem
+        from document_processing.docling_adapter.result_mapper import map_result
+
+        doc = DoclingDocument(name="Sheet")
+        doc.add_table(data=TableData(num_rows=len(rows), num_cols=len(rows[0]), table_cells=[
+            TableCell(text=text, start_row_offset_idx=row, end_row_offset_idx=row + 1, start_col_offset_idx=column,
+                      end_col_offset_idx=column + 1, column_header=row == 0)
+            for row, values in enumerate(rows) for column, text in enumerate(values)
+        ]))
+        return map_result(SimpleNamespace(document=doc), {}, TableItem, False, "test", "xlsx")
+
+    def test_a_table_with_only_a_header_row_keeps_its_text(self):
+        parsed = self.mapped(["BẢNG LƯƠNG THÁNG 12"])
+        self.assertEqual(parsed["tables"], [])
+        self.assertEqual([e["text"] for e in parsed["elements"]], ["BẢNG LƯƠNG THÁNG 12"])
+
+    def test_columns_with_the_same_name_keep_every_value(self):
+        table = self.mapped(["Tên", "Số tiền", "Số tiền"], ["An", "100", "200"])["tables"][0]
+        self.assertEqual(table["rows"], [{"Tên": "An", "Số tiền": "100", "Số tiền (2)": "200"}])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -119,6 +119,12 @@ class DocumentChunkRepositorySearchTest(unittest.TestCase):
             with self.subTest(values=values), self.assertRaisesRegex(ValueError, "hybrid weights"):
                 self.repository.similarity_search([0.1, 0.2], 3, method="hybrid", **values)
 
+    def test_lexical_query_uses_one_form_for_accented_letters(self):
+        import unicodedata
+        from core.database.document_chunks_repository import _lexical_tsquery
+        text = "hoạt động trễ"
+        self.assertEqual(_lexical_tsquery(unicodedata.normalize("NFD", text)), "hoạt | động | trễ")
+
     def test_lexical_query_removes_question_scaffolding(self):
         from core.database.document_chunks_repository import _lexical_tsquery
         self.assertEqual(

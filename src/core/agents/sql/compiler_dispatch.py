@@ -218,7 +218,7 @@ def _completed_months_revenue_match(question: str, metric_names: frozenset[str],
 
 
 def _explicit_month_revenue_match(question: str, metric_names: frozenset[str], today: date | None) -> tuple[date, date] | None:
-    match = re.search(r"\btháng\s+(0?[1-9]|1[0-2])(?:\s+năm\s+((?:19|20)\d{2}))?\b", question, re.I)
+    match = re.search(r"\btháng\s+(0?[1-9]|1[0-2])(?:(?:\s+năm\s+|\s*/\s*|\s+)((?:19|20)\d{2}))?\b", question, re.I)
     if (metric_names != {"revenue"} or match is None
             or _has_unrepresented_scope(
                 question,
@@ -370,7 +370,9 @@ def match_fixed_query(
                  if completed_supported else None)
     explicit_supported = _explicit_month_revenue_match(scope_question, metric_names, today) is not None
     explicit = (_explicit_month_revenue_match(question, metric_names, today)
-                if relative_month_followup and explicit_supported else None)
+                if explicit_supported and (relative_month_followup or (
+                    re.search(r"\b(?:19|20)\d{2}\b", original_question)
+                    and not re.search(r"so sánh|trước|compare|change|growth", original_question, re.I))) else None)
     month_supported = _month_over_month_revenue_match(scope_question, metric_names, today) is not None
     month_comparison = (_month_over_month_revenue_match(question, metric_names, today)
                         if month_supported else None)

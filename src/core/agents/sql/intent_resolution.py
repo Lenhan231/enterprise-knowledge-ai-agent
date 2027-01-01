@@ -104,6 +104,10 @@ def _intent_issues(intent: QueryIntent, schema: dict[str, set[str]]) -> list[str
     return list(dict.fromkeys([*intent.unresolved_slots, *issues]))
 
 
+_TIME_GROUPING_RE = re.compile(
+    r'\b(?:daily|weekly|monthly|quarterly|yearly|annual(?:ly)?)\b|'
+    r'\b(?:by|per|each|every)\s+(?:day|week|month|quarter|year)\b|'
+    r'\b(?:theo|mỗi|từng|hằng|hàng|các|những)\s+(?:từng\s+)?(?:ngày|tuần|tháng|quý|năm)\b', re.I)
 _OTHER_TIME_RE = re.compile(
     r'\b(?:history|historical|all[ -]time|over time|ever|recent(?:ly)?|trend|period|since|before|after|ago|'
     r'lịch sử|từ trước|theo thời gian|gần đây|xu hướng|giai đoạn|kỳ|trước|sau|từ khi|từng|biến động)\b', re.I)
@@ -123,6 +127,10 @@ def _default_time_scope(intent: QueryIntent) -> QueryIntent:
 
 def _normalise_intent(intent: QueryIntent, schema: dict[str, set[str]]) -> QueryIntent:
     intent = _default_time_scope(intent)
+    if (intent.time_grain and intent.operation == 'aggregate' and not intent.dimensions
+            and not _TIME_GROUPING_RE.search(intent.original_question)):
+        # "Revenue in August 2026" asks for one total; the month is its period, not a grouping.
+        intent = intent.model_copy(update={'time_grain': None})
     filters = []
     for item in intent.filters:
         if item.field.count('.') == 1:
@@ -138,10 +146,7 @@ def _normalise_intent(intent: QueryIntent, schema: dict[str, set[str]]) -> Query
             and not re.search(r'\bcustomers\.city\b', intent.original_question, re.I)
             and all(dimension.rsplit('.', 1)[-1] in {'city', 'cities'} for dimension in intent.dimensions)):
         time_grain = intent.time_grain
-        if time_grain and not re.search(
-                r'\b(?:daily|weekly|monthly|quarterly|yearly|annual(?:ly)?)\b|'
-                r'\b(?:by|per|each|every)\s+(?:day|week|month|quarter|year)\b|'
-                r'\b(?:theo|mỗi|từng|hằng)\s+(?:ngày|tuần|tháng|quý|năm)\b', intent.original_question, re.I):
+        if time_grain and not _TIME_GROUPING_RE.search(intent.original_question):
             time_grain = None
         intent = intent.model_copy(update={
             'dimensions': ['commerce.geography.city'],

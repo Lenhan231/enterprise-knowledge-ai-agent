@@ -164,6 +164,10 @@ def _time_grain_present(tree, grain, intent, aliases, schema_sources):
     def is_requested_truncation(node):
         if isinstance(node, exp.Alias):
             node = node.this
+        while isinstance(node, exp.Cast):
+            node = node.this
+        if grain == 'day' and isinstance(node, exp.Column):
+            return _column_key(node, aliases, schema_sources) in date_columns  # these columns hold dates, one per day
         if not isinstance(node, exp.TimestampTrunc):
             return False
         unit = node.args.get('unit')
@@ -183,6 +187,10 @@ def _time_grain_present(tree, grain, intent, aliases, schema_sources):
                 index = int(expression.this) - 1
                 if 0 <= index < len(tree.selects):
                     expression = tree.selects[index]
+            elif isinstance(expression, exp.Column) and not expression.table:
+                # GROUP BY may name an output alias.
+                expression = next((item for item in tree.selects
+                                   if isinstance(item, exp.Alias) and item.alias == expression.name), expression)
             if is_requested_truncation(expression):
                 grouped = True
                 break
@@ -254,7 +262,14 @@ def verify_query_contract(intent: QueryIntent, sql: str, parameters, schema: dic
         if excess:
             issues.append('SQL broadens the explicit source restriction: ' + ', '.join(sorted(excess)))
 
+    if (intent.operation == 'aggregate' and intent.metrics and not intent.dimensions and not intent.time_grain
+            and not tree.find(exp.AggFunc)):
+        issues.append('The requested total is not aggregated; return the metric formula, not its source rows')
+
+    date_names = {name for _, name in _date_columns(intent)}
     for dimension in intent.dimensions:
+        if intent.time_grain and dimension.rsplit('.', 1)[-1].casefold() in date_names | {intent.time_grain}:
+            continue  # the same request as the time grain, which is checked below
         projected, grouped = _projection_and_groups(tree, dimension, aliases, schema_sources)
         if not projected or (intent.operation != 'list' and not grouped):
             issues.append(f'Requested dimension is not selected and grouped: {dimension}')

@@ -109,6 +109,32 @@ class QueryContractTest(unittest.TestCase):
         result = self.verify(intent, daily, parameters)
         self.assertTrue(any('month time grain' in issue for issue in result.issues))
 
+    def _revenue_intent(self, **fields):
+        return QueryIntent.model_validate_json(json.dumps({
+            'original_question': 'Revenue in August 2026', 'operation': 'aggregate', 'metrics': ['revenue'],
+            'time_scope': {'mode': 'range', 'ranges': [{'start': '2026-08-01', 'end_exclusive': '2026-09-01'}]},
+            **fields}))
+
+    def test_date_dimension_and_equivalent_groupings_satisfy_the_time_grain(self):
+        where = 'FROM commerce.sales AS s WHERE s.date >= $1 AND s.date < $2 '
+        for grain, sql in (
+            ('month', f"SELECT DATE_TRUNC('month', s.date)::date AS month, SUM(s.revenue) AS revenue {where}GROUP BY month LIMIT 200"),
+            ('month', f"SELECT DATE_TRUNC('month', s.date) AS month, SUM(s.revenue) AS revenue {where}GROUP BY 1 LIMIT 200"),
+            ('day', f'SELECT s.date AS date, SUM(s.revenue) AS revenue {where}GROUP BY s.date LIMIT 200'),
+        ):
+            intent = self._revenue_intent(time_grain=grain, dimensions=['date'])
+            self.assertEqual(self.verify(intent, sql, ('2026-08-01', '2026-09-01')).issues, ())
+        by_day = f'SELECT s.date AS date, SUM(s.revenue) AS revenue {where}GROUP BY s.date LIMIT 200'
+        self.assertEqual(self.verify(self._revenue_intent(time_grain='month', dimensions=['date']), by_day,
+                                     ('2026-08-01', '2026-09-01')).status, 'incomplete')
+
+    def test_a_total_must_be_aggregated(self):
+        where = 'FROM commerce.sales AS s WHERE s.date >= $1 AND s.date < $2 LIMIT 200'
+        parameters = ('2026-08-01', '2026-09-01')
+        self.assertEqual(self.verify(self._revenue_intent(), f'SELECT SUM(s.revenue) AS revenue {where}', parameters).status, 'verified')
+        self.assertIn('not aggregated', '; '.join(
+            self.verify(self._revenue_intent(), f'SELECT s.revenue AS revenue {where}', parameters).issues))
+
     def test_wrong_geographic_zip_basis_is_rejected(self):
         sql = REGIONAL_SQL.replace('g.zip = o.zip', 'g.zip = c.zip').replace(
             'FROM commerce.orders AS o ',

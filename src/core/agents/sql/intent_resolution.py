@@ -7,7 +7,9 @@ from datetime import date, timedelta
 
 from core.agents.runtime import generate
 from core.agents.sql.metric_ontology import METRIC_ONTOLOGY, get_metric_definition, resolve_metric_names
-from core.agents.sql.metric_validation import MetricDefinitionError, requested_population_filters
+from core.agents.sql.metric_validation import (
+    MetricDefinitionError, _has_explicit_time_scope, requested_population_filters,
+)
 from core.agents.sql.text_to_sql import parse_json_response
 from core.agents.sql.query_intent import (
     ClarificationChoice,
@@ -102,7 +104,25 @@ def _intent_issues(intent: QueryIntent, schema: dict[str, set[str]]) -> list[str
     return list(dict.fromkeys([*intent.unresolved_slots, *issues]))
 
 
+_OTHER_TIME_RE = re.compile(
+    r'\b(?:history|historical|all[ -]time|over time|ever|recent(?:ly)?|trend|period|since|before|after|ago|'
+    r'lịch sử|từ trước|theo thời gian|gần đây|xu hướng|giai đoạn|kỳ|trước|sau|từ khi|từng|biến động)\b', re.I)
+
+
+def _default_time_scope(intent: QueryIntent) -> QueryIntent:
+    """Stock is counted per snapshot, so a stock question that names no time means the latest one."""
+    scope = intent.time_scope
+    if (scope is None or scope.mode != 'all' or 'time_scope' in intent.unresolved_slots
+            or not intent.metrics or intent.operation in {'compare', 'trend', 'unknown'} or intent.time_grain
+            or any(get_metric_definition(name).get('domain') != 'inventory_management' for name in intent.metrics)
+            or any(item.rsplit('.', 1)[-1] in {'snapshot_date', 'year', 'month', 'date'} for item in intent.dimensions)
+            or _has_explicit_time_scope(intent.original_question) or _OTHER_TIME_RE.search(intent.original_question)):
+        return intent
+    return intent.model_copy(update={'time_scope': scope.model_copy(update={'mode': 'latest'})})
+
+
 def _normalise_intent(intent: QueryIntent, schema: dict[str, set[str]]) -> QueryIntent:
+    intent = _default_time_scope(intent)
     filters = []
     for item in intent.filters:
         if item.field.count('.') == 1:
@@ -429,6 +449,10 @@ async def interpret_query_intent(
     if intent.unresolved_slots:
         pending = _pending(intent, schema, question=interpretation.clarification_question,
                            choices=choices)
+        if (not pending.allowed_choices and intent.unresolved_slots == ['metric']
+                and intent.unverified_metric_request):
+            # The calculation is already spelled out and there is nothing to choose between: run it as unverified.
+            return intent.model_copy(update={'unresolved_slots': []})
         return await _fill_clarification_choices(pending, provider, schema)
     return intent
 

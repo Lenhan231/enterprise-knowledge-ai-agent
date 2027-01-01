@@ -202,7 +202,8 @@ class SQLAgentFlowTest(unittest.IsolatedAsyncioTestCase):
     async def test_month_followup_passes_conversation_to_structured_sql_intent(self):
         question = 'còn tháng 8'
         history = [{'question': 'số lượng khách hàng trong tháng 7 mua hàng'}]
-        bounds = ['2026-08-01', '2026-09-01']
+        year = date.today().year  # a month without a year means this year
+        bounds = [f'{year}-08-01', f'{year}-09-01']
         sql = ('SELECT COUNT(DISTINCT o.customer_id) AS customer_count FROM commerce.orders AS o '
                'WHERE o.order_date >= $1 AND o.order_date < $2 LIMIT 1')
         provider = Mock()
@@ -235,7 +236,7 @@ class SQLAgentFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('query_intent_fallback', result['metadata'])
         self.assertEqual(result['rows'], [{'customer_count': 42}])
         self.assertEqual(result['metadata']['metric_validation']['status'], 'unverified')
-        self.assertEqual(repository.execute_approved_query.await_args.args, (sql, date(2026, 8, 1), date(2026, 9, 1)))
+        self.assertEqual(repository.execute_approved_query.await_args.args, (sql, date(year, 8, 1), date(year, 9, 1)))
 
     async def test_explicit_delivered_population_is_repaired_before_repository_execution(self):
         question = (

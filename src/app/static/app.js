@@ -2372,7 +2372,7 @@ $("#try-question").addEventListener("submit", async (event) => {
   const question = $("#try-text").value.trim();
   if (!question) return;
   clearTrial();
-  const run = trial = { question, keeps: savedSearchSettings.rerank_top, steps: { ask: { state: "ran" } }, abort: new AbortController() };
+  const run = trial = { question, steps: { ask: { state: "ran" } }, abort: new AbortController() };
   $("#try-run").disabled = true;
   $("#try-clear").hidden = false;
   $("#try-output").innerHTML = '<p class="try-hint">Running…</p>';
@@ -2389,6 +2389,7 @@ $("#try-question").addEventListener("submit", async (event) => {
     Object.entries(TRIAL_STAGES).forEach(([stage, name]) => { if (times[stage] && run.steps[name]) run.steps[name].ms += times[stage]; });
     if (run.steps.model) run.steps.check = { state: "ran" }; // no timing of its own
     run.steps.done = { state: "ran" };
+    run.keeps = savedSearchSettings.rerank_top; // read now: Run can be pressed before the settings have loaded
     run.result = result;
     showTrialAnswer();
   } catch (error) {

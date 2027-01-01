@@ -1881,12 +1881,12 @@ function renderAgentMonitoring(data) {
 }
 
 const RETRIEVAL_MODEL_NAMES = {
-  "zalo-legal-e5small/s42": "e5-small distill (nhóm, RQ2)",
+  "zalo-legal-e5small/s42": "e5-small distilled",
   "intfloat/multilingual-e5-small": "e5-small gốc",
   "AITeamVN/Vietnamese_Embedding": "AITeam Vietnamese",
   "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1": "mMiniLM gốc",
-  "zalo-legal-mminilm/s42": "mMiniLM distill (nhóm, RQ3)",
-  "lenhanm1/zalo-legal-mminilm-distill": "mMiniLM distill (nhóm, RQ3)",
+  "zalo-legal-mminilm/s42": "mMiniLM distilled",
+  "lenhanm1/zalo-legal-mminilm-distill": "mMiniLM distilled",
   "AITeamVN/Vietnamese_Reranker": "AITeam reranker",
 };
 
@@ -2031,7 +2031,7 @@ function showPipeline() {
   const jobShare = () => `${Math.floor(100 * job.done / (job.total || 1))}%`;
   const reranking = rerank_top !== 0;
   const { job, total, model, models } = vectorData || {};
-  const modelName = models?.find((item) => item.id === model)?.label.replace("distilled (RQ2)", "RQ2").replace(" Vietnamese", "") || "";
+  const modelName = models?.find((item) => item.id === model)?.label.replace(" Vietnamese", "") || "";
   const instruction = $("#answer-instruction-text").defaultValue;
   const ready = knowledgeDocuments.filter(knowledgeDocumentIsRetrievable).length;
   const removed = knowledgeDocuments.filter((doc) => !doc.knowledge_base_active).length;
@@ -2047,14 +2047,14 @@ function showPipeline() {
     keys: pipelineKeys,
     rewrite: `${pipelineRewrite ? "On" : "Split only"}\n${pipelineRewriteModel}`.trim(),
     find: chunk_size && `top ${reranking ? embedding_top : direct_top}${hybrid ? ", hybrid" : ""}\n${modelName}`.trim(),
-    rank: chunk_size && (reranking ? `keeps ${rerank_top}\n${$("#reranker-model").selectedOptions[0]?.textContent.replace("distilled (RQ3)", "RQ3") || ""}`.trim() : "Off"),
+    rank: chunk_size && (reranking ? `keeps ${rerank_top}\n${$("#reranker-model").selectedOptions[0]?.textContent || ""}`.trim() : "Off"),
     rules: instruction && `~${formatNumber(estimateTokens(instruction))} tokens`,
     model: ($("#answer-model").value || defaultAnswerModel).split("/").pop(),
   };
   Object.entries(values).forEach(([name, value]) => { if (value) $(`[data-node="${name}"] span`).textContent = value; });
   $("#search-model").hidden = !modelName;
   $("#search-model b").textContent = modelName;
-  $("#search-model a").hidden = !modelName.includes("RQ2");
+  $("#search-model a").hidden = !modelName.includes("distilled");
   $('[data-node="docs"]').classList.toggle("is-warn", notReady > 0);
   $('[data-node="rewrite"]').classList.toggle("is-off", !pipelineRewrite);
   $('[data-node="rank"]').classList.toggle("is-off", !reranking);
@@ -2627,7 +2627,7 @@ function showVectorStore() {
   if (supabase_url) $("#vector-supabase").href = supabase_url;
   const select = $("#vector-model");
   const picked = job.running ? job.model : select.value || model;
-  select.innerHTML = models.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}${item.id === model ? " (in use)" : ""}</option>`).join("");
+  select.innerHTML = models.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}</option>`).join("");
   select.value = picked;
   select.disabled = $("#vector-reembed").disabled = job.running;
   $("#vector-reembed").textContent = job.running && !job.chunks ? "Re-embedding…" : "Re-embed all";

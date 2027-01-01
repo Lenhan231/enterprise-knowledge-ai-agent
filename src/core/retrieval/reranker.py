@@ -21,7 +21,7 @@ FOLDERS = {"lenhanm1/zalo-legal-mminilm-distill": "s42"}
 MAX_PASSAGES = {"aiteamrr": 3}
 CHAT_PASSAGES = {"aiteamrr": 30}
 # Models an administrator may switch to, with their labels; the reranker service loads the others on first use.
-SWITCHABLE = {"mminilm-zalo": "mMiniLM distilled (RQ3)", "mminilm": "mMiniLM original",
+SWITCHABLE = {"mminilm-zalo": "mMiniLM distilled", "mminilm": "mMiniLM original",
               "aiteamrr": "AITeam reranker"}
 MODEL_ID, REVISION, MAX_LENGTH = MODELS[os.getenv("RERANKER_MODEL", "bge")]
 _INFERENCE_LOCK = Lock()

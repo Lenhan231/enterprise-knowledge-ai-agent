@@ -552,7 +552,7 @@
               <div><label for="vector-model">Embedding model</label><select id="vector-model" class="ss-field" disabled></select></div>
               <button type="button" id="vector-reembed" class="primary-button" disabled>Re-embed all</button>
             </div>
-            <p class="try-hint">AITeam found the right passage most often in RQ5, but takes about 2.6 s per chunk on this server. E5-small takes about 0.5 s.</p>
+            <p class="try-hint">AITeam found the right passage most often in our tests, but takes about 2.6 s per chunk on this server. E5-small takes about 0.5 s.</p>
             <div id="vector-state" class="vector-state"><span class="vector-tick" aria-hidden="true"></span><div role="status"><b></b><small></small></div></div>
             <progress id="vector-progress" class="vector-progress" max="1" value="0" aria-label="Chunks embedded"></progress>
             <ul id="vector-chunks" class="vector-chunks"></ul>
@@ -648,14 +648,14 @@
               <div class="ss-card" data-view="rank">
                 <div class="ss-top"><label for="reranker-model">Reranker model</label><span class="ss-when">saved on change</span></div>
                 <select id="reranker-model" class="ss-field"></select>
-                <p id="reranker-status" role="status">The distilled model is the team's own (RQ3), trained from the original one.</p>
+                <p id="reranker-status" role="status">The distilled model is the team's own, trained from the original one.</p>
               </div>
               <div class="ss-card" data-view="rank">
                 <div class="ss-top"><label for="ss-rerank_top">Rerank top</label><span class="ss-when">passages</span></div>
                 <output class="ss-value" for="ss-rerank_top"></output>
                 <input id="ss-rerank_top" name="rerank_top" type="range" step="1">
                 <div class="ss-range"><span data-min></span><span>default <b data-default></b></span><span data-max></span></div>
-                <p>Passages kept after reranking. Set 0 to turn the reranker off. <a class="document-link" href="https://huggingface.co/lenhanm1/zalo-legal-mminilm-distill" target="_blank" rel="noopener noreferrer">Reranker model (RQ3) ↗</a></p>
+                <p>Passages kept after reranking. Set 0 to turn the reranker off. <a class="document-link" href="https://huggingface.co/lenhanm1/zalo-legal-mminilm-distill" target="_blank" rel="noopener noreferrer">Reranker model ↗</a></p>
               </div>
               <div class="ss-card" data-view="find">
                 <div class="ss-top"><label for="ss-direct_top">Embedding only top</label><span class="ss-when">passages</span></div>
@@ -847,7 +847,7 @@
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.4/dist/katex.min.js" integrity="sha384-thazbaCpP+I6tVPDyFZFqjnu9Pqd1h2QBusTc8yYsmRgA5X1x4igiZRq5vt5BxU5" crossorigin="anonymous" defer></script>
-  <script src="/static/app.js?v=stop-upload-20270101" defer></script>
+  <script src="/static/app.js?v=no-rq-labels-20270101" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

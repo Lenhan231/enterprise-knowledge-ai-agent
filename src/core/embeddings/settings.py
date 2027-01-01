@@ -30,7 +30,7 @@ TOKENIZER_FOR = {E5_SMALL_LEGAL_MODEL: (E5_MODEL, E5_REVISION), E5_SMALL_MODEL: 
 
 def embedding_models() -> dict[str, str]:
     """Models an administrator may switch to, with their labels. Re-embedding resizes the vector column."""
-    labels = {E5_SMALL_LEGAL_MODEL: "E5-small distilled (RQ2)", E5_SMALL_MODEL: "E5-small original",
+    labels = {E5_SMALL_LEGAL_MODEL: "E5-small distilled", E5_SMALL_MODEL: "E5-small original",
               AITEAM_MODEL: "AITeam Vietnamese"}
     if DEFAULT_EMBEDDING_MODEL not in labels:
         return {DEFAULT_EMBEDDING_MODEL: DEFAULT_EMBEDDING_MODEL}

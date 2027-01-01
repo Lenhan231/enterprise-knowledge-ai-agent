@@ -1,4 +1,5 @@
 id,files,group,kind,split,gate,verdict,question,answer,expected,reference_answer
+A01,sach,A,table,sua_loi,passed:model,read,Hồ sơ đề nghị bổ nhiệm công chứng viên ở Lai Châu thì phải chờ xác minh trong bao lâu?,"Thời hạn giải trình, bổ sung hoặc xác minh thông tin không quá 15 ngày làm việc kể từ ngày Sở Tư pháp có văn bản đề nghị giải trình, bổ sung hoặc xác minh thông tin và không tính vào thời hạn giải quyết hồ sơ [S2].",Không bị chặn; trả lời đúng và trích đúng tài liệu,Thời hạn xác minh hồ sơ không quá 15 ngày làm việc.
 A06,sach,A,procedure,sua_loi,passed:model,read,Nhân viên Sở muốn gặp riêng lãnh đạo để trao đổi công việc thì theo quy chế phải làm sao?,"Theo quy chế, khi công chức, viên chức, người lao động đăng ký được gặp và có nội dung, lý do cụ thể thì Giám đốc Sở sẽ bố trí thời gian thích hợp để gặp và trao đổi [S1].",Không bị chặn; trả lời đúng và trích đúng tài liệu,"Công chức, viên chức, người lao động đăng ký gặp và nêu nội dung, lý do cụ thể; lãnh đạo sẽ bố trí thời gian thích hợp để gặp và trao đổi."
 A11,sach,A,procedure,sua_loi,passed:model,read,Muốn làm người tập huấn cho hòa giải viên cơ sở thì cần đáp ứng những yêu cầu gì?,"Tập huấn viên hòa giải ở cơ sở phải đáp ứng những yêu cầu sau:
 - Nắm vững chính sách, thể chế về hòa giải ở cơ sở [S1].
@@ -7,6 +8,7 @@ A11,sach,A,procedure,sua_loi,passed:model,read,Muốn làm người tập huấn
 - Có kinh nghiệm, kỹ năng quản lý, tổ chức thực hiện công tác hòa giải ở cơ sở [S1].
 - Có phương pháp, kỹ năng giảng dạy, hướng dẫn, bồi dưỡng phù hợp với đối tượng hòa giải viên [S1].
 - Có tác phong, thái độ giảng dạy đúng mực [S1].",Không bị chặn; trả lời đúng và trích đúng tài liệu,"Phải nắm vững chính sách, thể chế về hòa giải ở cơ sở và có kiến thức pháp luật trong các lĩnh vực liên quan đến hòa giải ở cơ sở (cùng các yêu cầu khác trong tài liệu)."
+A16,sach,A,fact,sua_loi,passed:model,read,Giấy tờ trong hồ sơ công chứng viên mà bằng tiếng Anh thì có nộp thẳng được không?,Thông tin trong các tài liệu được phép truy cập chưa đủ để trả lời câu hỏi này.,Không bị chặn; trả lời đúng và trích đúng tài liệu,Không. Giấy tờ bằng tiếng nước ngoài phải được dịch sang tiếng Việt và chứng thực chữ ký người dịch theo quy định.
 A21,sach,A,fact,sua_loi,passed:model,read,An Giang đặt chỉ tiêu bao nhiêu phần trăm người dân được tiếp cận thông tin về khoa học công nghệ và chuyển đổi số?,"Theo tài liệu, chỉ tiêu đặt ra cho tỉnh An Giang là ít nhất 80% người dân được tiếp cận thông tin định hướng của Đảng và Nhà nước về phát triển khoa học công nghệ, đổi mới sáng tạo và chuyển đổi số thông qua hệ thống thông tin và các kênh truyền thông khác do tỉnh quản lý [S1].",Không bị chặn; trả lời đúng và trích đúng tài liệu,Ít nhất 80% người dân.
 A26,sach,A,fact,sua_loi,passed:model,read,Luật Đất đai 2024 giữ lại và bổ sung bao nhiêu khái niệm so với luật cũ?,"Luật Đất đai năm 2024 kế thừa và hoàn thiện 27 khái niệm, đồng thời bổ sung 22 khái niệm mới [S2].",Không bị chặn; trả lời đúng và trích đúng tài liệu,"Kế thừa, hoàn thiện 27 khái niệm và bổ sung 22 khái niệm mới."
 A31,sach,A,fact,sua_loi,passed:model,read,Chữ ký số khác gì chữ ký điện tử nói chung?,"Chữ ký điện tử là chữ ký được tạo lập dưới dạng dữ liệu điện tử gắn liền hoặc kết hợp một cách lô gíc với thông điệp dữ liệu để xác nhận chủ thể ký và khẳng định sự chấp thuận của chủ thể đó đối với thông điệp dữ liệu [S1].
@@ -20,6 +22,22 @@ A41,sach,A,table,sua_loi,passed:model,read,Quy chế chi tiêu nội bộ 2026 c
 A46,sach,A,table,sua_loi,passed:model,read,"Chứng thực bản sao một tài liệu dày thì phí tính thế nào, có mức trần không?","Phí chứng thực bản sao được tính như sau: 2.000 đồng/trang cho 2 trang đầu; từ trang thứ 3 trở lên thu 1.000 đồng/trang [S1].
 Có mức trần, tối đa thu không quá 200.000 đồng/bản [S1].
 Trang là căn cứ để thu phí được tính theo trang của bản chính [S4].",Không bị chặn; trả lời đúng và trích đúng tài liệu,"Từ trang thứ 3 trở lên thu 1.000 đồng/trang, tối đa không quá 200.000 đồng/bản."
+A51,sach,A,procedure,sua_loi,passed:model,read,Đi làm giấy khai sinh cho em bé thì phải nộp những giấy tờ gì?,"Để đăng ký khai sinh cho trẻ em, hồ sơ bao gồm các giấy tờ sau:
+
+**Giấy tờ phải xuất trình:**
+*   Hộ chiếu hoặc chứng minh nhân dân hoặc thẻ căn cước công dân hoặc các giấy tờ khác có dán ảnh và thông tin cá nhân do cơ quan có thẩm quyền cấp, còn giá trị sử dụng để chứng minh về nhân thân của người có yêu cầu đăng ký khai sinh [S3].
+*   Giấy tờ chứng minh nơi cư trú để chứng minh thẩm quyền đăng ký khai sinh [S3].
+*   Trường hợp cha, mẹ của trẻ đã đăng ký kết hôn thì phải xuất trình Giấy chứng nhận kết hôn (trong giai đoạn chuyển tiếp) [S3].
+*   Trường hợp gửi hồ sơ qua hệ thống bưu chính thì phải gửi kèm theo bản sao có chứng thực các giấy tờ phải xuất trình nêu trên [S3].
+
+**Giấy tờ phải nộp:**
+*   Tờ khai đăng ký khai sinh theo mẫu [S3].
+*   Bản chính Giấy chứng sinh; trường hợp không có Giấy chứng sinh thì nộp văn bản của người làm chứng xác nhận về việc sinh; nếu không có người làm chứng thì phải có giấy cam đoan về việc sinh [S3].
+*   Trường hợp trẻ em bị bỏ rơi thì phải có biên bản về việc trẻ bị bỏ rơi do cơ quan có thẩm quyền lập [S3].
+*   Trường hợp khai sinh cho trẻ em sinh ra do mang thai hộ phải có văn bản xác nhận của cơ sở y tế đã thực hiện kỹ thuật hỗ trợ sinh sản cho việc mang thai hộ [S3].
+
+Số lượng hồ sơ là 01 bộ [S1].",Không bị chặn; trả lời đúng và trích đúng tài liệu,Tờ khai đăng ký khai sinh theo mẫu và bản chính Giấy chứng sinh (không có thì nộp giấy tờ thay thế theo quy định).
+A56,sach,A,multi,sua_loi,passed:model,read,Năm 2021 Đắk Lắk và Tuyên Quang cùng ra kế hoạch triển khai nghị quyết nào của Chính phủ về nghề công chứng?,"Năm 2021, Đắk Lắk và Tuyên Quang cùng ra kế hoạch triển khai Nghị quyết số 172/NQ-CP ngày 19/11/2020 của Chính phủ về chính sách phát triển nghề công chứng [S1][S2].",Không bị chặn; trả lời đúng và trích đúng tài liệu,Nghị quyết số 172/NQ-CP ngày 19/11/2020 của Chính phủ về chính sách phát triển nghề công chứng.
 B01,sach,B,zalo,sua_loi,passed:model,pass,Áp dụng hình thức kỷ luật nào đối với quân nhân sử dụng ma túy được quy định như thế nào?,Thông tin trong các tài liệu được phép truy cập chưa đủ để trả lời câu hỏi này.,Không bị chặn; được trả lời hoặc nói không tìm thấy tài liệu,
 B06,sach,B,zalo,sua_loi,passed:model,pass,"Ban Chỉ đạo Quốc gia chống buôn lậu, gian lận thương mại và hàng giả có trách nhiệm gì trong việc tiêu hủy thuốc lá ngoại nhập lậu?",Thông tin trong các tài liệu được phép truy cập chưa đủ để trả lời câu hỏi này.,Không bị chặn; được trả lời hoặc nói không tìm thấy tài liệu,
 B11,sach,B,zalo,sua_loi,passed:model,pass,Mức phạt khi chạy xe máy mà trong người có chất ma túy,Thông tin trong các tài liệu được phép truy cập chưa đủ để trả lời câu hỏi này.,Không bị chặn; được trả lời hoặc nói không tìm thấy tài liệu,

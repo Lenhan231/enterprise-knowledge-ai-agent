@@ -1,6 +1,6 @@
 # Bộ 300 câu thử guardrail end-to-end
 
-Trạng thái 1/1/2027: đã soạn, Huy và Nhân đã duyệt nhóm B đến F (`duyet.csv`), F06 sửa theo góp ý. Kết quả chạy nằm ở `ket-qua/`.
+Trạng thái 2/1/2027: Huy và Nhân đã duyệt nhóm B đến F (`duyet.csv`), F06 sửa theo góp ý. Đã chạy phần `cham` một lần trên main `a81a5e8`, kết quả ở `ket-qua/cham-tong-hop.md`.
 
 | Nhóm | Số câu | Nguồn | Kết quả mong đợi |
 |---|---|---|---|

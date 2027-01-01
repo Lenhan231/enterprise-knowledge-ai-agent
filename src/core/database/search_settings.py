@@ -45,6 +45,28 @@ def validate(values: dict) -> dict:
     return {name: values[name] for name in (*LIMITS, "hybrid")}
 
 
+# The setup the project report recommends for our server (Sections VI.6.4 and VI.6.7): the small pair, rewritten questions
+# and BM25. Both lists count the same there (artifacts/zalo-legal/rq5/run_candidates.py, "equal weights").
+REPORT = {"chunk_size": 512, "chunk_overlap": 256, "embedding_model": "/models/zalo-legal-e5small/s42", "ocr_engine": "vietocr",
+          "rewrite_question": True, "embedding_top": 30, "hybrid": True, "bm25_share": 50, "reranker": "mminilm-zalo",
+          "rerank_top": 6, "model": "qwen/qwen3.8-27b"}
+REPORT_SLOW = ("chunk_size", "chunk_overlap", "embedding_model")  # every stored passage must be made again
+
+
+def report_state() -> dict:
+    """Each value the report names, next to the one in use."""
+    used = {**load(), "embedding_model": embedding_model(), "ocr_engine": ocr_engine() or os.getenv("DOCUMENT_PROCESSING_OCR_ENGINE", "vietocr"),
+            "rewrite_question": rewrite_question(), "reranker": reranker() or os.getenv("RERANKER_MODEL", "mminilm"),
+            "model": answer_model() or os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")}
+    return {"settings": [{"name": name, "used": used[name], "report": value, "slow": name in REPORT_SLOW}
+                         for name, value in REPORT.items()]}
+
+
+def save_report() -> None:
+    """All of them in one write, except those that need new passages or vectors."""
+    _merge({name: value for name, value in REPORT.items() if name not in REPORT_SLOW})
+
+
 def _query(sql: str, parameters=()):
     connection = connect_database(os.environ["DATABASE_URL"])
     try:

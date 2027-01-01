@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.4/dist/katex.min.css" integrity="sha384-nlzWi9YwcXO4IOKWHnKc+U6Uh754Ql8KWUBUwJPgFpqCR0ChfpE448iLCZAkLg3z" crossorigin="anonymous">
   <link rel="stylesheet" href="/static/styles.css?v=noexamples-20261227b">
-  <link rel="stylesheet" href="/static/redesign.css?v=guardrails-20270101">
+  <link rel="stylesheet" href="/static/redesign.css?v=report-20270101">
   <link rel="stylesheet" href="/static/neutral.css?v=noexamples-20261227b">
   <script>
     (function() {
@@ -475,7 +475,8 @@
     <!-- TAB 5: MONITORING / AGENT RUNS -->
     <section id="tab-configuration" class="tab-panel" role="tabpanel" aria-labelledby="tab-button-configuration" hidden>
       <div class="configuration-page">
-        <header><h2>Configuration</h2><p>Click a node to change it. Each node shows the value in use.</p></header>
+        <header><div><h2>Configuration</h2><p>Click a node to change it. Each node shows the value in use.</p></div>
+          <button type="button" id="report-open" class="secondary-button" aria-haspopup="dialog" data-panel="report-settings" data-node="report"><b>Report settings</b></button></header>
         <button type="button" id="server-strip" class="server-strip" aria-haspopup="dialog" data-panel="server-status" data-node="server" hidden><i aria-hidden="true"></i><b></b><span id="server-meters"></span><small>Details →</small></button>
         <form id="try-question" class="try-question">
           <label for="try-text">Try a question</label>
@@ -541,6 +542,15 @@
             </div>
             <p id="knowledge-documents-status" class="tool-count" aria-live="polite"></p>
             <div id="knowledge-documents-list" class="knowledge-documents-list"></div>
+          </div>
+          <div id="report-settings" class="search-settings" hidden>
+            <header><h3>Report settings</h3><p>Administrator only. The setup our project report recommends for this server. Instructions, keys, guardrails and sampling stay as they are.</p></header>
+            <div class="report-table"><table><thead><tr><th>Setting</th><th>In use</th><th>Report</th></tr></thead><tbody id="report-rows"></tbody></table></div>
+            <p id="report-slow" class="ss-note" hidden>Chunk size, overlap and embedding model need every document processed again, so this button leaves them. Change them in the Chunking and Vector database nodes.</p>
+            <footer>
+              <span id="report-status" role="status"></span>
+              <button type="button" id="report-apply" class="primary-button" disabled>Use report settings</button>
+            </footer>
           </div>
           <div id="ocr-settings" class="search-settings" hidden>
             <header><h3>OCR</h3><p>Administrator only. Reads scanned pages of files uploaded from now on.</p></header>
@@ -885,7 +895,7 @@
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.4/dist/katex.min.js" integrity="sha384-thazbaCpP+I6tVPDyFZFqjnu9Pqd1h2QBusTc8yYsmRgA5X1x4igiZRq5vt5BxU5" crossorigin="anonymous" defer></script>
-  <script src="/static/app.js?v=compression-20270101" defer></script>
+  <script src="/static/app.js?v=report-20270101" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

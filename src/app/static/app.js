@@ -2086,6 +2086,47 @@ settingForms.forEach((form) => {
   });
 });
 
+// One button puts back what the project report recommends.
+const REPORT_LABELS = { chunk_size: "Chunk size", chunk_overlap: "Chunk overlap", embedding_model: "Embedding model", ocr_engine: "OCR", rewrite_question: "Rewrite the question",
+  embedding_top: "Passages sent to the reranker", hybrid: "Hybrid search (BM25)", bm25_share: "BM25 share", reranker: "Reranker", rerank_top: "Passages kept", model: "Answer model" };
+
+function reportValue(name, value) {
+  if (typeof value === "boolean") return value ? "On" : "Off";
+  if (name === "bm25_share") return `${value}%`;
+  const option = { embedding_model: "#vector-model", reranker: "#reranker-model", ocr_engine: "#ocr-engine" }[name];
+  const label = option && [...$(option).options].find((item) => item.value === value)?.textContent;
+  return label || String(value).split("/").pop();
+}
+
+function showReportSettings({ settings }) {
+  const differs = (item) => item.used !== item.report;
+  const fixable = settings.filter((item) => differs(item) && !item.slow).length;
+  $("#report-rows").innerHTML = settings.map((item) => `<tr class="${differs(item) ? "is-different" : ""}"><th scope="row">${escapeHtml(REPORT_LABELS[item.name])}</th><td>${escapeHtml(reportValue(item.name, item.used))}</td><td>${escapeHtml(reportValue(item.name, item.report))}</td></tr>`).join("");
+  $("#report-slow").hidden = !settings.some((item) => differs(item) && item.slow);
+  $("#report-apply").disabled = !fixable;
+  $("#report-status").textContent = fixable ? `${fixable} ${fixable === 1 ? "setting differs" : "settings differ"} from the report.`
+    : settings.some(differs) ? "" : "✓ Same as the report.";
+}
+
+async function loadReportSettings(method = "GET") {
+  $("#report-apply").disabled = true;
+  $("#report-status").textContent = method === "GET" ? "Loading…" : "Saving…";
+  try {
+    showReportSettings(await api("/api/admin/report-settings", { method }));
+  } catch (error) {
+    $("#report-status").textContent = error.message;
+    $("#report-apply").disabled = method === "GET";
+    return;
+  }
+  if (method === "PUT") await Promise.all([refreshSearchSettings(), refreshReranker(), refreshRewrite(), refreshAnswerModel(), refreshOcrEngine()]);
+}
+$("#report-open").addEventListener("click", (event) => {
+  $("#report-rows").innerHTML = "";
+  openConfig(event.currentTarget, false);
+  void loadReportSettings();
+});
+$("#report-apply").addEventListener("click", () => void loadReportSettings("PUT"));
+
 let defaultInstruction = "";
 
 // Each node of the pipeline shows the value in use and opens its settings in a dialog.

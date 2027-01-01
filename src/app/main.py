@@ -2051,6 +2051,19 @@ def write_search_settings(values: dict, user: dict = Depends(_require_admin)):
         raise HTTPException(422, str(error)) from None
 
 
+@app.get("/api/admin/report-settings")
+def read_report_settings(user: dict = Depends(_require_admin)):
+    return search_settings.report_state()
+
+
+@app.put("/api/admin/report-settings")
+def use_report_settings(background: BackgroundTasks, user: dict = Depends(_require_admin)):
+    search_settings.save_report()
+    if os.getenv("RERANKER_URL"):
+        background.add_task(_warm_reranker, search_settings.REPORT["reranker"])
+    return search_settings.report_state()
+
+
 @app.get("/api/admin/answer-instruction")
 def read_answer_instruction(user: dict = Depends(_require_admin)):
     return {"text": search_settings.instruction(), "default": search_settings.DEFAULT_INSTRUCTION,

@@ -1086,7 +1086,15 @@
 :root .pipeline-node.is-warn{border-color:var(--warn-ink)}
 :root .pipeline-node.is-warn span{color:var(--warn-ink)}
 /* Configuration drawn as a pipeline: each node opens its settings in a dialog */
+.configuration-page>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .configuration-page>header h2{margin:0}
+.report-table{margin-top:16px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.report-table table{width:100%;border-collapse:collapse;font-size:14px}
+.report-table :is(th,td){padding:10px 16px;text-align:left;font-weight:400}
+.report-table thead th{color:var(--muted);font-size:12px}
+.report-table tbody tr{border-top:1px solid var(--line)}
+.report-table .is-different{background:color-mix(in srgb,#e58a1f 12%,transparent)}
+.report-table .is-different td:last-child{font-weight:600}
 .configuration-page>header p{margin:4px 0 0;color:var(--muted)}
 :root .configuration-page{max-width:1240px}
 .pipeline{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:88px clamp(24px,2.1vw,32px);padding:44px 16px 16px}

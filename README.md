@@ -71,7 +71,13 @@ Each part was tested on its own. The answers of the current version have not bee
 
 ## Quick start
 
-You need Docker with Compose 2.24 or newer, about 30 GB of free disk and 8 GB of memory for Docker.
+### What you need
+
+- Docker with Compose 2.24 or newer. On Windows and Mac that is Docker Desktop.
+- About 40 GB of free disk and 12 GB of memory for Docker.
+- An internet connection for the first start. No account, API key or `.env` file.
+
+### Start
 
 ```bash
 git clone https://github.com/Lenhan231/enterprise-knowledge-ai-agent.git
@@ -79,17 +85,62 @@ cd enterprise-knowledge-ai-agent
 docker compose up
 ```
 
-Open <http://localhost:3000> and sign in as `admin` with the password `local-demo`. The first start builds the images and downloads the models, so it takes a while; later starts are much faster.
+Wait until `web-1` has started, then open <http://localhost:3000>. The first start builds the images and downloads the models: 6 minutes on a GitHub runner, longer on a slower connection. Later starts reuse them.
 
-No `.env` is needed. Docker starts its own database with all tables and made-up sales data, and keeps uploaded files on your computer. The document list starts empty: upload a file, for example from [data/raw/VietStyle_Inventory_Policy_Pack](data/raw/VietStyle_Inventory_Policy_Pack/).
+| User name | Password | Can do |
+| --- | --- | --- |
+| `admin` | `local-demo` | Everything |
+| `analyst` | `local-demo` | Documents for finance, sales data |
+| `viewer` | `local-demo` | Documents for employees |
 
-**Answers need a Groq key.** The language model runs at Groq, so create a free key at <https://console.groq.com/keys> and add it in Configuration, or start with `GROQ_API_KEY=gsk_... docker compose up`. Without a key you can still sign in, upload and search documents.
+These passwords are public, so the ports open on your own computer only. Do not use this setup as a public server.
 
-These demo passwords are public, so the ports open on your computer only. To start over with an empty database, run `docker compose down -v`, which deletes the uploaded files too.
+### Try it
+
+1. Sign in as `admin` and upload [the inventory policy](data/raw/VietStyle_Inventory_Policy_Pack/01_Inventory_Management_Policy_Manual.docx). The document list starts empty.
+2. Ask "Kiểm kê chu kỳ được thực hiện bao lâu một lần?" to get an answer from that document.
+3. Ask "Doanh thu tháng 10 năm 2026 là bao nhiêu?" to get an answer from the sales data. That data is made up, covers 2025 and 2026, and is not the data of the online demo.
+
+### Which language model answers
+
+| | Without a Groq key | With a Groq key |
+| --- | --- | --- |
+| Model | [Qwen3.5-2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF), open weights, on your computer | Qwen3.8-27B at Groq |
+| Extra download | 1.3 GB | None |
+| Answer from a document | 17 to 25 s on a 4-core machine without a GPU | Faster, and better on hard questions |
+| Your questions and passages | Stay on your computer | Are sent to Groq |
+
+The small model is a fallback: simple questions work, but expect mistakes on long reports, comparisons and free-form questions about sales data. Common sales questions, such as revenue by month, are written by code and do not depend on the model.
+
+To use Groq, create a free key at <https://console.groq.com/keys> and do one of these:
+
+- add it on the Configuration page; the next answer uses Groq, no restart needed; or
+- start with `GROQ_API_KEY=gsk_... docker compose up`; the local model is then not downloaded.
+
+To try another open model, name a GGUF repository on Hugging Face: `LOCAL_LLM_MODEL=unsloth/Qwen3.5-4B-GGUF:Q4_K_M docker compose up`. That one is 2.7 GB, and slower.
+
+### What does not work without more keys
+
+- **Invoices:** reading one needs a Gemini key (`GEMINI_API` with `DOCUMENT_PROCESSING_INVOICE_PROVIDER=gemini` in `.env`) or the team's private model.
+- **Pictures inside documents:** without Groq they are read with OCR instead of being described.
+
+### Stop, start over, fix problems
+
+| To | Do |
+| --- | --- |
+| Stop | `docker compose down`; your files and database are kept |
+| Start over, **deleting** the uploaded files and the local database | `docker compose down -v` |
+| Get new code, including new tables | `git pull`, `docker compose down -v`, `docker compose up --build` |
+| Use another port than 3000 | `WEB_PORT=3001 docker compose up` |
+| See why a part does not start | `docker compose ps`, then `docker compose logs <name>` |
+
+If a container stops with exit code 137, give Docker more memory. The page opens only after the language model has been downloaded; follow it with `docker compose logs -f llm`.
+
+GitHub repeats this on a clean machine whenever the setup changes: start, sign in, upload, search and ask ([workflow](.github/workflows/local-setup.yml)).
 
 ### With your own Supabase project
 
-Copy `.env.example` to `.env` and fill it in. As soon as `DATABASE_URL` is set, the demo database, files and accounts above are not used.
+Copy `.env.example` to `.env` and fill it in. As soon as `DATABASE_URL` is set, the demo database, files, accounts and local language model above are not used.
 
 | Setting | What it is |
 | --- | --- |

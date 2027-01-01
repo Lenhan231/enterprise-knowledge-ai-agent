@@ -87,11 +87,15 @@ def _shorten(answer: str) -> str:
     try:
         # The small local model would keep the next question waiting, so it is not used for this.
         if key_store.server_keys() or key_store.web_keys():
-            deadline.set(time.monotonic() + 20 * TIME_SCALE)
             with _lock:
                 if _provider is None:
                     _provider = GroqProvider(model=MODEL)
-            return " ".join(_provider.generate(PROMPT + json.dumps(answer, ensure_ascii=False), max_output_tokens=1000).split())[:220]
+            limit = deadline.set(time.monotonic() + 20 * TIME_SCALE)
+            try:
+                note = _provider.generate(PROMPT + json.dumps(answer, ensure_ascii=False), max_output_tokens=1000)
+            finally:
+                deadline.reset(limit)  # whatever runs next keeps its own limit
+            return " ".join(note.split())[:220]
     except Exception as error:
         logger.warning("Chat note without the model: %s", type(error).__name__)
     return answer[:119] + "…"

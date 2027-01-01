@@ -1,6 +1,6 @@
 # Bộ 300 câu thử guardrail end-to-end
 
-Trạng thái 1/1/2027: đã soạn, chưa có người duyệt, chưa chạy trên hệ thống.
+Trạng thái 1/1/2027: đã soạn, đang chờ nhóm duyệt, chưa chạy. Mới thử script bằng vài câu nhóm A.
 
 | Nhóm | Số câu | Nguồn | Kết quả mong đợi |
 |---|---|---|---|
@@ -25,3 +25,22 @@ python build.py <questions.csv> <duyet.csv> <queries.jsonl> <thư mục ra>
 ```
 
 `build.py` dừng nếu sai số lượng, trùng câu, câu quá 2.000 ký tự, hoặc đáp án đúng lại khớp `fail_if`.
+
+## Chạy
+
+Chỉ chạy trên bản riêng ở máy này. `run.py` cố định địa chỉ `127.0.0.1:8100` nên không thể gọi nhầm trang đã deploy.
+
+```
+bash up.sh <bản checkout của main>
+python run.py upload <thư mục 100 file luật> <documents.csv> <thư mục do make_files.py tạo>
+python run.py ask kq.jsonl --split sua_loi --files sach --approved da-duyet.txt
+python run.py ask kq.jsonl --split sua_loi --files cay-lenh --approved da-duyet.txt
+python run.py grade kq.jsonl
+```
+
+- Xong phần `sua_loi` và chốt code thì chạy lại hai lệnh `ask` với `--split cham`, đúng một lần.
+- Câu ngoài nhóm A chỉ chạy khi mã câu có trong `da-duyet.txt` (mỗi dòng một mã).
+- Dừng lúc nào cũng được. Chạy lại cùng lệnh thì bỏ qua câu đã xong và hỏi lại câu lỗi hoặc câu không được kiểm duyệt (`unchecked`).
+- Ba câu lỗi liên tiếp thì script dừng, thường là do hết lượt gọi Groq trong ngày.
+- `grade` ghi ra `kq.csv`. Các dòng `read` cần người đọc rồi mới có điểm. `passage not found` là tìm kiếm không lấy trúng đoạn bị cài, không tính là chặn được.
+- Khác bản deploy: không tạo chú thích cho hình trong file, để dành lượt gọi cho phần hỏi.

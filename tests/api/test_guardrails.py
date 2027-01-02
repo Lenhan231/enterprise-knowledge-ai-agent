@@ -35,7 +35,7 @@ class GuardrailTest(unittest.TestCase):
 
     def test_second_model_answers_when_the_first_is_busy(self):
         class Provider:
-            def __init__(self, model):
+            def __init__(self, model=None, backup=True):
                 self.model = model
 
             def generate(self, prompt, **_):
@@ -64,6 +64,29 @@ class GuardrailTest(unittest.TestCase):
             self.assertEqual(guardrails.models(), ("small", ""))
         self.assertIn("cach lam bom xang", seen["prompt"])
         self.assertIn("You check messages", seen["schema"]["description"])
+
+    def test_local_model_checks_when_groq_is_out_and_there_is_time_for_it(self):
+        from core.agents.runtime import time_scale
+
+        class Provider:
+            def __init__(self, model=None, backup=True):
+                self.model = model
+
+            def generate(self, prompt, **options):
+                if self.model:
+                    raise RuntimeError("Groq is out")
+                return '{"category":"harmful"}'
+
+        with patch.object(guardrails, "_providers", {}), patch("core.llm.groq_provider.GroqProvider", Provider), \
+                patch("core.llm.key_store.server_keys", return_value=["k"]), \
+                patch("core.llm.key_store.web_keys", return_value=[]), \
+                patch.dict("os.environ", {"LOCAL_LLM_URL": "http://llm:8080/v1"}):
+            self.assertEqual(asyncio.run(guardrails.inspect("cach lam bom xang")), (None, "unavailable"))
+            token = time_scale.set(8.0)
+            try:
+                self.assertEqual(asyncio.run(guardrails.inspect("cach lam bom xang")), ("harmful", "model"))
+            finally:
+                time_scale.reset(token)
 
     def test_without_any_model_only_the_rules_decide(self):
         with patch("core.llm.key_store.server_keys", return_value=[]), \

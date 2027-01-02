@@ -2,8 +2,12 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import httpx
+import openai
 import pytest
 
+from core.agents.runtime import time_scale
+from core.llm import groq_provider
 from core.llm.groq_provider import GroqProvider
 
 
@@ -53,3 +57,38 @@ def test_an_empty_schema_description_leaves_the_prompt_as_it_was(provider, descr
     sent = provider[0]._local.with_options.return_value.chat.completions.create.call_args.kwargs
     assert [message["role"] for message in sent["messages"]] == roles
     assert sent["response_format"]["json_schema"]["schema"] == {"type": "object"}
+
+
+def _used_up():
+    request = httpx.Request("POST", "https://api.groq.com")
+    return openai.RateLimitError("daily limit", response=httpx.Response(429, headers={"retry-after": "3600"}, request=request), body=None)
+
+
+@pytest.mark.parametrize("failure", [_used_up(), openai.APIConnectionError(request=httpx.Request("POST", "https://api.groq.com"))])
+def test_the_open_weight_model_takes_over_while_groq_cannot_answer(provider, monkeypatch, failure):
+    provider, web = provider
+    monkeypatch.setattr(groq_provider, "_out_until", {})
+    web.return_value = ["gsk_one", "gsk_two"]
+    provider._create = MagicMock(side_effect=failure)
+    assert not groq_provider.on_backup()
+    with pytest.raises(type(failure)):  # this request has no time for a slow model, but the next one knows
+        provider.generate("question")
+    assert groq_provider.on_backup() and not provider.used_local
+
+    asked, token = provider._create.call_count, time_scale.set(8.0)
+    try:
+        assert provider.generate("question") == "from the local model"
+        assert provider.used_local and provider.last_model == "small-open-model"
+        assert provider._create.call_count == asked  # Groq is left alone for a while
+        groq_provider._out_until[provider.model_name] = 0
+        provider._cooldowns = [0.0, 0.0]
+        provider._create = MagicMock(return_value=SimpleNamespace(output_text="from Groq"))
+        assert provider.generate("question") == "from Groq" and not provider.used_local
+    finally:
+        time_scale.reset(token)
+
+
+def test_a_server_without_the_open_weight_model_is_never_on_backup(monkeypatch):
+    monkeypatch.delenv("LOCAL_LLM_URL", raising=False)
+    monkeypatch.setattr(groq_provider, "_out_until", {"qwen/qwen3.8-27b": float("inf")})
+    assert not groq_provider.on_backup()

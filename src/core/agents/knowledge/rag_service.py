@@ -448,7 +448,7 @@ class RAGService:
             usage_log.last_input.set(None)
             limits = {key: value for key, value in search_settings.generation().items() if key == "max_output_tokens"}
             answer = _normalize_source_citations(llm.generate(prompt, **limits).strip())
-            if (not getattr(llm, "has_keys", True) and answer and not extract_source_ids(answer)
+            if (getattr(llm, "used_local", False) and answer and not extract_source_ids(answer)
                     and not answer.endswith(INSUFFICIENT_ANSWER) and not is_source_gap_answer(answer, question)):
                 answer = _with_picked_source(llm, prompt, answer, contexts)
             retrieval_log.record_reply(model=getattr(llm, "last_model", None) or getattr(llm, "model_name", None), reply=answer[:20_000],

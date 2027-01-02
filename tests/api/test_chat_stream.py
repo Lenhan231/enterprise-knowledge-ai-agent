@@ -55,6 +55,25 @@ class ChatStreamTest(unittest.TestCase):
         self.assertEqual(received['clarification_choice'], selection)
         self.assertEqual(events[-1][1]['answer'], 'Selected')
 
+    def test_a_question_that_finds_groq_out_is_asked_again_with_time_for_the_open_weight_model(self):
+        from core.agents.runtime import time_scale
+        for first in (RuntimeError("limit"), AgentResult(answer="failed", agent="knowledge", metadata={"ok": False})):
+            with self.subTest(first=first):
+                scales = []
+
+                async def run_mode(request, mode):
+                    scales.append(time_scale.get())
+                    if len(scales) == 1:
+                        if isinstance(first, Exception):
+                            raise first
+                        return first
+                    return AgentResult(answer="from the open-weight model", agent=mode)
+
+                with patch("app.agents.on_backup", side_effect=lambda: bool(scales)):
+                    events = _stream(Mock(run_mode=run_mode))
+                self.assertEqual(events[-1][1]["answer"], "from the open-weight model")
+                self.assertEqual(scales, [1.0, 8.0])
+
     def test_stages_from_worker_threads_arrive_before_the_verified_answer(self):
         def rerank():
             with measure("reranking"):

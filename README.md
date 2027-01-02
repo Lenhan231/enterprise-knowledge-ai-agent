@@ -131,6 +131,19 @@ To use Groq, create a free key at <https://console.groq.com/keys> and do one of 
 
 To try another open model, name a GGUF repository on Hugging Face: `LOCAL_LLM_MODEL=unsloth/Qwen3.5-4B-GGUF:Q4_K_M docker compose up`. That one is 2.7 GB, and slower.
 
+#### Use it as a backup for Groq
+
+With a key, chat questions fail once every Groq key has reached its daily limit, or while Groq is down. To let the open-weight model answer them instead, add this line to `.env` and run `docker compose up -d`:
+
+```
+LOCAL_LLM_URL=http://llm:8080/v1
+```
+
+- Groq still answers whenever it can. After a failure it is tried again within 5 minutes.
+- Answers are slower and weaker meanwhile, see below. The waiting limit becomes 8 times longer, for these questions only.
+- It covers the chat and its question check. Dashboards, reports, and pictures in the question box still need Groq when a key is set.
+- It needs 1.3 GB of disk and about 2 GB of memory all the time. Without this line nothing is downloaded.
+
 ### What is weaker without a key
 
 Nothing needs a key. One Groq key improves all of this:

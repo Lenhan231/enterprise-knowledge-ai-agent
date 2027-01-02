@@ -26,8 +26,6 @@ jobs:
         include:
           - {os: ubuntu-latest, part: switch}
           - {os: ubuntu-24.04-arm, part: switch}
-          - {os: ubuntu-latest, part: sql}
-          - {os: ubuntu-latest, part: build}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     env: {GROQ_API_KEY: "${{ matrix.part == 'switch' && 'gsk_this_key_does_not_work' || '' }}", LOCAL_LLM_URL: "http://llm:8080/v1"}

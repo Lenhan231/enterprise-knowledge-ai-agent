@@ -84,7 +84,7 @@ Each part was tested on its own. The answers of the current version have not bee
 | Free disk | **40 GB** | 26 GB of images, 3 GB of models and data, 1.5 GB for the invoice model |
 | Processor | 4 cores | Intel, AMD or ARM, such as a Mac with an Apple chip. The times below are from 4 cores; more cores are faster |
 
-With a Groq key the local language model is not loaded, which saves 1.5 GB of memory.
+With a Groq key the local language model is not loaded, which saves 2.5 to 3.5 GB of memory.
 
 Docker Desktop gives containers only part of the computer's memory, often half, so a 16 GB computer may offer 8 GB. Raise it under Settings → Resources on a Mac, or with `memory=12GB` under `[wsl2]` in `%UserProfile%\.wslconfig` on Windows, then restart Docker.
 
@@ -122,7 +122,7 @@ These passwords are public, so the ports open on your own computer only. Do not 
 | Your questions and passages | Stay on your computer | Are sent to Groq |
 | Question check (guardrails) | Fixed rules, then the same open-weight model, about 1–2 s on a CPU | Fixed rules, then `openai/gpt-oss-safeguard-20b`, about 0.5 s |
 
-The small model is a fallback. On clean Intel and ARM machines it answered 7 of 7 simple questions about the inventory policy correctly, and made nothing up for 2 questions the policy does not answer. Expect mistakes on long reports, comparisons and free-form questions about sales data. Common sales questions, such as revenue by month, are written by code and do not depend on the model.
+The small model is a fallback. It answers most simple questions about the inventory policy, and made nothing up when the policy had no answer, but it can leave out part of an answer or add a wrong detail: asked how often stock is counted, it once named only the weekly group and left out the monthly and quarterly ones. Common sales questions, such as revenue by month, are written by code and do not depend on the model.
 
 To use Groq, create a free key at <https://console.groq.com/keys> and do one of these:
 
@@ -140,15 +140,17 @@ LOCAL_LLM_URL=http://llm:8080/v1
 ```
 
 - Groq still answers whenever it can. After a failure it is tried again within 5 minutes.
-- Answers are slower and weaker meanwhile, see below. The waiting limit becomes 8 times longer, for these questions only.
+- Answers are slower and weaker meanwhile, see below: 45 seconds to 2 minutes for a document question in our test with a key that Groq refuses. The waiting limit becomes 8 times longer, for these questions only.
 - It covers the chat and its question check. Dashboards, reports, and pictures in the question box still need Groq when a key is set.
-- It needs 1.3 GB of disk and up to 3.5 GB of memory (3.4 GB measured after six questions). Without this line nothing is downloaded.
+- It needs 1.3 GB of disk and up to 3.5 GB of memory: 2.5 to 3.2 GiB measured, steady over ten questions. Without this line nothing is downloaded.
 
 ### What is weaker without a key
 
 Nothing needs a key. One Groq key improves all of this:
 
 - **Answers from documents:** slower, and the small model sometimes forgets to name its source. It must then pick one of the passages it was given, or the answer is not shown. Open the source to check it. When the documents do not hold the answer, you may see "Chưa thể kiểm chứng đầy đủ câu trả lời" ("the answer could not be fully verified") instead of a plain "not found".
+- **Sales data:** revenue of one month, month by month, or two months compared, and the number of invoices waiting, take about a second. Other questions, such as the best-selling products, need SQL that the small model could not write in our tests (0 of 6 questions, on two machines), and it takes 5 to 13 minutes to say so.
+- **Dashboards and reports:** the ready-made stock dashboard, monthly charts of revenue, cost, gross profit or orders, and the sales and stock reports with their PDF work. Other dashboards described in words failed (0 of 2), and so did a report written from documents.
 - **Invoices:** without a Gemini or Groq key, the team's small model reads them on your computer. The first one downloads 1.5 GB; each takes 2 to 6 minutes and 3.5 GB more memory, and some fields come out wrong, so check the draft before you approve it.
 - **Charts:** without a key, only the words and numbers in the chart are kept, without saying which number belongs to which name.
 - **Pictures in documents and in the question box:** without Groq they are read with OCR instead of being described.

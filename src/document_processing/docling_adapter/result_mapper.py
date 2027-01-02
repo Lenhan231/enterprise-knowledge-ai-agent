@@ -150,6 +150,15 @@ def map_result(
                 elements.append(element)
             continue
 
+        if source_format not in {"xlsx", "xlsm", "xltx", "xltm"} and (chart_rows := _native_chart_rows(item)):
+            # Word and PowerPoint keep the numbers of a chart they drew. In Excel the sheet has them already.
+            elements.append({
+                "text": chart_rows,
+                "metadata": {**base_metadata, "text_extraction_method": "docling.native_chart",
+                             "element_type": "chart", "layout_type": "chart"},
+            })
+            continue
+
         if isinstance(item, table_item_type) and config.get("docling_table_structure", True):
             data = item.data
             row_count, column_count = int(data.num_rows), int(data.num_cols)
@@ -746,6 +755,12 @@ def _cell(value: Any) -> str:
     except (TypeError, ValueError):
         pass
     return str(value).strip()
+
+
+def _native_chart_rows(item: Any) -> str:
+    data = getattr(getattr(getattr(item, "meta", None), "tabular_chart", None), "chart_data", None)
+    rows = [[_cell(cell.text) for cell in row] for row in data.grid] if data is not None else []
+    return "\n".join(" | ".join(row) for row in rows).strip()
 
 
 def _chart_parser(chart: dict[str, Any]) -> str:

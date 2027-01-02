@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import time
 from io import BytesIO
 from threading import Lock
 from typing import Any
@@ -18,11 +19,15 @@ from .orientation import rotate_for_reading
 
 _log = logging.getLogger(__name__)
 _OPENPARSER_MODEL = "PaddleOCR-VL 1.6 (OpenParser)"
+_LOCAL_MODEL = "PaddleOCR-VL 1.6 (local)"
+# For all charts of one request together; the caller gives up on the whole file after 600 s.
+_LOCAL_SECONDS = 240
 _PAGE_RENDER_SCALE = 3.0
 _groq_client: Any | None = None
 _groq_api_key: str | None = None
 _groq_lock = Lock()
 _NUMERIC_CELL = re.compile(r"\d")
+_ONLY_NUMBERS = re.compile(r"[\d\s.,:%$€£¥₫()+\-−–—/]+")
 _NON_TEXT_VALUE = re.compile(r"^[\s.,%$€£¥()+\-−–—/]+$")
 _CORRECTION_SYSTEM = """You correct OCR spelling in Vietnamese chart tables.
 The supplied PaddleOCR-VL table is the source of truth for structure and every numeric cell.
@@ -101,6 +106,7 @@ def recognize_chart_regions(
 
     cached_page_number: int | None = None
     page_image: Any | None = None
+    local_deadline: float | None = None
     for result, region in zip(results, recognition_regions):
         page_number = int(region["page_no"])
         page = document.pages.get(page_number)
@@ -184,6 +190,13 @@ def recognize_chart_regions(
                     result["text"] = direct_text
                     result["text_refinement"] = "groq_direct_ocr_referenced_extraction"
                     result["model"] = f"Groq {os.getenv('GROQ_VISION_MODEL', 'qwen/qwen3.8-27b')}"
+                else:
+                    local_deadline = local_deadline or time.monotonic() + _LOCAL_SECONDS
+                    local_text = _recognize_locally(crop, local_deadline - time.monotonic())
+                    if local_text:
+                        result["text"] = local_text
+                        result["text_refinement"] = "local_only"
+                        result["model"] = _LOCAL_MODEL
         except Exception:
             _log.exception("Chart extraction failed on page %s", page_number)
     if pdf_document is not None:
@@ -196,11 +209,14 @@ def has_chart_service() -> bool:
 
 
 def keep_ocr_text(charts: list[dict[str, Any]], pages: Any) -> None:
-    """Give a chart that no service could read (no key, or the service failed) the words OCR found inside it.
+    """Give a chart that nothing could read the names OCR found inside it, and say that its numbers are missing.
 
-    Their positions are lost, so the text says so: a number must not be taken for the value of a nearby name."""
+    The numbers themselves are left out: OCR cannot tell which name they belong to, and the small open-weight model
+    answered with the number of another name, or with one from the axis, and cited the file for it.
+    A table from the local reader gets these names too: it has the numbers right more often than the accents."""
     for chart in charts:
-        if chart["text"] or chart.get("input") == "disabled_chart_recognition":
+        local = chart.get("text_refinement") == "local_only"
+        if chart["text"] and not local or chart.get("input") == "disabled_chart_recognition":
             continue
         left, top, right, bottom = chart["bbox"]
         lines = set()
@@ -209,11 +225,13 @@ def keep_ocr_text(charts: list[dict[str, Any]], pages: Any) -> None:
             for cluster in layout.clusters if layout is not None else []:
                 for cell in cluster.cells:
                     box, text = cell.to_bounding_box(), str(cell.text).strip()
-                    if text and left <= (box.l + box.r) / 2 <= right and top <= (box.t + box.b) / 2 <= bottom:
+                    if text and not _ONLY_NUMBERS.fullmatch(text) and left <= (box.l + box.r) / 2 <= right and top <= (box.t + box.b) / 2 <= bottom:
                         lines.add((round(box.t), round(box.l), text))
-        if lines:
-            chart["text"] = "Chữ đọc được trong biểu đồ (không rõ số nào thuộc mục nào): " + "; ".join(
-                text for _, _, text in sorted(lines))
+        names = "; ".join(text for _, _, text in sorted(lines))
+        if names and local:
+            chart["text"] += f"\nChữ trong biểu đồ: {names}"
+        elif names:
+            chart["text"] = "Biểu đồ này chưa đọc được số liệu, hãy mở tài liệu gốc để xem. Chữ trong biểu đồ: " + names
             chart["model"] = "OCR"
             chart["text_refinement"] = "ocr_lines_only"
 
@@ -373,6 +391,48 @@ def _recognize_with_openparser(crop: Image.Image) -> str | None:
                 pieces.append(f"Chart title: {titles[index]}")
             pieces.append(table)
     return "\n\n".join(pieces) or None
+
+
+def _recognize_locally(crop: Image.Image, seconds: float) -> str | None:
+    """Read the chart with the model OpenParser uses, in the charts container of a setup without a key."""
+    url, deadline = os.getenv("LOCAL_CHART_URL"), time.monotonic() + seconds
+    for side in (700, 1000) if url else ():  # small is quick; a second size often reads what the first got wrong
+        left = deadline - time.monotonic()
+        if left < 10:
+            break
+        small = crop.copy()
+        small.thumbnail((side, side))
+        buffer = BytesIO()
+        small.save(buffer, format="PNG")
+        request = Request(url.rstrip("/") + "/chat/completions", headers={"Content-Type": "application/json"}, data=json.dumps({
+            "temperature": 0, "max_tokens": 1000, "messages": [{"role": "user", "content": [
+                {"type": "image_url", "image_url": {
+                    "url": "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")}},
+                {"type": "text", "text": "Chart Recognition:"},
+            ]}]}).encode())
+        try:
+            with urlopen(request, timeout=left) as response:
+                table = _sound_table(json.loads(response.read())["choices"][0]["message"]["content"] or "")
+        except Exception as error:
+            _log.warning("The local chart reader did not answer: %s", type(error).__name__)
+            return None
+        if table:
+            return table
+    return None
+
+
+def _sound_table(text: str) -> str | None:
+    """The table, or None when a number in it may stand beside the wrong name: a small model shifts cells now and then."""
+    rows = [[cell.strip() for cell in line.split("|")] for line in text.strip().splitlines()]
+    if len(rows) < 2 or len(rows[0]) < 2 or any(len(row) != len(rows[0]) for row in rows):
+        return None
+    kept = [0, *(column for column in range(1, len(rows[0])) if any(row[column] for row in rows[1:]))]
+    header, *body = [[row[column] for column in kept] for row in rows]
+    names = [row[0] for row in body]
+    if (len(kept) < 2 or "" in names or len(set(names)) < len(names) or len(set(header[1:])) < len(header) - 1
+            or any(not _NUMERIC_CELL.search(cell) for row in body for cell in row[1:])):
+        return None
+    return "\n".join(" | ".join(row) for row in (header, *body))
 
 
 def _element_plain_text(element: dict[str, Any]) -> str:

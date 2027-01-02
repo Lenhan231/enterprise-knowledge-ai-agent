@@ -142,7 +142,7 @@ LOCAL_LLM_URL=http://llm:8080/v1
 - Groq still answers whenever it can. After a failure it is tried again within 5 minutes.
 - Answers are slower and weaker meanwhile, see below. The waiting limit becomes 8 times longer, for these questions only.
 - It covers the chat and its question check. Dashboards, reports, and pictures in the question box still need Groq when a key is set.
-- It needs 1.3 GB of disk and about 2 GB of memory all the time. Without this line nothing is downloaded.
+- It needs 1.3 GB of disk and up to 3.5 GB of memory (3.4 GB measured after six questions). Without this line nothing is downloaded.
 
 ### What is weaker without a key
 

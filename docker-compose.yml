@@ -206,7 +206,8 @@ services:
     command:
       - |
         if [ -n "$$NOT_NEEDED" ] && [ -z "$$BACKUP" ]; then exec sleep infinity; fi
-        exec /app/llama-server -hf "$$LOCAL_LLM_MODEL" --no-mmproj --host 0.0.0.0 --port 8080 -c 16384 -np 1 --cache-ram 384 --jinja
+        # It leaves the memory after 10 minutes without a question and comes back with the next one.
+        exec /app/llama-server -hf "$$LOCAL_LLM_MODEL" --no-mmproj --host 0.0.0.0 --port 8080 -c 16384 -np 1 --cache-ram 384 --sleep-idle-seconds 600 --jinja
     volumes: ["llm_model_cache:/models"]
     healthcheck:
       test: ["CMD-SHELL", "[ -n \"$$NOT_NEEDED\" ] && [ -z \"$$BACKUP\" ] || curl -fsS http://localhost:8080/health"]

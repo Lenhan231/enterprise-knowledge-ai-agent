@@ -57,14 +57,16 @@ def report_state() -> dict:
     """Each value the report names, next to the one in use."""
     used = {**load(), "embedding_model": embedding_model(), "ocr_engine": ocr_engine() or os.getenv("DOCUMENT_PROCESSING_OCR_ENGINE", "vietocr"),
             "rewrite_question": rewrite_question(), "reranker": reranker() or os.getenv("RERANKER_MODEL", "mminilm"),
-            "model": answer_model() or os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")}
+            "model": os.environ["LOCAL_LLM_MODEL"] if os.getenv("LOCAL_LLM_MODEL") and os.getenv("LOCAL_LLM_URL") and local_model() == "always"
+            else answer_model() or os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")}
     return {"settings": [{"name": name, "used": used[name], "report": value, "slow": name in REPORT_SLOW}
                          for name, value in REPORT.items()]}
 
 
 def save_report() -> None:
     """All of them in one write, except those that need new passages or vectors."""
-    _merge({name: value for name, value in REPORT.items() if name not in REPORT_SLOW})
+    _merge({**{name: value for name, value in REPORT.items() if name not in REPORT_SLOW},
+            "local_model": "backup" if local_model() == "always" else local_model()})
 
 
 def _query(sql: str, parameters=()):
@@ -151,6 +153,22 @@ def save_answer_model(model: str) -> str:
         raise ValueError("Unknown answer model")
     _merge({"model": model})
     return model
+
+
+# When the open-weight model on this server answers chat questions although there is a Groq key.
+LOCAL_MODES = ("off", "backup", "always")
+
+
+def local_model() -> str:
+    saved = _saved().get("local_model")
+    return saved if saved in LOCAL_MODES else "backup"
+
+
+def save_local_model(mode) -> str:
+    if mode not in LOCAL_MODES:
+        raise ValueError("Choose off, backup or always")
+    _merge({"local_model": mode})
+    return mode
 
 
 REASONING_EFFORTS = ("low", "medium", "high")

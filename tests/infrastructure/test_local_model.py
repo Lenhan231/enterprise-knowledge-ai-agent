@@ -92,3 +92,27 @@ def test_a_server_without_the_open_weight_model_is_never_on_backup(monkeypatch):
     monkeypatch.delenv("LOCAL_LLM_URL", raising=False)
     monkeypatch.setattr(groq_provider, "_out_until", {"qwen/qwen3.8-27b": float("inf")})
     assert not groq_provider.on_backup()
+
+
+@pytest.mark.parametrize("mode, groq_out, answers", [
+    ("off", True, "error"), ("backup", False, "from Groq"), ("backup", True, "from the local model"), ("always", False, "from the local model"),
+])
+def test_the_administrator_chooses_when_the_open_weight_model_answers(provider, monkeypatch, mode, groq_out, answers):
+    provider, web = provider
+    web.return_value = ["gsk_one"]
+    monkeypatch.setattr(groq_provider, "_out_until", {})
+    monkeypatch.setattr(groq_provider.search_settings, "local_model", lambda: mode)
+    provider._create = MagicMock(side_effect=_used_up() if groq_out else None, return_value=SimpleNamespace(output_text="from Groq"))
+    token = time_scale.set(8.0)
+    try:
+        if answers == "error":
+            with pytest.raises(openai.RateLimitError):
+                provider.generate("question")
+            assert not groq_provider.on_backup() and not provider.small
+        else:
+            assert provider.generate("question") == answers
+            assert provider.small == groq_provider.on_backup() == (answers == "from the local model")
+    finally:
+        time_scale.reset(token)
+    if mode == "always":  # dashboards and reports have no time for it, so Groq keeps writing those
+        assert not provider.small and provider.generate("question") == "from Groq"

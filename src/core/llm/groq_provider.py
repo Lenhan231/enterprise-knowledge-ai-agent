@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from dotenv import load_dotenv
 from openai import APIConnectionError, APITimeoutError, AuthenticationError, InternalServerError, OpenAI, RateLimitError
 
+from core.database import search_settings
 from core.llm import key_store, usage_log
 from core.llm.llm_interface import LLMInterface
 from core.agents.runtime import remaining, time_scale
@@ -23,8 +24,9 @@ _out_until: dict[str, float] = {}  # Groq model -> when to ask Groq again; until
 
 
 def on_backup() -> bool:
-    """Whether Groq cannot answer now (it is down, or every key is used up) and an open-weight model stands in."""
-    return bool(os.getenv("LOCAL_LLM_URL")) and any(until > time.monotonic() for until in _out_until.values())
+    """Whether the open-weight model answers chat questions now: the administrator chose it, or Groq is down or used up."""
+    mode = search_settings.local_model() if os.getenv("LOCAL_LLM_URL") else "off"
+    return mode == "always" or mode == "backup" and any(until > time.monotonic() for until in _out_until.values())
 
 
 class GroqProvider(LLMInterface):
@@ -67,6 +69,12 @@ class GroqProvider(LLMInterface):
     def has_keys(self) -> bool:
         return bool(self._keys)
 
+    @property
+    def small(self) -> bool:
+        """Whether the open-weight model would write the next answer."""
+        self._sync_web_keys()
+        return self._local is not None and (not self._usable or on_backup() and time_scale.get() > 1)
+
     @staticmethod
     def _connect(key: str) -> OpenAI:
         return OpenAI(api_key=key, base_url=os.getenv('GROQ_BASE_URL') or 'https://api.groq.com/openai/v1')
@@ -95,9 +103,10 @@ class GroqProvider(LLMInterface):
             order = [index for offset in range(len(self._clients))
                      if (index := (self._active + offset) % len(self._clients)) in self._usable]
         # A request that started while Groq answered has too little time for the slow model; app/agents.py starts it again.
-        can_back_up = self._local is not None and isinstance(prompt, str) and time_scale.get() > 1
+        mode = search_settings.local_model() if self._local is not None else "off"
+        can_back_up = mode != "off" and isinstance(prompt, str) and time_scale.get() > 1
         use_local = self._local is not None and not order or (
-            can_back_up and _out_until.get(self.model_name, 0) > time.monotonic())
+            can_back_up and (mode == "always" or _out_until.get(self.model_name, 0) > time.monotonic()))
         response = self._create_local(prompt, max_output_tokens, response_schema) if use_local else None
         unreachable = None
         last_rate_error = self._last_rate_error

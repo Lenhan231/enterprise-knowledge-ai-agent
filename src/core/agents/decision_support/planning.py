@@ -13,7 +13,7 @@ async def plan_request(request, provider, *, history=(), previous=None, report_h
                        selected_tools=None):
     from core.agents.decision_support.intent_classifier import IntentClassifier, is_product_profit_recommendation
     from core.agents.sql.compiler_dispatch import without_chart_words
-    small_model = not getattr(provider, 'has_keys', True)  # the open-weight model of a setup without a key
+    small_model = getattr(provider, 'small', False) is True
     intent = IntentClassifier.fallback(without_chart_words(request.question) if small_model else request.question)
     if not history and previous is None and report_headings is None:
         unresolved_reference = bool(re.search(
@@ -30,9 +30,9 @@ async def plan_request(request, provider, *, history=(), previous=None, report_h
             r'(?:viết|lập|tạo) báo cáo|(?:write|draft|generate|prepare|create) a report', request.question, re.I) else '')
         if small_model and tab:
             return AgentPlan(objective=request.question, clarification=(
-                f'Chưa có khoá Groq nên ô chat không làm được việc này. Bạn mở tab {tab} ở thanh bên và gửi câu này ở đó nhé.'
+                f'Mô hình nhỏ trên máy chủ đang trả lời nên ô chat không làm được việc này. Bạn mở tab {tab} ở thanh bên và gửi câu này ở đó nhé.'
                 if is_vietnamese(request.question) else
-                f'The chat cannot do this without a Groq key. Please open the {tab} tab in the sidebar and send it there.'))
+                f'The small model on this server is answering, and the chat cannot do this with it. Please open the {tab} tab in the sidebar and send it there.'))
     from core.agents.sql.text_to_sql import APPROVED_COLUMNS
     latest_turn = history[-1] if history else {}
     latest_metrics = next((turn.get('metrics') for turn in reversed(history) if turn.get('metrics')), '')

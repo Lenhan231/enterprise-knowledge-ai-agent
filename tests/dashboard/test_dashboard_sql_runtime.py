@@ -46,7 +46,7 @@ class DashboardSQLRuntimeTest(unittest.IsolatedAsyncioTestCase):
         for question, kind in (('Doanh thu theo tháng năm 2026, biểu đồ đường', 'line'),
                                ('Vẽ biểu đồ cột doanh thu theo tháng năm 2026', 'bar')):
             with self.subTest(question=question):
-                provider = SimpleNamespace(has_keys=False, generate=Mock(side_effect=AssertionError('model not needed')))
+                provider = SimpleNamespace(small=True, generate=Mock(side_effect=AssertionError('model not needed')))
                 main = SQLAnalyticsAgent(SimpleNamespace(execute_approved_query=AsyncMock(return_value=rows)),
                                          llm=provider, inventory_only=False)
                 request = AgentRequest(question=question, identity=VerifiedIdentity(subject='test', permissions={'analytics:read'}))
@@ -54,6 +54,15 @@ class DashboardSQLRuntimeTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual('complete', result.status)
                 self.assertEqual((kind, 'month', ['revenue']),
                                  (result.tiles[0].kind, result.tiles[0].dimension, result.tiles[0].measures))
+
+    async def test_the_2b_model_is_not_asked_for_sql_it_cannot_write(self):
+        provider = SimpleNamespace(small=True, generate=Mock(side_effect=AssertionError('model not needed')))
+        request = AgentRequest(question='5 sản phẩm bán chạy nhất năm 2026 là gì?',
+                               identity=VerifiedIdentity(subject='test', permissions={'analytics:read'}))
+        with patch.dict('os.environ', {'LOCAL_LLM_MODEL': 'unsloth/Qwen3.5-2B-GGUF:Q4_K_M'}):
+            result = await SQLAnalyticsAgent(SimpleNamespace(), llm=provider, inventory_only=False).run_payload(request)
+        self.assertFalse(result['ok'])
+        self.assertIn('Doanh thu theo tháng năm 2026', result['answer'])
 
     async def test_unverified_metric_results_cannot_be_displayed_on_refresh(self):
         agent = DashboardSQLAgent(SimpleNamespace(), llm=SimpleNamespace(), inventory_only=False)

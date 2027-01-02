@@ -2163,11 +2163,12 @@ function showPipeline() {
     store: vectorData && `${vectorChanged && job.chunks ? "✓ " : ""}${formatNumber(total)} chunks\nvectors + text`,
     keys: pipelineKeys,
     guard: guardrails && `${guardrails.enabled ? "On" : "Off"}\n${guardrails.model ? "rules + model" : "fixed rules"}`,
-    rewrite: `${pipelineRewrite ? "On" : "Split only"}\n${pipelineRewriteModel}`.trim(),
+    rewrite: `${pipelineRewrite ? "On" : "Split only"}\n${offlineOnly() ? offlineName() : pipelineRewriteModel}`.trim(),
     find: chunk_size && `top ${reranking ? embedding_top : direct_top}\n${hybrid ? "hybrid" : "embedding only"}`,
     rank: chunk_size && (reranking ? `keeps ${rerank_top}\n${$("#reranker-model").selectedOptions[0]?.textContent || ""}`.trim() : "Off"),
     rules: instruction && `~${formatNumber(estimateTokens(instruction))} tokens`,
-    model: ($("#answer-model").value || defaultAnswerModel).split("/").pop(),
+    model: offlineOnly() ? `${offlineName()}\non this server`
+      : ($("#answer-model").value || defaultAnswerModel).split("/").pop(),
   };
   Object.entries(values).forEach(([name, value]) => { if (value) $(`[data-node="${name}"] span`).textContent = value; });
   $("#search-model").hidden = !modelName;
@@ -2620,7 +2621,7 @@ function showGuardrails(data) {
   $("#guardrail-enabled").disabled = data.locked;
   $("#guardrail-state").textContent = data.locked ? "Off (set on the server)" : data.enabled ? "On" : "Off";
   $("#guardrail-model").textContent = data.model
-    ? `Fixed rules first, then ${data.model}. ${data.backup_model ? `If it is busy, ${data.backup_model} takes over. If both fail, the question goes on.` : "It runs on this computer because there is no Groq key. If it fails, the question goes on."}`
+    ? `Fixed rules first, then ${data.model}. ${data.backup_model ? `If it is busy, ${data.backup_model} takes over. If both fail, the question goes on.` : "It runs on this server, not at Groq. If it fails, the question goes on."}`
     : "Fixed rules only. Add a Groq key to use the moderation model as well.";
   showPipeline();
 }
@@ -3035,8 +3036,47 @@ function showEffortUse() {
   $("#answer-effort").closest(".ss-card").classList.toggle("is-unused", unused);
 }
 
+let offlineModel = null;
+const offlineOnly = () => Boolean(offlineModel?.installed && (offlineModel.mode === "always" || !offlineModel.has_keys));
+const offlineName = () => offlineModel.model.split("/").pop().replace(/-GGUF.*$/, "");
+
+function showOfflineModel(data) {
+  offlineModel = data;
+  const select = $("#local-model");
+  select.disabled = !data.installed || !data.has_keys;
+  select.value = !data.installed ? "off" : data.has_keys ? data.mode : "always";
+  $("#local-model-name").textContent = data.model ? offlineName() : "this server";
+  $("#local-model-note").textContent = !data.installed ? "Not installed on this server. The README explains how to add it."
+    : !data.running ? "Its container is not answering. Start the llm service on the server."
+      : !data.has_keys ? "There is no Groq key, so it answers every question."
+        : { off: "Questions fail when Groq is down or every key is used up.",
+          backup: "Takes over when Groq is down or every key is used up. Slower and less accurate.",
+          always: "Groq no longer writes chat answers. One takes 1 to 2 minutes and can miss details. Dashboards, reports and pictures still use Groq." }[data.mode];
+  showPipeline();
+}
+
+async function refreshOfflineModel() {
+  try {
+    showOfflineModel(await api("/api/admin/local-model"));
+  } catch (error) {
+    $("#local-model-note").textContent = error.message;
+  }
+}
+
+$("#local-model").addEventListener("change", async (event) => {
+  try {
+    showOfflineModel(await api("/api/admin/local-model", { method: "PUT", body: JSON.stringify({ mode: event.target.value }) }));
+    $("#answer-model-status").textContent = "Saved. It applies from the next question.";
+    refreshGuardrails();
+  } catch (error) {
+    await refreshOfflineModel(); // the list goes back to what is saved
+    $("#answer-model-status").textContent = error.message;
+  }
+});
+
 async function refreshAnswerModel() {
   if (currentUser?.role !== "admin") return;
+  refreshOfflineModel();
   try {
     const data = await api("/api/admin/llm-usage");
     const select = $("#answer-model");
@@ -3081,6 +3121,7 @@ $("#answer-model-reset").addEventListener("click", async () => {
   });
   try {
     await api("/api/admin/answer-model", { method: "PUT", body: JSON.stringify({ model: "" }) });
+    if (offlineModel?.mode === "always") showOfflineModel(await api("/api/admin/local-model", { method: "PUT", body: JSON.stringify({ mode: "backup" }) }));
     $("#answer-model").value = "";
     showEffortUse();
     showPipeline();

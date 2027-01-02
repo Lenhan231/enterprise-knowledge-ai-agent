@@ -140,16 +140,17 @@ LOCAL_LLM_URL=http://llm:8080/v1
 ```
 
 - Groq still answers whenever it can. After a failure it is tried again within 5 minutes.
+- An administrator can change this on the page, without a restart: **Configuration → Answer model → Offline model**. The choices are **Off**, **Only when Groq cannot answer** (the default) and **Every chat question**, which is the way to try the small model while Groq works. **Report settings** and **Use defaults** turn **Every chat question** back to the default.
 - Answers are slower and weaker meanwhile, see below: 45 seconds to 2 minutes for a document question in our test with a key that Groq refuses. The waiting limit becomes 8 times longer, for these questions only.
 - It covers the chat and its question check. Dashboards, reports, and pictures in the question box still need Groq when a key is set.
-- It needs 1.3 GB of disk and up to 3.5 GB of memory: 2.5 to 3.2 GiB measured, steady over ten questions. Without this line nothing is downloaded.
+- It needs 1.3 GB of disk and up to 3.5 GB of memory: 2.5 to 3.2 GiB measured, steady over ten questions. After 10 minutes without a question the model leaves the memory, and the next question loads it again. Without this line nothing is downloaded.
 
 ### What is weaker without a key
 
 Nothing needs a key. One Groq key improves all of this:
 
 - **Answers from documents:** slower, and the small model sometimes forgets to name its source. It must then pick one of the passages it was given, or the answer is not shown. Open the source to check it. When the documents do not hold the answer, you may see "Chưa thể kiểm chứng đầy đủ câu trả lời" ("the answer could not be fully verified") instead of a plain "not found".
-- **Sales data:** revenue of one month, month by month, or two months compared, and the number of invoices waiting, take about a second. Other questions, such as the best-selling products, need SQL that the small model could not write in our tests (0 of 6 questions, on two machines), and it takes 5 to 13 minutes to say so.
+- **Sales data:** revenue of one month, month by month, or two months compared, and the number of invoices waiting, take about a second. Other questions, such as the best-selling products, need SQL that the small model could not write in our tests (0 of 6 questions, on two machines), so the chat says at once that it cannot answer them and names questions that work.
 - **Dashboards and reports:** the ready-made stock dashboard, monthly charts of revenue, cost, gross profit or orders, and the sales and stock reports with their PDF work. Other dashboards described in words failed (0 of 2), and so did a report written from documents.
 - **Invoices:** without a Gemini or Groq key, the team's small model reads them on your computer. The first one downloads 1.5 GB; each takes 2 to 6 minutes and 3.5 GB more memory, and some fields come out wrong, so check the draft before you approve it.
 - **Charts:** without a key, only the words and numbers in the chart are kept, without saying which number belongs to which name.

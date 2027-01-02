@@ -158,8 +158,21 @@ class GuardrailSettingsTest(unittest.TestCase):
         self.assertEqual(self.client.put("/api/admin/guardrails", json={"instruction": ""}).json()["instruction"], default)
         self.assertEqual(self.client.put("/api/admin/guardrails", json={"instruction": "x" * 4001}).status_code, 422)
 
+    def test_offline_model_switch_is_saved_and_also_moves_the_check(self):
+        with patch.dict("os.environ", {"LOCAL_LLM_URL": "http://127.0.0.1:9/v1", "LOCAL_LLM_MODEL": "small"}), \
+                patch("core.llm.key_store.server_keys", return_value=["k"]), patch("core.llm.key_store.web_keys", return_value=[]):
+            state = self.client.get("/api/admin/local-model").json()
+            self.assertEqual(state, {"installed": True, "running": False, "model": "small", "mode": "backup", "has_keys": True})
+            self.assertEqual(guardrails.models()[1], guardrails.MODELS[1])
+            self.assertEqual(self.client.put("/api/admin/local-model", json={"mode": "always"}).json()["mode"], "always")
+            self.assertEqual(guardrails.models(), ("small", ""))
+            self.main.search_settings.save_report()  # the report's setup answers with Groq
+            self.assertEqual(self.saved["local_model"], "backup")
+            self.assertEqual(self.client.put("/api/admin/local-model", json={"mode": "sometimes"}).status_code, 422)
+
     def test_only_an_administrator_may_use_it(self):
         self.main.app.dependency_overrides.clear()
         for call in (self.client.get("/api/admin/guardrails"), self.client.put("/api/admin/guardrails", json={"enabled": False}),
-                     self.client.post("/api/admin/guardrails/check", json={"question": "x"})):
+                     self.client.post("/api/admin/guardrails/check", json={"question": "x"}),
+                     self.client.get("/api/admin/local-model"), self.client.put("/api/admin/local-model", json={"mode": "off"})):
             self.assertIn(call.status_code, (401, 403))

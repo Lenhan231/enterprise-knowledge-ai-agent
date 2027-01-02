@@ -212,9 +212,11 @@ def keep_ocr_text(charts: list[dict[str, Any]], pages: Any) -> None:
     """Give a chart that nothing could read the names OCR found inside it, and say that its numbers are missing.
 
     The numbers themselves are left out: OCR cannot tell which name they belong to, and the small open-weight model
-    answered with the number of another name, or with one from the axis, and cited the file for it."""
+    answered with the number of another name, or with one from the axis, and cited the file for it.
+    A table from the local reader gets these names too: it has the numbers right more often than the accents."""
     for chart in charts:
-        if chart["text"] or chart.get("input") == "disabled_chart_recognition":
+        local = chart.get("text_refinement") == "local_only"
+        if chart["text"] and not local or chart.get("input") == "disabled_chart_recognition":
             continue
         left, top, right, bottom = chart["bbox"]
         lines = set()
@@ -225,9 +227,11 @@ def keep_ocr_text(charts: list[dict[str, Any]], pages: Any) -> None:
                     box, text = cell.to_bounding_box(), str(cell.text).strip()
                     if text and not _ONLY_NUMBERS.fullmatch(text) and left <= (box.l + box.r) / 2 <= right and top <= (box.t + box.b) / 2 <= bottom:
                         lines.add((round(box.t), round(box.l), text))
-        if lines:
-            chart["text"] = "Biểu đồ này chưa đọc được số liệu, hãy mở tài liệu gốc để xem. Chữ trong biểu đồ: " + "; ".join(
-                text for _, _, text in sorted(lines))
+        names = "; ".join(text for _, _, text in sorted(lines))
+        if names and local:
+            chart["text"] += f"\nChữ trong biểu đồ: {names}"
+        elif names:
+            chart["text"] = "Biểu đồ này chưa đọc được số liệu, hãy mở tài liệu gốc để xem. Chữ trong biểu đồ: " + names
             chart["model"] = "OCR"
             chart["text_refinement"] = "ocr_lines_only"
 
@@ -392,7 +396,7 @@ def _recognize_with_openparser(crop: Image.Image) -> str | None:
 def _recognize_locally(crop: Image.Image, seconds: float) -> str | None:
     """Read the chart with the model OpenParser uses, in the charts container of a setup without a key."""
     url, deadline = os.getenv("LOCAL_CHART_URL"), time.monotonic() + seconds
-    for side in (1000, 700) if url else ():  # a second size often reads what the first one got wrong
+    for side in (700, 1000) if url else ():  # small is quick; a second size often reads what the first got wrong
         left = deadline - time.monotonic()
         if left < 10:
             break

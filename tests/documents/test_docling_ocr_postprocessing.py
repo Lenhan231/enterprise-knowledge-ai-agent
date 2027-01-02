@@ -406,6 +406,13 @@ class ChartWithoutKeysTest(unittest.TestCase):
         self.assertEqual([chart["text"] for chart in charts], [self.words, "A | 1", "", ""])
         self.assertEqual(self.chart["text_refinement"], "ocr_lines_only")
 
+    def test_a_table_read_on_this_computer_gets_the_names_as_ocr_spells_them(self):
+        from document_processing.docling_adapter.chart_recognition import keep_ocr_text
+
+        chart = {**self.chart, "text": "Kho | Value\nKho Hue | 287", "text_refinement": "local_only"}
+        keep_ocr_text([chart], self.pages)
+        self.assertEqual(chart["text"], "Kho | Value\nKho Hue | 287\nChữ trong biểu đồ: Kho Huế")
+
     def test_a_pdf_with_a_text_layer_is_read_with_ocr_on_the_chart_page_only(self):
         from document_processing.docling_adapter import processor
 

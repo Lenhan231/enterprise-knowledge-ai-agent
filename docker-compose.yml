@@ -233,7 +233,8 @@ services:
       - |
         if [ -n "$$NOT_NEEDED" ]; then exec sleep infinity; fi
         # The quantized copy: 0.9 GB instead of 1.8 GB, and 32 s for a chart on an ARM processor instead of 130 s.
-        exec /app/llama-server -mu "$$CHART_MODEL/PaddleOCR-VL-1.6-Q4_K_M.gguf" -mmu "$$CHART_MODEL/mmproj-Q8_0.gguf" --host 0.0.0.0 --port 8080 -c 4096 -np 1 --cache-ram 0 --sleep-idle-seconds 600 --jinja
+        # A minute after the last chart it gives its memory back.
+        exec /app/llama-server -mu "$$CHART_MODEL/PaddleOCR-VL-1.6-Q4_K_M.gguf" -mmu "$$CHART_MODEL/mmproj-Q8_0.gguf" --host 0.0.0.0 --port 8080 -c 4096 -np 1 --cache-ram 0 --sleep-idle-seconds 60 --jinja
     volumes: ["chart_model_cache:/models"]
     healthcheck:
       test: ["CMD-SHELL", "[ -n \"$$NOT_NEEDED\" ] || curl -fsS http://localhost:8080/health"]

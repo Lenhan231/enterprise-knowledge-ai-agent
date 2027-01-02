@@ -145,6 +145,7 @@ class ChartsWithoutAKeyTest(unittest.TestCase):
         # Answers of PaddleOCR-VL 1.6 about charts of our own.
         self.assertEqual(_sound_table("Đơn hàng | Nơi | 298\nHà Nội |   | 412\nCần Thơ |   | 173"),
                          "Đơn hàng | 298\nHà Nội | 412\nCần Thơ | 173")
+        self.assertEqual(_sound_table("Nghệ ph惊 | Number\nHà Nội | 412"), " | Number\nHà Nội | 412")
         for shifted in ("Đơn hàng | Nơi | 298\nHà Nội | Đà Nẵng | 173\nCần Thơ | Cần Thơ | 298",
                         "Tỷ lệ | Thiếu | Thiếu\nGiao trễ | 12.5% | 8.2%\nSai mẫu | 8.2% | 15.7%",
                         "Doanh thu\n2022\n1250", "A | B\nTổng | 100%\nTổng | 100%", "A | B\nX | 1\nY"):

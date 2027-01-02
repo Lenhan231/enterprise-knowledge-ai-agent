@@ -27,6 +27,7 @@ _groq_client: Any | None = None
 _groq_api_key: str | None = None
 _groq_lock = Lock()
 _NUMERIC_CELL = re.compile(r"\d")
+_HAN = re.compile(r"[\u2e80-\u9fff]")
 _ONLY_NUMBERS = re.compile(r"[\d\s.,:%$€£¥₫()+\-−–—/]+")
 _NON_TEXT_VALUE = re.compile(r"^[\s.,%$€£¥()+\-−–—/]+$")
 _CORRECTION_SYSTEM = """You correct OCR spelling in Vietnamese chart tables.
@@ -428,8 +429,10 @@ def _sound_table(text: str) -> str | None:
         return None
     kept = [0, *(column for column in range(1, len(rows[0])) if any(row[column] for row in rows[1:]))]
     header, *body = [[row[column] for column in kept] for row in rows]
+    header = ["" if _HAN.search(cell) else cell for cell in header]  # it invents a Chinese title for an unnamed axis
     names = [row[0] for row in body]
     if (len(kept) < 2 or "" in names or len(set(names)) < len(names) or len(set(header[1:])) < len(header) - 1
+            or any(_HAN.search(name) for name in names)
             or any(not _NUMERIC_CELL.search(cell) for row in body for cell in row[1:])):
         return None
     return "\n".join(" | ".join(row) for row in (header, *body))

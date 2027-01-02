@@ -760,11 +760,11 @@
                 <p>Writes the answer from the retrieved passages.</p>
               </div>
               <div class="ss-card">
-                <div class="ss-top"><label for="local-model">Offline model</label><span class="ss-when" id="local-model-name">this server</span></div>
+                <div class="ss-top"><label for="local-model">Qwen on our server</label><span class="ss-when" id="local-model-name">this server</span></div>
                 <select id="local-model" class="ss-field" disabled>
-                  <option value="off">Off</option>
-                  <option value="backup">When Groq is down</option>
-                  <option value="always">Every chat question</option>
+                  <option value="off">Off (Groq only)</option>
+                  <option value="backup">Backup (if Groq fails)</option>
+                  <option value="always">On (every chat question)</option>
                 </select>
                 <p id="local-model-note">…</p>
               </div>

@@ -23,9 +23,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm]  # Intel/AMD computers, and ARM ones such as a Mac with an Apple chip
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+        part: [sql, build]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v7
       - name: Free disk space on the runner
@@ -33,10 +34,13 @@ jobs:
       - name: docker compose up
         run: test ! -e .env && docker compose up -d --wait --wait-timeout 1800
       - name: Sign in, upload and search through the web page
-        run: python3 docker/check_local_setup.py
+        run: python3 docker/trial_agents.py ${{ matrix.part }}
       - name: Show what went wrong
         if: failure()
         run: docker compose ps -a; docker compose logs --no-color --tail=80
       - name: Size on this machine
         if: always()
-        run: docker system df; free -h; docker stats --no-stream; docker compose logs --no-color llm | grep -E "eval time|error|exceed" | tail -40; docker compose logs --no-color backend-api | grep -E "WARNING|ERROR|Error|withheld|picked" | tail -40
+        run: |
+          free -h; docker stats --no-stream
+          docker compose logs --no-color llm | grep -E "eval time|error|exceed|truncat" | tail -200
+          docker compose logs --no-color backend-api | grep -v 'GET /health' | tail -700

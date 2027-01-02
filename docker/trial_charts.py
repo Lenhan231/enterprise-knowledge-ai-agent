@@ -72,3 +72,8 @@ if SHARD == "draw":
         report = (json.loads(raw) if raw[:1] == b"{" else {}).get("document")
         pdf = call(f"/api/reports/{report['id']}/pdf?revision={report['revision']}") if report else (0, b"")
         print(f"TRIAL [report charts] HTTP {status} ({time.monotonic() - started:.0f} s) {question} status={report and report['status']} pdf={pdf[0]} {len(pdf[1])} bytes chart words in json={raw.count(b'chart')}", flush=True)
+if SHARD == "read2":  # with a key, or on a server, the reader must sleep and download nothing
+    for name in ("GROQ_API_KEY", "OPEN_PARSER_API_KEY", "DATABASE_URL"):
+        shell("docker compose rm -sf charts; docker volume rm $(docker volume ls -q | grep chart_model_cache)")
+        shell(f"{name}=x docker compose up -d --no-deps charts"); time.sleep(12)
+        print(f"TRIAL [asleep with {name}]", shell("docker compose top charts | tail -2; docker compose exec -T charts du -sh /models; docker compose ps charts --format '{{.Status}}'").replace("\n", " ; "), flush=True)

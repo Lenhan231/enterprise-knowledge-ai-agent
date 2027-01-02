@@ -14,7 +14,7 @@ import re
 import threading
 import time
 
-from core.agents.runtime import TIME_SCALE, deadline
+from core.agents.runtime import deadline, time_scale
 from core.database.search_settings import CHARS_PER_TOKEN
 
 logger = logging.getLogger(__name__)
@@ -89,8 +89,8 @@ def _shorten(answer: str) -> str:
         if key_store.server_keys() or key_store.web_keys():
             with _lock:
                 if _provider is None:
-                    _provider = GroqProvider(model=MODEL)
-            limit = deadline.set(time.monotonic() + 20 * TIME_SCALE)
+                    _provider = GroqProvider(model=MODEL, backup=False)
+            limit = deadline.set(time.monotonic() + 20 * time_scale.get())
             try:
                 note = _provider.generate(PROMPT + json.dumps(answer, ensure_ascii=False), max_output_tokens=1000)
             finally:

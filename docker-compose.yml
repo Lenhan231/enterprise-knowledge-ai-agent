@@ -188,24 +188,26 @@ services:
       retries: 10
       start_period: 3m
 
-  # An open-weight model for when there is no Groq key. With a key, or on a server, it only sleeps and downloads nothing.
+  # An open-weight model for when there is no Groq key. With a key, or on a server, it only sleeps and downloads nothing,
+  # unless .env sets LOCAL_LLM_URL=http://llm:8080/v1: then it also answers chat questions while Groq cannot.
   llm:
     image: ghcr.io/ggml-org/llama.cpp:server@sha256:70418097fb0c345b461a32359a2ac0273e7bf455180037ee4ebc0952dbe220c2
     init: true
     restart: unless-stopped
     environment:
       NOT_NEEDED: ${GROQ_API_KEY:-}${DATABASE_URL:+server}
+      BACKUP: ${LOCAL_LLM_URL:-}
       LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-unsloth/Qwen3.5-2B-GGUF:Q4_K_M}
       LLAMA_CACHE: /models
       HF_HOME: /models
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        if [ -n "$$NOT_NEEDED" ]; then exec sleep infinity; fi
+        if [ -n "$$NOT_NEEDED" ] && [ -z "$$BACKUP" ]; then exec sleep infinity; fi
         exec /app/llama-server -hf "$$LOCAL_LLM_MODEL" --no-mmproj --host 0.0.0.0 --port 8080 -c 16384 -np 1 --jinja
     volumes: ["llm_model_cache:/models"]
     healthcheck:
-      test: ["CMD-SHELL", "[ -n \"$$NOT_NEEDED\" ] || curl -fsS http://localhost:8080/health"]
+      test: ["CMD-SHELL", "[ -n \"$$NOT_NEEDED\" ] && [ -z \"$$BACKUP\" ] || curl -fsS http://localhost:8080/health"]
       interval: 10s
       timeout: 10s
       retries: 5

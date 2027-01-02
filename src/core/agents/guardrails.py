@@ -15,7 +15,7 @@ import threading
 import time
 import unicodedata
 
-from core.agents.runtime import TIME_SCALE, deadline
+from core.agents.runtime import deadline, time_scale
 from core.database import search_settings
 from core.latency import measure
 
@@ -108,27 +108,28 @@ def _classify(question: str, text: str | None = None) -> str:
     from core.llm.groq_provider import GroqProvider
 
     rules = (text or policy()).rstrip() + "\n" + REPLY_FORMAT
-    end = time.monotonic() + CHECK_SECONDS * TIME_SCALE
-    if not (key_store.server_keys() or key_store.web_keys()):
-        if not os.getenv("LOCAL_LLM_URL"):
-            raise RuntimeError("No moderation model is configured")
-        deadline.set(end)
-        with _model_lock:
-            if "local" not in _providers:
-                _providers["local"] = GroqProvider()  # without any key it talks to the local open-weight model
-        return json.loads(_providers["local"].generate("MESSAGE: " + json.dumps(question, ensure_ascii=False),
-                                                       max_output_tokens=30, response_schema={"description": rules + LOCAL_EXAMPLES, **LOCAL_SCHEMA}))["category"]
-    for at, name in enumerate((os.getenv("GUARDRAIL_GROQ_MODEL") or MODELS[0], MODELS[1])):
+    seconds = CHECK_SECONDS * time_scale.get()
+    end = time.monotonic() + seconds
+    has_keys = bool(key_store.server_keys() or key_store.web_keys())
+    for at, name in enumerate((os.getenv("GUARDRAIL_GROQ_MODEL") or MODELS[0], MODELS[1]) if has_keys else ()):
         # The first may use 60% of the time. This runs in its own copied context, so the answer's deadline is untouched.
-        deadline.set(end if at else end - CHECK_SECONDS * TIME_SCALE * 0.4)
+        deadline.set(end if at else end - seconds * 0.4)
         try:
             with _model_lock:
                 if name not in _providers:
-                    _providers[name] = GroqProvider(model=name)
+                    _providers[name] = GroqProvider(model=name, backup=False)
             return json.loads(_providers[name].generate(rules + "MESSAGE:\n" + json.dumps(question, ensure_ascii=False),
                                                         max_output_tokens=400))["category"]
         except Exception as error:
             logger.warning("Guardrail model %s failed: %s", name, type(error).__name__)
+    # The open-weight model checks when there is no key, or when Groq is out and this request has time for it.
+    if os.getenv("LOCAL_LLM_URL") and (not has_keys or time_scale.get() > 1):
+        deadline.set(end)
+        with _model_lock:
+            if "local" not in _providers:
+                _providers["local"] = GroqProvider()
+        return json.loads(_providers["local"].generate("MESSAGE: " + json.dumps(question, ensure_ascii=False),
+                                                       max_output_tokens=30, response_schema={"description": rules + LOCAL_EXAMPLES, **LOCAL_SCHEMA}))["category"]
     raise RuntimeError("No moderation model answered")
 
 
@@ -147,7 +148,7 @@ async def inspect(question: str, text: str | None = None) -> tuple[str | None, s
     if matches_rule(question):
         return "injection", "rule"
     try:
-        category = await asyncio.wait_for(asyncio.to_thread(_classify, question, text), CHECK_SECONDS * TIME_SCALE + 0.5)
+        category = await asyncio.wait_for(asyncio.to_thread(_classify, question, text), CHECK_SECONDS * time_scale.get() + 0.5)
     except Exception as error:
         logger.warning("Guardrail model skipped: %s", type(error).__name__)
         return None, "unavailable"

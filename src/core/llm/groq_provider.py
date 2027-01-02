@@ -5,11 +5,11 @@ import time
 from types import SimpleNamespace
 
 from dotenv import load_dotenv
-from openai import AuthenticationError, InternalServerError, OpenAI, RateLimitError
+from openai import APIConnectionError, APITimeoutError, AuthenticationError, InternalServerError, OpenAI, RateLimitError
 
 from core.llm import key_store, usage_log
 from core.llm.llm_interface import LLMInterface
-from core.agents.runtime import remaining
+from core.agents.runtime import remaining, time_scale
 from core.prompts.examples import GROQ_SMOKE_PROMPT
 
 
@@ -19,19 +19,26 @@ load_dotenv()
 # Per-call timeout; eval raises it for slower self-hosted serving (quality runs, not latency runs).
 CALL_TIMEOUT = float(os.getenv('LLM_CALL_TIMEOUT', '60'))
 MAX_KEY_WAIT = 30  # seconds to wait for a key when all are rate-limited; a per-minute limit frees up within this
+_out_until: dict[str, float] = {}  # Groq model -> when to ask Groq again; until then the open-weight model answers
+
+
+def on_backup() -> bool:
+    """Whether Groq cannot answer now (it is down, or every key is used up) and an open-weight model stands in."""
+    return bool(os.getenv("LOCAL_LLM_URL")) and any(until > time.monotonic() for until in _out_until.values())
+
 
 class GroqProvider(LLMInterface):
     """OpenAI-compatible Groq provider with benchmark-safe model overrides."""
 
     def __init__(self, model: str | None = None, temperature: float = 0, api_key: str | None = None,
-                 *, api_keys: list[str] | None = None):
+                 *, api_keys: list[str] | None = None, backup: bool = True):
         self._shared_keys = api_keys is None and api_key is None  # the server's keys plus those added on the page
         keys = api_keys if api_keys is not None else ([api_key] if api_key is not None else [
             *key_store.server_keys(), *key_store.web_keys()])
         keys = list(dict.fromkeys(key for key in keys if key))
-        # Local setup: an open-weight model in a container answers as long as there is no Groq key at all.
+        # An open-weight model in a container answers when there is no Groq key, or (backup) when Groq cannot.
         self._local = OpenAI(api_key="local", base_url=os.environ["LOCAL_LLM_URL"]) \
-            if self._shared_keys and os.getenv("LOCAL_LLM_URL") else None
+            if self._shared_keys and os.getenv("LOCAL_LLM_URL") and (backup or not keys) else None
         if not keys and self._local is None:
             raise ValueError("GROQ_API_KEY is not set")
 
@@ -43,6 +50,7 @@ class GroqProvider(LLMInterface):
         self.reasoning_effort = "none" if self.model_name.startswith("qwen/") else "low"
         self.last_usage: dict[str, int | None] | None = None
         self.last_model = self.model_name  # the model that wrote the last answer
+        self.used_local = False
         # Evaluation only: GROQ_BASE_URL points the same calls at a self-hosted copy of the model (vLLM).
         self._self_hosted = bool(os.getenv('GROQ_BASE_URL'))
         self._server_key_count = len(key_store.server_keys()) if self._shared_keys else len(keys)
@@ -86,9 +94,12 @@ class GroqProvider(LLMInterface):
         with self._lock:
             order = [index for offset in range(len(self._clients))
                      if (index := (self._active + offset) % len(self._clients)) in self._usable]
-        use_local = not order and self._local is not None
-        self.last_model = os.getenv("LOCAL_LLM_MODEL", "local model") if use_local else self.model_name
+        # A request that started while Groq answered has too little time for the slow model; app/agents.py starts it again.
+        can_back_up = self._local is not None and isinstance(prompt, str) and time_scale.get() > 1
+        use_local = self._local is not None and not order or (
+            can_back_up and _out_until.get(self.model_name, 0) > time.monotonic())
         response = self._create_local(prompt, max_output_tokens, response_schema) if use_local else None
+        unreachable = None
         last_rate_error = self._last_rate_error
         rejected = None
         give_up = started + remaining(CALL_TIMEOUT)
@@ -112,6 +123,13 @@ class GroqProvider(LLMInterface):
                         self._cooldowns[index] = time.monotonic() + self._retry_after(error)
                         self._last_rate_error = error
                     last_rate_error = error
+                except (APIConnectionError, InternalServerError) as error:
+                    if self._local is None or isinstance(error, APITimeoutError):
+                        raise
+                    unreachable = error  # another key would meet the same problem
+                    break
+            if unreachable:
+                break
             if response is None:
                 with self._lock:
                     wait = min((self._cooldowns[index] for index in order), default=float('inf')) - time.monotonic()
@@ -120,8 +138,15 @@ class GroqProvider(LLMInterface):
                 if wait > MAX_KEY_WAIT or time.monotonic() + wait + 5 > give_up:
                     break
                 time.sleep(wait)
+        if response is None and self._local is not None:
+            pause = 60 if unreachable else min((self._cooldowns[index] for index in order), default=0) - time.monotonic()
+            _out_until[self.model_name] = time.monotonic() + min(max(pause, 60), 300)
+            if can_back_up:
+                use_local, response = True, self._create_local(prompt, max_output_tokens, response_schema)
+        self.used_local = use_local
+        self.last_model = os.getenv("LOCAL_LLM_MODEL", "local model") if use_local else self.model_name
         if response is None:
-            raise last_rate_error or rejected or RuntimeError('No Groq key is currently available')
+            raise unreachable or last_rate_error or rejected or RuntimeError('No Groq key is currently available')
 
         answer = response.output_text.strip()
         usage = getattr(response, "usage", None)
@@ -200,7 +225,7 @@ class GroqProvider(LLMInterface):
                 messages.insert(0, {'role': 'system', 'content': instruction})
             options['response_format'] = {'type': 'json_schema', 'json_schema': {'name': 'response', 'schema': schema}}
         result = self._local.with_options(timeout=remaining(CALL_TIMEOUT), max_retries=0).chat.completions.create(
-            model=self.last_model, messages=messages, temperature=self.temperature, max_tokens=max_output_tokens,
+            model=os.getenv("LOCAL_LLM_MODEL", "local model"), messages=messages, temperature=self.temperature, max_tokens=max_output_tokens,
             extra_body={'chat_template_kwargs': {'enable_thinking': False}}, **options)
         usage = result.usage
         return SimpleNamespace(output_text=result.choices[0].message.content or '',

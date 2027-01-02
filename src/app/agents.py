@@ -19,7 +19,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.security import ACCESS_DENIED_MESSAGE, get_role_permissions, require_permission
 from core.agents import guardrails
+from core.agents.runtime import BACKUP_TIME_SCALE, TIME_SCALE, time_scale
 from core.latency import latency_events, snapshot, stage_listener
+from core.llm.groq_provider import on_backup
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/agents", tags=["agents"])
@@ -177,6 +179,8 @@ async def agent_chat(
     status = "failed"
     error_type = "RequestFailed"
     citation_count = 0
+    backed_up = on_backup()
+    scale_token = time_scale.set(max(TIME_SCALE, BACKUP_TIME_SCALE) if backed_up else TIME_SCALE)
     try:
         if category := await guardrails.check_question(payload.question):
             status, error_type = "completed", None
@@ -192,10 +196,23 @@ async def agent_chat(
             user, payload.question, conversation_id=payload.conversation_id,
             metadata={**payload.metadata, "retrieval_method": payload.retrieval_method},
         )
-        if payload.agent_mode == "auto":
-            result = await runtime.run(agent_request)
-        else:
-            result = await runtime.run_mode(agent_request, payload.agent_mode)
+        async def ask():
+            if payload.agent_mode == "auto":
+                return await runtime.run(agent_request)
+            return await runtime.run_mode(agent_request, payload.agent_mode)
+
+        try:
+            result = await ask()
+        except PermissionError:
+            raise
+        except Exception:
+            if backed_up or not on_backup():
+                raise
+        # Groq stopped answering during this question: ask once more, now with time for the open-weight model.
+        if not backed_up and on_backup() and (result is None or not result.metadata.get("ok", True)):
+            logger.warning("Groq cannot answer; the open-weight model takes over")
+            time_scale.set(max(TIME_SCALE, BACKUP_TIME_SCALE))
+            result = await ask()
         agent_name = result.agent
         report_status = result.metadata.get("status")
         status = "failed" if report_status in {"partial", "failed", "clarification_required"} or not result.metadata.get("ok", True) else "completed"
@@ -212,7 +229,7 @@ async def agent_chat(
     except Exception as error:
         error_type = type(error).__name__
         logger.exception("Agent request failed")
-        if error_type == "RateLimitError":  # every model key is at its limit
+        if error_type == "RateLimitError" or on_backup():  # every model key is at its limit
             raise HTTPException(503, "Hệ thống đang đông, bạn thử lại sau khoảng một phút nhé.") from error
         raise HTTPException(503, "The agent service is unavailable") from error
     finally:
@@ -233,6 +250,7 @@ async def agent_chat(
                 result.metadata["latency"] = timing
             logger.warning("agent_latency %s", json.dumps({"agent": agent_name, "status": status, **timing}))
             remote_session_context.reset(remote_context_token)
+            time_scale.reset(scale_token)
 
 
 MAX_QUESTION_PICTURE_BYTES = 4 * 1024 * 1024  # the page sends a smaller copy than the one that was picked

@@ -66,19 +66,19 @@ class KnowledgeOutcomeTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((withheld.verification.status, withheld.verification.reason), ("unavailable", reason))
                 self.assertEqual(withheld.source_ids, [])
 
-    def test_only_the_model_of_a_setup_without_a_key_is_asked_which_passage_it_used(self):
+    def test_only_the_open_weight_model_is_asked_which_passage_it_used(self):
         generate = self.rag.llm.generate
-        for has_keys, replies, answer, calls in (
-            (False, ["Mỗi tuần.", '{"source": "S1"}'], "Mỗi tuần. [S1]", 2),
-            (False, ["Mỗi tuần.", '{"source": "none"}'], VERIFICATION_UNAVAILABLE_ANSWER, 2),
-            (False, ["Mỗi tuần.", RuntimeError("stopped")], VERIFICATION_UNAVAILABLE_ANSWER, 2),
-            (False, ["Mỗi tuần [S1]."], "Mỗi tuần [S1].", 1),
-            (False, [INSUFFICIENT_ANSWER], INSUFFICIENT_ANSWER, 1),
-            (True, ["Mỗi tuần."], VERIFICATION_UNAVAILABLE_ANSWER, 1),
+        for local, replies, answer, calls in (
+            (True, ["Mỗi tuần.", '{"source": "S1"}'], "Mỗi tuần. [S1]", 2),
+            (True, ["Mỗi tuần.", '{"source": "none"}'], VERIFICATION_UNAVAILABLE_ANSWER, 2),
+            (True, ["Mỗi tuần.", RuntimeError("stopped")], VERIFICATION_UNAVAILABLE_ANSWER, 2),
+            (True, ["Mỗi tuần [S1]."], "Mỗi tuần [S1].", 1),
+            (True, [INSUFFICIENT_ANSWER], INSUFFICIENT_ANSWER, 1),
+            (False, ["Mỗi tuần."], VERIFICATION_UNAVAILABLE_ANSWER, 1),
         ):
-            with self.subTest(has_keys=has_keys, replies=replies):
+            with self.subTest(local=local, replies=replies):
                 generate.reset_mock()
-                self.rag.llm.has_keys, generate.side_effect = has_keys, replies
+                self.rag.llm.used_local, generate.side_effect = local, replies
                 self.assertEqual(self.rag.generate_from_contexts("policy?", self.contexts).answer, answer)
                 self.assertEqual(generate.call_count, calls)
                 first = generate.call_args_list[0].args[0]

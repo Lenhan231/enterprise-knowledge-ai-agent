@@ -403,7 +403,6 @@
 .upload-field-hint{color:var(--muted);font-size:10px;line-height:1.4}
 .upload-role-options{grid-template-columns:repeat(2,minmax(0,1fr))}
 .upload-form>.upload-access-step>legend,.upload-form>.upload-access-step>.upload-role-options{grid-column:1/-1}
-.upload-form>.upload-access-step>.upload-role-selection{grid-column:1/-1;margin:0;color:var(--muted);font-size:10px;line-height:1.45}
 .upload-form #upload-reference-fields>legend,.upload-form #upload-synthetic-policy-option>legend,.upload-form #upload-synthetic-policy-option>label{grid-column:1/-1}
 .upload-form #upload-commerce-domains{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:960px){.upload-form>.upload-document-step,.upload-form>.upload-access-step{grid-column:1/-1}.upload-document-step .upload-step-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.upload-document-step .upload-field-wide{grid-column:1/-1}.upload-role-options{grid-template-columns:repeat(4,minmax(0,1fr))}}

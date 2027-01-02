@@ -101,18 +101,14 @@ test('a 403 chat error says the user lacks access; other errors keep the service
   context.announceTurn({id:2,state:'error',errorStatus:500});
   assert.equal(announcer.textContent,'The answer could not be completed');
 });
-test('empty chat mentions sales data only to roles with analytics',async()=>{
+test('the chat box never mentions sales data',async()=>{
   const start=source.indexOf('async function loadWorkspace('),end=source.indexOf('$("#workspace-tabs").addEventListener',start);
-  const corpus=source.slice(source.indexOf('function renderCorpus('),source.indexOf('function renderParsedChunkInspector('));
-  for (const [role,permissions,sees] of [['employee',['view_corpus','ask_documents'],false],['admin',['view_corpus','ask_documents','view_analytics'],true]]) {
+  for (const [role,permissions] of [['employee',['view_corpus','ask_documents']],['admin',['view_corpus','ask_documents','view_analytics']]]) {
     const env=workspace();
     Object.assign(env.context,{sessionSubject:'previous',sessionGeneration:1,chooseBackend(){},backendTimer:1,clearInvoiceReviewCaches(){},resetConversationState(){},loadCorpusStats:async()=>{},hasPermission:undefined,formatNumber:String});
-    vm.runInContext(source.slice(start,end)+source.slice(source.indexOf('function hasPermission('),source.indexOf('function syncWorkspaceTabs('))+corpus,env.context);
+    vm.runInContext(source.slice(start,end)+source.slice(source.indexOf('function hasPermission('),source.indexOf('function syncWorkspaceTabs(')),env.context);
     await env.context.loadWorkspace({username:role,role,permissions});
     assert.equal(env.node('general-chat-question').placeholder.includes('sales data'),false,role);
-    env.context.document.querySelector=()=>env.node('status-dot');
-    env.context.renderCorpus({documents:[],document_count:8,chunk_count:1});
-    assert.equal(env.node('chat-library-head').innerHTML.includes('sales data'),sees,role);
   }
 });
 test('a withheld answer says so in the language of the answer; only admins get the draft',()=>{

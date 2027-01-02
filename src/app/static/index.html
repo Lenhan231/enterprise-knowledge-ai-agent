@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.4/dist/katex.min.css" integrity="sha384-nlzWi9YwcXO4IOKWHnKc+U6Uh754Ql8KWUBUwJPgFpqCR0ChfpE448iLCZAkLg3z" crossorigin="anonymous">
-  <link rel="stylesheet" href="/static/styles.css?v=noexamples-20261227b">
-  <link rel="stylesheet" href="/static/redesign.css?v=rows-20270101">
-  <link rel="stylesheet" href="/static/neutral.css?v=noexamples-20261227b">
+  <link rel="stylesheet" href="/static/styles.css?v=welcome-20270102">
+  <link rel="stylesheet" href="/static/redesign.css?v=welcome-20270102">
+  <link rel="stylesheet" href="/static/neutral.css?v=welcome-20270102">
   <script>
     (function() {
       const saved = localStorage.getItem("app_theme");
@@ -206,10 +206,6 @@
           <p id="chat-undo" class="chat-undo" role="status" hidden>Conversation cleared. <button id="chat-undo-button" type="button">Undo</button></p>
           <div id="general-chat-welcome" class="general-chat-welcome">
             <h3>Start a conversation</h3>
-            <p>Ask in Vietnamese or English. Answers use only the documents and data your role can access, and every claim is checked before you see it.</p>
-            <div class="chat-library">
-              <p id="chat-library-head" class="chat-library-head"></p>
-            </div>
           </div>
           <div id="general-chat-transcript" class="general-chat-transcript" hidden></div>
           <p id="answer-announcer" class="visually-hidden" role="status"></p>
@@ -333,7 +329,6 @@
           <fieldset id="upload-access-step" class="upload-access-step">
             <legend><span>2</span> Access</legend>
             <div id="upload-role-options" class="upload-role-options"></div>
-            <p id="upload-role-selection" class="upload-role-selection" aria-live="polite"></p>
           </fieldset>
 
           <div class="upload-actions" style="display:flex;gap:10px;flex-wrap:wrap">
@@ -365,7 +360,7 @@
     <section id="tab-invoice-review" class="tab-panel" role="tabpanel" aria-labelledby="tab-button-invoice-review" hidden>
       <section class="candidate-review invoice-review-section">
         <div class="section-heading">
-          <div><h2>Review extracted invoices</h2><p class="tool-intro">Compare each extracted draft with the original and fix what OCR got wrong. Drafts stay private until an admin approves them for analytics.</p></div>
+          <div><h2>Review extracted invoices</h2></div>
           <button id="invoice-review-refresh" class="secondary-button" type="button">Refresh</button>
         </div>
         <form id="invoice-upload-form" class="tool-toolbar">
@@ -908,7 +903,7 @@
   <script src="/static/dashboard-format.js?v=20261119-overview" defer></script>
   <script src="/static/business-overview.js?v=20261222-refresh" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.4/dist/katex.min.js" integrity="sha384-thazbaCpP+I6tVPDyFZFqjnu9Pqd1h2QBusTc8yYsmRgA5X1x4igiZRq5vt5BxU5" crossorigin="anonymous" defer></script>
-  <script src="/static/app.js?v=steps-20270101" defer></script>
+  <script src="/static/app.js?v=welcome-20270102" defer></script>
   <script src="/static/report-workspace.js?v=20261223-enter" defer></script>
   <script src="/static/dashboard.js?v=20261222-refresh" defer></script>
   <script src="/static/sonar-grid.js?v=20261216-sonar" defer></script>

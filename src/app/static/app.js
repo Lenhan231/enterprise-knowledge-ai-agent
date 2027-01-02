@@ -168,7 +168,6 @@ function renderCorpus(data) {
   const inFlight = data.documents.filter((doc) => !["ready", "parsed"].includes(doc.processing_status)).length;
   $("#processing-count").textContent = formatNumber(inFlight);
   $("#connection-status").textContent = "Agent workspace";
-  if (data.document_count) $("#chat-library-head").innerHTML = `<strong>${formatNumber(data.document_count)} documents</strong>${hasPermission(currentUser, "view_analytics") ? " and the sales data" : ""} are ready to ask.`;
   document.querySelector(".status-dot").classList.add("connected");
 }
 
@@ -3749,10 +3748,6 @@ async function loadWorkspace(user) {
         const locked = role === "admin";
         return `<label class="upload-role-option"${locked ? ' style="opacity:.5" title="Administrators can always read every active document"' : ""}><input type="checkbox" name="allowed_roles" value="${escapeHtml(role)}"${locked ? " checked disabled" : ""}><span><strong>${escapeHtml(label)}</strong></span></label>`;
       }).join("");
-      $("#upload-role-options").querySelectorAll('input[name="allowed_roles"]').forEach((input) => {
-        input.addEventListener("change", updateUploadRoleSelection);
-      });
-      updateUploadRoleSelection();
     }
     $("#upload-section").hidden = false;
     $("#upload-button").disabled = false;
@@ -4588,13 +4583,6 @@ $("#report-agent-form").addEventListener("submit", (event) => {
 });
 $("#monitoring-refresh").addEventListener("click", refreshAgentMonitoring);
 
-function updateUploadRoleSelection() {
-  const selectedRoles = [...$("#upload-role-options").querySelectorAll('input[name="allowed_roles"]:checked')]
-    .filter((input) => input.value !== "admin");  // administrators can always read, so they are not counted
-  const summary = $("#upload-role-selection");
-  summary.textContent = selectedRoles.length ? "" : "Only administrators can read it until you pick a role.";
-}
-
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const SUPPORTED_UPLOAD_EXTENSIONS = new Set(DOCUMENT_UPLOAD_EXTENSIONS);
 const INVOICE_UPLOAD_EXTENSIONS = new Set([".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff"]);
@@ -4954,7 +4942,6 @@ $("#upload-form").addEventListener("submit", async (event) => {
     status.textContent = `Processed ${result.document_id}; status: ${result.processing_status}; ${pageSummary}; ${extractionSummary}.${referenceStatus}`;
     form.reset();
     $("#upload-title").dataset.userEdited = "false";
-    updateUploadRoleSelection();
     updateQuickPdfButton();
       $("#upload-file-info").textContent = "Choose one file. Scanned PDFs and images use OCR; Admins can review extracted text and tables in Document Processing.";
     $("#upload-file-info").setAttribute("role", "status");

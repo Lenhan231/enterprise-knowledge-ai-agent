@@ -25,6 +25,8 @@ services:
     environment:
       <<: *internal-env
       BACKEND_ONLY: "1"
+      # Also here, so that `GROQ_API_KEY=... docker compose up` works without an .env file.
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
       LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-unsloth/Qwen3.5-2B-GGUF:Q4_K_M}
       DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:local-only@db:5432/postgres}
       EMBEDDING_BACKEND: remote
@@ -204,7 +206,7 @@ services:
     command:
       - |
         if [ -n "$$NOT_NEEDED" ] && [ -z "$$BACKUP" ]; then exec sleep infinity; fi
-        exec /app/llama-server -hf "$$LOCAL_LLM_MODEL" --no-mmproj --host 0.0.0.0 --port 8080 -c 16384 -np 1 --cache-ram 1024 --jinja
+        exec /app/llama-server -hf "$$LOCAL_LLM_MODEL" --no-mmproj --host 0.0.0.0 --port 8080 -c 16384 -np 1 --cache-ram 384 --jinja
     volumes: ["llm_model_cache:/models"]
     healthcheck:
       test: ["CMD-SHELL", "[ -n \"$$NOT_NEEDED\" ] && [ -z \"$$BACKUP\" ] || curl -fsS http://localhost:8080/health"]

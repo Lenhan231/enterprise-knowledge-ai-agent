@@ -16,7 +16,7 @@ from core.agents.report.grounding import UNAVAILABLE, UNAVAILABLE_VI, VERIFICATI
 from core.agents.report.sources import ReportClarificationRequired, authorize_sources, collect_sources, serialize_context
 from core.agents.report.templates import default_report_template, parse_report_template, render_report_template, section_capability
 from core.prompts.report import REPORT_SECTION_PROMPT, REPORT_REPAIR_PROMPT
-from core.agents.runtime import deadline, remaining, run_sync, time_scale
+from core.agents.runtime import deadline, remaining, run_sync
 from core.agents.report.planning import adaptive_report_type, inventory_request
 from core.agents.report.calendar_scope import FINANCIAL_OVERVIEW, has_sales_period
 from core.agents.sql.metric_ontology import resolve_metric_names
@@ -157,7 +157,7 @@ class ReportAgent:
                 prompt = self._prompt(request.question, heading, headers, supplied)
                 for _ in range(2):
                     try:
-                        raw = await asyncio.wait_for(self._generate(prompt), timeout=90 * time_scale.get())
+                        raw = await asyncio.wait_for(self._generate(prompt), timeout=90)
                     except Exception:
                         provider_failed = True
                         issues[heading] = "provider_unavailable"

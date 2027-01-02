@@ -3,6 +3,7 @@ import json
 import re
 from datetime import date
 
+from core.agents.language import is_vietnamese
 from core.agents.runtime import CodexCLIProvider, generate, generate_with_local_codex
 from core.models.agent_plan import AgentPlan
 from core.prompts.agents import PLANNING_PROMPT, PLANNING_REPAIR_PROMPT
@@ -11,7 +12,9 @@ from core.prompts.agents import PLANNING_PROMPT, PLANNING_REPAIR_PROMPT
 async def plan_request(request, provider, *, history=(), previous=None, report_headings=None, sql_schema=None,
                        selected_tools=None):
     from core.agents.decision_support.intent_classifier import IntentClassifier, is_product_profit_recommendation
-    intent = IntentClassifier.fallback(request.question)
+    from core.agents.sql.compiler_dispatch import without_chart_words
+    small_model = not getattr(provider, 'has_keys', True)  # the open-weight model of a setup without a key
+    intent = IntentClassifier.fallback(without_chart_words(request.question) if small_model else request.question)
     if not history and previous is None and report_headings is None:
         unresolved_reference = bool(re.search(
             r'\b(that|the other one|this one|those|them)\b|cái đó|cái còn lại|cái kia',
@@ -22,6 +25,14 @@ async def plan_request(request, provider, *, history=(), previous=None, report_h
                 and not unresolved_reference):
             return AgentPlan(objective=request.question, fallback=True, tasks=[{
                 'id': 'fallback', 'agent': 'sql', 'question': request.question}])
+        # That model plans these for many minutes and then fails, so name the tab that can do them.
+        tab = ('Dashboard' if intent.intent == 'dashboard' else 'Reports' if re.search(
+            r'(?:viết|lập|tạo) báo cáo|(?:write|draft|generate|prepare|create) a report', request.question, re.I) else '')
+        if small_model and tab:
+            return AgentPlan(objective=request.question, clarification=(
+                f'Chưa có khoá Groq nên ô chat không làm được việc này. Bạn mở tab {tab} ở thanh bên và gửi câu này ở đó nhé.'
+                if is_vietnamese(request.question) else
+                f'The chat cannot do this without a Groq key. Please open the {tab} tab in the sidebar and send it there.'))
     from core.agents.sql.text_to_sql import APPROVED_COLUMNS
     latest_turn = history[-1] if history else {}
     latest_metrics = next((turn.get('metrics') for turn in reversed(history) if turn.get('metrics')), '')

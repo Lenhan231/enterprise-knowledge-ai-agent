@@ -345,7 +345,7 @@ class SQLAnalyticsAgent(BaseAgent):
             # Measured: valid SQL for 0 of 6 questions on two machines, after 5 to 13 minutes each.
             answer = ('Mô hình nhỏ trên máy chủ đang trả lời, và nó chưa viết được truy vấn cho câu này. Bạn có thể hỏi: '
                       '"Doanh thu tháng 10/2026", "Doanh thu theo tháng năm 2026" hoặc "So sánh doanh thu tháng 9 và tháng 10 năm 2026".'
-                      if is_vietnamese(question) else
+                      if is_vietnamese(original_question or question) else  # the plan may have translated it
                       'The small model on this server is answering, and it cannot write the query for this question. You can ask: '
                       '"Doanh thu tháng 10/2026", "Doanh thu theo tháng năm 2026" or "So sánh doanh thu tháng 9 và tháng 10 năm 2026".')
             result = self._generation_error(MetricDefinitionError(answer, code='small_model'))

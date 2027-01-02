@@ -21,7 +21,8 @@ async def plan_request(request, provider, *, history=(), previous=None, report_h
             request.question, re.I,
         ))
         if (not selected_tools or 'knowledge' not in selected_tools) and (
-                intent.intent == 'analytics' and intent.needs_sql and not intent.needs_knowledge
+                (intent.intent == 'analytics' and intent.needs_sql and not intent.needs_knowledge
+                 or small_model and re.search(r'bán chạy|best[- ]?sell', request.question, re.I))
                 and not unresolved_reference):
             return AgentPlan(objective=request.question, fallback=True, tasks=[{
                 'id': 'fallback', 'agent': 'sql', 'question': request.question}])

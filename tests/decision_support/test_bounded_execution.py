@@ -187,6 +187,18 @@ class BoundedExecutionTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.answer, mode)
         self.assertFalse(llm.prompts)
 
+    async def test_the_small_model_says_at_once_that_it_cannot_write_the_query(self):
+        from types import SimpleNamespace
+        from core.agents.sql.agent import SQLAnalyticsAgent
+        for question in ('5 sản phẩm bán chạy nhất năm 2026 là gì?', 'Khu vực nào có doanh thu cao nhất năm 2026?'):
+            with self.subTest(question=question), patch.dict('os.environ', {'LOCAL_LLM_MODEL': 'unsloth/Qwen3.5-2B-GGUF:Q4_K_M'}):
+                llm, knowledge = FakeProvider([]), FakeAgent(None)
+                llm.small = True
+                sql = SQLAnalyticsAgent(SimpleNamespace(), llm=llm, inventory_only=False)
+                result = await AgentRouter(None, knowledge, sql, llm=llm).run(AgentRequest(question=question, identity=IDENTITY))
+                self.assertTrue(result.answer.startswith('Mô hình nhỏ trên máy chủ'), result.answer)
+                self.assertFalse(llm.prompts or knowledge.requests)  # no second plan, no search in documents
+
     async def test_new_plan_after_failure_can_recover_but_never_repeat_unchanged(self):
         initial = [task('s', 'sql', 'Unsupported ranking')]
         revised = [task('s2', 'sql', 'Supported product count')]

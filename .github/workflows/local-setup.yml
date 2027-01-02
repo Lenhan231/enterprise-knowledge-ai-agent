@@ -24,11 +24,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-latest, part: switch}
-          - {os: ubuntu-24.04-arm, part: switch}
+          - {os: ubuntu-latest, part: read1}
+          - {os: ubuntu-24.04-arm, part: read1}
+          - {os: ubuntu-latest, part: read2}
+          - {os: ubuntu-24.04-arm, part: read2}
+          - {os: ubuntu-latest, part: draw}
+          - {os: ubuntu-24.04-arm, part: draw}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
-    env: {GROQ_API_KEY: "${{ matrix.part == 'switch' && 'gsk_this_key_does_not_work' || '' }}", LOCAL_LLM_URL: "http://llm:8080/v1"}
+    env: {GROQ_API_KEY: "${{ matrix.part == 'switch' && 'gsk_this_key_does_not_work' || '' }}", NOTHING_SET: '1'}
     steps:
       - uses: actions/checkout@v7
       - name: Free disk space on the runner
@@ -44,7 +48,7 @@ jobs:
           if [ "${{ matrix.part }}" = switch ]; then sed -i 's/--sleep-idle-seconds 600/--sleep-idle-seconds 90/' docker-compose.yml; grep -c 'idle-seconds 90' docker-compose.yml; fi
           docker compose up -d --wait --wait-timeout 1800
       - name: Sign in, upload and search through the web page
-        run: "if [ ${{ matrix.part }} = switch ]; then python3 docker/trial_switch.py; else python3 docker/trial_agents.py ${{ matrix.part }}; fi"
+        run: "if [ ${{ matrix.part }} = switch ]; then python3 docker/trial_switch.py; else python3 docker/trial_charts.py ${{ matrix.part }}; fi"
       - name: Show what went wrong
         if: failure()
         run: docker compose ps -a; docker compose logs --no-color --tail=80
@@ -54,3 +58,13 @@ jobs:
           free -h; docker stats --no-stream
           docker compose logs --no-color llm | grep -E "eval time|error|exceed|truncat" | tail -200
           docker compose logs --no-color backend-api | grep -v 'GET /health' | tail -700
+
+  eyes:
+    strategy:
+      fail-fast: false
+      matrix: {model: [paddle, qwen], os: [ubuntu-latest, ubuntu-24.04-arm]}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 docker/trial_vision.py ${{ matrix.model }}

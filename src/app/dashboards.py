@@ -12,6 +12,7 @@ from app.security import require_permission, _require_same_origin
 from core.agents.decision_support.conversation_context import ConversationStore
 from core.agents.dashboard.agent import DashboardDocumentAgent
 from core.agents.language import is_vietnamese
+from core.agents.runtime import time_scale
 from core.agents.dashboard.models import BuildRequest, DashboardEdit, DashboardDocument, RefreshRequest, PendingDashboard, ClarificationTurn
 from core.agents.dashboard.render import CSP, render_dashboard
 from core.agents.dashboard.presentation import presentation_clarification, presentation_choice, presentation_only, set_representation, reconcile
@@ -66,7 +67,7 @@ async def build(request, user, *, description=None, scope='', document=None, cla
     identity = _agent_request(user, description or document.description)
     vi = is_vietnamese(identity.question)
     try:
-        async with asyncio.timeout(190):
+        async with asyncio.timeout(190 * time_scale.get()):
             async with _build_slots:
                 if description is not None:
                     return await agent.build(identity, description, scope, clarifications=clarifications,

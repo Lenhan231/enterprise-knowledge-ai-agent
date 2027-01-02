@@ -250,6 +250,13 @@ def _monthly_metric(label: str) -> str:
     return {"doanh thu": "revenue", "giá vốn": "cogs", "lợi nhuận gộp": "gross_profit"}.get(label, "order_count")
 
 
+def without_chart_words(question: str) -> str:
+    """"Vẽ biểu đồ doanh thu theo tháng năm 2026, biểu đồ đường" -> "doanh thu theo tháng năm 2026"."""
+    chart = r"biểu đồ(?: (?:đường|cột))?"
+    text = re.sub(rf"^\s*(?:(?:vẽ|tạo|làm) )?{chart}(?: về| cho| của)? ", "", question, flags=re.I)
+    return re.sub(rf"[\s,]+(?:(?:bằng|dạng|dưới dạng|theo dạng) )?{chart}[\s.!?]*$", "", text, flags=re.I)
+
+
 def _months_of_year_match(question: str) -> FixedQueryMatch | None:
     """"Doanh thu theo tháng năm 2026": one known metric for each month of one named year and nothing else."""
     text = " ".join(question.casefold().strip(" ?!.").split())

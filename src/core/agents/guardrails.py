@@ -103,6 +103,10 @@ def policy() -> str:
     return search_settings.guardrail_policy() or POLICY
 
 
+def _only_local() -> bool:
+    return bool(os.getenv("LOCAL_LLM_URL")) and search_settings.local_model() == "always"
+
+
 def _classify(question: str, text: str | None = None) -> str:
     from core.llm import key_store
     from core.llm.groq_provider import GroqProvider
@@ -110,7 +114,7 @@ def _classify(question: str, text: str | None = None) -> str:
     rules = (text or policy()).rstrip() + "\n" + REPLY_FORMAT
     seconds = CHECK_SECONDS * time_scale.get()
     end = time.monotonic() + seconds
-    has_keys = bool(key_store.server_keys() or key_store.web_keys())
+    has_keys = bool(key_store.server_keys() or key_store.web_keys()) and not _only_local()
     for at, name in enumerate((os.getenv("GUARDRAIL_GROQ_MODEL") or MODELS[0], MODELS[1]) if has_keys else ()):
         # The first may use 60% of the time. This runs in its own copied context, so the answer's deadline is untouched.
         deadline.set(end if at else end - seconds * 0.4)
@@ -167,9 +171,9 @@ async def check_question(question: str) -> str | None:
 
 
 def models() -> tuple[str, str]:
-    """(moderation model, its backup). Without a provider key the local model, and nothing behind it."""
+    """(moderation model, its backup). The local model without a provider key or when it answers everything."""
     from core.llm import key_store
-    if key_store.server_keys() or key_store.web_keys():
+    if (key_store.server_keys() or key_store.web_keys()) and not _only_local():
         return os.getenv("GUARDRAIL_GROQ_MODEL") or MODELS[0], MODELS[1]
     return (os.getenv("LOCAL_LLM_MODEL") or "local model") if os.getenv("LOCAL_LLM_URL") else "", ""
 

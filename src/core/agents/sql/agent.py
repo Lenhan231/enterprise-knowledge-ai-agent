@@ -16,6 +16,7 @@ from sqlglot import exp, parse_one
 
 from core.agents.base import BaseAgent
 from core.agents.decision_support.intent_classifier import select_jev_schema_tables
+from core.agents.language import is_vietnamese
 from core.agents.sql.compiler_dispatch import (
     CompilationSelection,
     _completed_months_revenue_plan,
@@ -328,8 +329,8 @@ class SQLAnalyticsAgent(BaseAgent):
                                       available_tables=present_tables)
             return result
         try:
-            # The small open-weight model rarely writes valid dashboard SQL, so without a key a fixed query comes first.
-            small_model = not getattr(self._provider(), 'has_keys', True)
+            # The small open-weight model rarely writes valid SQL, so a fixed query comes first, also for a dashboard.
+            small_model = getattr(self._provider(), 'small', False) is True
             fixed_selection = compile_fixed_query(
                 match_fixed_query(without_chart_words(question) if small_model else question,
                                   original_question=without_chart_words(original_question) if small_model else original_question,
@@ -340,6 +341,16 @@ class SQLAnalyticsAgent(BaseAgent):
             return self._generation_error(error)
         known_plan = fixed_selection.plan
         direct = fixed_selection.direct_contract
+        if small_model and known_plan is None and direct is None and '2B' in os.getenv('LOCAL_LLM_MODEL', ''):
+            # Measured: valid SQL for 0 of 6 questions on two machines, after 5 to 13 minutes each.
+            answer = ('Mô hình nhỏ trên máy chủ đang trả lời, và nó chưa viết được truy vấn cho câu này. Bạn có thể hỏi: '
+                      '"Doanh thu tháng 10/2026", "Doanh thu theo tháng năm 2026" hoặc "So sánh doanh thu tháng 9 và tháng 10 năm 2026".'
+                      if is_vietnamese(question) else
+                      'The small model on this server is answering, and it cannot write the query for this question. You can ask: '
+                      '"Doanh thu tháng 10/2026", "Doanh thu theo tháng năm 2026" or "So sánh doanh thu tháng 9 và tháng 10 năm 2026".')
+            result = self._generation_error(MetricDefinitionError(answer, code='small_model'))
+            result.update(answer=answer, limitations=[])
+            return result
         promotion_metric = fixed_selection.promotion_metric
         metric_names = set(fixed_selection.metric_names)
         explicit_order_item_formula = fixed_selection.explicit_order_item_formula

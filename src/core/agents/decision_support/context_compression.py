@@ -15,6 +15,7 @@ import threading
 import time
 
 from core.agents.runtime import deadline, time_scale
+from core.database import search_settings
 from core.database.search_settings import CHARS_PER_TOKEN
 
 logger = logging.getLogger(__name__)
@@ -86,7 +87,7 @@ def _shorten(answer: str) -> str:
         return answer
     try:
         # The small local model would keep the next question waiting, so it is not used for this.
-        if key_store.server_keys() or key_store.web_keys():
+        if (key_store.server_keys() or key_store.web_keys()) and search_settings.local_model() != "always":
             with _lock:
                 if _provider is None:
                     _provider = GroqProvider(model=MODEL, backup=False)

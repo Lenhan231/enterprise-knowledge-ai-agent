@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from urllib.parse import quote, urlsplit
+from urllib.request import urlopen
 from dotenv import load_dotenv
 
 from core.database.document_repository import DocumentRepository
@@ -2143,6 +2144,33 @@ def write_answer_model(body: dict, user: dict = Depends(_require_admin)):
         return {"model": search_settings.save_answer_model(body.get("model", ""))}
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
+
+
+def _local_model_state() -> dict:
+    from core.llm import key_store
+    url, running = os.getenv("LOCAL_LLM_URL", ""), False
+    if url:
+        try:  # /health does not wake a model that left the memory because nobody asked
+            with urlopen(url.rstrip("/").removesuffix("/v1") + "/health", timeout=2) as response:
+                running = response.status == 200
+        except OSError:
+            pass
+    return {"installed": bool(url), "running": running, "model": os.getenv("LOCAL_LLM_MODEL", ""),
+            "mode": search_settings.local_model(), "has_keys": bool(key_store.server_keys() or key_store.web_keys())}
+
+
+@app.get("/api/admin/local-model")
+def read_local_model(user: dict = Depends(_require_admin)):
+    return _local_model_state()
+
+
+@app.put("/api/admin/local-model")
+def write_local_model(body: dict, user: dict = Depends(_require_admin)):
+    try:
+        search_settings.save_local_model(body.get("mode"))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return _local_model_state()
 
 
 @app.get("/api/admin/groq-keys")

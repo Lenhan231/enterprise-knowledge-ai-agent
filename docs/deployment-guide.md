@@ -111,7 +111,7 @@ API. Internal HTTP calls have finite timeouts; parsing can take up to 600 second
 For optional local Nginx ingress run
 `docker compose --profile proxy up -d --wait --wait-timeout 1800` and use
 `http://127.0.0.1:8080`. It forwards backend requests to `backend-api`,
-allows 51 MiB request bodies and uses 660-second upstream timeouts for uploads.
+allows 51 MiB request bodies and uses 1600-second upstream timeouts for uploads and for the slow model of a setup without a key.
 Configure HTTPS termination at the deployment edge before public use and set
 `AUTH_COOKIE_SECURE=true`. Loopback ports require a host proxy/tunnel; do not
 point a public Vercel deployment directly at localhost.

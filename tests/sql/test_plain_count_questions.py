@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 from core.agents.sql.agent import SQLAnalyticsAgent
-from core.agents.sql.compiler_dispatch import CompilerKind, match_fixed_query
+from core.agents.sql.compiler_dispatch import CompilerKind, match_fixed_query, without_chart_words
 from core.agents.sql.intent_resolution import interpret_query_intent
 from core.agents.sql.query_intent import PendingClarification, QueryIntent
 from core.agents.sql.text_to_sql import APPROVED_COLUMNS
@@ -143,3 +143,12 @@ def test_each_month_of_a_named_year_is_compiled(question, metric):
 ])
 def test_other_monthly_requests_are_left_to_the_model(question):
     assert match_fixed_query(question).compiler != CompilerKind.MONTHS_OF_YEAR
+
+
+@pytest.mark.parametrize("question, rest", [
+    ("Vẽ biểu đồ doanh thu theo tháng năm 2026", "doanh thu theo tháng năm 2026"),
+    ("Doanh thu theo tháng năm 2026, dạng biểu đồ đường.", "Doanh thu theo tháng năm 2026"),
+    ("doanh thu tháng 5/2026", "doanh thu tháng 5/2026"),
+])
+def test_chart_words_are_separated_from_the_data_request(question, rest):
+    assert without_chart_words(question) == rest

@@ -212,7 +212,9 @@ async def agent_chat(
         if not backed_up and on_backup() and (result is None or not result.metadata.get("ok", True)):
             logger.warning("Groq cannot answer; the open-weight model takes over")
             time_scale.set(max(TIME_SCALE, BACKUP_TIME_SCALE))
-            result = await ask()
+            # The check of this question may have met the same problem and let it through.
+            category = await guardrails.check_question(payload.question)
+            result = _blocked_result(category, payload.question) if category else await ask()
         agent_name = result.agent
         report_status = result.metadata.get("status")
         status = "failed" if report_status in {"partial", "failed", "clarification_required"} or not result.metadata.get("ok", True) else "completed"

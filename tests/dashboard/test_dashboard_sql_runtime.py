@@ -40,6 +40,21 @@ class DashboardSQLRuntimeTest(unittest.IsolatedAsyncioTestCase):
         self.assertIs(provider, main.llm)
         self.assertEqual(2, provider.generate.call_count)
 
+    async def test_without_a_key_a_known_monthly_chart_needs_no_model(self):
+        from core.agents.dashboard.agent import DashboardDocumentAgent
+        rows = [{'month': f'2026-{month:02}-01', 'revenue': month * 10} for month in range(1, 13)]
+        for question, kind in (('Doanh thu theo tháng năm 2026, biểu đồ đường', 'line'),
+                               ('Vẽ biểu đồ cột doanh thu theo tháng năm 2026', 'bar')):
+            with self.subTest(question=question):
+                provider = SimpleNamespace(has_keys=False, generate=Mock(side_effect=AssertionError('model not needed')))
+                main = SQLAnalyticsAgent(SimpleNamespace(execute_approved_query=AsyncMock(return_value=rows)),
+                                         llm=provider, inventory_only=False)
+                request = AgentRequest(question=question, identity=VerifiedIdentity(subject='test', permissions={'analytics:read'}))
+                result = await DashboardDocumentAgent(main).build(request, question)
+                self.assertEqual('complete', result.status)
+                self.assertEqual((kind, 'month', ['revenue']),
+                                 (result.tiles[0].kind, result.tiles[0].dimension, result.tiles[0].measures))
+
     async def test_unverified_metric_results_cannot_be_displayed_on_refresh(self):
         agent = DashboardSQLAgent(SimpleNamespace(), llm=SimpleNamespace(), inventory_only=False)
         request = AgentRequest(question='Revenue', identity=VerifiedIdentity(subject='test', permissions={'analytics:read'}),

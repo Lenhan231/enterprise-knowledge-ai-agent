@@ -3,7 +3,7 @@ import asyncio
 import logging
 import time
 
-from core.agents.runtime import deadline
+from core.agents.runtime import deadline, time_scale
 from core.agents.sql.metric_validation import inventory_time_scope
 from core.agents.dashboard.models import BuildRequest, DashboardDocument, QueryResult, QuerySpec, TileSpec, now, MAX_DATASETS, MAX_CONCURRENT_QUERIES
 from core.agents.dashboard.presentation import automatic_tiles, automatic_chart_tiles, summary_tiles, bind_fields, reconcile, presentation_choice, set_representation
@@ -97,9 +97,10 @@ class DashboardDocumentAgent:
             clarifications=clarifications,
             queries=[QuerySpec(id='q0', question=body.description)],
             tiles=[TileSpec(id='data', title='Source data', kind='table', query_id='q0', span=2)])
-        token = deadline.set(time.monotonic() + 180)
+        seconds = 180 * time_scale.get()
+        token = deadline.set(time.monotonic() + seconds)
         try:
-            async with asyncio.timeout(180):
+            async with asyncio.timeout(seconds):
                 await self.execute(request, document, allow_multiple=True)
                 document.tiles = []
                 presentation_question = body.description
@@ -144,9 +145,10 @@ class DashboardDocumentAgent:
 
     async def refresh(self, request, document):
         SQLAnalyticsAgent._authorize(request)
-        token = deadline.set(time.monotonic() + 180)
+        seconds = 180 * time_scale.get()
+        token = deadline.set(time.monotonic() + seconds)
         try:
-            async with asyncio.timeout(180):
+            async with asyncio.timeout(seconds):
                 # Saved questions exclude shared scope, so edits need no model rewrite.
                 await self.execute(request, document)
                 return reconcile(document)

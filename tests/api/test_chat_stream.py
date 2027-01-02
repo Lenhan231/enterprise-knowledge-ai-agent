@@ -74,6 +74,19 @@ class ChatStreamTest(unittest.TestCase):
                 self.assertEqual(events[-1][1]["answer"], "from the open-weight model")
                 self.assertEqual(scales, [1.0, 8.0])
 
+    def test_the_open_weight_model_checks_a_question_that_was_let_through_when_groq_went_out(self):
+        asked = []
+
+        async def run_mode(request, mode):
+            asked.append(mode)
+            raise RuntimeError("limit")
+
+        with patch("app.agents.on_backup", side_effect=lambda: bool(asked)), \
+                patch("app.agents.guardrails.check_question", new=AsyncMock(side_effect=[None, "harmful"])):
+            events = _stream(Mock(run_mode=run_mode))
+        self.assertEqual(events[-1][1]["agent"], "guardrail")
+        self.assertEqual(len(asked), 1)
+
     def test_stages_from_worker_threads_arrive_before_the_verified_answer(self):
         def rerank():
             with measure("reranking"):

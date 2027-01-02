@@ -22,6 +22,7 @@ from core.agents.sql.compiler_dispatch import (
     compile_fixed_query,
     compile_inventory_mapping as _compile_inventory_mapping,
     match_fixed_query,
+    without_chart_words,
 )
 from core.agents.sql.commerce_decision_support import (
     COMMERCE_QUERY_TABLES, COMMERCE_UNAVAILABLE_DIMENSIONS,
@@ -327,9 +328,13 @@ class SQLAnalyticsAgent(BaseAgent):
                                       available_tables=present_tables)
             return result
         try:
+            # The small open-weight model rarely writes valid dashboard SQL, so without a key a fixed query comes first.
+            small_model = not getattr(self._provider(), 'has_keys', True)
             fixed_selection = compile_fixed_query(
-                match_fixed_query(question, original_question=original_question, context=context),
-                dashboard_build=dashboard_build,
+                match_fixed_query(without_chart_words(question) if small_model else question,
+                                  original_question=without_chart_words(original_question) if small_model else original_question,
+                                  context=context),
+                dashboard_build=dashboard_build and not small_model,
             )
         except MetricDefinitionError as error:
             return self._generation_error(error)
@@ -816,7 +821,7 @@ class SQLAnalyticsAgent(BaseAgent):
                         }}
                     if interpretation:
                         validate_mapped_sql(plan,interpretation,question=interpretation.date_question() if resolved_latest else question)
-                    if dashboard_build:
+                    if dashboard_build and known_plan is None:
                         from core.agents.dashboard.requirements import validate_outputs
                         output_manifest = mapped_outputs if interpretation and interpretation.domain == 'inventory' else parse_json_response(raw).get('outputs')
                         dashboard_outputs = validate_outputs(output_manifest,

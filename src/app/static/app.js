@@ -4598,7 +4598,8 @@ function validateUploadFile(file, invoiceMode = false) {
 
 function updateQuickPdfButton() {
   const file = $("#upload-file").files[0];
-  $("#quick-pdf-button").hidden = !hasPermission(currentUser, "classify_documents") || !/\.pdf$/i.test(file?.name || "");
+  // Its chunks never reach chat, so administrators only get Upload.
+  $("#quick-pdf-button").hidden = currentUser?.role === "admin" || !hasPermission(currentUser, "classify_documents") || !/\.pdf$/i.test(file?.name || "");
 }
 
 $("#invoice-upload-form").addEventListener("submit", async (event) => {

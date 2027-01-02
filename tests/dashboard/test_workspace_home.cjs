@@ -172,3 +172,11 @@ test('route menu shows a disabled Sales item that clicks and arrow keys skip',()
   menu.fire('click',{target:items.find(i=>i.dataset.value==='sql'),stopPropagation(){}});
   assert.equal(select.value,'sql','an enabled Sales item can be chosen (admin)');
 });
+test('administrators never get the quick PDF button; an uploader gets it for a PDF',()=>{
+  const env=workspace(),grab=name=>source.slice(source.indexOf(`function ${name}(`),source.indexOf('\n}\n',source.indexOf(`function ${name}(`))+2);
+  vm.runInContext(grab('hasPermission')+grab('updateQuickPdfButton'),env.context);
+  for(const [role,name,hidden] of [['admin','a.pdf',true],['document_uploader','a.pdf',false],['document_uploader','a.docx',true]]){
+    env.context.currentUser={role,permissions:['upload_documents','classify_documents']};env.node('upload-file').files=[{name}];
+    env.context.updateQuickPdfButton();assert.equal(env.node('quick-pdf-button').hidden,hidden,role+name);
+  }
+});

@@ -24,12 +24,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-latest, part: backup}
-          - {os: ubuntu-24.04-arm, part: backup}
-          - {os: ubuntu-latest, part: fixed}
+          - {os: ubuntu-latest, part: switch}
+          - {os: ubuntu-24.04-arm, part: switch}
+          - {os: ubuntu-latest, part: sql}
+          - {os: ubuntu-latest, part: build}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
-    env: {GROQ_API_KEY: "${{ matrix.part == 'backup' && 'gsk_this_key_does_not_work' || '' }}", LOCAL_LLM_URL: "http://llm:8080/v1"}
+    env: {GROQ_API_KEY: "${{ matrix.part == 'switch' && 'gsk_this_key_does_not_work' || '' }}", LOCAL_LLM_URL: "http://llm:8080/v1"}
     steps:
       - uses: actions/checkout@v7
       - name: Free disk space on the runner
@@ -37,14 +38,15 @@ jobs:
       - name: docker compose up
         run: |
           test ! -e .env
-          if [ "${{ matrix.part }}" = backup ]; then sed -i 's/^AGENT_TIME_SCALE=8/AGENT_TIME_SCALE=1/' docker/local.env; fi
+          if [ "${{ matrix.part }}" = switch ]; then sed -i 's/^AGENT_TIME_SCALE=8/AGENT_TIME_SCALE=1/' docker/local.env; fi
           # Arm: the key in .env, as on a server. Intel: the key in the shell, as in the README.
-          if [ "${{ matrix.part }}" = backup ] && [ "$(uname -m)" = aarch64 ]; then
+          if [ "${{ matrix.part }}" = switch ] && [ "$(uname -m)" = aarch64 ]; then
             printf 'GROQ_API_KEY=%s\nLOCAL_LLM_URL=%s\n' "$GROQ_API_KEY" "$LOCAL_LLM_URL" > .env; unset GROQ_API_KEY LOCAL_LLM_URL
           fi
+          if [ "${{ matrix.part }}" = switch ]; then sed -i 's/--sleep-idle-seconds 600/--sleep-idle-seconds 90/' docker-compose.yml; grep -c 'idle-seconds 90' docker-compose.yml; fi
           docker compose up -d --wait --wait-timeout 1800
       - name: Sign in, upload and search through the web page
-        run: "[ ${{ matrix.part }} = fixed ] && python3 docker/trial_agents.py fixed || python3 docker/trial_backup.py"
+        run: "if [ ${{ matrix.part }} = switch ]; then python3 docker/trial_switch.py; else python3 docker/trial_agents.py ${{ matrix.part }}; fi"
       - name: Show what went wrong
         if: failure()
         run: docker compose ps -a; docker compose logs --no-color --tail=80

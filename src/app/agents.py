@@ -331,9 +331,11 @@ async def agent_chat_stream(
             yield ": stream open\n\n"  # flushes headers so the browser knows streaming works
             while True:
                 try:
-                    item = await asyncio.wait_for(queue.get(), 15)
+                    item = await asyncio.wait_for(queue.get(), 0.5)
                 except TimeoutError:
-                    yield ": still working\n\n"  # a slow reranker is silent for minutes; proxies and the page give up on silence
+                    # Vercel can hold an event back until the next write, and a step then seems to take 0.0 s on the
+                    # page. Proxies and the page also give up on silence, and a slow reranker is silent for minutes.
+                    yield ": still working\n\n"
                     continue
                 if item is None:
                     break

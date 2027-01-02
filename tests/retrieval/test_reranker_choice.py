@@ -112,3 +112,26 @@ def test_a_slow_answer_sends_a_sign_of_life(monkeypatch):
 
     parts = asyncio.run(read())
     assert ": still working\n\n" in parts and parts[-1].startswith("event: result")
+
+
+def test_a_batch_per_core_gives_the_scores_of_one_batch_after_another(tmp_path, monkeypatch):
+    torch = pytest.importorskip("torch")
+    from sentence_transformers import CrossEncoder
+    from transformers import BertConfig, BertForSequenceClassification, BertTokenizerFast
+    words = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", *"abcdefgh"]
+    (tmp_path / "vocab.txt").write_text("\n".join(words))
+    BertTokenizerFast(str(tmp_path / "vocab.txt")).save_pretrained(tmp_path / "model")
+    torch.manual_seed(0)
+    BertForSequenceClassification(BertConfig(
+        vocab_size=len(words), hidden_size=16, num_hidden_layers=1, num_attention_heads=2, intermediate_size=16,
+        num_labels=1)).save_pretrained(tmp_path / "model")
+    encoder = CrossEncoder(str(tmp_path / "model"), max_length=32, device="cpu")
+    threads = torch.get_num_threads()
+    try:
+        for cores, count in (("3", 11), ("3", 1), ("1", 5)):
+            monkeypatch.setenv("OMP_NUM_THREADS", cores)
+            pairs = [("a b", " ".join("abcdefgh"[(n * k) % 8] for k in range(1, n + 2))) for n in range(count)]
+            expected = encoder.predict(pairs, batch_size=4, show_progress_bar=False, activation_fn=torch.nn.Identity())
+            assert reranker.predict(encoder, pairs) == pytest.approx(list(map(float, expected)), abs=1e-5)
+    finally:
+        torch.set_num_threads(threads)

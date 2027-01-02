@@ -22,6 +22,10 @@ def _events(body: str) -> list[tuple[str, dict]]:
 
 
 def _stream(runtime, payload=None) -> list[tuple[str, dict]]:
+    return _events(_body(runtime, payload))
+
+
+def _body(runtime, payload=None) -> str:
     async def collect():
         with patch("app.agents._get_runtime", new=AsyncMock(return_value=runtime)), \
                 patch("app.agents._record_agent_run"):
@@ -30,7 +34,7 @@ def _stream(runtime, payload=None) -> list[tuple[str, dict]]:
                 user={"role": "admin", "sub": "test"})
             assert response.headers["content-type"].startswith("text/event-stream")
             return "".join([chunk async for chunk in response.body_iterator])
-    return _events(asyncio.run(collect()))
+    return asyncio.run(collect())
 
 
 class ChatStreamTest(unittest.TestCase):
@@ -75,6 +79,16 @@ class ChatStreamTest(unittest.TestCase):
         self.assertEqual(kind, "result")
         self.assertEqual(result["answer"], "Answer [S1]")
         self.assertIn("latency", result["metadata"])
+
+    def test_a_quiet_step_is_followed_by_a_write_so_a_proxy_passes_its_start_on(self):
+        async def run_mode(request, mode):
+            with measure("reranking"):
+                await asyncio.sleep(0.8)
+            return AgentResult(answer="ok", agent=mode)
+
+        body = _body(Mock(run_mode=run_mode))
+        started, completed = (body.index(json.dumps({"stage": "reranking", "state": state})) for state in ("started", "completed"))
+        self.assertIn(": still working", body[started:completed])
 
     def test_failure_is_sent_as_an_error_event_without_an_answer(self):
         runtime = Mock()

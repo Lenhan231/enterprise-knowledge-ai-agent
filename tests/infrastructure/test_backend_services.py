@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 import unittest
+from types import SimpleNamespace
 import json
 import io
 from pathlib import Path
@@ -369,7 +370,8 @@ class InternalRuntimeTest(unittest.TestCase):
         import numpy as np
         from core.retrieval.reranker import MODEL_ID
         from core.services.runtime import app
-        app.state.encoder = type("Encoder", (), {"predict": lambda self, pairs, **_: np.array([0.5] * len(pairs))})()
+        app.state.encoder = type("Encoder", (), {
+            "device": SimpleNamespace(type="cuda"), "predict": lambda self, pairs, **_: np.array([0.5] * len(pairs))})()
         with patch.dict(os.environ, {"SERVICE_KIND": "reranker"}):
             response = self.client.post("/rerank", headers=self.headers, json={"query": "q", "texts": ["a", "b"]})
         self.assertEqual(response.json()["scores"], [0.5, 0.5])

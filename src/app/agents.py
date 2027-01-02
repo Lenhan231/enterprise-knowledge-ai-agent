@@ -113,6 +113,14 @@ def _blocked_result(category: str, question: str):
                        metadata={"ok": True, "status": "complete", "guardrail": category})
 
 
+def _small_talk_result(question: str):
+    from core.agents import small_talk
+    from core.models.agents import AgentResult
+
+    answer = small_talk.reply(question)
+    return answer and AgentResult(answer=answer, agent="knowledge", metadata={"ok": True, "status": "complete"})
+
+
 def _agent_request(user: dict, question: str, **values):
     from core.models.agents import AgentRequest, VerifiedIdentity
 
@@ -182,6 +190,9 @@ async def agent_chat(
     backed_up = on_backup()
     scale_token = time_scale.set(max(TIME_SCALE, BACKUP_TIME_SCALE) if backed_up else TIME_SCALE)
     try:
+        if result := await asyncio.to_thread(_small_talk_result, payload.question):
+            agent_name, status, error_type = result.agent, "completed", None
+            return result
         if category := await guardrails.check_question(payload.question):
             status, error_type = "completed", None
             result = _blocked_result(category, payload.question)
@@ -212,9 +223,11 @@ async def agent_chat(
         if not backed_up and on_backup() and (result is None or not result.metadata.get("ok", True)):
             logger.warning("Groq cannot answer; the open-weight model takes over")
             time_scale.set(max(TIME_SCALE, BACKUP_TIME_SCALE))
-            # The check of this question may have met the same problem and let it through.
-            category = await guardrails.check_question(payload.question)
-            result = _blocked_result(category, payload.question) if category else await ask()
+            result = await asyncio.to_thread(_small_talk_result, payload.question)
+            if result is None:
+                # The check of this question may have met the same problem and let it through.
+                category = await guardrails.check_question(payload.question)
+                result = _blocked_result(category, payload.question) if category else await ask()
         agent_name = result.agent
         report_status = result.metadata.get("status")
         status = "failed" if report_status in {"partial", "failed", "clarification_required"} or not result.metadata.get("ok", True) else "completed"

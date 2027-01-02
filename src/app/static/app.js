@@ -2321,7 +2321,7 @@ function showTrial() {
       check: trial.result.evidence.length ? "passed" : "no source",
       done: blocked ? "refused" : `${formatNumber(trial.result.evidence.length)} ${trial.result.evidence.length === 1 ? "source" : "sources"}`,
     }[node.dataset.node];
-    node.querySelector("span").textContent = [done, time].filter(Boolean).join("\n") || (step.state === "now" ? "working…" : "done");
+    node.querySelector("span").textContent = [done || (step.state === "again" && "runs again"), time].filter(Boolean).join("\n") || (step.state === "now" ? "working…" : "done");
   });
   document.querySelectorAll(".pipeline-wires g").forEach((wire) => {
     const from = trial?.steps[wire.dataset.from]?.state, to = trial?.steps[wire.dataset.to]?.state;
@@ -2338,6 +2338,9 @@ function trialStep(name, state) {
   if (state === "started") {
     // Whatever comes before the step that has just begun is over.
     Object.values(steps).forEach((step) => { if (step.state === "now") step.state = "ran"; });
+    // A second round (another search, or an answer that turned out to need documents) takes the ticks off the later steps.
+    const order = TRIAL_STEPS.map(([step]) => step);
+    order.slice(order.indexOf(name) + 1).forEach((later) => { if (steps[later]) steps[later].state = "again"; });
     if (name === "model") steps.rules ||= { state: "ran" };
     steps[name] = { state: "now", ms: steps[name]?.ms || 0, since: now };
   } else if (steps[name]?.state === "now") {
@@ -2351,10 +2354,10 @@ function showTrialAnswer() {
   const timed = TRIAL_STEPS.filter(([name]) => steps[name]?.ms);
   const total = timed.reduce((sum, [name]) => sum + steps[name].ms, 0);
   const sources = result.evidence.map((item) => `<li><b>${escapeHtml(item.citation_id)}</b> ${escapeHtml(item.source)}${item.metadata.page_number ? ` · page ${escapeHtml(item.metadata.page_number)}` : ""}</li>`).join("");
-  $("#try-output").innerHTML = `<p class="try-answer">${escapeHtml(result.answer)}</p>${sources ? `<ul class="try-sources">${sources}</ul>` : ""}
+  $("#try-output").innerHTML = `<p class="try-answer">${escapeHtml(result.answer)}</p>${sources ? `<ul class="try-sources">${sources}</ul>` : ""}${timed.length ? `
     <div class="try-times" aria-hidden="true">${timed.map(([name]) => `<i data-step="${name}" style="flex-grow:${steps[name].ms / total}"></i>`).join("")}</div>
     <ul class="try-legend">${timed.map(([name, label]) => `<li data-step="${name}">${label} <b>${trialSeconds(steps[name].ms)}</b></li>`).join("")}<li>Total <b>${trialSeconds(total)}</b></li></ul>
-    <p class="try-hint">Click a ticked node to see what it did.</p>`;
+    <p class="try-hint">Click a ticked node to see what it did.</p>` : '<p class="try-hint">A fixed reply, without a model.</p>'}`;
 }
 
 function clearTrial() {
@@ -3049,9 +3052,9 @@ function showOfflineModel(data) {
   $("#local-model-note").textContent = !data.installed ? "Not installed on this server. The README explains how to add it."
     : !data.running ? "Its container is not answering. Start the llm service on the server."
       : !data.has_keys ? "There is no Groq key, so it answers every question."
-        : { off: "Questions fail when Groq is down or every key is used up.",
-          backup: "Takes over when Groq is down or every key is used up. Slower and less accurate.",
-          always: "Groq no longer writes chat answers. One takes 1 to 2 minutes and can miss details. Dashboards, reports and pictures still use Groq." }[data.mode];
+        : { off: "Only Groq answers. Questions fail when it is down or every key is used up.",
+          backup: "Groq answers. Qwen takes over when Groq is down or every key is used up, slower and less accurate.",
+          always: "Qwen writes every chat answer. One takes 1 to 2 minutes and can miss details. Dashboards, reports and pictures still use Groq." }[data.mode];
   showPipeline();
 }
 

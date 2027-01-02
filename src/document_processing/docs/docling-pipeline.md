@@ -57,6 +57,12 @@ crop and returns a separate `chart` element.
   OCR references; numeric cells and table structure are preserved. If
   OpenParser is unavailable, Groq can extract the chart directly from the
   crop.
+- Without either key, the `charts` container reads the crop with the same model,
+  the open-weight PaddleOCR-VL 1.6 (`LOCAL_CHART_URL`). A table with shifted
+  cells is not accepted: the crop is read once more at a smaller size, and after
+  that the chart keeps its names without numbers.
+- A chart drawn in Word or PowerPoint keeps its numbers in the file. They are
+  taken from there, without a model.
 - Set `docling_chart_recognition=false` to skip chart extraction and retain
   the detected region. `docling_chart_llm_correction` controls the correction
   step.

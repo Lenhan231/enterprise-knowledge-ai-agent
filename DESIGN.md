@@ -314,7 +314,7 @@ Top to bottom: title, outcome (seal or pill), answer text with citation chips, "
 Under a full-width Ink rule, "Sources (n)" lists each source as a footnote: the id in the gutter (Deep Jade, 600), the file name and page on one line, then the passage in the serif, clamped to two lines with a "Show full passage" text button (removed when the passage already fits). Footnotes are separated by hairlines; there are no cards. Publisher and evidence class appear only when the data has them.
 
 ### Welcome
-An empty chat shows only the heading "Start a conversation": no document count, no help text, no example questions.
+An empty chat shows the heading "Start a conversation" and the live document count ("42 documents are ready to ask."): no help text, no example questions.
 
 ### Service Notice
 When search statistics cannot load, the header status reads "Search unavailable" and a whole tinted Amber notice appears at the top of the chat with a Retry button. It is an alert, not a modal, and it never blocks typing.

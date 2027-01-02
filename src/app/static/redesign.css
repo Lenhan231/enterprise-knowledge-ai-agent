@@ -658,7 +658,10 @@
 :root .cited-sentence{margin:0 -2px;padding:1px 2px;border-radius:4px;background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--ink);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 :root .general-chat .chat-turn .agent-diagnostics,:root .general-chat .chat-turn .answer-actions-bar,:root .general-chat .chat-turn .feedback-card{max-width:64ch}
 
-/* welcome */
+/* welcome: the heading and how many documents can be asked about */
+:root .chat-library{width:min(600px,100%);margin:26px auto 0;text-align:center}
+:root .chat-library-head{margin:0 0 8px;color:var(--muted);font-size:14px}
+:root .chat-library-head strong{color:var(--ink);font-weight:600}
 :root .general-chat-welcome h3{font:600 34px/1.2 var(--serif);letter-spacing:-.01em}
 
 @media(max-width:600px){

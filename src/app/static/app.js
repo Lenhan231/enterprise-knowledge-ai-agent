@@ -168,6 +168,7 @@ function renderCorpus(data) {
   const inFlight = data.documents.filter((doc) => !["ready", "parsed"].includes(doc.processing_status)).length;
   $("#processing-count").textContent = formatNumber(inFlight);
   $("#connection-status").textContent = "Agent workspace";
+  if (data.document_count) $("#chat-library-head").innerHTML = `<strong>${formatNumber(data.document_count)} documents</strong> are ready to ask.`;
   document.querySelector(".status-dot").classList.add("connected");
 }
 
@@ -1386,15 +1387,12 @@ function inQuestionLanguage(answer, question) {
   return ENGLISH_FAILURES.find(([pattern]) => pattern.test(answer || ""))?.[1] || answer;
 }
 
-// What the assistant still remembers of this chat. The limits are those of ConversationStore on the server.
+// Says so only once the assistant has forgotten this chat. The limit is that of ConversationStore on the server.
 const CHAT_MEMORY_MINUTES = 30;
 function chatMemoryNote(turns, mode, now) {
   const last = turns.filter((turn) => turn.state === "complete" && turn.mode === mode).at(-1);
-  if (!last) return "";
-  if (now - last.startedAt - (last.elapsedMs || 0) >= CHAT_MEMORY_MINUTES * 60_000) {
-    return "The assistant no longer remembers this chat (over 30 minutes idle). Ask your next question in full.";
-  }
-  return mode === "knowledge" ? "Follow-ups use your last 2 questions and a summary of the earlier ones" : mode === "auto" ? "Follow-ups use this chat" : "";
+  if (!last || now - last.startedAt - (last.elapsedMs || 0) < CHAT_MEMORY_MINUTES * 60_000) return "";
+  return "The assistant no longer remembers this chat (over 30 minutes idle). Ask your next question in full.";
 }
 
 // The context ring: real token counts of the newest document answer of this chat, as the model provider reported them.

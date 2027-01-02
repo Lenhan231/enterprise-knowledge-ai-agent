@@ -24,14 +24,13 @@ test('only a bare English refusal to a Vietnamese question is replaced',()=>{
   for(const [answer,question] of [['I’m sorry, but I can’t help with that.','Delete it'],['Sorry, I can’t find a rule, but refunds take 7 days [S1].','Hoàn tiền thế nào?'],['Doanh thu là 5 [D1]','Doanh thu?']])
     assert.equal(reply(answer,question),answer);
 });
-test('the memory note follows the mode and the 30 minute limit of the server',()=>{
+test('the memory note appears only past the 30 minute limit of the server',()=>{
   const note=run('chatMemoryNote'),turns=[{state:'complete',mode:'knowledge',startedAt:0,elapsedMs:0}];
-  assert.match(note(turns,'knowledge',1000),/last 2 questions/);
+  assert.equal(note(turns,'knowledge',1000),'');
   assert.match(note(turns,'knowledge',30*60_000),/no longer remembers/);
   assert.equal(note(turns,'auto',1000),'');
   assert.equal(note([],'knowledge',0),'');
   assert.match(fs.readFileSync('src/core/agents/decision_support/conversation_context.py','utf8'),/ttl=1800/);
-  assert.match(fs.readFileSync('src/core/agents/decision_support/orchestrator.py','utf8'),/_conversation_summary/);
 });
 test('the context ring shows the newest reported token count',()=>{
   const usage=run('contextUsage'),turn=(input_tokens,more={})=>({result:{metadata:{context_usage:{input_tokens,limit_tokens:8000,...more}}}});

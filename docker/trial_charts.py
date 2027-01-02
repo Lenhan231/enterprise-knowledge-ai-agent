@@ -19,6 +19,11 @@ def sql(text):
 
 
 print("TRIAL [proof] keys in document-processing:", shell("docker compose exec -T document-processing sh -c 'echo groq=${#GROQ_API_KEY} openparser=${#OPEN_PARSER_API_KEY} gemini=${#GEMINI_API}'"), flush=True)
+for _ in range(60):  # the page does not wait for this container
+    if "healthy" in shell("docker inspect -f '{{.State.Health.Status}}' $(docker compose ps -q charts)"):
+        break
+    time.sleep(5)
+print("TRIAL [charts container]", shell("docker compose ps charts --format '{{.Status}}'; docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep -- -charts-; docker compose exec -T charts du -sh /models | cut -f1").replace("\n", " ; "), flush=True)
 CASES = {
     "read1": (("1_scan_bar.pdf", "Chi nhánh Cần Thơ có bao nhiêu đơn hàng trong quý 3/2026?", "173"),
               ("2_digital_pie_picture.pdf", "Kho bãi chiếm bao nhiêu phần trăm chi phí logistics năm 2026?", "27"),
@@ -45,6 +50,7 @@ for name, question, expected in CASES.get(SHARD, ()):
         status, raw = call("/api/agents/chat", {"question": question, "agent_mode": "knowledge"})
         reply = json.loads(raw); meta = reply.get("metadata") or {}
         print(f"TRIAL [ask {name}] {'RIGHT' if expected in str(reply.get('answer')) else 'WRONG'} ({time.monotonic() - begun:.0f} s) {question} (expected {expected}) => {str(reply.get('answer'))[:500]!r} ok={meta.get('ok')} sources={[e.get('source') for e in reply.get('evidence', [])]}", flush=True)
+print("TRIAL [memory]", shell("free -m | sed -n 2p; docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep -E -- '-(charts|llm|document-processing)-'").replace("\n", " ; "), flush=True)
 if SHARD == "draw":
     chat("greeting", "hi", "auto")
     started = time.monotonic()

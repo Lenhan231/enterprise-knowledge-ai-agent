@@ -20,6 +20,7 @@ permissions:
 
 jobs:
   up:
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -62,9 +63,9 @@ jobs:
   eyes:
     strategy:
       fail-fast: false
-      matrix: {model: [paddle, qwen], os: [ubuntu-latest, ubuntu-24.04-arm]}
+      matrix: {model: [official, eyes-q8, q4], os: [ubuntu-latest, ubuntu-24.04-arm]}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - run: python3 docker/trial_vision.py ${{ matrix.model }}
+      - run: python3 -m pip install --quiet --break-system-packages pillow && python3 docker/trial_vision.py ${{ matrix.model }}

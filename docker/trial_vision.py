@@ -30,9 +30,9 @@ for _ in range(120):
         time.sleep(2)
 print(shell("docker logs eyes 2>&1 | grep -iE 'system_info|load_backend|CPU' | head -5"), flush=True)
 began = time.monotonic()
-for side in (1000, 700):
+for side in (700,):
     for file in FILES:
-        if arm and time.monotonic() - began > 840:
+        if arm and time.monotonic() - began > 420:
             continue
         image = Image.open(file).convert("RGB"); image.thumbnail((side, side)); png = io.BytesIO(); image.save(png, "PNG")
         body = {"temperature": 0, "max_tokens": 500, "messages": [{"role": "user", "content": [

@@ -2014,7 +2014,6 @@ function fillSlider(input) {
   input.style.setProperty("--fill", share(input.value));
   input.style.setProperty("--mark", mark);
   input.style.setProperty("--mark-color", mark <= share(input.value) ? "#fff8" : "#8888");
-  input.classList.toggle("is-max", input.value === input.max && input.dataset.default !== input.max);
 }
 
 settingForms.forEach((form) => form.addEventListener("input", (event) => {

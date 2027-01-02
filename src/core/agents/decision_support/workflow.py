@@ -163,6 +163,7 @@ class AgentWorkflow:
             outcome.task.agent == 'sql' and outcome.result and (
                 (outcome.status == 'empty' and outcome.result.data.get('query_status') == 'executed')
                 or outcome.result.metadata.get('failure_code') == 'conflicting_order_status'
+                or outcome.result.metadata.get('metric_error_code') == 'small_model'  # a second plan meets the same limit
             )
         )]
         return {'revise': bool(failed and state['revisions'] < 1 and execution.invocations < 6

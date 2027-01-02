@@ -50,6 +50,10 @@ for name, question, expected in CASES.get(SHARD, ()):
         status, raw = call("/api/agents/chat", {"question": question, "agent_mode": "knowledge"})
         reply = json.loads(raw); meta = reply.get("metadata") or {}
         print(f"TRIAL [ask {name}] {'RIGHT' if expected in str(reply.get('answer')) else 'WRONG'} ({time.monotonic() - begun:.0f} s) {question} (expected {expected}) => {str(reply.get('answer'))[:500]!r} ok={meta.get('ok')} sources={[e.get('source') for e in reply.get('evidence', [])]}", flush=True)
+print("TRIAL [memory right after]", shell("free -m | sed -n 2p; grep HugePages_Total /proc/meminfo; docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'").replace("\n", " ; "), flush=True)
+print("TRIAL [killed for memory]", shell("sudo dmesg | grep -ciE 'out of memory|oom-kill'; docker ps -aq | xargs docker inspect -f '{{.Name}} oom={{.State.OOMKilled}} restarts={{.RestartCount}}' | grep -v 'oom=false restarts=0'").replace("\n", " ; "), flush=True)
+time.sleep(75)
+print("TRIAL [charts after a minute of rest]", shell("docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep -- -charts-; docker compose logs --no-color charts | grep -i sleep | tail -2").replace("\n", " ; "), flush=True)
 print("TRIAL [memory]", shell("free -m | sed -n 2p; docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep -E -- '-(charts|llm|document-processing)-'").replace("\n", " ; "), flush=True)
 if SHARD == "draw":
     chat("greeting", "hi", "auto")
@@ -76,4 +80,4 @@ if SHARD == "read2":  # with a key, or on a server, the reader must sleep and do
     for name in ("GROQ_API_KEY", "OPEN_PARSER_API_KEY", "DATABASE_URL"):
         shell("docker compose rm -sf charts; docker volume rm $(docker volume ls -q | grep chart_model_cache)")
         shell(f"{name}=x docker compose up -d --no-deps charts"); time.sleep(12)
-        print(f"TRIAL [asleep with {name}]", shell("docker compose top charts | tail -2; docker compose exec -T charts du -sh /models; docker compose ps charts --format '{{.Status}}'").replace("\n", " ; "), flush=True)
+        print(f"TRIAL [asleep with {name}]", shell("docker compose top charts | tail -1 | cut -c1-120; docker compose exec -T charts du -sh /models; docker compose ps charts --format '{{.Status}}'").replace("\n", " ; "), flush=True)

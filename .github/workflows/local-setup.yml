@@ -35,6 +35,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Free disk space on the runner
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -h /
+      - name: Take memory away until 12 GB is left, without swap
+        run: |
+          sudo swapoff -a; free -m
+          size=$(awk '/Hugepagesize/{print $2}' /proc/meminfo); total=$(awk '/MemTotal/{print $2}' /proc/meminfo)
+          echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
+          sudo sysctl vm.nr_hugepages=$(( (total - 12*1000*1000) / size )); grep -E "HugePages_Total|MemTotal" /proc/meminfo; free -m
       - name: docker compose up
         run: |
           test ! -e .env

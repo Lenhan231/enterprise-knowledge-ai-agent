@@ -384,7 +384,7 @@ class TableReadingStopsTest(unittest.TestCase):
 
 
 class ChartWithoutKeysTest(unittest.TestCase):
-    """A chart that no service could read keeps the words OCR found inside it."""
+    """A chart that nothing could read keeps the names OCR found inside it, never a number without its name."""
 
     def setUp(self):
         def cell(text, left, top):
@@ -395,7 +395,7 @@ class ChartWithoutKeysTest(unittest.TestCase):
         self.pages = [SimpleNamespace(page_no=number, predictions=SimpleNamespace(layout=SimpleNamespace(clusters=found)))
                       for number, found in ((1, []), (2, clusters))]
         self.chart = {"page_no": 2, "bbox": [50, 30, 200, 120], "text": "", "model": "x"}
-        self.words = "Chữ đọc được trong biểu đồ (không rõ số nào thuộc mục nào): 287; Kho Huế"
+        self.words = "Biểu đồ này chưa đọc được số liệu, hãy mở tài liệu gốc để xem. Chữ trong biểu đồ: Kho Huế"
 
     def test_only_an_unread_chart_gets_its_words_and_says_what_is_unknown(self):
         from document_processing.docling_adapter.chart_recognition import keep_ocr_text
@@ -405,6 +405,13 @@ class ChartWithoutKeysTest(unittest.TestCase):
         keep_ocr_text(charts, self.pages)
         self.assertEqual([chart["text"] for chart in charts], [self.words, "A | 1", "", ""])
         self.assertEqual(self.chart["text_refinement"], "ocr_lines_only")
+
+    def test_a_table_read_on_this_computer_gets_the_names_as_ocr_spells_them(self):
+        from document_processing.docling_adapter.chart_recognition import keep_ocr_text
+
+        chart = {**self.chart, "text": "Kho | Value\nKho Hue | 287", "text_refinement": "local_only"}
+        keep_ocr_text([chart], self.pages)
+        self.assertEqual(chart["text"], "Kho | Value\nKho Hue | 287\nChữ trong biểu đồ: Kho Huế")
 
     def test_a_pdf_with_a_text_layer_is_read_with_ocr_on_the_chart_page_only(self):
         from document_processing.docling_adapter import processor

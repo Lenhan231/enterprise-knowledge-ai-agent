@@ -80,6 +80,7 @@ services:
       GROQ_VISION_MODEL: ${GROQ_VISION_MODEL:-qwen/qwen3.8-27b}
       GEMINI_API: ${GEMINI_API:-}
       OPEN_PARSER_API_KEY: ${OPEN_PARSER_API_KEY:-}
+      LOCAL_CHART_URL: http://charts:8080/v1
       HF_INVOICE_LLM_TOKEN: ${HF_INVOICE_LLM_TOKEN:-}
       DOCUMENT_PROCESSING_INVOICE_PROVIDER: ${DOCUMENT_PROCESSING_INVOICE_PROVIDER:-modal}
       DOCUMENT_PROCESSING_GEMINI_INVOICE_MODEL: ${DOCUMENT_PROCESSING_GEMINI_INVOICE_MODEL:-gemini-3.1-flash-lite}
@@ -216,6 +217,32 @@ services:
       retries: 5
       start_period: 30m
 
+  # Reads the charts in documents when there is no key for that, with the open-weight model OpenParser uses. With a key,
+  # or on a server, it only sleeps and downloads nothing. The page does not wait for it: without it a chart keeps its names.
+  charts:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:70418097fb0c345b461a32359a2ac0273e7bf455180037ee4ebc0952dbe220c2
+    init: true
+    restart: unless-stopped
+    environment:
+      NOT_NEEDED: ${OPEN_PARSER_API_KEY:-}${GROQ_API_KEY:-}${DATABASE_URL:+server}
+      CHART_MODEL: https://huggingface.co/LunarOilRig/PaddleOCR-VL-1.6-GGUF-Q4/resolve/6a772c793f22e0a9e7d8fabd3229431be024569d
+      LLAMA_CACHE: /models
+      HF_HOME: /models
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -n "$$NOT_NEEDED" ]; then exec sleep infinity; fi
+        # The quantized copy: 0.9 GB instead of 1.8 GB, and 32 s for a chart on an ARM processor instead of 130 s.
+        # A minute after the last chart it gives its memory back.
+        exec /app/llama-server -mu "$$CHART_MODEL/PaddleOCR-VL-1.6-Q4_K_M.gguf" -mmu "$$CHART_MODEL/mmproj-Q8_0.gguf" --host 0.0.0.0 --port 8080 -c 4096 -np 1 --cache-ram 0 --sleep-idle-seconds 60 --jinja
+    volumes: ["chart_model_cache:/models"]
+    healthcheck:
+      test: ["CMD-SHELL", "[ -n \"$$NOT_NEEDED\" ] || curl -fsS http://localhost:8080/health"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30m
+
   web:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -242,3 +269,4 @@ volumes:
   document_files:
   local_database:
   llm_model_cache:
+  chart_model_cache:

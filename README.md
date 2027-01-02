@@ -78,13 +78,13 @@ Each part was tested on its own. The answers of the current version have not bee
 
 | | Needed | Measured |
 | --- | --- | --- |
-| Memory (RAM) for Docker | **12 GB** | 7 to 9 GB in use on clean machines after uploads, searches and answers; the rest is room for long scanned files |
+| Memory (RAM) for Docker | **12 GB** | 9 to 10.5 GB in use on clean machines that had exactly 12 GB, after uploads with charts, searches and answers. Long scanned files were not tested at this size |
 | The same, to also read invoices without a key | **16 GB** | 3.5 GB more while the invoice model runs |
 | Graphics memory (VRAM) | **0 GB** | Everything runs on the processor; a graphics card is not used even if there is one |
-| Free disk | **40 GB** | 26 GB of images, 3 GB of models and data, 1.5 GB for the invoice model |
+| Free disk | **40 GB** | 26 GB of images, 4 GB of models and data, 1.5 GB for the invoice model |
 | Processor | 4 cores | Intel, AMD or ARM, such as a Mac with an Apple chip. The times below are from 4 cores; more cores are faster |
 
-With a Groq key the local language model is not loaded, which saves 2.5 to 3.5 GB of memory.
+With a Groq key the local language model and the chart reader are not loaded, which saves 2.5 to 4.5 GB of memory.
 
 Docker Desktop gives containers only part of the computer's memory, often half, so a 16 GB computer may offer 8 GB. Raise it under Settings → Resources on a Mac, or with `memory=12GB` under `[wsl2]` in `%UserProfile%\.wslconfig` on Windows, then restart Docker.
 
@@ -154,7 +154,11 @@ Nothing needs a key. One Groq key improves all of this:
 - **Sales data:** revenue of one month, month by month, or two months compared, and the number of invoices waiting, take about a second. Other questions, such as the best-selling products, need SQL that the small model could not write in our tests (0 of 6 questions, on two machines), so the chat usually says within a few seconds that it cannot answer them and names questions that work. A follow-up such as "Còn tháng 9 thì sao?" still takes up to 4 minutes and fails, so ask the full question.
 - **Dashboards and reports:** the ready-made stock dashboard, monthly charts of revenue, cost, gross profit or orders, and the sales and stock reports with their PDF work. Other dashboards described in words failed (0 of 2), and so did a report written from documents.
 - **Invoices:** without a Gemini or Groq key, the team's small model reads them on your computer. The first one downloads 1.5 GB; each takes 2 to 6 minutes and 3.5 GB more memory, and some fields come out wrong, so check the draft before you approve it.
-- **Charts:** without a key, only the words and numbers in the chart are kept, without saying which number belongs to which name.
+- **Charts in documents:** the open-weight [PaddleOCR-VL 1.6](https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6), in a [smaller copy](https://huggingface.co/LunarOilRig/PaddleOCR-VL-1.6-GGUF-Q4), reads them on your computer. A page with one chart takes 10 to 25 seconds on Intel and 40 to 60 seconds on ARM. The model needs 1.2 GB of memory and gives most of it back a minute later.
+  - On clean Intel and ARM machines, the questions about 6 test files with a chart were all answered correctly. In a second test it read 15 of 16 charts correctly, all drawn by us; the last one had overlapping month names and came out with wrong names. Names can lose an accent, so open the source to check.
+  - A chart it cannot read, or one it does not reach within 4 minutes for the whole file, keeps its names only, and the text says that the numbers are missing.
+  - The model (0.9 GB) is downloaded after the page opens. Upload charts once `docker compose ps charts` says `healthy`.
+  - Charts drawn in Word or PowerPoint need no model and no key: their numbers are in the file.
 - **Pictures in documents and in the question box:** without Groq they are read with OCR instead of being described.
 
 ### Stop, start over, fix problems

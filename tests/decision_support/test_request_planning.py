@@ -28,6 +28,21 @@ def plan(*tasks, objective='Compare 2021 and 2022 revenue with policy'):
 
 
 class RequestPlanningTest(unittest.IsolatedAsyncioTestCase):
+    async def test_without_a_key_charts_and_reports_get_an_answer_at_once(self):
+        for question, tab in (('Viết báo cáo doanh thu tháng 5/2026', 'Reports'), ('Tạo dashboard tồn kho', 'Dashboard'),
+                              ('Write a report on May 2026 sales', 'Reports')):
+            with self.subTest(question=question):
+                llm = Provider()  # any call to it fails
+                llm.has_keys = False
+                self.assertIn(f' {tab} ', (await plan_request(AgentRequest(question=question), llm)).clarification)
+        llm = Provider()
+        llm.has_keys = False
+        result = await plan_request(AgentRequest(question='Vẽ biểu đồ doanh thu theo tháng năm 2026'), llm)
+        self.assertEqual(['sql'], [task.agent for task in result.tasks])
+        llm = Provider(plan({'id': 's', 'agent': 'sql', 'question': 'Revenue in May 2026'}))  # with a key the model still plans
+        await plan_request(AgentRequest(question='Viết báo cáo doanh thu tháng 5/2026'), llm)
+        self.assertEqual(1, len(llm.prompts))
+
     async def test_report_sources_repair_chat_redirect_without_exposing_it(self):
         redirect = {'clarification': "I'm in the chat workflow. Please select the standalone Report mode."}
         payload = plan({'id': 's', 'agent': 'sql', 'question': 'Revenue in 2026'})

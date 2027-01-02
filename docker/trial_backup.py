@@ -11,6 +11,12 @@ def memory():
 
 
 call, show = space["call"], space["show"]
+
+def shell(command):
+    return subprocess.run(command, shell=True, capture_output=True, text=True).stdout.strip()
+
+
+print("TRIAL [proof] key in the chat container:", shell("docker compose exec -T backend-api sh -c 'echo ${#GROQ_API_KEY} characters, scale $AGENT_TIME_SCALE, $LOCAL_LLM_URL'"), flush=True)
 for name, question, mode in (("first question", "Kiểm kê chu kỳ được thực hiện bao lâu một lần?", "knowledge"),
                              ("second question", "Mục tiêu fill rate là bao nhiêu?", "knowledge"),
                              ("not in the document", "Tổng giám đốc công ty tên là gì?", "knowledge"),
@@ -26,4 +32,4 @@ for name, question, mode in (("first question", "Kiểm kê chu kỳ được th
     answer = json.loads(raw)
     meta = answer.get("metadata") or {}
     show(name, started, status, f"{question} => {str(answer.get('answer') or answer)[:400]!r} agent={answer.get('agent')} ok={meta.get('ok')} "
-         f"refused={meta.get('insufficient_context')} guardrail={meta.get('guardrail')} llm_memory={memory()}")
+         f"refused={meta.get('insufficient_context')} guardrail={meta.get('guardrail')} llm_memory={memory()} taken_over={shell('docker compose logs backend-api | grep -c \"takes over\"')}")

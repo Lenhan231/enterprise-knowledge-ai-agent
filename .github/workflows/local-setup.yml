@@ -35,7 +35,14 @@ jobs:
       - name: Free disk space on the runner
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -h /
       - name: docker compose up
-        run: test ! -e .env && { [ "${{ matrix.part }}" = fixed ] || sed -i 's/^AGENT_TIME_SCALE=8/AGENT_TIME_SCALE=1/' docker/local.env; } && docker compose up -d --wait --wait-timeout 1800
+        run: |
+          test ! -e .env
+          if [ "${{ matrix.part }}" = backup ]; then sed -i 's/^AGENT_TIME_SCALE=8/AGENT_TIME_SCALE=1/' docker/local.env; fi
+          # Arm: the key in .env, as on a server. Intel: the key in the shell, as in the README.
+          if [ "${{ matrix.part }}" = backup ] && [ "$(uname -m)" = aarch64 ]; then
+            printf 'GROQ_API_KEY=%s\nLOCAL_LLM_URL=%s\n' "$GROQ_API_KEY" "$LOCAL_LLM_URL" > .env; unset GROQ_API_KEY LOCAL_LLM_URL
+          fi
+          docker compose up -d --wait --wait-timeout 1800
       - name: Sign in, upload and search through the web page
         run: "[ ${{ matrix.part }} = fixed ] && python3 docker/trial_agents.py fixed || python3 docker/trial_backup.py"
       - name: Show what went wrong
